@@ -20,6 +20,11 @@ ACTIONS_APP = 15368
 # Exact native CI job names, including reusable workflow children. Any workflow
 # or provider naming change selects a full run until this inventory is checked.
 PR_JOBS = {
+    # The classifier (rknightion/.github changes.yml). When it lets a fast-path
+    # pull request skip the application suites, they report skipped, which never
+    # matches this inventory: a skipped suite is not evidence, so the push after
+    # it runs the full suite.
+    "changes / classify": "success",
     BUILD_JOB: "success",
     "golangci-lint": "success",
     "govulncheck": "success",

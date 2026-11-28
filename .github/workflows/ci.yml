@@ -16,8 +16,35 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Classifies the pull request (rknightion/.github docs/changes/README.md). The application suites
+  # below skip on a Renovate pull request that only moves hub reusable workflow pins, a release-please
+  # pull request and a vend-sync pull request; lint, govulncheck, zizmor, privacy-sweep and ci-success
+  # always run. On a push it answers app: 'true', so main always runs everything. AGENTS.md is left out
+  # of vended-paths because build-test's Go tests read it (documentation_contract_test.go,
+  # agentsmd_test.go), so a vend-sync that touches it still runs them.
+  changes:
+    permissions:
+      contents: read
+    uses: rknightion/.github/.github/workflows/changes.yml@c2c3d98e29e9f340620d8ef396a8e6dcb45bda68 # v1.37.0
+    with:
+      version-files: |
+        charts/graph2otel/Chart.yaml:$.version
+        charts/graph2otel/Chart.yaml:$.appVersion
+        charts/graph2otel/README.md
+      vended-paths: |
+        .agents/skills/**
+        .claude/skills/**
+        CONTRIBUTING.md
+        .github/pull_request_template.md
+        .github/privacy/sweep
+        .github/privacy/identifier-patterns.txt
+        .grafana/Dockerfile
+        .vended.json
+
   build-test:
     name: build / vet / test
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -131,6 +158,8 @@ jobs:
 
   goreleaser-snapshot:
     name: goreleaser build (snapshot)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -201,6 +230,8 @@ jobs:
 
   docker-build:
     name: docker image builds
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -238,6 +269,8 @@ jobs:
 
   helm:
     name: helm lint + template
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -275,6 +308,8 @@ jobs:
   # (TestSignalCatalogInSync), so this job needs no Go toolchain either.
   grafana:
     name: Grafana assets + generated docs
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -296,11 +331,16 @@ jobs:
   # validates against the reusable's own default floor (1.29.0). Reproduces the
   # `helm` job's two renders above (default, and persistence+existingSecret+
   # admin-disabled) so both get schema-checked, not just lint-checked.
+  # Calls a hub reusable, so it also runs when that reusable's pin moves.
   helm-schema-validate:
     name: helm schema validate (kubeconform)
+    needs: changes
+    if: >-
+      needs.changes.outputs.app == 'true'
+      || contains(needs.changes.outputs.hub_workflows, '"helm-validate.yml"')
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/helm-validate.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
+    uses: rknightion/.github/.github/workflows/helm-validate.yml@c2c3d98e29e9f340620d8ef396a8e6dcb45bda68 # v1.37.0
     with:
       chart-path: charts/graph2otel
       kubernetes-versions: "1.29.0"
@@ -348,7 +388,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
+    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@c2c3d98e29e9f340620d8ef396a8e6dcb45bda68 # v1.37.0
 
   # Single required status check for this workflow. Branch protection on `main`
   # requires this, so CI legs can be added or renamed without re-touching
@@ -360,7 +400,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
+    uses: rknightion/.github/.github/workflows/zizmor.yml@c2c3d98e29e9f340620d8ef396a8e6dcb45bda68 # v1.37.0
     with:
       enforce: true
 
@@ -372,15 +412,33 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # backlog freeze step reads the pull request file list
-    needs: [build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, helm-schema-validate, privacy-sweep, zizmor]
+    needs: [changes, build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, helm-schema-validate, privacy-sweep, zizmor]
     steps:
       - name: Fail if any required job did not pass
-        if: ${{ needs.build-test.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         env:
           RESULTS: ${{ join(needs.*.result, ', ') }}
         run: |
           echo "A required job did not pass: ${RESULTS}"
           exit 1
+      # A skipped job reports success. It counts as a pass only when changes succeeded and said
+      # the application suites need not run.
+      - name: Fail if an application suite was skipped without a verdict
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          APP: ${{ needs.changes.outputs.app }}
+          SUITES: ${{ needs.build-test.result }} ${{ needs.goreleaser-snapshot.result }} ${{ needs.docker-build.result }} ${{ needs.helm.result }} ${{ needs.grafana.result }} ${{ needs.helm-schema-validate.result }}
+        run: |
+          if [[ "$CHANGES" != success || ( "$APP" != true && "$APP" != false ) ]]; then
+            echo "::error::changes gave no verdict (result $CHANGES, app '$APP')"
+            exit 1
+          fi
+          for result in $SUITES; do
+            if [[ "$APP" == true && "$result" != success ]]; then
+              echo "::error::the application suites had to run, and one ended $result"
+              exit 1
+            fi
+          done
       # A skipped job reports success, so on a pull request the pull request checks must have
       # actually run and passed. Off a pull request they are skipped by design.
       - name: Fail if a pull request check did not run
