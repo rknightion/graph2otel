@@ -19,6 +19,7 @@ jobs:
   build-test:
     name: build / vet / test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,14 +65,8 @@ jobs:
         if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
         run: just tidy-check
 
-      - name: go vet
-        if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
-        run: go vet ./...
-
-      - name: go build
-        if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
-        run: go build ./...
-
+      # No separate `go vet` or `go build` step: `go test -race` below compiles every package, and
+      # the lint job runs `go vet ./...` plus golangci-lint (govet is in the standard set).
       - name: go test -race
         if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
         run: just test
@@ -89,6 +84,7 @@ jobs:
   lint:
     name: golangci-lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +109,7 @@ jobs:
   govulncheck:
     name: govulncheck
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,6 +132,7 @@ jobs:
   goreleaser-snapshot:
     name: goreleaser build (snapshot)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,6 +158,7 @@ jobs:
       # slower only while actually swapping, but it makes the full matrix safe
       # without a paid larger runner. Mirrored in release-please.yml's pre-cmd.
       - name: Increase swap space
+        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
         run: |
           sudo swapoff -a || true
           sudo rm -f /mnt/swapfile
@@ -168,12 +167,28 @@ jobs:
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
 
+      # Pull requests build one target (linux/amd64) to prove the tree compiles and the config is
+      # valid; the full matrix, archives and checksums run on push to main and on the release PR
+      # (head ref release-please--*), where the release workflow builds the same set.
+      - name: goreleaser build (single target)
+        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        env:
+          GOOS: linux
+          GOARCH: amd64
+        with:
+          distribution: goreleaser
+          version: "v2.20.3"
+          args: build --snapshot --clean --single-target
+
       # Cross-compile every target + build archives/checksums. .goreleaser.yaml has
       # no docker pipeline (the real image build is the repo-root Dockerfile via
       # publish.yml/container-publish.yml), so no docker/qemu/syft is needed here;
       # the image is smoke-tested by docker-build below and fully built, pushed,
       # and signed by the `publish` job in release-please.yml.
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+      - name: goreleaser release (full matrix, snapshot)
+        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: "v2.20.3"
@@ -187,6 +202,7 @@ jobs:
   docker-build:
     name: docker image builds
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -198,38 +214,8 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Resolves the same Go version other jobs get from go-version-file: go.mod,
-      # for use in the cache key below. cache: false — this job never runs `go`
-      # directly, so there is no module cache to save here.
-      - name: Determine Go version
-        id: goversion
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      # The Dockerfile's `go build` step uses a BuildKit cache mount for the Go
-      # build cache (/root/.cache/go-build). type=gha layer cache does NOT carry
-      # cache-mount contents across runs, so restore/save it via actions/cache and
-      # let buildkit-cache-dance inject it into (and extract it from) the build.
-      # Keyed on content (Go version + go.sum) rather than github.sha, so a run
-      # with an unchanged dependency set restores the previous run's cache exactly
-      # instead of always missing and re-saving the full cache.
-      - name: Restore Go build cache for Docker
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: go-build-cache
-          key: ${{ runner.os }}-docker-go-build-${{ steps.goversion.outputs.go-version }}-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-docker-go-build-${{ steps.goversion.outputs.go-version }}-
-            ${{ runner.os }}-docker-go-build-
-      - name: Inject Go build cache into BuildKit
-        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
-        with:
-          cache-map: |
-            {
-              "go-build-cache": "/root/.cache/go-build"
-            }
+      # No Go build cache restore/inject here: measured on recent runs, the cache restore, inject and
+      # post-save steps cost about 160 s against a 90 s image build step, so they were net slower.
 
       - name: build image (no push)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -253,6 +239,7 @@ jobs:
   helm:
     name: helm lint + template
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -289,6 +276,7 @@ jobs:
   grafana:
     name: Grafana assets + generated docs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -326,6 +314,7 @@ jobs:
     name: coverage (Codacy)
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
     steps:
@@ -361,19 +350,54 @@ jobs:
       contents: read
     uses: rknightion/.github/.github/workflows/privacy-sweep.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
 
-  # The Backlog.md board is retired: issues are the queue. A pull request may delete files under
-  # backlog/ or move them out, never add or change one there. Reads the file list from the API, so
-  # no pull request code is checked out.
-  backlog-freeze:
-    name: backlog/ is frozen
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  # Single required status check for this workflow. Branch protection on `main`
+  # requires this, so CI legs can be added or renamed without re-touching
+  # protection. Fails if any leg failed or was cancelled. The build job must
+  # succeed even when its Go steps are reused on a protected push.
+  # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
+  zizmor:
     permissions:
       contents: read
-      pull-requests: read
+      security-events: write
+      actions: read
+    uses: rknightion/.github/.github/workflows/zizmor.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
+    with:
+      enforce: true
+
+  ci-success:
+    name: ci-success
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    permissions:
+      contents: read
+      pull-requests: read # backlog freeze step reads the pull request file list
+    needs: [build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, helm-schema-validate, privacy-sweep, zizmor]
     steps:
-      - name: Refuse additions and changes under backlog/
+      - name: Fail if any required job did not pass
+        if: ${{ needs.build-test.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        env:
+          RESULTS: ${{ join(needs.*.result, ', ') }}
+        run: |
+          echo "A required job did not pass: ${RESULTS}"
+          exit 1
+      # A skipped job reports success, so on a pull request the pull request checks must have
+      # actually run and passed. Off a pull request they are skipped by design.
+      - name: Fail if a pull request check did not run
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
+        run: |
+          if [[ "$PRIVACY_SWEEP" != "success" ]]; then
+            echo "privacy-sweep: ${PRIVACY_SWEEP}; it must pass on a pull request"
+            exit 1
+          fi
+      # The Backlog.md board is retired: issues are the queue. A pull request may delete files under
+      # backlog/ or move them out, never add or change one there. Reads the file list from the API, so
+      # no pull request code is checked out. A step here, not a job of its own: it takes a few seconds,
+      # and always() keeps it running when an earlier step failed so the guard is never skipped.
+      - name: backlog/ is frozen
+        if: ${{ always() && github.event_name == 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -398,46 +422,6 @@ jobs:
             exit 1
           fi
           echo "No file under backlog/ is added or changed."
-
-  # Single required status check for this workflow. Branch protection on `main`
-  # requires this, so CI legs can be added or renamed without re-touching
-  # protection. Fails if any leg failed or was cancelled. The build job must
-  # succeed even when its Go steps are reused on a protected push.
-  # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
-  zizmor:
-    permissions:
-      contents: read
-      security-events: write
-      actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@a6e7f83c8fd233841120fc14c0412124a445c306 # v1.35.0
-    with:
-      enforce: true
-
-  ci-success:
-    name: ci-success
-    runs-on: ubuntu-latest
-    if: always()
-    needs: [build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, helm-schema-validate, privacy-sweep, backlog-freeze, zizmor]
-    steps:
-      - name: Fail if any required job did not pass
-        if: ${{ needs.build-test.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-        env:
-          RESULTS: ${{ join(needs.*.result, ', ') }}
-        run: |
-          echo "A required job did not pass: ${RESULTS}"
-          exit 1
-      # A skipped job reports success, so on a pull request the pull request checks must have
-      # actually run and passed. Off a pull request they are skipped by design.
-      - name: Fail if a pull request check did not run
-        if: ${{ github.event_name == 'pull_request' }}
-        env:
-          PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
-          BACKLOG_FREEZE: ${{ needs.backlog-freeze.result }}
-        run: |
-          if [[ "$PRIVACY_SWEEP" != "success" || "$BACKLOG_FREEZE" != "success" ]]; then
-            echo "privacy-sweep: ${PRIVACY_SWEEP}, backlog-freeze: ${BACKLOG_FREEZE}; all must pass on a pull request"
-            exit 1
-          fi
       - name: All required jobs passed
         env:
           RESULTS: ${{ join(needs.*.result, ', ') }}

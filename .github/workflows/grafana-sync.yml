@@ -54,6 +54,7 @@ jobs:
   dashboards:
     name: publish dashboard to GitSync
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # exchanged for a tailnet identity and an OpenBao token
@@ -125,6 +126,7 @@ jobs:
   rules:
     name: publish alert rules
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       GCX_CONFIG: ${{ github.workspace }}/.gcx-ci.yaml
       GRAFANA_CONTEXT: m7kni

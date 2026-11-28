@@ -118,8 +118,7 @@ class TreeReuse(unittest.TestCase):
             "build / vet / test", "golangci-lint", "govulncheck", "goreleaser build (snapshot)",
             "docker image builds", "helm lint + template", "Grafana assets + generated docs",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
-            "ac-evidence / Acceptance evidence", "privacy-sweep / Privacy sweep",
-            "backlog/ is frozen", "zizmor / Run zizmor", "coverage (Codacy)", "ci-success",
+            "privacy-sweep / Privacy sweep", "zizmor / Run zizmor", "coverage (Codacy)", "ci-success",
         )
         jobs = [
             green | {"name": name, "run_attempt": 2, "run_id": 17, "head_sha": self.head, "id": index}
@@ -129,7 +128,7 @@ class TreeReuse(unittest.TestCase):
         jobs[0]["steps"] = [
             green | {"number": index, "name": name}
             for index, name in enumerate((
-                f"Witness PR 7 {marker}", "go.mod tidy check", "go vet", "go build", "go test -race",
+                f"Witness PR 7 {marker}", "go.mod tidy check", "go test -race",
                 "vet + test the tools modules", "Verify tree proof and fallback behavior",
             ), start=3)
         ]
@@ -197,7 +196,7 @@ class TreeReuse(unittest.TestCase):
             (lambda: jobs[0].update(run_attempt=1), "all intended completed job results"),
             (lambda: jobs[0]["steps"][0].update(conclusion="skipped"), "fresh checkout witness"),
             (lambda: jobs[0]["steps"][0].update(name="Witness PR 7 missing"), "fresh checkout witness"),
-            (lambda: jobs[0]["steps"][4].update(conclusion="failure"), "build and test results"),
+            (lambda: jobs[0]["steps"][2].update(conclusion="failure"), "build and test results"),
         ):
             before = copy.deepcopy(jobs)
             mutation()
@@ -220,6 +219,61 @@ class TreeReuse(unittest.TestCase):
                 with self.assertRaisesRegex(Fallback, reason):
                     self.proof()
                 checks[index] = original
+
+    def two_check_ruleset(self):
+        self.routes["/rules/branches/main"][0]["parameters"]["required_status_checks"] = [
+            {"context": "ci-success", "integration_id": 15368},
+            {"context": "pr-metadata-success", "integration_id": 15368},
+        ]
+        self.routes[self.checks_route]["check_runs"].append(
+            self.routes[self.checks_route]["check_runs"][0] | {
+                "name": "pr-metadata-success", "id": 900, "check_suite": {"id": 901},
+                "details_url": "https://github.com/example/project/actions/runs/902/job/900",
+            }
+        )
+        self.routes[self.checks_route]["total_count"] = 2
+
+    def test_ruleset_with_a_second_reported_required_check_authorizes_reuse(self):
+        self.evidence()
+        self.two_check_ruleset()
+        self.assertTrue(self.proof())
+
+    def test_second_required_check_must_be_reported_successfully_before_merge(self):
+        self.evidence()
+        self.two_check_ruleset()
+        checks = self.routes[self.checks_route]["check_runs"]
+        for changes, reason in (
+            ({"conclusion": "failure"}, "did not complete successfully"),
+            ({"completed_at": "2026-01-01T01:03:01Z"}, "did not complete successfully"),
+            ({"app": {"id": 15369}}, "not reported"),
+            ({"name": "other"}, "not reported"),
+        ):
+            with self.subTest(changes=changes):
+                original = checks[1]
+                checks[1] = original | changes
+                with self.assertRaisesRegex(Fallback, reason):
+                    self.proof()
+                checks[1] = original
+
+    def test_unknown_extra_required_check_falls_back(self):
+        self.evidence()
+        self.two_check_ruleset()
+        rules = self.routes["/rules/branches/main"][0]["parameters"]["required_status_checks"]
+        rules.append({"context": "never-reported", "integration_id": 15368})
+        with self.assertRaisesRegex(Fallback, "not reported"):
+            self.proof()
+
+    def test_required_checks_must_include_ci_success_and_come_from_actions(self):
+        self.evidence()
+        self.two_check_ruleset()
+        rules = self.routes["/rules/branches/main"][0]["parameters"]["required_status_checks"]
+        rules[1]["integration_id"] = 1
+        with self.assertRaisesRegex(Fallback, "effective required check policy changed"):
+            self.proof()
+        rules[1]["integration_id"] = 15368
+        rules.pop(0)
+        with self.assertRaisesRegex(Fallback, "effective required check policy changed"):
+            self.proof()
 
     def test_changed_policy_or_unrelated_protected_commit_must_run_full(self):
         self.evidence()

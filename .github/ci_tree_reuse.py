@@ -28,15 +28,13 @@ PR_JOBS = {
     "helm lint + template": "success",
     "Grafana assets + generated docs": "success",
     "helm schema validate (kubeconform) / helm lint · template · kubeconform": "success",
-    "ac-evidence / Acceptance evidence": "success",
     "privacy-sweep / Privacy sweep": "success",
-    "backlog/ is frozen": "success",
     "zizmor / Run zizmor": "success",
     "coverage (Codacy)": "skipped",
     REQUIRED: "success",
 }
 BUILD_STEPS = (
-    "go.mod tidy check", "go vet", "go build", "go test -race", "vet + test the tools modules",
+    "go.mod tidy check", "go test -race", "vet + test the tools modules",
     "Verify tree proof and fallback behavior",
 )
 SHA = re.compile(r"[a-f0-9]{40}")
@@ -150,6 +148,25 @@ def merged_pull(api, repo_id, push, tree):
     return pull
 
 
+def required_contexts(api):
+    """Read the ruleset's required checks: ci-success plus any other GitHub Actions check."""
+    rules = api("/rules/branches/main")
+    required = [rule["parameters"] for rule in rules if rule["type"] == "required_status_checks"]
+    expect(len(required) == 1 and set(required[0]) == {
+        "strict_required_status_checks_policy", "do_not_enforce_on_create", "required_status_checks",
+    } and required[0]["strict_required_status_checks_policy"] is False
+        and required[0]["do_not_enforce_on_create"] is False, "effective required check policy changed")
+    checks = required[0]["required_status_checks"]
+    expect(isinstance(checks, list) and all(isinstance(check, dict) for check in checks),
+           "effective required check policy changed")
+    names = [check.get("context") for check in checks]
+    expect(REQUIRED in names and len(set(names)) == len(names)
+           and all(set(check) == {"context", "integration_id"} and isinstance(check["context"], str)
+                   and check["integration_id"] == ACTIONS_APP for check in checks),
+           "effective required check policy changed")
+    return names
+
+
 def latest_ci(api, pull, repo_id):
     branch = api("/branches/main")
     # Effective ruleset rules do not include classic branch protection.
@@ -159,13 +176,7 @@ def latest_ci(api, pull, repo_id):
            and classic.get("required_status_checks") == {
                "enforcement_level": "off", "contexts": [], "checks": [],
            }, "classic branch protection is active or unreadable")
-    rules = api("/rules/branches/main")
-    required = [rule["parameters"] for rule in rules if rule["type"] == "required_status_checks"]
-    expect(required == [{
-        "strict_required_status_checks_policy": False,
-        "do_not_enforce_on_create": False,
-        "required_status_checks": [{"context": REQUIRED, "integration_id": ACTIONS_APP}],
-    }], "effective required check policy changed")
+    contexts = required_contexts(api)
 
     workflow = api("/actions/workflows/ci.yml")
     workflow_id = workflow["id"]
@@ -192,7 +203,7 @@ def latest_ci(api, pull, repo_id):
            "latest CI run did not complete successfully before merge")
     expect(all(type(run[key]) is int and run[key] > 0 for key in ("id", "run_attempt", "check_suite_id")),
            "latest run is missing an attempt identity")
-    return run
+    return run, contexts
 
 
 def completed(item, pull):
@@ -220,7 +231,7 @@ def witnessed_jobs(api, run, pull, base, image):
     return next(job for job in jobs if job["name"] == REQUIRED)
 
 
-def verify_checks(api, run, aggregate, pull):
+def verify_checks(api, run, aggregate, pull, contexts):
     head = pull["head"]["sha"]
     checks = page(api(f"/commits/{head}/check-runs?filter=all&per_page=100"), "check_runs")
     matches = [check for check in checks if check["name"] == REQUIRED and check["app"]["id"] == ACTIONS_APP]
@@ -234,6 +245,17 @@ def verify_checks(api, run, aggregate, pull):
     expect(check["id"] == aggregate["id"] and check["check_suite"]["id"] == run["check_suite_id"]
            and check["details_url"] == f"https://github.com/{repo}/actions/runs/{run['id']}/job/{check['id']}",
            "required verdict does not belong to the witnessed CI attempt")
+    # Any other required check (for example pr-metadata-success, from its own workflow) must have
+    # been reported by GitHub Actions on the exact PR head and passed before the merge.
+    for context in contexts:
+        if context == REQUIRED:
+            continue
+        reported = [item for item in checks if item["name"] == context and item["app"]["id"] == ACTIONS_APP]
+        expect(reported and all(type(item["id"]) is int and item["id"] > 0 for item in reported),
+               f"required check {context} was not reported by GitHub Actions")
+        latest = max(reported, key=lambda item: item["id"])
+        expect(latest["head_sha"] == head and completed(latest, pull) and latest["conclusion"] == "success",
+               f"required check {context} did not complete successfully before merge")
 
 
 def main_proof(api, event):
@@ -249,8 +271,8 @@ def main_proof(api, event):
     expect(parents == [before], "protected commit is not a single-parent squash")
     expect(not git("diff", "--name-only", before, after, "--", *POLICY), "CI policy changed")
     pull = merged_pull(api, repo_id, after, tree)
-    run = latest_ci(api, pull, repo_id)
-    verify_checks(api, run, witnessed_jobs(api, run, pull, before, image), pull)
+    run, contexts = latest_ci(api, pull, repo_id)
+    verify_checks(api, run, witnessed_jobs(api, run, pull, before, image), pull, contexts)
     return True
 
 
