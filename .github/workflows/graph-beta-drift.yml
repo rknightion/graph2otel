@@ -24,6 +24,7 @@ jobs:
   beta-drift:
     name: consumed beta surface
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read # checkout only; the canary never writes to the repo
       issues: write # file/comment/close the one drift tracking issue
