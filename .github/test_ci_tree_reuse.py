@@ -115,6 +115,7 @@ class TreeReuse(unittest.TestCase):
         complete = {"status": "completed", "completed_at": "2026-01-01T01:02:00Z"}
         green = complete | {"conclusion": "success"}
         job_names = (
+            "changes / classify",
             "build / vet / test", "golangci-lint", "govulncheck", "goreleaser build (snapshot)",
             "docker image builds", "helm lint + template", "Grafana assets + generated docs",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
@@ -125,7 +126,7 @@ class TreeReuse(unittest.TestCase):
             for index, name in enumerate(job_names, start=80)
         ]
         jobs[-2]["conclusion"] = "skipped"
-        jobs[0]["steps"] = [
+        jobs[1]["steps"] = [
             green | {"number": index, "name": name}
             for index, name in enumerate((
                 f"Witness PR 7 {marker}", "go.mod tidy check", "go test -race",
@@ -176,6 +177,47 @@ class TreeReuse(unittest.TestCase):
         self.evidence()
         self.assertTrue(self.proof())
 
+    def test_a_fast_path_pr_with_skipped_suites_never_authorizes_reuse(self):
+        # A Renovate hub pin, release-please or vend-sync pull request skips the
+        # application suites (changes reported app: 'false'). A skipped suite is not
+        # evidence, so the push falls back to the full build and test suite.
+        unproven = "all intended completed job results"
+        self.evidence()
+        jobs = self.routes[self.jobs_route]["jobs"]
+        suites = (
+            "build / vet / test", "goreleaser build (snapshot)", "docker image builds",
+            "helm lint + template", "Grafana assets + generated docs",
+            "helm schema validate (kubeconform) / helm lint · template · kubeconform",
+        )
+        for job in jobs:
+            if job["name"] in suites:
+                job["conclusion"] = "skipped"
+                job.pop("steps", None)
+        with self.assertRaisesRegex(Fallback, unproven):
+            self.proof()
+        for name in suites:
+            with self.subTest(skipped=name):
+                self.evidence()
+                jobs = self.routes[self.jobs_route]["jobs"]
+                suite = next(job for job in jobs if job["name"] == name)
+                suite["conclusion"] = "skipped"
+                with self.assertRaisesRegex(Fallback, unproven):
+                    self.proof()
+
+    def test_the_changes_job_is_part_of_the_inventory(self):
+        for mutation in ("missing", "skipped", "failure"):
+            with self.subTest(mutation=mutation):
+                self.evidence()
+                jobs = self.routes[self.jobs_route]["jobs"]
+                if mutation == "missing":
+                    jobs.pop(0)
+                    self.routes[self.jobs_route]["total_count"] = len(jobs)
+                else:
+                    jobs[0]["conclusion"] = mutation
+                unproven = "all intended completed job results"
+                with self.assertRaisesRegex(Fallback, unproven):
+                    self.proof()
+
     def test_older_green_does_not_override_latest_failure(self):
         self.evidence()
         run_page = self.routes[self.run_route]
@@ -194,9 +236,10 @@ class TreeReuse(unittest.TestCase):
         for mutation, reason in (
             (lambda: jobs.pop(), "incomplete GitHub API"),
             (lambda: jobs[0].update(run_attempt=1), "all intended completed job results"),
-            (lambda: jobs[0]["steps"][0].update(conclusion="skipped"), "fresh checkout witness"),
-            (lambda: jobs[0]["steps"][0].update(name="Witness PR 7 missing"), "fresh checkout witness"),
-            (lambda: jobs[0]["steps"][2].update(conclusion="failure"), "build and test results"),
+            (lambda: jobs[1].update(run_attempt=1), "intended completed job results"),
+            (lambda: jobs[1]["steps"][0].update(conclusion="skipped"), "fresh checkout witness"),
+            (lambda: jobs[1]["steps"][0].update(name="Witness PR 7 missing"), "fresh checkout witness"),
+            (lambda: jobs[1]["steps"][2].update(conclusion="failure"), "build and test results"),
         ):
             before = copy.deepcopy(jobs)
             mutation()
