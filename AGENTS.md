@@ -99,9 +99,7 @@ that work; nothing here depends on it.
   is generated from the collector registry and is the authoritative collector count; `just gen`
   regenerates every generated artifact.
 
-Off the Mac, when the remote gate runner is installed (`which gaterun`): `gaterun -- just ci` (or
-`just check`), paced across lanes with `gaterun-slot <lane> -- gaterun -- just ci`; `.gaterunner.yaml`
-is its contract. Run one test or package locally.
+CI runs `just …` on the PR; run one test or package locally.
 
 The runtime image uses distroless Debian 13 for the patched eMudhra trust store; the Debian 12
 base remains unsuitable. Refresh the builder CA package before dependency downloads.
