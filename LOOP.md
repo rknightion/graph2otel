@@ -59,10 +59,9 @@ generated-asset drift gates; `just ci` adds the container smoke leg. Run `just` 
 
 - camden is the single production instance with no leader election: deploy and verification are
   root actions.
-- `golangci-lint` holds a global lock across repositories: `just check`, `just lint` or a commit
-  firing the pre-commit hook collides with `parallel golangci-lint is running`, including with
-  another session in a different repo. Give the gate to one lane, and retry rather than concluding
-  the tree is broken.
+- `golangci-lint` holds a global lock across repositories: a commit firing the pre-commit hook collides
+  with `parallel golangci-lint is running`, including with another session in a different repo. Retry
+  rather than concluding the tree is broken. Lint and tests run in hosted CI, not in a lane.
 - Append-only registries, each lane owning its own entry only: the seven registration paths in
   `internal/collectors` (`Deps`/`All`, `WindowDeps`/`WindowAll`, `BlobDeps`/`RegisterBlob`,
   `O365Deps`/`O365All`, `MDCADeps`/`RegisterMDCA`, `EXODeps`/`RegisterEXO`,
