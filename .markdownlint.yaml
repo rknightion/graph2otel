@@ -1,5 +1,4 @@
 # markdownlint configuration for this repo's docs (MkDocs Material site).
-# Codacy runs markdownlint in config-file mode and auto-detects this file.
 # We keep structural rules on, but disable purely-cosmetic rules and rules
 # that conflict with our MkDocs/generated-docs conventions.
 default: true

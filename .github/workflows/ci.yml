@@ -348,40 +348,6 @@ jobs:
 
         --set persistence.enabled=true --set existingSecret=my-secret --set config.admin.enabled=false
 
-  # Main pushes generate and publish informational coverage to Codacy. The required PR race
-  # gate already tests the root package set. The repo-scoped token identifies the project.
-  coverage:
-    name: coverage (Codacy)
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CODACY_PROJECT_TOKEN: ${{ secrets.CODACY_PROJECT_TOKEN }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-        with:
-          just-version: '1.59.0'
-
-      - name: Generate coverage profile
-        run: just coverage
-
-      - name: Upload coverage to Codacy
-        if: ${{ env.CODACY_PROJECT_TOKEN != '' }}
-        uses: codacy/codacy-coverage-reporter-action@89d6c85cfafaec52c72b6c5e8b2878d33104c699 # v1.3.0
-        with:
-          project-token: ${{ env.CODACY_PROJECT_TOKEN }}
-          coverage-reports: coverage.out
-          force-coverage-parser: go
-
   # The lines a pull request adds carry no identifier, email address, public address or credential
   # shape. Pull requests only. Check run: `privacy-sweep / Privacy sweep`.
   privacy-sweep:

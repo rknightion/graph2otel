@@ -35,7 +35,6 @@ PR_JOBS = {
     "helm schema validate (kubeconform) / helm lint · template · kubeconform": "success",
     "privacy-sweep / Privacy sweep": "success",
     "zizmor / Run zizmor": "success",
-    "coverage (Codacy)": "skipped",
     REQUIRED: "success",
 }
 BUILD_STEPS = (

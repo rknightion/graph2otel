@@ -168,11 +168,6 @@ helm-check:
 [group('check')]
 gen-check: grafana-check helm-docs-check
 
-# write a coverage profile for the Codacy upload (non-gating)
-[group('check')]
-coverage:
-    go test -covermode=atomic -coverprofile=coverage.out ./...
-
 # THE GATE — everything a PR must pass, and exactly what ci.yml enforces
 [group('check')]
 check: fmt-check lint tidy-check tools-check forks-check test audit gen-check helm-check build
@@ -292,7 +287,7 @@ install-hooks:
 # remove the repo-local toolchain and build output that setup + build reproduce
 [group('dev')]
 clean:
-    rm -rf '{{ tools }}' bin dist/sbom coverage.out
+    rm -rf '{{ tools }}' bin dist/sbom
 
 [private]
 _tools:
