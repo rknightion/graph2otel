@@ -266,7 +266,7 @@ def detect_retention_days(account: str, rg: str | None) -> int | None:
         return None
     try:
         days = [int(d) for d in json.loads(r.stdout) if d is not None]
-    except json.JSONDecodeError, ValueError, TypeError:
+    except (json.JSONDecodeError, ValueError, TypeError):
         return None
     return min(days) if days else None
 
