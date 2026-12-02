@@ -23,7 +23,7 @@ Export Entra ID, Intune, Defender, M365, and Purview telemetry from Microsoft Gr
 
 ## Maintainers
 
-| Name | Email | Url |
+| Name | Email | URL |
 | ---- | ------ | --- |
 | rknightion | <rob@m7kni.io> | <https://github.com/rknightion> |
 
@@ -284,4 +284,3 @@ running two.
 | serviceAccount.create | bool | `true` | Create a ServiceAccount. |
 | serviceAccount.name | string | `""` | ServiceAccount name. Generated when empty. |
 | tolerations | list | `[]` | Tolerations for pod scheduling. |
-
