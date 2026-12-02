@@ -18,7 +18,7 @@ DASHBOARD = pathlib.Path(__file__).resolve().parents[2] / "dashboards" / "graph2
 # PromQL double-quoted strings accept the Go escape set. A backslash before
 # anything else is a parse error, and a regex metacharacter escape is the way
 # this goes wrong in practice.
-_VALID_ESCAPES = set('abfnrtv\\\'"`0123456789xuU')
+_VALID_ESCAPES = set("abfnrtv\\'\"`0123456789xuU")
 
 _DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
 

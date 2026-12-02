@@ -46,6 +46,7 @@ CLEANUP
     user is named g2o-seed-risk-<ts>-DELETE-ME and LEFT in place so its risk event has time
     to stream; `--cleanup` removes every g2o-seed-* app and user in one go.
 """
+
 import argparse
 import base64
 import json
@@ -90,8 +91,16 @@ def az_json(*args):
 
 
 def mgmt_token():
-    r = az("account", "get-access-token", "--resource", "https://graph.microsoft.com",
-           "--query", "accessToken", "-o", "tsv")
+    r = az(
+        "account",
+        "get-access-token",
+        "--resource",
+        "https://graph.microsoft.com",
+        "--query",
+        "accessToken",
+        "-o",
+        "tsv",
+    )
     return r.stdout.strip()
 
 
@@ -108,11 +117,14 @@ def gcall(method, path, token, body=None) -> "tuple[int, dict]":
 
 
 def app_token(appid, secret, tenant):
-    data = urllib.parse.urlencode({
-        "client_id": appid, "client_secret": secret,
-        "scope": "https://graph.microsoft.com/.default",
-        "grant_type": "client_credentials",
-    }).encode()
+    data = urllib.parse.urlencode(
+        {
+            "client_id": appid,
+            "client_secret": secret,
+            "scope": "https://graph.microsoft.com/.default",
+            "grant_type": "client_credentials",
+        }
+    ).encode()
     url = f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
     last = ""
     for _ in range(8):  # wait out consent propagation
@@ -130,16 +142,46 @@ def create_temp_app(roles, mgmt):
     """Create app + SP + secret, admin-consent `roles`. Returns (appId, objId, secret)."""
     ra = [{"id": ROLES[r], "type": "Role"} for r in roles]
     rra = json.dumps([{"resourceAppId": GRAPH_APPID, "resourceAccess": ra}])
-    app = az_json("ad", "app", "create", "--display-name", "g2o-seed-temp",
-                  "--sign-in-audience", "AzureADMyOrg", "--required-resource-accesses", rra, "-o", "json")
+    app = az_json(
+        "ad",
+        "app",
+        "create",
+        "--display-name",
+        "g2o-seed-temp",
+        "--sign-in-audience",
+        "AzureADMyOrg",
+        "--required-resource-accesses",
+        rra,
+        "-o",
+        "json",
+    )
     appid, objid = app["appId"], app["id"]
     sp_obj = az("ad", "sp", "create", "--id", appid, "--query", "id", "-o", "tsv").stdout.strip()
-    secret = az("ad", "app", "credential", "reset", "--id", appid, "--append",
-                "--years", "1", "--query", "password", "-o", "tsv").stdout.strip()
-    graph_sp = az("ad", "sp", "show", "--id", GRAPH_APPID, "--query", "id", "-o", "tsv").stdout.strip()
+    secret = az(
+        "ad",
+        "app",
+        "credential",
+        "reset",
+        "--id",
+        appid,
+        "--append",
+        "--years",
+        "1",
+        "--query",
+        "password",
+        "-o",
+        "tsv",
+    ).stdout.strip()
+    graph_sp = az(
+        "ad", "sp", "show", "--id", GRAPH_APPID, "--query", "id", "-o", "tsv"
+    ).stdout.strip()
     for r in roles:
-        st, resp = gcall("POST", f"/servicePrincipals/{sp_obj}/appRoleAssignments", mgmt,
-                         {"principalId": sp_obj, "resourceId": graph_sp, "appRoleId": ROLES[r]})
+        st, resp = gcall(
+            "POST",
+            f"/servicePrincipals/{sp_obj}/appRoleAssignments",
+            mgmt,
+            {"principalId": sp_obj, "resourceId": graph_sp, "appRoleId": ROLES[r]},
+        )
         if st >= 300:
             log(f"  ! consent {r} failed: {resp.get('error')}")
     log(f"  temp app {appid} created + consented ({', '.join(roles)})")
@@ -154,34 +196,75 @@ def delete_app(appid):
 # ---------------------------------------------------------------- seeders
 def seed_emails(tok, sender, rcpt, dry):
     log("=== emails ===")
-    pdf = (b"%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids"
-           b"[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>"
-           b"endobj\nxref\n0 4\ntrailer<</Root 1 0 R/Size 4>>\n%%EOF")
+    pdf = (
+        b"%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids"
+        b"[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>"
+        b"endobj\nxref\n0 4\ntrailer<</Root 1 0 R/Size 4>>\n%%EOF"
+    )
     gif = base64.b64decode("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==")
     msgs = [
-        ("g2o seed: quarterly report link", "<p>Review the <a href='https://www.example.com/q3'>Q3 report</a> and <a href='http://example.org/x'>appendix</a>.</p>", None),
-        ("g2o seed: invoice attached", "<p>Invoice attached. <a href='https://portal.example.net/pay'>pay</a>.</p>", ("invoice.pdf", "application/pdf", pdf)),
-        ("g2o seed: meeting notes", "<p>Notes attached. <a href='https://teams.example.com/rec'>recording</a>.</p>", ("notes.txt", "text/plain", b"seed notes")),
-        ("g2o seed: newsletter", "<p><a href='https://a.example.com'>a</a> <a href='https://b.example.com'>b</a> <a href='https://c.example.com'>c</a></p>", None),
-        ("g2o seed: shipping confirmation", "<p><a href='https://track.example.com/xyz'>track</a>.</p>", None),
+        (
+            "g2o seed: quarterly report link",
+            "<p>Review the <a href='https://www.example.com/q3'>Q3 report</a> and <a href='http://example.org/x'>appendix</a>.</p>",
+            None,
+        ),
+        (
+            "g2o seed: invoice attached",
+            "<p>Invoice attached. <a href='https://portal.example.net/pay'>pay</a>.</p>",
+            ("invoice.pdf", "application/pdf", pdf),
+        ),
+        (
+            "g2o seed: meeting notes",
+            "<p>Notes attached. <a href='https://teams.example.com/rec'>recording</a>.</p>",
+            ("notes.txt", "text/plain", b"seed notes"),
+        ),
+        (
+            "g2o seed: newsletter",
+            "<p><a href='https://a.example.com'>a</a> <a href='https://b.example.com'>b</a> <a href='https://c.example.com'>c</a></p>",
+            None,
+        ),
+        (
+            "g2o seed: shipping confirmation",
+            "<p><a href='https://track.example.com/xyz'>track</a>.</p>",
+            None,
+        ),
         ("g2o seed: doc share", "<p>Doc attached.</p>", ("spec.txt", "text/plain", b"seed spec")),
-        ("g2o seed: security notice", "<p>Reset via <a href='https://login.example.com/reset'>link</a>.</p>", None),
+        (
+            "g2o seed: security notice",
+            "<p>Reset via <a href='https://login.example.com/reset'>link</a>.</p>",
+            None,
+        ),
         ("g2o seed: photo attached", "<p>Image attached.</p>", ("pixel.gif", "image/gif", gif)),
         ("g2o seed: plain text no link", "<p>Plain internal message.</p>", None),
-        ("g2o seed: archive attached", "<p>Archive attached.</p>", ("bundle.zip", "application/zip", b"PK\x03\x04seed")),
+        (
+            "g2o seed: archive attached",
+            "<p>Archive attached.</p>",
+            ("bundle.zip", "application/zip", b"PK\x03\x04seed"),
+        ),
     ]
     if dry:
         log(f"  DRY: would send {len(msgs)} emails {sender} -> {rcpt}\n")
         return
     sent = 0
     for subj, html, att in msgs:
-        m = {"subject": subj, "body": {"contentType": "HTML", "content": html},
-             "toRecipients": [{"emailAddress": {"address": rcpt}}]}
+        m = {
+            "subject": subj,
+            "body": {"contentType": "HTML", "content": html},
+            "toRecipients": [{"emailAddress": {"address": rcpt}}],
+        }
         if att:
             n, ct, c = att
-            m["attachments"] = [{"@odata.type": "#microsoft.graph.fileAttachment",
-                                 "name": n, "contentType": ct, "contentBytes": base64.b64encode(c).decode()}]
-        st, resp = gcall("POST", f"/users/{sender}/sendMail", tok, {"message": m, "saveToSentItems": True})
+            m["attachments"] = [
+                {
+                    "@odata.type": "#microsoft.graph.fileAttachment",
+                    "name": n,
+                    "contentType": ct,
+                    "contentBytes": base64.b64encode(c).decode(),
+                }
+            ]
+        st, resp = gcall(
+            "POST", f"/users/{sender}/sendMail", tok, {"message": m, "saveToSentItems": True}
+        )
         sent += st < 300
         if st >= 300:
             log(f"  ! {subj[:36]}: {resp.get('error')}")
@@ -197,15 +280,25 @@ def seed_risk(tok, mgmt, tenant, dry):
         log(f"  DRY: would create {upn}, confirmCompromised, leave for streaming\n")
         return
     pw = "G2o!" + base64.urlsafe_b64encode(os.urandom(9)).decode().rstrip("=")
-    st, resp = gcall("POST", "/users", mgmt, {
-        "accountEnabled": True, "displayName": "g2o seed risk", "mailNickname": f"g2o-seed-risk-{ts}",
-        "userPrincipalName": upn,
-        "passwordProfile": {"forceChangePasswordNextSignIn": False, "password": pw}})
+    st, resp = gcall(
+        "POST",
+        "/users",
+        mgmt,
+        {
+            "accountEnabled": True,
+            "displayName": "g2o seed risk",
+            "mailNickname": f"g2o-seed-risk-{ts}",
+            "userPrincipalName": upn,
+            "passwordProfile": {"forceChangePasswordNextSignIn": False, "password": pw},
+        },
+    )
     if st >= 300:
         log(f"  ! create user: {resp.get('error')}\n")
         return
     uid = resp["id"]
-    st2, resp2 = gcall("POST", "/identityProtection/riskyUsers/confirmCompromised", tok, {"userIds": [uid]})
+    st2, resp2 = gcall(
+        "POST", "/identityProtection/riskyUsers/confirmCompromised", tok, {"userIds": [uid]}
+    )
     if st2 < 300:
         log(f"  confirmed compromised: {upn} (left in place; --cleanup to remove)\n")
     else:
@@ -217,11 +310,21 @@ def seed_intune(tok, dry):
     if dry:
         log("  DRY: would create+assign+delete a windows10CompliancePolicy\n")
         return
-    pol = {"@odata.type": "#microsoft.graph.windows10CompliancePolicy",
-           "displayName": "g2o-seed-temp-compliance", "description": "temp seed - safe to delete",
-           "passwordRequired": False, "osMinimumVersion": "10.0.19041.0",
-           "scheduledActionsForRule": [{"ruleName": "PasswordRequired", "scheduledActionConfigurations":
-               [{"actionType": "block", "gracePeriodHours": 72, "notificationTemplateId": ""}]}]}
+    pol = {
+        "@odata.type": "#microsoft.graph.windows10CompliancePolicy",
+        "displayName": "g2o-seed-temp-compliance",
+        "description": "temp seed - safe to delete",
+        "passwordRequired": False,
+        "osMinimumVersion": "10.0.19041.0",
+        "scheduledActionsForRule": [
+            {
+                "ruleName": "PasswordRequired",
+                "scheduledActionConfigurations": [
+                    {"actionType": "block", "gracePeriodHours": 72, "notificationTemplateId": ""}
+                ],
+            }
+        ],
+    }
     # the manage.microsoft.com proxy caches app perms far longer than the token endpoint, so a
     # freshly-consented app 403s here for a minute or two — retry through the propagation window.
     pid = None
@@ -237,8 +340,16 @@ def seed_intune(tok, dry):
         return
     if not pid:
         return
-    gcall("POST", f"/deviceManagement/deviceCompliancePolicies/{pid}/assign", tok,
-          {"assignments": [{"target": {"@odata.type": "#microsoft.graph.allDevicesAssignmentTarget"}}]})
+    gcall(
+        "POST",
+        f"/deviceManagement/deviceCompliancePolicies/{pid}/assign",
+        tok,
+        {
+            "assignments": [
+                {"target": {"@odata.type": "#microsoft.graph.allDevicesAssignmentTarget"}}
+            ]
+        },
+    )
     time.sleep(2)
     gcall("DELETE", f"/deviceManagement/deviceCompliancePolicies/{pid}", tok)
     log("  policy created+assigned+deleted\n")
@@ -247,6 +358,7 @@ def seed_intune(tok, dry):
 def seed_eicar_local(dry):
     log("=== EICAR on this host (local MDE) ===")
     import shutil
+
     if not shutil.which("mdatp"):
         log("  skip: mdatp not present (not a macOS MDE-onboarded host)\n")
         return
@@ -254,6 +366,7 @@ def seed_eicar_local(dry):
         log("  DRY: would drop 3 EICAR files + 1 network download for RTP to quarantine\n")
         return
     import tempfile
+
     d = tempfile.mkdtemp()
     for i in range(1, 4):
         try:
@@ -263,14 +376,31 @@ def seed_eicar_local(dry):
             pass
     # the network-download variant is a more reliable trigger than a local write (RTP scans the
     # download); local writes of identical test content can get cloud-cached and skip a detection.
-    subprocess.run(["curl", "-s", "-m", "15", "-o", os.path.join(d, "g2o_dl.com"),
-                    "https://secure.eicar.org/eicar.com.txt"], capture_output=True)
+    subprocess.run(
+        [
+            "curl",
+            "-s",
+            "-m",
+            "15",
+            "-o",
+            os.path.join(d, "g2o_dl.com"),
+            "https://secure.eicar.org/eicar.com.txt",
+        ],
+        capture_output=True,
+    )
     time.sleep(3)
     # macOS RTP scans asynchronously, so file-still-present != not-detected — report what mdatp saw.
     import shutil as _sh
-    tl = subprocess.run(["mdatp", "threat", "list"], capture_output=True, text=True).stdout if _sh.which("mdatp") else ""
+
+    tl = (
+        subprocess.run(["mdatp", "threat", "list"], capture_output=True, text=True).stdout
+        if _sh.which("mdatp")
+        else ""
+    )
     recent = tl.count("EICAR") if tl else 0
-    log(f"  dropped 3 EICAR files + 1 download; mdatp reports {recent} EICAR detection(s) on record")
+    log(
+        f"  dropped 3 EICAR files + 1 download; mdatp reports {recent} EICAR detection(s) on record"
+    )
     log("  (RTP is async — confirm the alert bytes via storage-report.py)\n")
 
 
@@ -312,12 +442,28 @@ Remove-Item "$env:TEMP\g2o_av_*.com","$env:TEMP\g2o-test.exe" -ErrorAction Silen
 
 def cleanup(mgmt):
     log("=== cleanup: removing g2o-seed-* apps and users ===")
-    apps = az_json("ad", "app", "list", "--filter", "startswith(displayName,'g2o-seed')",
-                   "--query", "[].{id:appId,name:displayName}", "-o", "json") or []
+    apps = (
+        az_json(
+            "ad",
+            "app",
+            "list",
+            "--filter",
+            "startswith(displayName,'g2o-seed')",
+            "--query",
+            "[].{id:appId,name:displayName}",
+            "-o",
+            "json",
+        )
+        or []
+    )
     for a in apps:
         az("ad", "app", "delete", "--id", a["id"], check=False)
         log(f"  deleted app {a['name']} ({a['id']})")
-    st, resp = gcall("GET", "/users?$filter=startswith(userPrincipalName,'g2o-seed')&$select=id,userPrincipalName", mgmt)
+    st, resp = gcall(
+        "GET",
+        "/users?$filter=startswith(userPrincipalName,'g2o-seed')&$select=id,userPrincipalName",
+        mgmt,
+    )
     for u in resp.get("value", []) if st < 300 else []:
         gcall("DELETE", f"/users/{u['id']}", mgmt)
         log(f"  deleted user {u['userPrincipalName']}")
@@ -326,8 +472,9 @@ def cleanup(mgmt):
 
 # ---------------------------------------------------------------- misc
 def onmicrosoft_domain(tenant):
-    doms = az_json("rest", "--method", "get", "--url",
-                   f"{GRAPH}/domains?$select=id,isInitial") or {}
+    doms = (
+        az_json("rest", "--method", "get", "--url", f"{GRAPH}/domains?$select=id,isInitial") or {}
+    )
     for d in doms.get("value", []):
         if d.get("isInitial"):
             return d["id"]
@@ -335,14 +482,20 @@ def onmicrosoft_domain(tenant):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Seed representative telemetry into thin diagnostic containers.")
-    ap.add_argument("--all", action="store_true", help="run every safe seeder (+ winsrv if creds present)")
+    ap = argparse.ArgumentParser(
+        description="Seed representative telemetry into thin diagnostic containers."
+    )
+    ap.add_argument(
+        "--all", action="store_true", help="run every safe seeder (+ winsrv if creds present)"
+    )
     ap.add_argument("--emails", action="store_true")
     ap.add_argument("--risk", action="store_true")
     ap.add_argument("--intune", action="store_true")
     ap.add_argument("--eicar-local", action="store_true")
     ap.add_argument("--winsrv", action="store_true")
-    ap.add_argument("--cleanup", action="store_true", help="delete leftover g2o-seed-* apps/users and exit")
+    ap.add_argument(
+        "--cleanup", action="store_true", help="delete leftover g2o-seed-* apps/users and exit"
+    )
     ap.add_argument("--from", dest="sender", default="rob@m7kni.io")
     ap.add_argument("--to", dest="rcpt", default="rob@decanha-knight.com")
     ap.add_argument("--dry-run", action="store_true", help="print actions, touch nothing")
@@ -363,7 +516,9 @@ def main():
     do_local = args.eicar_local or args.all
     do_winsrv = args.winsrv or args.all
     if not any([do_emails, do_risk, do_intune, do_local, do_winsrv]):
-        ap.error("nothing to do — pass --all or one of --emails/--risk/--intune/--eicar-local/--winsrv")
+        ap.error(
+            "nothing to do — pass --all or one of --emails/--risk/--intune/--eicar-local/--winsrv"
+        )
 
     # device-side seeders need no Graph app
     if do_local:

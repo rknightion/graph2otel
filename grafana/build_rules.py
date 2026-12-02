@@ -87,17 +87,30 @@ PIPELINE = "graph2otel"
 SEVERITY_VALUES = {"critical", "warning", "info"}
 
 SOURCE_VALUES = {
-    "entra", "intune", "m365", "purview", "defender", "mdca", "graph2otel",
+    "entra",
+    "intune",
+    "m365",
+    "purview",
+    "defender",
+    "mdca",
+    "graph2otel",
 }
 
 CATEGORY_VALUES = {
-    "credential-expiry", "compliance", "self-observability",
-    "record-integrity", "throttle", "mdca-discovery",
+    "credential-expiry",
+    "compliance",
+    "self-observability",
+    "record-integrity",
+    "throttle",
+    "mdca-discovery",
     # Identity-threat detections (#300). Deliberately distinct from
     # "compliance": these are security signals an operator routes to a security
     # responder, not posture drift routed to the owning team.
     "identity-threat",
-    "teams-quality", "teams-voice", "teams-collection", "teams-service-incident",
+    "teams-quality",
+    "teams-voice",
+    "teams-collection",
+    "teams-service-incident",
 }
 
 # Optional fifth label. Only g2o-intune-apple-token-expiry-critical and
@@ -127,11 +140,10 @@ def _m(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 DEGRADED_RULE_UNSUPPORTED_COLLECTORS = {
-    "purview.retention_labels":
-        "Microsoft documents Application access as not supported for "
-        "/security/labels/retentionLabels and /security/triggerTypes/retentionEventTypes; "
-        "both 500 DataInsightsRequestError app-only even with RecordsManagement.Read.All "
-        "granted (docs/collectors.md).",
+    "purview.retention_labels": "Microsoft documents Application access as not supported for "
+    "/security/labels/retentionLabels and /security/triggerTypes/retentionEventTypes; "
+    "both 500 DataInsightsRequestError app-only even with RecordsManagement.Read.All "
+    "granted (docs/collectors.md).",
 }
 
 
@@ -152,7 +164,9 @@ def _degraded_rule_exclusions() -> str:
     known = _known_collectors()
     unknown = sorted(set(DEGRADED_RULE_UNSUPPORTED_COLLECTORS) - known)
     if unknown:
-        raise KeyError(f"DEGRADED_RULE_UNSUPPORTED_COLLECTORS names unknown collector(s): {unknown}")
+        raise KeyError(
+            f"DEGRADED_RULE_UNSUPPORTED_COLLECTORS names unknown collector(s): {unknown}"
+        )
     return ",".join(f'collector!="{name}"' for name in sorted(DEGRADED_RULE_UNSUPPORTED_COLLECTORS))
 
 
@@ -162,6 +176,7 @@ def _degraded_rule_exclusions() -> str:
 # string scalars are double-quoted + escaped, which is always valid YAML and
 # sidesteps block-scalar special-character rules.
 # ---------------------------------------------------------------------------
+
 
 def _scalar(v) -> str:
     if isinstance(v, bool):
@@ -197,7 +212,7 @@ def yamlify(obj, indent: int = 0) -> str:
         for item in obj:
             if isinstance(item, (dict, list)) and item:
                 block = yamlify(item, indent + 1).split("\n")
-                stripped = block[0][(indent + 1) * 2:]
+                stripped = block[0][(indent + 1) * 2 :]
                 block = ["%s- %s" % (pad, stripped)] + block[1:]
                 lines.extend(block)
             else:
@@ -211,6 +226,7 @@ def yamlify(obj, indent: int = 0) -> str:
 # query) -> B (reduce, last) -> C (threshold), condition: C. Matches what the
 # Grafana UI itself produces, so rules round-trip through the UI/API.
 # ---------------------------------------------------------------------------
+
 
 def _ds(uid: str) -> dict:
     return {"type": "__expr__" if uid == EXPR_UID else "prometheus", "uid": uid}
@@ -258,22 +274,38 @@ def _threshold_node(op: str, params: list) -> dict:
             "datasource": _ds(EXPR_UID),
             "expression": "B",
             "type": "threshold",
-            "conditions": [{
-                "type": "query",
-                "evaluator": {"type": op, "params": params},
-                "operator": {"type": "and"},
-                "query": {"params": ["C"]},
-                "reducer": {"type": "last", "params": []},
-            }],
+            "conditions": [
+                {
+                    "type": "query",
+                    "evaluator": {"type": op, "params": params},
+                    "operator": {"type": "and"},
+                    "query": {"params": ["C"]},
+                    "reducer": {"type": "last", "params": []},
+                }
+            ],
             "refId": "C",
         },
     }
 
 
-def _alert(uid: str, title: str, expr: str, op: str, params: list, for_: str,
-           labels: dict, summary: str, description: str, is_paused: bool,
-           no_data_state: str = "OK", exec_err_state: str = "Error",
-           exec_err_waiver: str = "", component: str = "", *, instant: bool = False) -> dict:
+def _alert(
+    uid: str,
+    title: str,
+    expr: str,
+    op: str,
+    params: list,
+    for_: str,
+    labels: dict,
+    summary: str,
+    description: str,
+    is_paused: bool,
+    no_data_state: str = "OK",
+    exec_err_state: str = "Error",
+    exec_err_waiver: str = "",
+    component: str = "",
+    *,
+    instant: bool = False,
+) -> dict:
     if exec_err_state == "OK" and not exec_err_waiver.strip():
         raise ValueError(f"{uid}: execErrState OK requires a documented waiver")
     annotations = {"summary": summary, "description": description}
@@ -325,16 +357,18 @@ RULES = [
         # the last 7d — and a credential still alerts for 7 days in lt_7d before it
         # expires and up to 7 days after. The `or ... * 0` arm keeps the lt_7d leg
         # alive when the 7d-ago sample does not exist yet (fresh install).
-        f'sum by (tenant_id, owner_type, credential_type) '
+        f"sum by (tenant_id, owner_type, credential_type) "
         f'({_m("entra.credentials.expiring.total")}{{expiry_bucket="lt_7d"}}) '
-        f'+ clamp_min('
-        f'(sum by (tenant_id, owner_type, credential_type) '
+        f"+ clamp_min("
+        f"(sum by (tenant_id, owner_type, credential_type) "
         f'({_m("entra.credentials.expiring.total")}{{expiry_bucket="expired"}}) '
-        f'- sum by (tenant_id, owner_type, credential_type) '
+        f"- sum by (tenant_id, owner_type, credential_type) "
         f'({_m("entra.credentials.expiring.total")}{{expiry_bucket="expired"}} offset 7d)) '
-        f'or sum by (tenant_id, owner_type, credential_type) '
+        f"or sum by (tenant_id, owner_type, credential_type) "
         f'({_m("entra.credentials.expiring.total")}{{expiry_bucket="expired"}}) * 0, 0)',
-        "gt", [0], "15m",
+        "gt",
+        [0],
+        "15m",
         {"severity": "critical", "category": "credential-expiry", "source": "entra"},
         "{{ $labels.owner_type }} {{ $labels.credential_type }} credential(s) expiring "
         "within 7 days or expired in the last 7 days (tenant {{ $labels.tenant_id }})",
@@ -350,9 +384,11 @@ RULES = [
     _alert(
         "g2o-entra-cred-expiry-warning",
         "Entra app/SP credential expiring within 30 days",
-        f'sum by (tenant_id, owner_type, credential_type) '
+        f"sum by (tenant_id, owner_type, credential_type) "
         f'({_m("entra.credentials.expiring.total")}{{expiry_bucket="lt_30d"}})',
-        "gt", [0], "15m",
+        "gt",
+        [0],
+        "15m",
         {"severity": "warning", "category": "credential-expiry", "source": "entra"},
         "{{ $labels.owner_type }} {{ $labels.credential_type }} credential(s) expiring "
         "within 30 days (tenant {{ $labels.tenant_id }})",
@@ -364,11 +400,11 @@ RULES = [
     _alert(
         "g2o-intune-apple-token-expiry-critical",
         "Intune Apple MDM token expiring soon",
-        f'min by (tenant_id, type, token_name) '
-        f'({_m("intune.apple_token.days_until_expiry")})',
-        "lt", [14], "15m",
-        {"severity": "critical", "category": "credential-expiry",
-         "source": "intune"},
+        f"min by (tenant_id, type, token_name) ({_m('intune.apple_token.days_until_expiry')})",
+        "lt",
+        [14],
+        "15m",
+        {"severity": "critical", "category": "credential-expiry", "source": "intune"},
         'Apple {{ $labels.type }} token "{{ $labels.token_name }}" expires in under 14 '
         "days (tenant {{ $labels.tenant_id }})",
         "intune_apple_token_days_until_expiry (APNS/VPP/DEP) is below 14 for "
@@ -383,11 +419,12 @@ RULES = [
     _alert(
         "g2o-intune-cert-expiry-critical",
         "Intune certificate expiring within 7 days",
-        f'sum by (tenant_id, cert_profile_name) '
+        f"sum by (tenant_id, cert_profile_name) "
         f'({_m("intune.certificate.days_until_expiry")}{{expiry_bucket=~"0d_7d|expired"}})',
-        "gt", [0], "15m",
-        {"severity": "critical", "category": "credential-expiry",
-         "source": "intune"},
+        "gt",
+        [0],
+        "15m",
+        {"severity": "critical", "category": "credential-expiry", "source": "intune"},
         'Intune certificate profile "{{ $labels.cert_profile_name }}" has certificates '
         "expiring within 7 days (tenant {{ $labels.tenant_id }})",
         "intune_certificate_days_until_expiry is non-zero in the 0d_7d/expired buckets for "
@@ -404,9 +441,11 @@ RULES = [
         "g2o-intune-compliance-ratio-low",
         "Intune compliant-device fraction below 90%",
         f'(sum by (tenant_id) ({_m("intune.compliance.devices")}{{state="compliant"}}) / '
-        f'sum by (tenant_id) ({_m("intune.compliance.devices")})) and '
-        f'sum by (tenant_id) ({_m("intune.compliance.devices")}) >= 5',
-        "lt", [0.9], "30m",
+        f"sum by (tenant_id) ({_m('intune.compliance.devices')})) and "
+        f"sum by (tenant_id) ({_m('intune.compliance.devices')}) >= 5",
+        "lt",
+        [0.9],
+        "30m",
         {"severity": "warning", "category": "compliance", "source": "intune"},
         "Intune compliant-device fraction below 90% (tenant {{ $labels.tenant_id }})",
         "compliant / total intune_compliance_devices is below 0.9 for tenant "
@@ -418,11 +457,13 @@ RULES = [
     _alert(
         "g2o-intune-compliance-noncompliant-spike",
         "Intune non-compliant device share spiking",
-        f'(delta((sum by (tenant_id) '
+        f"(delta((sum by (tenant_id) "
         f'({_m("intune.compliance.devices")}{{state="non_compliant"}}))[1h:5m]) / '
-        f'sum by (tenant_id) ({_m("intune.compliance.devices")})) and '
-        f'sum by (tenant_id) ({_m("intune.compliance.devices")}) >= 5',
-        "gt", [0.1], "15m",
+        f"sum by (tenant_id) ({_m('intune.compliance.devices')})) and "
+        f"sum by (tenant_id) ({_m('intune.compliance.devices')}) >= 5",
+        "gt",
+        [0.1],
+        "15m",
         {"severity": "warning", "category": "compliance", "source": "intune"},
         "Intune non-compliant device share rose more than 10 percentage points in an hour "
         "(tenant {{ $labels.tenant_id }})",
@@ -443,9 +484,11 @@ RULES = [
     _alert(
         "g2o-collector-staleness",
         "graph2otel collector scrape stale",
-        f'max by (tenant_id, collector) ({_m("graph2otel.scrape.staleness")}) / '
-        f'max by (tenant_id, collector) ({_m("graph2otel.collector.expected_interval")})',
-        "gt", [3], "10m",
+        f"max by (tenant_id, collector) ({_m('graph2otel.scrape.staleness')}) / "
+        f"max by (tenant_id, collector) ({_m('graph2otel.collector.expected_interval')})",
+        "gt",
+        [3],
+        "10m",
         {"severity": "critical", "category": "self-observability", "source": "graph2otel"},
         "Collector {{ $labels.collector }} is more than 3x its expected poll interval "
         "overdue (tenant {{ $labels.tenant_id }})",
@@ -498,9 +541,11 @@ RULES = [
         # Known app-only-unsupported collectors are excluded by name — see
         # DEGRADED_RULE_UNSUPPORTED_COLLECTORS for the list and why it is never
         # a blanket state/cause exclusion.
-        f'max by (tenant_id, collector) '
-        f'(max_over_time({_m("graph2otel.scrape.success")}{{{_degraded_rule_exclusions()}}}[6h]))',
-        "lt", [1], "30m",
+        f"max by (tenant_id, collector) "
+        f"(max_over_time({_m('graph2otel.scrape.success')}{{{_degraded_rule_exclusions()}}}[6h]))",
+        "lt",
+        [1],
+        "30m",
         {"severity": "warning", "category": "self-observability", "source": "graph2otel"},
         "Collector {{ $labels.collector }} has not had a single successful scrape in 6h "
         "(tenant {{ $labels.tenant_id }})",
@@ -547,10 +592,12 @@ RULES = [
     _alert(
         "g2o-collector-watermark-stalled",
         "graph2otel window watermark not advancing",
-        f'(time() - max by (tenant_id, collector) '
-        f'({_m("graph2otel.collector.watermark_timestamp")})) / '
-        f'max by (tenant_id, collector) ({_m("graph2otel.collector.expected_interval")})',
-        "gt", [20], "30m",
+        f"(time() - max by (tenant_id, collector) "
+        f"({_m('graph2otel.collector.watermark_timestamp')})) / "
+        f"max by (tenant_id, collector) ({_m('graph2otel.collector.expected_interval')})",
+        "gt",
+        [20],
+        "30m",
         {"severity": "critical", "category": "self-observability", "source": "graph2otel"},
         "Collector {{ $labels.collector }} has a window watermark more than 20x its poll "
         "interval behind now (tenant {{ $labels.tenant_id }})",
@@ -580,9 +627,11 @@ RULES = [
     _alert(
         "g2o-checkpoint-persist-errors",
         "graph2otel checkpoint persist failing",
-        f'sum by (tenant_id, collector) '
-        f'(increase({_m("graph2otel.checkpoint.persist.errors")}[15m]))',
-        "gt", [0], "0m",
+        f"sum by (tenant_id, collector) "
+        f"(increase({_m('graph2otel.checkpoint.persist.errors')}[15m]))",
+        "gt",
+        [0],
+        "0m",
         {"severity": "warning", "category": "self-observability", "source": "graph2otel"},
         "Collector {{ $labels.collector }} failing to persist its checkpoint (tenant "
         "{{ $labels.tenant_id }})",
@@ -597,10 +646,12 @@ RULES = [
     _alert(
         "g2o-record-integrity-loss",
         "graph2otel dropped or errored source records",
-        f'sum by (tenant_id, collector, ingest_transport) '
-        f'(increase({_m("graph2otel.record.outcomes")}'
+        f"sum by (tenant_id, collector, ingest_transport) "
+        f"(increase({_m('graph2otel.record.outcomes')}"
         f'{{outcome=~"dropped|errored"}}[15m]))',
-        "gt", [0], "0m",
+        "gt",
+        [0],
+        "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
         "Collector {{ $labels.collector }} lost source records on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
@@ -613,9 +664,11 @@ RULES = [
     _alert(
         "g2o-payload-type-mismatch",
         "graph2otel payload JSON type changed",
-        f'sum by (tenant_id, collector, ingest_transport, field, expected_type, actual_type) '
-        f'(increase({_m("graph2otel.payload.type_mismatches")}[15m]))',
-        "gt", [0], "0m",
+        f"sum by (tenant_id, collector, ingest_transport, field, expected_type, actual_type) "
+        f"(increase({_m('graph2otel.payload.type_mismatches')}[15m]))",
+        "gt",
+        [0],
+        "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
         "Payload type changed for {{ $labels.collector }} field {{ $labels.field }} "
         "(tenant {{ $labels.tenant_id }})",
@@ -628,9 +681,11 @@ RULES = [
     _alert(
         "g2o-throttle-saturation",
         "graph2otel sustained Graph API throttling",
-        f'sum by (tenant_id, workload) '
+        f"sum by (tenant_id, workload) "
         f'(rate({_m("graph2otel.throttle.count")}{{workload!="intune-export"}}[10m]))',
-        "gt", [0], "15m",
+        "gt",
+        [0],
+        "15m",
         {"severity": "warning", "category": "throttle", "source": "graph2otel"},
         "Sustained 429s from Microsoft Graph on the {{ $labels.workload }} workload "
         "(tenant {{ $labels.tenant_id }})",
@@ -650,9 +705,11 @@ RULES = [
     _alert(
         "g2o-export-throttle-exhausted",
         "graph2otel Intune export lost a cycle to throttling",
-        f'sum by (tenant_id, report_name) '
-        f'({teams_quality.counter_increase(_m("graph2otel.export.throttle_exhausted"), "30m")})',
-        "gt", [0], "0m",
+        f"sum by (tenant_id, report_name) "
+        f"({teams_quality.counter_increase(_m('graph2otel.export.throttle_exhausted'), '30m')})",
+        "gt",
+        [0],
+        "0m",
         {"severity": "warning", "category": "throttle", "source": "graph2otel"},
         "Intune export {{ $labels.report_name }} ended on a 429 (tenant {{ $labels.tenant_id }})",
         "An Intune report export call ran out of its in-tick throttle retry budget "
@@ -670,9 +727,10 @@ RULES = [
     _alert(
         "g2o-throttle-budget-consumption",
         "graph2otel throttle budget consumption high",
-        f'max by (tenant_id, workload) '
-        f'({_m("graph2otel.throttle.limit_percentage")})',
-        "gt", [80], "15m",
+        f"max by (tenant_id, workload) ({_m('graph2otel.throttle.limit_percentage')})",
+        "gt",
+        [80],
+        "15m",
         {"severity": "warning", "category": "throttle", "source": "graph2otel"},
         "Graph-reported throttle budget consumption above 80% on the {{ $labels.workload }} "
         "workload (tenant {{ $labels.tenant_id }})",
@@ -691,9 +749,10 @@ RULES = [
     _alert(
         "g2o-mdca-uploads-stopped",
         "graph2otel MDCA Cloud Discovery uploads stopped",
-        f'max by (tenant_id, input_stream_id) '
-        f'({_m("mdca.discovery.parse.last_success.age")})',
-        "gt", [10800], "15m",
+        f"max by (tenant_id, input_stream_id) ({_m('mdca.discovery.parse.last_success.age')})",
+        "gt",
+        [10800],
+        "15m",
         {"severity": "critical", "category": "mdca-discovery", "source": "graph2otel"},
         "MDCA Cloud Discovery stream {{ $labels.input_stream_id }} hasn't parsed "
         "successfully in over 3h (tenant {{ $labels.tenant_id }})",
@@ -710,9 +769,11 @@ RULES = [
     _alert(
         "g2o-mdca-parse-failing",
         "graph2otel MDCA Cloud Discovery parse failing",
-        f'sum by (tenant_id, input_stream_id, template) '
+        f"sum by (tenant_id, input_stream_id, template) "
         f'(increase({_m("mdca.discovery.parse.tasks")}{{is_success="false"}}[1h]))',
-        "gt", [0], "5m",
+        "gt",
+        [0],
+        "5m",
         {"severity": "warning", "category": "mdca-discovery", "source": "graph2otel"},
         "MDCA Cloud Discovery parse failing on stream {{ $labels.input_stream_id }} "
         "(tenant {{ $labels.tenant_id }})",
@@ -733,9 +794,11 @@ RULES = [
     _alert(
         "g2o-record-attrs-truncated",
         "graph2otel clipped a record's attributes to fit the backend size limit",
-        f'sum by (tenant_id, collector, ingest_transport) '
-        f'(increase({_m("graph2otel.event.attrs_truncated")}[15m]))',
-        "gt", [0], "0m",
+        f"sum by (tenant_id, collector, ingest_transport) "
+        f"(increase({_m('graph2otel.event.attrs_truncated')}[15m]))",
+        "gt",
+        [0],
+        "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
         "Collector {{ $labels.collector }} emitted an oversized record on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
@@ -752,9 +815,11 @@ RULES = [
     _alert(
         "g2o-record-over-horizon",
         "graph2otel dropped records older than the backend accept window",
-        f'sum by (tenant_id, collector, ingest_transport) '
-        f'(increase({_m("graph2otel.event.over_horizon")}[15m]))',
-        "gt", [0], "0m",
+        f"sum by (tenant_id, collector, ingest_transport) "
+        f"(increase({_m('graph2otel.event.over_horizon')}[15m]))",
+        "gt",
+        [0],
+        "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
         "Collector {{ $labels.collector }} dropped over-age records on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
@@ -771,8 +836,10 @@ RULES = [
     _alert(
         "g2o-otlp-delivery-failing",
         "graph2otel OTLP export failing",
-        f'sum by (signal) (increase({_m("graph2otel.otlp.delivery.export_failures")}[15m]))',
-        "gt", [0], "20m",
+        f"sum by (signal) (increase({_m('graph2otel.otlp.delivery.export_failures')}[15m]))",
+        "gt",
+        [0],
+        "20m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
         "graph2otel OTLP {{ $labels.signal }} export failing",
         "The exporter's own callback reported that a batch did not reach the backend in the "
@@ -829,9 +896,17 @@ RULES = [
 # ---------------------------------------------------------------------------
 
 
-def _loki_alert(uid: str, title: str, expr: str, op: str, params: list,
-                labels: dict, summary: str, description: str,
-                tuning: str) -> dict:
+def _loki_alert(
+    uid: str,
+    title: str,
+    expr: str,
+    op: str,
+    params: list,
+    labels: dict,
+    summary: str,
+    description: str,
+    tuning: str,
+) -> dict:
     """A Loki-backed detection. Always paused; ``tuning`` is mandatory.
 
     Same A -> B -> C pipeline as the metric alerts, so it round-trips through the
@@ -896,9 +971,11 @@ def _sel(event: str, *filters, by: str = "") -> str:
     (``logquery.f``) and validated against the event's real attribute set by
     ``validate_detection_fields`` — #306 covers alerts, not only dashboards.
     """
-    DETECTION_VIOLATIONS.extend(logquery.violations(
-        CAT, event, filters=filters,
-        by=[key.strip() for key in by.split(",") if key.strip()]))
+    DETECTION_VIOLATIONS.extend(
+        logquery.violations(
+            CAT, event, filters=filters, by=[key.strip() for key in by.split(",") if key.strip()]
+        )
+    )
     parts = ['{service_name="graph2otel"}', f"| event_name=`{event}`"]
     parts.extend(f"| {rendered}" for rendered in logquery.render_filters(filters))
     return " ".join(parts)
@@ -917,23 +994,33 @@ _TEAMS_TENANT = 'tenant_id!=""'
 
 def _teams_growth(metric, dims, matchers, window):
     selector = ",".join(part for part in (_TEAMS_TENANT, matchers) if part)
-    return (f'sum by ({dims}) (increase({_m(metric)}'
-            f'{{{selector}}}[{window}]))')
+    return f"sum by ({dims}) (increase({_m(metric)}{{{selector}}}[{window}]))"
 
 
 def _teams_share(numerator, eligible, dims, minimum):
     # A missing numerator is zero only when the denominator is actually present.
-    return (f'((({numerator}) or on ({dims}) (0 * ({eligible}))) / ({eligible})) '
-            f'and on ({dims}) (({eligible}) >= {minimum})')
+    return (
+        f"((({numerator}) or on ({dims}) (0 * ({eligible}))) / ({eligible})) "
+        f"and on ({dims}) (({eligible}) >= {minimum})"
+    )
 
 
-def _teams_metric(suffix, title, expr, op, limit, category, description, scope="",
-                  severity="warning"):
+def _teams_metric(
+    suffix, title, expr, op, limit, category, description, scope="", severity="warning"
+):
     where = "Tenant {{ $labels.tenant_id }}" + scope
     return _alert(
-        f"g2o-teams-{suffix}", title, expr, op, [limit], "10m",
+        f"g2o-teams-{suffix}",
+        title,
+        expr,
+        op,
+        [limit],
+        "10m",
         {"source": "m365", "severity": severity, "category": category},
-        f"{where}: {title}.", description, True, instant=True,
+        f"{where}: {title}.",
+        description,
+        True,
+        instant=True,
     )
 
 
@@ -949,26 +1036,26 @@ def _teams_stale():
     # series never existed yields no result at all, so it stays quiet. The gate
     # is UTC Monday to Friday, 12:00 up to 18:00 (four hours into an 08:00
     # workday).
-    calls = f'{_m("teams.calls")}{{{_TEAMS_TENANT}}}'
+    calls = f"{_m('teams.calls')}{{{_TEAMS_TENANT}}}"
 
     def arrived(window):
         grown = _teams_growth("teams.calls", "tenant_id", "", window)
         created = f"count by (tenant_id) ({calls} unless {calls} offset {window})"
         return f"(({grown}) > 0 or {created})"
 
-    gate = ("day_of_week() >= 1 and day_of_week() <= 5 "
-            "and hour() >= 12 and hour() < 18")
-    return (f"({arrived('12h')} unless on (tenant_id) {arrived('4h')}) "
-            f"and on () ({gate})")
+    gate = "day_of_week() >= 1 and day_of_week() <= 5 and hour() >= 12 and hour() < 18"
+    return f"({arrived('12h')} unless on (tenant_id) {arrived('4h')}) and on () ({gate})"
 
 
 def _teams_open_incidents():
     # A gauge snapshot each poll: the API's own isResolved decides, so there is
     # no closure lookup. An issue with an absent isResolved is labelled
     # "unknown" by the collector and is not counted here.
-    return (f'sum by (tenant_id) ({_m("m365.service_health.issues.total")}'
-            f'{{{_TEAMS_TENANT},service="Microsoft Teams",classification="incident",'
-            f'is_resolved="false"}})')
+    return (
+        f"sum by (tenant_id) ({_m('m365.service_health.issues.total')}"
+        f'{{{_TEAMS_TENANT},service="Microsoft Teams",classification="incident",'
+        f'is_resolved="false"}})'
+    )
 
 
 def _teams_rules():
@@ -985,56 +1072,89 @@ def _teams_rules():
     good = _teams_growth("teams.calls", call_dims, 'call_health="good"', "30m")
     classified = _teams_growth("teams.calls", call_dims, 'call_health=~"good|poor"', "30m")
     poor = _teams_growth("teams.streams", site_dims, f'{streams},stream_health="poor"', "30m")
-    eligible = _teams_growth("teams.streams", site_dims,
-                             f'{streams},stream_health=~"good|poor"', "30m")
+    eligible = _teams_growth(
+        "teams.streams", site_dims, f'{streams},stream_health=~"good|poor"', "30m"
+    )
     npa = teams_quality.compliance(
         teams_quality.site_queries(CAT, tenant=_TEAMS_TENANT, window="30m"),
-        teams_quality.LOCAL, "<=",
+        teams_quality.LOCAL,
+        "<=",
     )
     attempts = _teams_growth("teams.direct_routing.calls", trunk_dims, trunk, "30m")
-    sip5xx = _teams_growth("teams.direct_routing.calls", trunk_dims,
-                          f'{trunk},outcome="failed",sip_class="5xx"', "30m")
-    effectiveness = (f'max by ({trunk_dims}) '
-                     f'({_m("teams.direct_routing.network_effectiveness_ratio")}'
-                     f'{{{_TEAMS_TENANT},{trunk}}}) and on ({trunk_dims}) ({attempts} >= 20)')
+    sip5xx = _teams_growth(
+        "teams.direct_routing.calls", trunk_dims, f'{trunk},outcome="failed",sip_class="5xx"', "30m"
+    )
+    effectiveness = (
+        f"max by ({trunk_dims}) "
+        f"({_m('teams.direct_routing.network_effectiveness_ratio')}"
+        f"{{{_TEAMS_TENANT},{trunk}}}) and on ({trunk_dims}) ({attempts} >= 20)"
+    )
     return [
         _teams_metric(
-            "healthy-call-share-low", "Teams healthy-call share below 90%",
-            _teams_share(good, classified, call_dims, 20), "lt", 0.90, "teams-quality",
+            "healthy-call-share-low",
+            "Teams healthy-call share below 90%",
+            _teams_share(good, classified, call_dims, 20),
+            "lt",
+            0.90,
+            "teams-quality",
             "Below 90% good among at least 20 classified calls in 30m. Counts only first "
             "complete versions, never subsequent health transitions. Unclassified calls do "
             "not count as healthy or unhealthy. No data or low volume does not alert.",
         ),
         _teams_metric(
-            "site-network-noncompliant", "Teams site outside local audio network targets",
-            npa, "lt", 1, "teams-quality",
+            "site-network-noncompliant",
+            "Teams site outside local audio network targets",
+            npa,
+            "lt",
+            1,
+            "teams-quality",
             "At least one of the shared local audio targets for jitter, RTT, loss or TCP "
             "share failed over 30m. All four measurements are required. Unknown site and "
-            "overflow traffic do not establish site compliance.", site_scope,
+            "overflow traffic do not establish site compliance.",
+            site_scope,
         ),
         _teams_metric(
-            "site-poor-stream-share-high", "Teams site poor-stream share above 5%",
-            _teams_share(poor, eligible, site_dims, 20), "gt", 0.05, "teams-quality",
+            "site-poor-stream-share-high",
+            "Teams site poor-stream share above 5%",
+            _teams_share(poor, eligible, site_dims, 20),
+            "gt",
+            0.05,
+            "teams-quality",
             "Above 5% poor among at least 20 classified directional streams in 30m. "
             "Unknown direction, unclassified streams and unmapped or overflow sites are "
-            "not eligible. Streams are attributed to the sender site.", site_scope,
+            "not eligible. Streams are attributed to the sender site.",
+            site_scope,
         ),
         _teams_metric(
-            "trunk-effectiveness-low", "Teams Direct Routing effectiveness below 90%",
-            effectiveness, "lt", 0.90, "teams-voice",
+            "trunk-effectiveness-low",
+            "Teams Direct Routing effectiveness below 90%",
+            effectiveness,
+            "lt",
+            0.90,
+            "teams-voice",
             "Latest poll's answered-or-busy fraction is below 90%, with at least 20 "
             "attempts over 30m on that trunk. No current effectiveness reading or unknown "
-            "trunk does not alert.", trunk_scope,
+            "trunk does not alert.",
+            trunk_scope,
         ),
         _teams_metric(
-            "trunk-sip-5xx-high", "Teams Direct Routing SIP 5xx failures above 10%",
-            _teams_share(sip5xx, attempts, trunk_dims, 20), "gt", 0.10, "teams-voice",
+            "trunk-sip-5xx-high",
+            "Teams Direct Routing SIP 5xx failures above 10%",
+            _teams_share(sip5xx, attempts, trunk_dims, 20),
+            "gt",
+            0.10,
+            "teams-voice",
             "More than 10% of at least 20 attempts in 30m failed with SIP 5xx on a named "
-            "trunk. Other SIP error classes do not count as 5xx evidence.", trunk_scope,
+            "trunk. Other SIP error classes do not count as 5xx evidence.",
+            trunk_scope,
         ),
         _teams_metric(
-            "call-records-stale", "Teams call-record arrival is stale", _teams_stale(),
-            "gt", 0, "teams-collection",
+            "call-records-stale",
+            "Teams call-record arrival is stale",
+            _teams_stale(),
+            "gt",
+            0,
+            "teams-collection",
             "No new call record has arrived in the last 4h, but calls arrived in the "
             "last 12h. Measures arrival at collection time (first complete call "
             "version), not call start time, so late source records no longer look "
@@ -1044,13 +1164,18 @@ def _teams_rules():
             "afternoon can still look stale; check collector health separately.",
         ),
         _teams_metric(
-            "service-incident-open", "Microsoft Teams service incident is open",
-            _teams_open_incidents(), "gt", 0, "teams-service-incident",
+            "service-incident-open",
+            "Microsoft Teams service incident is open",
+            _teams_open_incidents(),
+            "gt",
+            0,
+            "teams-service-incident",
             "At least one Microsoft Teams incident is unresolved in the latest "
             "service-health poll (is_resolved from the API). Advisories do not count. "
             "The gauge is a snapshot each poll, so the alert clears when Microsoft "
             "marks the issue resolved. Send to an informational receiver, not an "
-            "on-call pager.", severity="info",
+            "on-call pager.",
+            severity="info",
         ),
     ]
 
@@ -1064,14 +1189,18 @@ DETECTIONS = [
         "Privileged directory change (app credential, role, consent, CA or owner)",
         _count(
             "entra.directory_audit",
-            f("activity_display_name", "re",
-              "(?i)(consent to application|add app role assignment.*|"
-              "add delegated permission grant|add service principal.*|"
-              "add application.*|.*certificates and secrets management.*|"
-              "add member to role.*|add owner to .*|"
-              ".*conditional access polic.*)"),
+            f(
+                "activity_display_name",
+                "re",
+                "(?i)(consent to application|add app role assignment.*|"
+                "add delegated permission grant|add service principal.*|"
+                "add application.*|.*certificates and secrets management.*|"
+                "add member to role.*|add owner to .*|"
+                ".*conditional access polic.*)",
+            ),
         ),
-        "gt", [0],
+        "gt",
+        [0],
         {"severity": "critical", "source": "entra", "category": "identity-threat"},
         "A high-risk Entra directory change was recorded",
         "An entra.directory_audit activity matched the high-risk set: application "
@@ -1090,10 +1219,13 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-security-alert-unresolved",
         "Security alert, medium or high, still unresolved",
-        _count("entra.security_alert",
-               f("severity", "re", "(?i)(high|medium)"),
-               f("status", "re", "(?i)(new|inProgress)")),
-        "gt", [0],
+        _count(
+            "entra.security_alert",
+            f("severity", "re", "(?i)(high|medium)"),
+            f("status", "re", "(?i)(new|inProgress)"),
+        ),
+        "gt",
+        [0],
         {"severity": "critical", "source": "entra", "category": "identity-threat"},
         "An unresolved medium/high security alert is open",
         "The entra.security_alert stream carries alerts from ALL Microsoft "
@@ -1108,10 +1240,13 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-security-incident-active",
         "Security incident, medium or high, active",
-        _count("entra.security_incident",
-               f("severity", "re", "(?i)(high|medium)"),
-               f("status", "re", "(?i)(active|inProgress)")),
-        "gt", [0],
+        _count(
+            "entra.security_incident",
+            f("severity", "re", "(?i)(high|medium)"),
+            f("status", "re", "(?i)(active|inProgress)"),
+        ),
+        "gt",
+        [0],
         {"severity": "warning", "source": "entra", "category": "identity-threat"},
         "An active medium/high security incident is open",
         "Incidents are the CORRELATION layer above individual alerts: one "
@@ -1128,9 +1263,9 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-graph-403-burst",
         "Graph API authorization-denial burst from a single application",
-        _count("entra.graph_activity", f("response_status_code", "eq", "403"),
-               by="app_id"),
-        "gt", [10],
+        _count("entra.graph_activity", f("response_status_code", "eq", "403"), by="app_id"),
+        "gt",
+        [10],
         {"severity": "critical", "source": "entra", "category": "identity-threat"},
         "One application received more than 10 Graph 403s in 5 minutes",
         "A burst of authorization denials from a single caller can indicate "
@@ -1151,14 +1286,21 @@ DETECTIONS = [
         # note. Loki cannot join the interrupt to its own success record, so the
         # exclusion is a default for the common case, not a proof of safety.
         "("
-        + _count("entra.signin", f("sign_in_event_types", "eq", "interactiveUser"),
-                 f("conditional_access_status", "eq", "failure"),
-                 f("status_error_code", "ne", "50097"))
+        + _count(
+            "entra.signin",
+            f("sign_in_event_types", "eq", "interactiveUser"),
+            f("conditional_access_status", "eq", "failure"),
+            f("status_error_code", "ne", "50097"),
+        )
         + ") + ("
-        + _count("entra.signin", f("sign_in_event_types", "eq", "interactiveUser"),
-                 f("risk_state", "re", "atRisk|confirmedCompromised"))
+        + _count(
+            "entra.signin",
+            f("sign_in_event_types", "eq", "interactiveUser"),
+            f("risk_state", "re", "atRisk|confirmedCompromised"),
+        )
         + ")",
-        "gt", [0],
+        "gt",
+        [0],
         {"severity": "critical", "source": "entra", "category": "identity-threat"},
         "An interactive sign-in was CA-blocked or risk-flagged",
         "A real user sign-in that Conditional Access refused, or that Entra ID "
@@ -1173,7 +1315,7 @@ DETECTIONS = [
         "rather than a portable default, so it is not shipped. Add another OR "
         "term filtering location_country_or_region against your own country code "
         "if you want it — and guard it with a presence check "
-        "(location_country_or_region != \"\") as well, because Loki reads a "
+        '(location_country_or_region != "") as well, because Loki reads a '
         "missing label as the empty string and a bare != would fire on records "
         "that carry no location rather than on foreign ones.",
         "Two measurements, and one exclusion already made for you. Error 50097 "
@@ -1218,7 +1360,8 @@ DETECTIONS = [
         "g2o-detect-exchange-inbox-rule-change",
         "Exchange inbox rule created or modified",
         _count("m365.audit", f("operation", "re", "(?i).*inboxrule.*")),
-        "gt", [0],
+        "gt",
+        [0],
         {"severity": "warning", "source": "m365", "category": "identity-threat"},
         "An Exchange inbox rule was created or changed",
         "A mailbox rule was created, modified or removed. Business email "
@@ -1241,10 +1384,16 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-mailbox-permission-grant",
         "Mailbox, recipient or folder permission granted",
-        _count("m365.audit",
-               f("operation", "re",
-                 "(?i).*(mailboxpermission|recipientpermission|folderpermission).*")),
-        "gt", [0],
+        _count(
+            "m365.audit",
+            f(
+                "operation",
+                "re",
+                "(?i).*(mailboxpermission|recipientpermission|folderpermission).*",
+            ),
+        ),
+        "gt",
+        [0],
         {"severity": "warning", "source": "m365", "category": "identity-threat"},
         "A mailbox delegation or folder permission was granted",
         "Delegate access to a mailbox is durable, survives the owner's password "
@@ -1265,14 +1414,20 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-identity-risk-detection",
         "Entra ID Protection risk detection, medium or high",
-        _count("entra.risk_detection",
-               f("risk_event_type", "re",
-                 "(?i)(impossibletravel|mcasimpossibletravel|unfamiliarfeatures|"
-                 "anonymizedipaddress|maliciousipaddress|leakedcredentials|"
-                 "passwordspray|newcountry|suspiciousinboxmanipulation|"
-                 "adminconfirmedusercompromised)"),
-               f("risk_level", "re", "(?i)(high|medium)")),
-        "gt", [0],
+        _count(
+            "entra.risk_detection",
+            f(
+                "risk_event_type",
+                "re",
+                "(?i)(impossibletravel|mcasimpossibletravel|unfamiliarfeatures|"
+                "anonymizedipaddress|maliciousipaddress|leakedcredentials|"
+                "passwordspray|newcountry|suspiciousinboxmanipulation|"
+                "adminconfirmedusercompromised)",
+            ),
+            f("risk_level", "re", "(?i)(high|medium)"),
+        ),
+        "gt",
+        [0],
         {"severity": "critical", "source": "entra", "category": "identity-threat"},
         "Entra ID Protection raised a medium or high risk detection",
         "This is the detection-level evidence stream, and it answers a question "
@@ -1296,10 +1451,13 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-workload-identity-risk",
         "Workload identity flagged at risk or confirmed compromised",
-        _count("entra.service_principal_risk_detection",
-               f("risk_level", "re", "(?i)(high|medium)"),
-               f("risk_state", "re", "(?i)(atrisk|confirmedcompromised)")),
-        "gt", [0],
+        _count(
+            "entra.service_principal_risk_detection",
+            f("risk_level", "re", "(?i)(high|medium)"),
+            f("risk_state", "re", "(?i)(atrisk|confirmedcompromised)"),
+        ),
+        "gt",
+        [0],
         {"severity": "critical", "source": "entra", "category": "identity-threat"},
         "A service principal was flagged at risk or confirmed compromised",
         "The workload-identity half of Identity Protection: a service principal "
@@ -1323,12 +1481,18 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-legacy-auth-signin",
         "Sign-in over a legacy authentication protocol",
-        _count("entra.signin",
-               f("client_app_used", "re",
-                 "(?i)(imap4?|pop3?|authenticated smtp|exchange activesync|"
-                 "other clients|exchange web services|exchange online powershell|"
-                 "autodiscover|offline address book)")),
-        "gt", [0],
+        _count(
+            "entra.signin",
+            f(
+                "client_app_used",
+                "re",
+                "(?i)(imap4?|pop3?|authenticated smtp|exchange activesync|"
+                "other clients|exchange web services|exchange online powershell|"
+                "autodiscover|offline address book)",
+            ),
+        ),
+        "gt",
+        [0],
         {"severity": "warning", "source": "entra", "category": "identity-threat"},
         "A sign-in used a legacy authentication protocol",
         "Legacy protocols cannot present an MFA challenge, so a sign-in that "
@@ -1352,10 +1516,13 @@ DETECTIONS = [
     _loki_alert(
         "g2o-detect-mail-remediation-failed",
         "Post-delivery mail remediation did not succeed",
-        _count("defender.email_post_delivery",
-               f("action_result", "re", ".+"),
-               f("action_result", "nre", "(?i)success")),
-        "gt", [0],
+        _count(
+            "defender.email_post_delivery",
+            f("action_result", "re", ".+"),
+            f("action_result", "nre", "(?i)success"),
+        ),
+        "gt",
+        [0],
         {"severity": "warning", "source": "defender", "category": "identity-threat"},
         "Defender tried to remove a delivered message and did not succeed",
         "Zero-hour auto purge and manual remediation exist because a message can "
@@ -1407,8 +1574,16 @@ DETECTIONS = [
 HUNTS_DOC = os.path.join(REPO, "docs", "hunting.md")
 
 
-def _hunt(title: str, event: str, *filters, by: str = "", window: str = "24h",
-          question: str, look_for: str, unblocks=()) -> dict:
+def _hunt(
+    title: str,
+    event: str,
+    *filters,
+    by: str = "",
+    window: str = "24h",
+    question: str,
+    look_for: str,
+    unblocks=(),
+) -> dict:
     return {
         "title": title,
         "event": event,
@@ -1431,206 +1606,217 @@ def hunt_query(hunt: dict) -> str:
     selector = _sel(hunt["event"], *hunt["filters"], by=hunt["by"])
     if not hunt["by"]:
         return selector
-    return (f"sum by ({hunt['by']}) "
-            f"(count_over_time({selector} [{hunt['window']}]))")
+    return f"sum by ({hunt['by']}) (count_over_time({selector} [{hunt['window']}]))"
 
 
 HUNTS = [
     _hunt(
         "Which audit operations does your tenant actually record",
-        "m365.audit", by="workload, operation", window="24h",
+        "m365.audit",
+        by="workload, operation",
+        window="24h",
         question="Which unified-audit operations occur on this tenant, on which "
-                 "workload, and how often?",
+        "workload, and how often?",
         look_for="The operation spelling. Both mail detections match a regex "
-                 "against `operation`, and if your tenant names the cmdlet "
-                 "differently the rule matches nothing and looks healthy. Sort "
-                 "descending and read the top of the list: whatever dominates is "
-                 "your routine administrative traffic, and anything you do not "
-                 "recognise is worth one look.",
-        unblocks=("g2o-detect-exchange-inbox-rule-change",
-                  "g2o-detect-mailbox-permission-grant"),
+        "against `operation`, and if your tenant names the cmdlet "
+        "differently the rule matches nothing and looks healthy. Sort "
+        "descending and read the top of the list: whatever dominates is "
+        "your routine administrative traffic, and anything you do not "
+        "recognise is worth one look.",
+        unblocks=("g2o-detect-exchange-inbox-rule-change", "g2o-detect-mailbox-permission-grant"),
     ),
     _hunt(
         "Which client apps sign in, and how much legacy protocol is left",
-        "entra.signin", by="client_app_used, status_error_code", window="7d",
-        question="Which authentication client does each sign-in use, and does it "
-                 "succeed?",
+        "entra.signin",
+        by="client_app_used, status_error_code",
+        window="7d",
+        question="Which authentication client does each sign-in use, and does it succeed?",
         look_for="Any client that is not a browser or a modern-auth client. Each "
-                 "one is a channel that cannot be challenged for MFA. Successful "
-                 "legacy sign-ins (`status_error_code` 0) are the urgent set; a "
-                 "wall of failures on a legacy protocol is usually spray traffic "
-                 "and is a trend, not an incident.",
-        unblocks=("g2o-detect-legacy-auth-signin",
-                  "g2o-detect-interactive-signin-anomaly"),
+        "one is a channel that cannot be challenged for MFA. Successful "
+        "legacy sign-ins (`status_error_code` 0) are the urgent set; a "
+        "wall of failures on a legacy protocol is usually spray traffic "
+        "and is a trend, not an incident.",
+        unblocks=("g2o-detect-legacy-auth-signin", "g2o-detect-interactive-signin-anomaly"),
     ),
     _hunt(
         "Which Conditional Access failures does your tenant produce, by error code",
-        "entra.signin", f("sign_in_event_types", "eq", "interactiveUser"),
+        "entra.signin",
+        f("sign_in_event_types", "eq", "interactiveUser"),
         f("conditional_access_status", "eq", "failure"),
-        by="status_error_code, app_display_name", window="14d",
+        by="status_error_code, app_display_name",
+        window="14d",
         question="Which error codes does Conditional Access actually refuse with "
-                 "here, and how often?",
+        "here, and how often?",
         look_for="The window is 14d, not the 30d the rule's tuning note asks "
-                 "for, because a `[30d]` count_over_time exceeds the max query "
-                 "range on at least one Grafana Cloud Loki stack and comes back "
-                 "EMPTY rather than erroring — measured 2026-08-10, where 21d "
-                 "returned data and 30d returned nothing on the same stream. An "
-                 "empty result there is indistinguishable from a clean tenant, "
-                 "which is the exact trap this page exists to avoid; widen it "
-                 "only after checking your own backend answers at that range. "
-                 "The share of 50097 'Device authentication is required'. "
-                 "`g2o-detect-interactive-signin-anomaly` excludes it by default "
-                 "because a REPORT-ONLY policy still stamps "
-                 "`conditional_access_status=failure` on a sign-in it never "
-                 "blocked, and 50097 is the code it uses; on the tenant this was "
-                 "measured on it was 6 of 10 CA failures in 30 days and every one "
-                 "was followed by a success. Confirm that on your own tenant "
-                 "before trusting the exclusion: take a handful of 50097 records "
-                 "and read `appliedConditionalAccessPolicies` on each in Entra "
-                 "(graph2otel does not export it). If the only non-success entry "
-                 "is a `reportOnlyFailure`, the exclusion is right for you. If "
-                 "you ENFORCE a compliant-device or hybrid-join grant, it is not "
-                 "— put 50097 back, because there it is a real block. Whatever "
-                 "remains after that decision is the number your threshold has to "
-                 "clear.",
+        "for, because a `[30d]` count_over_time exceeds the max query "
+        "range on at least one Grafana Cloud Loki stack and comes back "
+        "EMPTY rather than erroring — measured 2026-08-10, where 21d "
+        "returned data and 30d returned nothing on the same stream. An "
+        "empty result there is indistinguishable from a clean tenant, "
+        "which is the exact trap this page exists to avoid; widen it "
+        "only after checking your own backend answers at that range. "
+        "The share of 50097 'Device authentication is required'. "
+        "`g2o-detect-interactive-signin-anomaly` excludes it by default "
+        "because a REPORT-ONLY policy still stamps "
+        "`conditional_access_status=failure` on a sign-in it never "
+        "blocked, and 50097 is the code it uses; on the tenant this was "
+        "measured on it was 6 of 10 CA failures in 30 days and every one "
+        "was followed by a success. Confirm that on your own tenant "
+        "before trusting the exclusion: take a handful of 50097 records "
+        "and read `appliedConditionalAccessPolicies` on each in Entra "
+        "(graph2otel does not export it). If the only non-success entry "
+        "is a `reportOnlyFailure`, the exclusion is right for you. If "
+        "you ENFORCE a compliant-device or hybrid-join grant, it is not "
+        "— put 50097 back, because there it is a real block. Whatever "
+        "remains after that decision is the number your threshold has to "
+        "clear.",
         unblocks=("g2o-detect-interactive-signin-anomaly",),
     ),
     _hunt(
         "Where do your workload identities sign in from",
-        "entra.signin", f("service_principal_name", "re", ".+"),
-        by="service_principal_name, ip_address", window="7d",
-        question="Which source addresses does each service-principal sign-in "
-                 "come from?",
+        "entra.signin",
+        f("service_principal_name", "re", ".+"),
+        by="service_principal_name, ip_address",
+        window="7d",
+        question="Which source addresses does each service-principal sign-in come from?",
         look_for="An automation identity with exactly one source address. That is "
-                 "the almost-zero-false-positive detection described in "
-                 "`alerts/README.md`, and this hunt is how you find which of your "
-                 "identities qualify and what their expected address is. Those "
-                 "values are yours and cannot ship here, which is why the rule "
-                 "does not.",
+        "the almost-zero-false-positive detection described in "
+        "`alerts/README.md`, and this hunt is how you find which of your "
+        "identities qualify and what their expected address is. Those "
+        "values are yours and cannot ship here, which is why the rule "
+        "does not.",
         unblocks=("g2o-detect-workload-identity-risk",),
     ),
     _hunt(
         "Which risk detection types does Identity Protection raise here",
-        "entra.risk_detection", by="risk_event_type, risk_level", window="30d",
+        "entra.risk_detection",
+        by="risk_event_type, risk_level",
+        window="30d",
         question="Which risk detections does this tenant produce, at which level?",
         look_for="Whether the tenant produces anything at all — an empty result "
-                 "on a tenant without Entra ID P2 is a licence wall, not a clean "
-                 "bill of health. Then the rate per type: `leakedCredentials` "
-                 "alone can exceed a sane page rate on a large tenant, and "
-                 "`impossibleTravel` is the correlation Loki could not compute "
-                 "for you.",
+        "on a tenant without Entra ID P2 is a licence wall, not a clean "
+        "bill of health. Then the rate per type: `leakedCredentials` "
+        "alone can exceed a sane page rate on a large tenant, and "
+        "`impossibleTravel` is the correlation Loki could not compute "
+        "for you.",
         unblocks=("g2o-detect-identity-risk-detection",),
     ),
     _hunt(
         "Which workload identities have risk detections",
         "entra.service_principal_risk_detection",
-        by="risk_event_type, risk_state", window="30d",
-        question="Which service principals has Identity Protection flagged, and "
-                 "for what?",
+        by="risk_event_type, risk_state",
+        window="30d",
+        question="Which service principals has Identity Protection flagged, and for what?",
         look_for="Usually nothing, which is the problem: a rule that has never "
-                 "matched is indistinguishable from a rule that cannot match. If "
-                 "this returns nothing over 90 days, prove the stream works "
-                 "before trusting the silence.",
+        "matched is indistinguishable from a rule that cannot match. If "
+        "this returns nothing over 90 days, prove the stream works "
+        "before trusting the silence.",
         unblocks=("g2o-detect-workload-identity-risk",),
     ),
     _hunt(
         "Which post-delivery mail remediations succeed",
-        "defender.email_post_delivery", by="action_type, action_result",
+        "defender.email_post_delivery",
+        by="action_type, action_result",
         window="30d",
-        question="When Defender removes a message after delivery, does the "
-                 "removal succeed?",
+        question="When Defender removes a message after delivery, does the removal succeed?",
         look_for="The exact `action_result` values your tenant emits, and whether "
-                 "any record omits the field entirely — a missing structured-"
-                 "metadata key compares equal to the empty string, so it would "
-                 "match a bare negative filter. Anything that is not a success is "
-                 "a message still sitting in a mailbox Microsoft has already "
-                 "judged dangerous.",
+        "any record omits the field entirely — a missing structured-"
+        "metadata key compares equal to the empty string, so it would "
+        "match a bare negative filter. Anything that is not a success is "
+        "a message still sitting in a mailbox Microsoft has already "
+        "judged dangerous.",
         unblocks=("g2o-detect-mail-remediation-failed",),
     ),
     _hunt(
         "Which applications hold federated identity credentials",
-        "entra.federated_identity_credential", window="24h",
+        "entra.federated_identity_credential",
+        window="24h",
         question="Which applications trust an external issuer to mint tokens for "
-                 "them, and which subject in that issuer?",
+        "them, and which subject in that issuer?",
         look_for="An issuer or subject you do not recognise. A federated identity "
-                 "credential is a keyless trust: whoever controls that subject at "
-                 "that issuer can obtain tokens for the application with no "
-                 "secret to leak or rotate, which makes adding one an attractive "
-                 "and quiet persistence step. This is an inventory rather than an "
-                 "event stream, so it is a hunt: the collector re-emits every "
-                 "existing credential every poll, and a rule counting them would "
-                 "fire forever. Read `issuer`, `subject` and `audiences` on each "
-                 "record.",
+        "credential is a keyless trust: whoever controls that subject at "
+        "that issuer can obtain tokens for the application with no "
+        "secret to leak or rotate, which makes adding one an attractive "
+        "and quiet persistence step. This is an inventory rather than an "
+        "event stream, so it is a hunt: the collector re-emits every "
+        "existing credential every poll, and a rule counting them would "
+        "fire forever. Read `issuer`, `subject` and `audiences` on each "
+        "record.",
         unblocks=("g2o-detect-privileged-directory-change",),
     ),
     _hunt(
         "Which consent grants exist, and how privileged are they",
-        "entra.consent_grant", by="privilege, consent_type", window="24h",
+        "entra.consent_grant",
+        by="privilege, consent_type",
+        window="24h",
         question="What has been consented to in this tenant, at what privilege, "
-                 "and for the whole tenant or one user?",
+        "and for the whole tenant or one user?",
         look_for="High-privilege application-wide grants. `consent_type` "
-                 "separates a tenant-wide admin grant from one user's own, and "
-                 "the tenant-wide ones are the ones worth auditing line by line. "
-                 "Also an inventory rather than an event stream — the ACT of "
-                 "granting consent is already covered by the privileged-directory"
-                 "-change detection, so this hunt answers the different question "
-                 "of what is standing granted right now.",
+        "separates a tenant-wide admin grant from one user's own, and "
+        "the tenant-wide ones are the ones worth auditing line by line. "
+        "Also an inventory rather than an event stream — the ACT of "
+        "granting consent is already covered by the privileged-directory"
+        "-change detection, so this hunt answers the different question "
+        "of what is standing granted right now.",
         unblocks=("g2o-detect-privileged-directory-change",),
     ),
     _hunt(
         "Who holds privileged roles, permanently or eligibly",
-        "entra.role_member", by="role_name, assignment_type, permanent",
+        "entra.role_member",
+        by="role_name, assignment_type, permanent",
         window="24h",
         question="Which principals hold which directory roles, and is the "
-                 "assignment permanent or time-bound?",
+        "assignment permanent or time-bound?",
         look_for="Permanent assignments to the high-privilege roles, and any "
-                 "assignment held by a service principal rather than a person. "
-                 "Role ACTIVATION is an event and is already covered by the "
-                 "privileged-directory-change detection; standing membership is a "
-                 "posture question, which is why it is a hunt — a rule over an "
-                 "inventory would fire on your correct configuration forever.",
+        "assignment held by a service principal rather than a person. "
+        "Role ACTIVATION is an event and is already covered by the "
+        "privileged-directory-change detection; standing membership is a "
+        "posture question, which is why it is a hunt — a rule over an "
+        "inventory would fire on your correct configuration forever.",
         unblocks=("g2o-detect-privileged-directory-change",),
     ),
     _hunt(
         "What operations do Intune administrators perform",
         "intune.audit_event",
-        by="activity_operation_type, activity_result, category", window="30d",
+        by="activity_operation_type, activity_result, category",
+        window="30d",
         question="Which Intune administrative operations happen, on which object "
-                 "category, and do they succeed?",
+        "category, and do they succeed?",
         look_for="Deletions of compliance or configuration policies, and any "
-                 "operation type you did not expect. This project has only ever "
-                 "observed `Create` on the wire for `activity_operation_type`, "
-                 "which is exactly why a destructive-action rule is NOT shipped: "
-                 "a rule matching a value spelling nobody has seen is a rule that "
-                 "may never fire. Take this measurement, and if your tenant emits "
-                 "the deletion spelling, write the rule against what you "
-                 "measured.",
+        "operation type you did not expect. This project has only ever "
+        "observed `Create` on the wire for `activity_operation_type`, "
+        "which is exactly why a destructive-action rule is NOT shipped: "
+        "a rule matching a value spelling nobody has seen is a rule that "
+        "may never fire. Take this measurement, and if your tenant emits "
+        "the deletion spelling, write the rule against what you "
+        "measured.",
         unblocks=("g2o-detect-security-incident-active",),
     ),
     _hunt(
         "Which security alerts arrive, from which Microsoft product",
-        "entra.security_alert", by="severity, status, service_source",
+        "entra.security_alert",
+        by="severity, status, service_source",
         window="30d",
         question="What is the arrival rate of security alerts by severity, "
-                 "resolution status and originating product?",
+        "resolution status and originating product?",
         look_for="The rate. Two shipped detections page on this stream and its "
-                 "incident sibling, and their volume is set by your Defender "
-                 "licensing rather than by the query. If medium severity "
-                 "dominates, narrow to high before enabling either.",
-        unblocks=("g2o-detect-security-alert-unresolved",
-                  "g2o-detect-security-incident-active"),
+        "incident sibling, and their volume is set by your Defender "
+        "licensing rather than by the query. If medium severity "
+        "dominates, narrow to high before enabling either.",
+        unblocks=("g2o-detect-security-alert-unresolved", "g2o-detect-security-incident-active"),
     ),
     _hunt(
         "Which applications take Graph authorization denials",
-        "entra.graph_activity", f("response_status_code", "eq", "403"),
-        by="app_id", window="7d",
-        question="Which callers receive HTTP 403 from Microsoft Graph, and how "
-                 "many?",
+        "entra.graph_activity",
+        f("response_status_code", "eq", "403"),
+        by="app_id",
+        window="7d",
+        question="Which callers receive HTTP 403 from Microsoft Graph, and how many?",
         look_for="Your own baseline. The shipped burst detection uses ten in five "
-                 "minutes, which came from one small tenant; a tenant with more "
-                 "automation will have a caller that routinely exceeds it because "
-                 "it probes for an optional permission. Find that caller first, "
-                 "then set the threshold above it.",
+        "minutes, which came from one small tenant; a tenant with more "
+        "automation will have a caller that routinely exceeds it because "
+        "it probes for an optional permission. Find that caller first, "
+        "then set the threshold above it.",
         unblocks=("g2o-detect-graph-403-burst",),
     ),
 ]
@@ -1700,8 +1886,7 @@ def render_hunting_page() -> bytes:
         parts.append(f"```logql\n{hunt_query(hunt)}\n```\n")
         parts.append(f"**What to look for:** {hunt['look_for']}\n")
         if hunt["unblocks"]:
-            targets = ", ".join(f"[`{uid}`](runbooks.md#{uid})"
-                                for uid in hunt["unblocks"])
+            targets = ", ".join(f"[`{uid}`](runbooks.md#{uid})" for uid in hunt["unblocks"])
             parts.append(f"**Measurement for:** {targets}\n")
         parts.append("")
     return ("\n".join(parts).rstrip() + "\n").encode()
@@ -1720,9 +1905,6 @@ def validate_detection_fields(cat) -> list:
     """
     del cat  # validated against the module-level CAT at construction time
     return list(DETECTION_VIOLATIONS)
-
-
-
 
 
 # ---------------------------------------------------------------------------
@@ -1789,6 +1971,7 @@ STATE_SPELLING = {"OK": "Ok"}
 
 def app_platform_state(state: str) -> str:
     return STATE_SPELLING.get(state, state)
+
 
 APP_PLATFORM_API = "rules.alerting.grafana.app/v0alpha1"
 
@@ -1914,12 +2097,10 @@ def render_app_platform() -> dict:
     out = {}
     for index, rule in enumerate(RULES):
         doc = to_app_platform(rule, ALERT_GROUP, GROUP_INTERVAL, index)
-        out[f"{rule['uid']}.yaml"] = (
-            MANIFEST_BANNER + yamlify(doc) + "\n").encode()
+        out[f"{rule['uid']}.yaml"] = (MANIFEST_BANNER + yamlify(doc) + "\n").encode()
     for index, rule in enumerate(DETECTIONS):
         doc = to_app_platform(rule, DETECTION_GROUP, GROUP_INTERVAL, index)
-        out[f"{rule['uid']}.yaml"] = (
-            MANIFEST_BANNER + yamlify(doc) + "\n").encode()
+        out[f"{rule['uid']}.yaml"] = (MANIFEST_BANNER + yamlify(doc) + "\n").encode()
     return out
 
 
@@ -1938,20 +2119,60 @@ def manifest_orphans(expected: set, present: set) -> list:
 # ---------------------------------------------------------------------------
 
 _PROMQL_KEYWORDS = {
-    "sum", "avg", "min", "max", "count", "count_values", "stddev", "stdvar",
-    "rate", "irate", "increase", "delta", "idelta", "resets", "changes",
-    "abs", "ceil", "floor", "round", "sort", "sort_desc", "clamp_min",
-    "clamp_max", "clamp", "histogram_quantile", "label_replace", "label_join",
-    "vector", "scalar", "topk", "bottomk", "quantile", "time", "timestamp",
-    "and", "or", "unless", "on", "ignoring", "group_left", "group_right",
-    "offset", "bool", "without", "by",
+    "sum",
+    "avg",
+    "min",
+    "max",
+    "count",
+    "count_values",
+    "stddev",
+    "stdvar",
+    "rate",
+    "irate",
+    "increase",
+    "delta",
+    "idelta",
+    "resets",
+    "changes",
+    "abs",
+    "ceil",
+    "floor",
+    "round",
+    "sort",
+    "sort_desc",
+    "clamp_min",
+    "clamp_max",
+    "clamp",
+    "histogram_quantile",
+    "label_replace",
+    "label_join",
+    "vector",
+    "scalar",
+    "topk",
+    "bottomk",
+    "quantile",
+    "time",
+    "timestamp",
+    "and",
+    "or",
+    "unless",
+    "on",
+    "ignoring",
+    "group_left",
+    "group_right",
+    "offset",
+    "bool",
+    "without",
+    "by",
 }
 
 _IDENT = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 _GROUPING_CLAUSE = re.compile(r"\b(?:by|without|on)\s*\([^)]*\)")
 _LABEL_SELECTOR = re.compile(r"\{[^}]*\}")
 _RANGE_VECTOR = re.compile(r"\[[^\]]*\]")  # [15m], [1h:5m] — duration literals, not metrics
-_OFFSET = re.compile(r"\boffset\s+-?(?:\d+(?:ms|[smhdwy]))+")  # offset 7d — a duration, not a metric
+_OFFSET = re.compile(
+    r"\boffset\s+-?(?:\d+(?:ms|[smhdwy]))+"
+)  # offset 7d — a duration, not a metric
 
 
 def _metric_tokens(expr: str) -> set:
@@ -1973,7 +2194,7 @@ def _metric_tokens(expr: str) -> set:
         tok = m.group(0)
         if tok in _PROMQL_KEYWORDS:
             continue
-        if stripped[m.end():].lstrip().startswith("("):
+        if stripped[m.end() :].lstrip().startswith("("):
             continue  # function call
         tokens.add(tok)
     return tokens
@@ -2007,7 +2228,8 @@ def reverse_validate(cat, rules: list) -> list:
                 if tok not in known:
                     violations.append(
                         f"{rule['uid']}: {tok!r} is not a catalogued "
-                        f"Prometheus metric name (expr: {expr})")
+                        f"Prometheus metric name (expr: {expr})"
+                    )
     return violations
 
 
@@ -2019,6 +2241,7 @@ def reverse_validate(cat, rules: list) -> list:
 # see the repository-content gate below for the other half of the contract
 # (no route/receiver/policy ships alongside it).
 # ---------------------------------------------------------------------------
+
 
 def validate_labels(rules: list) -> list:
     """Every rule's labels satisfy the frozen routable contract, or a violation.
@@ -2033,32 +2256,30 @@ def validate_labels(rules: list) -> list:
 
         pipeline = labels.get("pipeline")
         if pipeline != PIPELINE:
-            violations.append(
-                f"{uid}: labels.pipeline is {pipeline!r}, want {PIPELINE!r}")
+            violations.append(f"{uid}: labels.pipeline is {pipeline!r}, want {PIPELINE!r}")
 
         severity = labels.get("severity")
         if not severity or severity not in SEVERITY_VALUES:
             violations.append(
-                f"{uid}: labels.severity is {severity!r}, "
-                f"not in {sorted(SEVERITY_VALUES)}")
+                f"{uid}: labels.severity is {severity!r}, not in {sorted(SEVERITY_VALUES)}"
+            )
 
         source = labels.get("source")
         if not source or source not in SOURCE_VALUES:
-            violations.append(
-                f"{uid}: labels.source is {source!r}, not in {sorted(SOURCE_VALUES)}")
+            violations.append(f"{uid}: labels.source is {source!r}, not in {sorted(SOURCE_VALUES)}")
 
         category = labels.get("category")
         if not category or category not in CATEGORY_VALUES:
             violations.append(
-                f"{uid}: labels.category is {category!r}, "
-                f"not in {sorted(CATEGORY_VALUES)}")
+                f"{uid}: labels.category is {category!r}, not in {sorted(CATEGORY_VALUES)}"
+            )
 
         if "component" in labels:
             component = labels["component"]
             if not component or component not in COMPONENT_VALUES:
                 violations.append(
-                    f"{uid}: labels.component is {component!r}, "
-                    f"not in {sorted(COMPONENT_VALUES)}")
+                    f"{uid}: labels.component is {component!r}, not in {sorted(COMPONENT_VALUES)}"
+                )
 
     return violations
 
@@ -2073,8 +2294,12 @@ def validate_labels(rules: list) -> list:
 # ---------------------------------------------------------------------------
 
 ROUTING_ASSET_KEYS = {
-    "contactPoints", "policies", "notification_policies", "receiver",
-    "routes", "route",
+    "contactPoints",
+    "policies",
+    "notification_policies",
+    "receiver",
+    "routes",
+    "route",
 }
 
 _YAML_TOP_LEVEL_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:")
@@ -2108,8 +2333,16 @@ def _top_level_keys(path: str) -> set:
     return keys
 
 
-SCAN_SKIP_DIRS = {".git", "__pycache__", "node_modules", "third_party",
-                  ".superpowers", "testdata", ".venv", "site"}
+SCAN_SKIP_DIRS = {
+    ".git",
+    "__pycache__",
+    "node_modules",
+    "third_party",
+    ".superpowers",
+    "testdata",
+    ".venv",
+    "site",
+}
 
 
 def retired_recording_rule_violations() -> list:
@@ -2127,8 +2360,7 @@ def retired_recording_rule_violations() -> list:
     """
     violations = []
     if os.path.isdir(os.path.join(REPO, "recording-rules")):
-        violations.append(
-            "recording-rules/ exists — the directory was removed by #297")
+        violations.append("recording-rules/ exists — the directory was removed by #297")
     for dirpath, dirnames, fnames in os.walk(REPO):
         dirnames[:] = [d for d in dirnames if d not in SCAN_SKIP_DIRS]
         for fname in sorted(fnames):
@@ -2139,8 +2371,8 @@ def retired_recording_rule_violations() -> list:
                 continue
             if "record" in _top_level_keys(path):
                 violations.append(
-                    f"{os.path.relpath(path, REPO)}: declares a top-level "
-                    f"`record` block")
+                    f"{os.path.relpath(path, REPO)}: declares a top-level `record` block"
+                )
     return sorted(violations)
 
 
@@ -2216,69 +2448,61 @@ RUNBOOK_REQUIRED_SECTIONS = (
 DASHBOARD_TARGETS = {
     "g2o-entra-cred-expiry-critical": ("Entra", "Credentials expiring total"),
     "g2o-entra-cred-expiry-warning": ("Entra", "Credentials expiring total"),
-    "g2o-intune-apple-token-expiry-critical":
-        ("Intune", "Apple token days until expiry"),
-    "g2o-intune-cert-expiry-critical":
-        ("Intune", "Certificate days until expiry"),
+    "g2o-intune-apple-token-expiry-critical": ("Intune", "Apple token days until expiry"),
+    "g2o-intune-cert-expiry-critical": ("Intune", "Certificate days until expiry"),
     "g2o-intune-compliance-ratio-low": ("Intune", "Compliance devices"),
     "g2o-intune-compliance-noncompliant-spike": ("Intune", "Compliance devices"),
-    "g2o-collector-staleness":
-        ("Self-obs", "Scrape staleness (seconds since last healthy result)"),
-    "g2o-collector-degraded-sustained":
-        ("Self-obs", "Scrape success by collector"),
-    "g2o-collector-watermark-stalled":
-        ("Self-obs", "Window watermark age (seconds behind now)"),
-    "g2o-checkpoint-persist-errors":
-        ("Self-obs", "Checkpoint persist error rate"),
-    "g2o-record-integrity-loss":
-        ("Self-obs", "Dropped / errored source-record rate"),
+    "g2o-collector-staleness": ("Self-obs", "Scrape staleness (seconds since last healthy result)"),
+    "g2o-collector-degraded-sustained": ("Self-obs", "Scrape success by collector"),
+    "g2o-collector-watermark-stalled": ("Self-obs", "Window watermark age (seconds behind now)"),
+    "g2o-checkpoint-persist-errors": ("Self-obs", "Checkpoint persist error rate"),
+    "g2o-record-integrity-loss": ("Self-obs", "Dropped / errored source-record rate"),
     "g2o-payload-type-mismatch": ("Self-obs", "Payload type-mismatch rate"),
-    "g2o-throttle-saturation":
-        ("Self-obs", "Throttle (429) rate by workload"),
-    "g2o-export-throttle-exhausted":
-        ("Self-obs", "Exports ended by exhausted throttle budget"),
-    "g2o-throttle-budget-consumption":
-        ("Self-obs", "Graph-reported throttle budget consumed"),
-    "g2o-mdca-uploads-stopped":
-        ("Defender", "Discovery parse last success age"),
+    "g2o-throttle-saturation": ("Self-obs", "Throttle (429) rate by workload"),
+    "g2o-export-throttle-exhausted": ("Self-obs", "Exports ended by exhausted throttle budget"),
+    "g2o-throttle-budget-consumption": ("Self-obs", "Graph-reported throttle budget consumed"),
+    "g2o-mdca-uploads-stopped": ("Defender", "Discovery parse last success age"),
     "g2o-mdca-parse-failing": ("Defender", "Discovery parse tasks rate"),
     "g2o-record-attrs-truncated": (
-        "Self-obs", "Records whose attributes were clipped to fit the backend size limit"),
+        "Self-obs",
+        "Records whose attributes were clipped to fit the backend size limit",
+    ),
     "g2o-record-over-horizon": (
-        "Self-obs", "Records dropped as older than the backend accept window"),
-    "g2o-otlp-delivery-failing": (
-        "Self-obs", "Exporter callback rates by signal"),
+        "Self-obs",
+        "Records dropped as older than the backend accept window",
+    ),
+    "g2o-otlp-delivery-failing": ("Self-obs", "Exporter callback rates by signal"),
     "g2o-teams-healthy-call-share-low": ("M365", "Call rate by initial health"),
     "g2o-teams-site-network-noncompliant": ("M365", "Site compliance: local preset"),
     "g2o-teams-site-poor-stream-share-high": ("M365", "Stream rate by media and health"),
-    "g2o-teams-trunk-effectiveness-low":
-        ("M365", "Direct Routing network effectiveness by trunk (0 to 1)"),
-    "g2o-teams-trunk-sip-5xx-high":
-        ("M365", "Direct Routing attempt rate by trunk, outcome and SIP class"),
+    "g2o-teams-trunk-effectiveness-low": (
+        "M365",
+        "Direct Routing network effectiveness by trunk (0 to 1)",
+    ),
+    "g2o-teams-trunk-sip-5xx-high": (
+        "M365",
+        "Direct Routing attempt rate by trunk, outcome and SIP class",
+    ),
     "g2o-teams-call-records-stale": ("M365", "Call rate by initial health"),
     "g2o-teams-service-incident-open": ("M365", "Service health issues total"),
-    "g2o-detect-privileged-directory-change":
-        ("Entra", "Top directory audit activities"),
-    "g2o-detect-security-alert-unresolved":
-        ("Defender", "Defender alerts — which alert, which source"),
-    "g2o-detect-security-incident-active":
-        ("Defender", "Alerts by severity and detection source"),
+    "g2o-detect-privileged-directory-change": ("Entra", "Top directory audit activities"),
+    "g2o-detect-security-alert-unresolved": (
+        "Defender",
+        "Defender alerts — which alert, which source",
+    ),
+    "g2o-detect-security-incident-active": ("Defender", "Alerts by severity and detection source"),
     "g2o-detect-graph-403-burst": ("Entra", "Graph activity requests rate"),
-    "g2o-detect-interactive-signin-anomaly":
-        ("Entra", "Failed sign-ins — which user, which IP, which error"),
+    "g2o-detect-interactive-signin-anomaly": (
+        "Entra",
+        "Failed sign-ins — which user, which IP, which error",
+    ),
     # Second wave (#313).
-    "g2o-detect-exchange-inbox-rule-change":
-        ("M365", "Top audited operations by workload"),
-    "g2o-detect-mailbox-permission-grant":
-        ("M365", "Unified audit — which user, which operation"),
-    "g2o-detect-identity-risk-detection":
-        ("Entra", "Risk detections by event type and level"),
-    "g2o-detect-workload-identity-risk":
-        ("Entra", "Risky service principals total"),
-    "g2o-detect-legacy-auth-signin":
-        ("Entra", "Top failing sign-in sources (country, client app)"),
-    "g2o-detect-mail-remediation-failed":
-        ("Defender", "Quarantine held messages total"),
+    "g2o-detect-exchange-inbox-rule-change": ("M365", "Top audited operations by workload"),
+    "g2o-detect-mailbox-permission-grant": ("M365", "Unified audit — which user, which operation"),
+    "g2o-detect-identity-risk-detection": ("Entra", "Risk detections by event type and level"),
+    "g2o-detect-workload-identity-risk": ("Entra", "Risky service principals total"),
+    "g2o-detect-legacy-auth-signin": ("Entra", "Top failing sign-in sources (country, client app)"),
+    "g2o-detect-mail-remediation-failed": ("Defender", "Quarantine held messages total"),
 }
 
 
@@ -2324,7 +2548,8 @@ def panel_index(man: dict) -> dict:
                     if key in index and index[key] != panel["id"]:
                         raise ValueError(
                             f"panel title {key[1]!r} appears twice under tab "
-                            f"{top!r}: a link to it would be ambiguous")
+                            f"{top!r}: a link to it would be ambiguous"
+                        )
                     index[key] = panel["id"]
 
         walk(tab["spec"])
@@ -2343,7 +2568,8 @@ def resolve_target(man: dict, tab: str, panel_title: str) -> tuple:
     if not titles:
         raise KeyError(
             f"no top-level dashboard tab titled {tab!r}; known tabs: "
-            f"{sorted({t for t, _ in index})}")
+            f"{sorted({t for t, _ in index})}"
+        )
     try:
         panel_id = index[(tab, panel_title)]
     except KeyError:
@@ -2360,24 +2586,20 @@ def resolve_target(man: dict, tab: str, panel_title: str) -> tuple:
 # is not a gate. An unused entry here fails too, so a waiver cannot outlive the
 # panel that justified it.
 SIGNAL_MATCH_WAIVERS = {
-    "g2o-detect-security-alert-unresolved":
-        "no panel plots the entra.security_alert stream; the Defender alert log "
-        "panel (defender.alert) is the nearest investigation surface, and the "
-        "two streams overlap in content without sharing a signal name",
-    "g2o-detect-security-incident-active":
-        "no panel plots entra.security_incident at all — incidents are the "
-        "correlation layer above alerts, so the alert-severity panel is the "
-        "closest context a responder can pivot to",
-    "g2o-detect-workload-identity-risk":
-        "no panel plots entra.service_principal_risk_detection; the "
-        "risky-service-principal gauge is the same subject one layer up — it "
-        "counts how many workload identities are risky right now, where this "
-        "rule fires on the detection that made one of them risky",
-    "g2o-detect-mail-remediation-failed":
-        "no panel plots defender.email_post_delivery; the quarantine gauge is "
-        "the nearest surface, because both are about messages Defender has "
-        "already judged malicious and acted on, and a failed post-delivery "
-        "removal is the case where that action did not land",
+    "g2o-detect-security-alert-unresolved": "no panel plots the entra.security_alert stream; the Defender alert log "
+    "panel (defender.alert) is the nearest investigation surface, and the "
+    "two streams overlap in content without sharing a signal name",
+    "g2o-detect-security-incident-active": "no panel plots entra.security_incident at all — incidents are the "
+    "correlation layer above alerts, so the alert-severity panel is the "
+    "closest context a responder can pivot to",
+    "g2o-detect-workload-identity-risk": "no panel plots entra.service_principal_risk_detection; the "
+    "risky-service-principal gauge is the same subject one layer up — it "
+    "counts how many workload identities are risky right now, where this "
+    "rule fires on the detection that made one of them risky",
+    "g2o-detect-mail-remediation-failed": "no panel plots defender.email_post_delivery; the quarantine gauge is "
+    "the nearest surface, because both are about messages Defender has "
+    "already judged malicious and acted on, and a failed post-delivery "
+    "removal is the case where that action did not land",
 }
 
 
@@ -2406,8 +2628,7 @@ def panel_query_text(man: dict) -> dict:
     for element in man["spec"]["elements"].values():
         spec = element["spec"]
         queries = spec.get("data", {}).get("spec", {}).get("queries", [])
-        text[spec["id"]] = " ".join(
-            json.dumps(q["spec"]["query"]["spec"]) for q in queries)
+        text[spec["id"]] = " ".join(json.dumps(q["spec"]["query"]["spec"]) for q in queries)
     return text
 
 
@@ -2427,12 +2648,14 @@ def attach_navigation(rules: list, man: dict) -> None:
         uid = rule["uid"]
         tab, panel_title = DASHBOARD_TARGETS[uid]
         panel_id, slug = resolve_target(man, tab, panel_title)
-        rule["annotations"].update({
-            "runbook_url": f"{RUNBOOK_URL_BASE}#{uid}",
-            "__dashboardUid__": DASHBOARD_UID,
-            "__panelId__": str(panel_id),
-            "dashboard_path": dashboard_path(slug, panel_id),
-        })
+        rule["annotations"].update(
+            {
+                "runbook_url": f"{RUNBOOK_URL_BASE}#{uid}",
+                "__dashboardUid__": DASHBOARD_UID,
+                "__panelId__": str(panel_id),
+                "dashboard_path": dashboard_path(slug, panel_id),
+            }
+        )
 
 
 _RUNBOOK_HEADING = re.compile(r"^###\s+(?:`)?([a-z0-9][a-z0-9-]*)(?:`)?\s*$")
@@ -2472,8 +2695,7 @@ def navigation_violations(rules: list, man: dict) -> list:
     tab_of_id: dict = {}
     for (tab, _title), panel_id in index.items():
         tab_of_id.setdefault(panel_id, set()).add(v2.slug(tab))
-    tab_slugs = {v2.slug(tab["spec"]["title"])
-                 for tab in man["spec"]["layout"]["spec"]["tabs"]}
+    tab_slugs = {v2.slug(tab["spec"]["title"]) for tab in man["spec"]["layout"]["spec"]["tabs"]}
     queries = panel_query_text(man)
     waivers_used = set()
 
@@ -2485,43 +2707,46 @@ def navigation_violations(rules: list, man: dict) -> list:
         if not url:
             violations.append(
                 f"{uid}: no runbook_url — a rule with no runbook leaves a "
-                "responder reading the expr at 3am")
+                "responder reading the expr at 3am"
+            )
         elif not url.startswith(RUNBOOK_URL_BASE + "#"):
-            violations.append(
-                f"{uid}: runbook_url {url!r} is not a {RUNBOOK_URL_BASE} anchor")
+            violations.append(f"{uid}: runbook_url {url!r} is not a {RUNBOOK_URL_BASE} anchor")
         elif url.split("#", 1)[1] not in anchors:
             violations.append(
                 f"{uid}: runbook_url anchor {url.split('#', 1)[1]!r} has no "
                 "section in docs/runbooks.md — the link would silently land on "
-                "the page top")
+                "the page top"
+            )
 
         dash_uid = ann.get("__dashboardUid__", "")
         panel = ann.get("__panelId__", "")
         if dash_uid and not panel:
             violations.append(
                 f"{uid}: __dashboardUid__ without __panelId__ — Grafana needs "
-                "both set together or it renders no panel link")
+                "both set together or it renders no panel link"
+            )
         if panel and not dash_uid:
             violations.append(
                 f"{uid}: __panelId__ without __dashboardUid__ — Grafana needs "
-                "both set together or it renders no panel link")
+                "both set together or it renders no panel link"
+            )
         if not panel:
-            violations.append(
-                f"{uid}: no __panelId__ — the alert offers no dashboard context")
+            violations.append(f"{uid}: no __panelId__ — the alert offers no dashboard context")
             continue
         if dash_uid != DASHBOARD_UID:
-            violations.append(
-                f"{uid}: __dashboardUid__ is {dash_uid!r}, want {DASHBOARD_UID!r}")
+            violations.append(f"{uid}: __dashboardUid__ is {dash_uid!r}, want {DASHBOARD_UID!r}")
         if not panel.isdigit():
             violations.append(
                 f"{uid}: __panelId__ {panel!r} is not a numeric panel id "
-                "(viewPanel keys on spec.id, never on an element name)")
+                "(viewPanel keys on spec.id, never on an element name)"
+            )
             continue
         panel_id = int(panel)
         if panel_id not in ids:
             violations.append(
                 f"{uid}: __panelId__ {panel_id} is not a panel in the generated "
-                "dashboard — the drilldown renders 'Panel not found'")
+                "dashboard — the drilldown renders 'Panel not found'"
+            )
         else:
             # A title check alone proves the label survived, not that the panel is
             # still ABOUT this rule's signal. Match the panel's own query text
@@ -2529,20 +2754,19 @@ def navigation_violations(rules: list, man: dict) -> list:
             # metric-twin spelling (entra.graph_activity -> entra_graph_activity).
             wanted = rule_signal_tokens(rule)
             text = queries.get(panel_id, "")
-            hit = any(token in text or token.replace(".", "_") in text
-                      for token in wanted)
+            hit = any(token in text or token.replace(".", "_") in text for token in wanted)
             if wanted and not hit:
                 if uid in SIGNAL_MATCH_WAIVERS:
                     waivers_used.add(uid)
                     if not SIGNAL_MATCH_WAIVERS[uid].strip():
-                        violations.append(
-                            f"{uid}: signal-match waiver has no reason")
+                        violations.append(f"{uid}: signal-match waiver has no reason")
                 else:
                     violations.append(
                         f"{uid}: linked panel {panel_id} queries none of the "
                         f"rule's own signals {sorted(wanted)} — the link points "
                         "at a panel about something else. Re-point it, or add a "
-                        "SIGNAL_MATCH_WAIVERS reason")
+                        "SIGNAL_MATCH_WAIVERS reason"
+                    )
 
         path = ann.get("dashboard_path", "")
         if not path:
@@ -2551,23 +2775,21 @@ def navigation_violations(rules: list, man: dict) -> list:
         dtab = re.search(r"[?&]dtab=([^&]+)", path)
         view = re.search(r"[?&]viewPanel=(\d+)", path)
         if not dtab or not view:
-            violations.append(
-                f"{uid}: dashboard_path {path!r} must carry both dtab and "
-                "viewPanel")
+            violations.append(f"{uid}: dashboard_path {path!r} must carry both dtab and viewPanel")
             continue
         if dtab.group(1) not in tab_slugs:
             violations.append(
                 f"{uid}: dashboard_path names dtab {dtab.group(1)!r}, which is "
                 "not a tab slug in the generated dashboard — Grafana ignores a "
-                f"wrong dtab SILENTLY. Known: {sorted(tab_slugs)}")
+                f"wrong dtab SILENTLY. Known: {sorted(tab_slugs)}"
+            )
         elif dtab.group(1) not in tab_of_id.get(panel_id, set()):
-            violations.append(
-                f"{uid}: panel {panel_id} does not sit under dtab "
-                f"{dtab.group(1)!r}")
+            violations.append(f"{uid}: panel {panel_id} does not sit under dtab {dtab.group(1)!r}")
         if view.group(1) != panel:
             violations.append(
                 f"{uid}: dashboard_path viewPanel={view.group(1)} disagrees with "
-                f"__panelId__={panel}")
+                f"__panelId__={panel}"
+            )
 
     # Only meaningful when every waived rule is in scope, so it is skipped for
     # the single-rule mutation tests.
@@ -2576,7 +2798,8 @@ def navigation_violations(rules: list, man: dict) -> list:
         for uid in sorted(set(SIGNAL_MATCH_WAIVERS) - waivers_used):
             violations.append(
                 f"{uid}: SIGNAL_MATCH_WAIVERS entry is unused — the panel it "
-                "excused now matches, so delete the waiver")
+                "excused now matches, so delete the waiver"
+            )
 
     return violations
 
@@ -2593,8 +2816,7 @@ def navigation_violations(rules: list, man: dict) -> list:
 
 # The prose keys. runbook_url/dashboard_path/__*__ are machine targets, gated by
 # navigation_violations above, and would trip the file-reference check.
-PROSE_ANNOTATIONS = ("summary", "description", "tuning_required",
-                     "exec_error_waiver")
+PROSE_ANNOTATIONS = ("summary", "description", "tuning_required", "exec_error_waiver")
 
 # A repository path is meaningless in a notification: the reader is in Grafana or
 # a chat client, not a checkout.
@@ -2602,8 +2824,7 @@ _REPO_FILE = re.compile(r"\b[\w][\w./-]*\.(?:md|ya?ml|json|py|go|toml)\b")
 _DOC_BLOCK = re.compile(r"\bdoc block\b", re.IGNORECASE)
 # A rule field used as a bare subject. Backticked (`for` is 0m) is fine, which
 # the pattern gets for free: a backtick sits between the field and the verb.
-_FIELD_SUBJECT = re.compile(
-    r"\b(for|noDataState|execErrState|isPaused)\s+(?:is|are)\b")
+_FIELD_SUBJECT = re.compile(r"\b(for|noDataState|execErrState|isPaused)\s+(?:is|are)\b")
 _PLACEHOLDER = re.compile(r"\b(TODO|TBD|FIXME|XXX)\b")
 # Doubled spacing, or whitespace before punctuation. An ellipsis inside a quoted
 # PromQL fragment (``sum ... >= 5``) is not that, hence the negative lookahead.
@@ -2619,9 +2840,9 @@ def linted_annotation_count(rules: list) -> int:
 
     Exposed so a caller can assert it did not pass vacuously over an empty set.
     """
-    return sum(1 for rule in rules
-               for key in PROSE_ANNOTATIONS
-               if key in rule.get("annotations", {}))
+    return sum(
+        1 for rule in rules for key in PROSE_ANNOTATIONS if key in rule.get("annotations", {})
+    )
 
 
 def annotation_violations(rules: list) -> list:
@@ -2642,29 +2863,31 @@ def annotation_violations(rules: list) -> list:
             for m in _REPO_FILE.finditer(text):
                 violations.append(
                     f"{uid}: {key} names repository file {m.group(0)!r}, which "
-                    "a reader cannot open from Grafana — point at the runbook")
+                    "a reader cannot open from Grafana — point at the runbook"
+                )
             if _DOC_BLOCK.search(text):
                 violations.append(
                     f"{uid}: {key} refers to a 'doc block', a stale internal "
-                    "reference with no clickable target")
+                    "reference with no clickable target"
+                )
             m = _FIELD_SUBJECT.search(text)
             if m:
                 violations.append(
                     f"{uid}: {key} uses the rule field {m.group(1)!r} as a bare "
                     f"English subject ({m.group(0)!r}) — write it as a code "
-                    f"span (`{m.group(1)}`) or as a full clause")
+                    f"span (`{m.group(1)}`) or as a full clause"
+                )
             m = _PLACEHOLDER.search(text)
             if m:
                 violations.append(
-                    f"{uid}: {key} still carries the placeholder marker "
-                    f"{m.group(1)!r}")
+                    f"{uid}: {key} still carries the placeholder marker {m.group(1)!r}"
+                )
             if _DOUBLE_SPACE.search(text):
-                violations.append(
-                    f"{uid}: {key} has doubled or misplaced whitespace")
+                violations.append(f"{uid}: {key} has doubled or misplaced whitespace")
             if key not in _UNTERMINATED_EXEMPT and text.rstrip()[-1] not in _TERMINATORS:
                 violations.append(
-                    f"{uid}: {key} ends without a sentence terminator "
-                    f"({text.rstrip()[-40:]!r})")
+                    f"{uid}: {key} ends without a sentence terminator ({text.rstrip()[-40:]!r})"
+                )
     return violations
 
 
@@ -2676,10 +2899,12 @@ attach_navigation(DETECTIONS, load_manifest())
 # CLI
 # ---------------------------------------------------------------------------
 
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true",
-                    help="run every gate but write nothing (CI mode)")
+    ap.add_argument(
+        "--check", action="store_true", help="run every gate but write nothing (CI mode)"
+    )
     args = ap.parse_args()
 
     # Rendered FIRST, before the field gate below. A hunt's query is built
@@ -2691,17 +2916,22 @@ def main() -> int:
 
     violations = reverse_validate(CAT, RULES)
     if violations:
-        print(f"RULE EXPR NAMES A METRIC graph2otel DOES NOT EMIT ({len(violations)}):",
-              file=sys.stderr)
+        print(
+            f"RULE EXPR NAMES A METRIC graph2otel DOES NOT EMIT ({len(violations)}):",
+            file=sys.stderr,
+        )
         for v in violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
 
     field_violations = validate_detection_fields(CAT)
     if field_violations:
-        print(f"DETECTION QUERIES A SIGNAL graph2otel DOES NOT EMIT "
-              f"({len(field_violations)}) — the query would match zero rows "
-              f"silently (#90):", file=sys.stderr)
+        print(
+            f"DETECTION QUERIES A SIGNAL graph2otel DOES NOT EMIT "
+            f"({len(field_violations)}) — the query would match zero rows "
+            f"silently (#90):",
+            file=sys.stderr,
+        )
         for v in field_violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
@@ -2712,17 +2942,22 @@ def main() -> int:
     # edit nobody reviews.
     enabled = [rule["uid"] for rule in DETECTIONS if not rule["isPaused"]]
     if enabled:
-        print(f"DETECTION IS NOT PAUSED ({len(enabled)}) — every shipped "
-              f"detection must be paused until measured on the operator's own "
-              f"tenant:", file=sys.stderr)
+        print(
+            f"DETECTION IS NOT PAUSED ({len(enabled)}) — every shipped "
+            f"detection must be paused until measured on the operator's own "
+            f"tenant:",
+            file=sys.stderr,
+        )
         for uid in enabled:
             print(f"  - {uid}", file=sys.stderr)
         return 1
 
     label_violations = validate_labels(RULES) + validate_labels(DETECTIONS)
     if label_violations:
-        print(f"RULE LABELS VIOLATE THE FROZEN ROUTABLE CONTRACT ({len(label_violations)}):",
-              file=sys.stderr)
+        print(
+            f"RULE LABELS VIOLATE THE FROZEN ROUTABLE CONTRACT ({len(label_violations)}):",
+            file=sys.stderr,
+        )
         for v in label_violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
@@ -2730,36 +2965,42 @@ def main() -> int:
     manifest = load_manifest()
     nav_violations = navigation_violations(RULES + DETECTIONS, manifest)
     if nav_violations:
-        print(f"RULE LINKS TO SOMETHING THAT DOES NOT EXIST ({len(nav_violations)}) "
-              f"— a wrong dtab slug is ignored SILENTLY and an unreachable "
-              f"runbook is worse than none:", file=sys.stderr)
+        print(
+            f"RULE LINKS TO SOMETHING THAT DOES NOT EXIST ({len(nav_violations)}) "
+            f"— a wrong dtab slug is ignored SILENTLY and an unreachable "
+            f"runbook is worse than none:",
+            file=sys.stderr,
+        )
         for v in nav_violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
 
-    prose_violations = (annotation_violations(RULES)
-                        + annotation_violations(DETECTIONS))
+    prose_violations = annotation_violations(RULES) + annotation_violations(DETECTIONS)
     if prose_violations:
-        print(f"ANNOTATION TEXT IS BROKEN OR STALE ({len(prose_violations)}):",
-              file=sys.stderr)
+        print(f"ANNOTATION TEXT IS BROKEN OR STALE ({len(prose_violations)}):", file=sys.stderr)
         for v in prose_violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
 
     retired_violations = retired_recording_rule_violations()
     if retired_violations:
-        print(f"A RECORDING RULE CAME BACK ({len(retired_violations)}) — both were "
-              f"retired by #297 because a 1h event-time window can never overlap a "
-              f"blob-derived source whose records are days old:", file=sys.stderr)
+        print(
+            f"A RECORDING RULE CAME BACK ({len(retired_violations)}) — both were "
+            f"retired by #297 because a 1h event-time window can never overlap a "
+            f"blob-derived source whose records are days old:",
+            file=sys.stderr,
+        )
         for v in retired_violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
 
     routing_violations = routing_asset_violations([ALERTS_DIR])
     if routing_violations:
-        print(f"COMMITTED FILE LOOKS LIKE A ROUTING ASSET ({len(routing_violations)}) — "
-              f"graph2otel ships alert rules only, no contact point/policy/route:",
-              file=sys.stderr)
+        print(
+            f"COMMITTED FILE LOOKS LIKE A ROUTING ASSET ({len(routing_violations)}) — "
+            f"graph2otel ships alert rules only, no contact point/policy/route:",
+            file=sys.stderr,
+        )
         for v in routing_violations:
             print(f"  - {v}", file=sys.stderr)
         return 1
@@ -2789,17 +3030,23 @@ def main() -> int:
         with open(path, "rb") as f:
             if f.read() != data:
                 stale.append(f"alerts/rules/{fname}")
-    present = {f for f in os.listdir(RULES_DIR) if f.endswith(".yaml")} \
-        if os.path.isdir(RULES_DIR) else set()
+    present = (
+        {f for f in os.listdir(RULES_DIR) if f.endswith(".yaml")}
+        if os.path.isdir(RULES_DIR)
+        else set()
+    )
     for fname in manifest_orphans(set(manifests), present):
         stale.append(f"alerts/rules/{fname} (orphan — no rule generates it)")
 
-    print(f"rules: {len(RULES)} alert rules ({sum(1 for r in RULES if not r['isPaused'])} "
-          f"enabled, {sum(1 for r in RULES if r['isPaused'])} paused), "
-          f"0 recording rules (retired, #297), "
-          f"{len(DETECTIONS)} detection examples (all paused), "
-          f"{len(manifests)} App Platform manifests, "
-          f"{len(HUNTS)} hunting queries", file=sys.stderr)
+    print(
+        f"rules: {len(RULES)} alert rules ({sum(1 for r in RULES if not r['isPaused'])} "
+        f"enabled, {sum(1 for r in RULES if r['isPaused'])} paused), "
+        f"0 recording rules (retired, #297), "
+        f"{len(DETECTIONS)} detection examples (all paused), "
+        f"{len(manifests)} App Platform manifests, "
+        f"{len(HUNTS)} hunting queries",
+        file=sys.stderr,
+    )
 
     if stale:
         print(f"\nSTALE GENERATED FILES ({len(stale)}) — run `just rules`:", file=sys.stderr)

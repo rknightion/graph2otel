@@ -31,8 +31,16 @@ class Metric:
     """One cataloged metric: what it is called, and what may be done with it."""
 
     __slots__ = (
-        "name", "prom", "unit", "kind", "description", "additive",
-        "domain", "keys", "packages", "scope",
+        "name",
+        "prom",
+        "unit",
+        "kind",
+        "description",
+        "additive",
+        "domain",
+        "keys",
+        "packages",
+        "scope",
     )
 
     def __init__(self, raw: dict):

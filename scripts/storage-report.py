@@ -101,6 +101,7 @@ ACCURACY (what is measured vs what is allocated) — #228
 
 Depends only on: python3 stdlib + the Azure CLI (`az`) on PATH.
 """
+
 from __future__ import annotations
 import argparse, json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -123,14 +124,16 @@ DEFAULT_HISTORY = os.environ.get(
 # The write price is confirmed against the live bill: Cost Management billed
 # 32.7743 units of the "Hot LRS Write Operations" meter at £1.4650, i.e. exactly
 # £0.0447 per 10K. [live-measured 2026-07-22, #228]
-PRICE_STORAGE_GB_MONTH = 0.0145   # £/GiB-month, Hot LRS
-PRICE_WRITE_PER_10K = 0.0447      # £/10k write ops (AppendBlock, PutBlob; listing bills at this rate too)
-PRICE_READ_PER_10K = 0.0036       # £/10k read ops (GetBlob) — an order of magnitude cheaper
-AVG_APPEND_BYTES = 7300           # FALLBACK ONLY — see ACCURACY above. Normally calibrated live.
-DEFAULT_RETENTION_DAYS = 2        # lifecycle delete age; auto-detected when possible
-DEFAULT_METRIC_DAYS = 3           # whole UTC days of Monitor history to average the op rate over
+PRICE_STORAGE_GB_MONTH = 0.0145  # £/GiB-month, Hot LRS
+PRICE_WRITE_PER_10K = (
+    0.0447  # £/10k write ops (AppendBlock, PutBlob; listing bills at this rate too)
+)
+PRICE_READ_PER_10K = 0.0036  # £/10k read ops (GetBlob) — an order of magnitude cheaper
+AVG_APPEND_BYTES = 7300  # FALLBACK ONLY — see ACCURACY above. Normally calibrated live.
+DEFAULT_RETENTION_DAYS = 2  # lifecycle delete age; auto-detected when possible
+DEFAULT_METRIC_DAYS = 3  # whole UTC days of Monitor history to average the op rate over
 DAYS_PER_MONTH = 30.44
-GIB = 1024 ** 3
+GIB = 1024**3
 
 # Azure Monitor `Transactions` ApiName values, bucketed by how each one bills.
 # DeleteBlob is deliberately absent: blob deletes are not a billable operation.
@@ -140,8 +143,12 @@ READ_API_NAMES = ("GetBlob", "GetBlobProperties", "GetBlobMetadata")
 
 # ----- terminal colour (auto-off when not a tty or NO_COLOR set) -------------
 _TTY = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
 def c(code: str, s: str) -> str:
     return f"\033[{code}m{s}\033[0m" if _TTY else s
+
+
 BOLD = lambda s: c("1", s)
 DIM = lambda s: c("2", s)
 CYAN = lambda s: c("36", s)
@@ -160,16 +167,41 @@ def require_az() -> None:
 
 
 def account_key(account: str) -> str | None:
-    r = az(["storage", "account", "keys", "list", "--account-name", account,
-            "--query", "[0].value", "-o", "tsv"])
+    r = az(
+        [
+            "storage",
+            "account",
+            "keys",
+            "list",
+            "--account-name",
+            account,
+            "--query",
+            "[0].value",
+            "-o",
+            "tsv",
+        ]
+    )
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
 
 
 def auth_flags(account: str, use_key: bool) -> tuple[list[str], str]:
     """Return (az storage auth flags, human label). Try AAD first; fall back to key."""
     if not use_key:
-        probe = az(["storage", "container", "list", "--account-name", account,
-                    "--auth-mode", "login", "--num-results", "1", "-o", "none"])
+        probe = az(
+            [
+                "storage",
+                "container",
+                "list",
+                "--account-name",
+                account,
+                "--auth-mode",
+                "login",
+                "--num-results",
+                "1",
+                "-o",
+                "none",
+            ]
+        )
         if probe.returncode == 0:
             return ["--auth-mode", "login"], "AAD (az login identity)"
         # AAD denied or failed — fall through to key
@@ -178,14 +210,26 @@ def auth_flags(account: str, use_key: bool) -> tuple[list[str], str]:
         sys.exit(
             f"Cannot list '{account}' via AAD and cannot read an account key.\n"
             "Grant your identity 'Storage Blob Data Reader' on the account, or ensure "
-            "you have rights to list account keys.")
+            "you have rights to list account keys."
+        )
     return ["--account-key", key, "--auth-mode", "key"], "account key (fallback)"
 
 
 def account_ids(account: str) -> tuple[str | None, str | None]:
     """(resourceGroup, full resource id) for the storage account, or (None, None)."""
-    r = az(["storage", "account", "show", "--name", account,
-            "--query", "{rg:resourceGroup,id:id}", "-o", "json"])
+    r = az(
+        [
+            "storage",
+            "account",
+            "show",
+            "--name",
+            account,
+            "--query",
+            "{rg:resourceGroup,id:id}",
+            "-o",
+            "json",
+        ]
+    )
     if r.returncode != 0 or not r.stdout.strip():
         return None, None
     try:
@@ -202,8 +246,22 @@ def detect_retention_days(account: str, rg: str | None) -> int | None:
     on the fallback path it still drives the whole estimate. None if unreadable."""
     if not rg:
         return None
-    r = az(["storage", "account", "management-policy", "show", "--account-name", account, "-g", rg,
-            "--query", "policy.rules[].definition.actions.baseBlob.delete.daysAfterModificationGreaterThan", "-o", "json"])
+    r = az(
+        [
+            "storage",
+            "account",
+            "management-policy",
+            "show",
+            "--account-name",
+            account,
+            "-g",
+            rg,
+            "--query",
+            "policy.rules[].definition.actions.baseBlob.delete.daysAfterModificationGreaterThan",
+            "-o",
+            "json",
+        ]
+    )
     if r.returncode != 0 or not r.stdout.strip():
         return None
     try:
@@ -294,9 +352,23 @@ def fetch_metrics(resource_id: str, days: int) -> dict | None:
     metrics are unreachable (needs `Monitoring Reader`) or the window is empty —
     callers fall back to the modelled estimate and must say so."""
     start, end = metric_window(days)
-    base = ["monitor", "metrics", "list", "--resource", f"{resource_id}/blobServices/default",
-            "--interval", "P1D", "--start-time", start, "--end-time", end,
-            "--aggregation", "Total", "-o", "json"]
+    base = [
+        "monitor",
+        "metrics",
+        "list",
+        "--resource",
+        f"{resource_id}/blobServices/default",
+        "--interval",
+        "P1D",
+        "--start-time",
+        start,
+        "--end-time",
+        end,
+        "--aggregation",
+        "Total",
+        "-o",
+        "json",
+    ]
     tx = az([*base, "--metric", "Transactions", "--filter", "ApiName eq '*'"])
     if tx.returncode != 0:
         return None
@@ -400,19 +472,50 @@ def gbp(n: float) -> str:
 
 
 def list_containers(account: str, flags: list[str]) -> list[str]:
-    r = az(["storage", "container", "list", "--account-name", account, *flags,
-            "--query", "[].name", "-o", "json"])
+    r = az(
+        [
+            "storage",
+            "container",
+            "list",
+            "--account-name",
+            account,
+            *flags,
+            "--query",
+            "[].name",
+            "-o",
+            "json",
+        ]
+    )
     if r.returncode != 0:
         sys.exit(f"Failed to list containers:\n{r.stderr.strip()}")
     return sorted(json.loads(r.stdout or "[]"))
 
 
 def size_container(account: str, flags: list[str], name: str) -> dict:
-    r = az(["storage", "blob", "list", "--account-name", account, "--container-name", name,
-            *flags, "--query", "[].{s:properties.contentLength,m:properties.lastModified}",
-            "-o", "json"])
+    r = az(
+        [
+            "storage",
+            "blob",
+            "list",
+            "--account-name",
+            account,
+            "--container-name",
+            name,
+            *flags,
+            "--query",
+            "[].{s:properties.contentLength,m:properties.lastModified}",
+            "-o",
+            "json",
+        ]
+    )
     if r.returncode != 0:
-        return {"name": name, "bytes": 0, "blobs": 0, "newest": None, "error": r.stderr.strip()[:200]}
+        return {
+            "name": name,
+            "bytes": 0,
+            "blobs": 0,
+            "newest": None,
+            "error": r.stderr.strip()[:200],
+        }
     rows = json.loads(r.stdout or "[]")
     total = sum(int(x.get("s") or 0) for x in rows)
     newest = max((x.get("m") for x in rows if x.get("m")), default=None)
@@ -451,10 +554,10 @@ def age(iso: str | None) -> str:
         return "-"
     secs = (datetime.now(timezone.utc) - t).total_seconds()
     if secs < 3600:
-        return f"{secs/60:.0f}m"
+        return f"{secs / 60:.0f}m"
     if secs < 86400:
-        return f"{secs/3600:.1f}h"
-    return f"{secs/86400:.1f}d"
+        return f"{secs / 3600:.1f}h"
+    return f"{secs / 86400:.1f}d"
 
 
 def load_history(path: str) -> list[dict]:
@@ -512,9 +615,16 @@ def per_day(cur_bytes: int, base: dict | None, name: str) -> float | None:
 
 
 # ----- report rendering ------------------------------------------------------
-def render_terminal(account: str, rows: list[dict], prev: dict | None,
-                    oldest: dict | None, auth_label: str, top: int | None,
-                    p: dict, retention_detected: bool) -> None:
+def render_terminal(
+    account: str,
+    rows: list[dict],
+    prev: dict | None,
+    oldest: dict | None,
+    auth_label: str,
+    top: int | None,
+    p: dict,
+    retention_detected: bool,
+) -> None:
     total = sum(r["bytes"] for r in rows)
     total_blobs = sum(r["blobs"] for r in rows)
     shown = rows[:top] if top else rows
@@ -524,17 +634,25 @@ def render_terminal(account: str, rows: list[dict], prev: dict | None,
 
     print()
     print(BOLD(f"  graph2otel storage — {account}"))
-    print(DIM(f"  {len(rows)} containers · {human(total)} · {total_blobs:,} blobs · "
-              f"auth: {auth_label} · {datetime.now().strftime('%Y-%m-%d %H:%M')}"))
+    print(
+        DIM(
+            f"  {len(rows)} containers · {human(total)} · {total_blobs:,} blobs · "
+            f"auth: {auth_label} · {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+        )
+    )
     if prev:
         dt_h = (time.time() - prev.get("epoch", 0)) / 3600
         d_bytes = total - prev.get("totals", {}).get("bytes", 0)
-        print(DIM(f"  since last snapshot ({dt_h:.1f}h ago): ") +
-              (GREEN if d_bytes >= 0 else RED)(human_signed(d_bytes)))
+        print(
+            DIM(f"  since last snapshot ({dt_h:.1f}h ago): ")
+            + (GREEN if d_bytes >= 0 else RED)(human_signed(d_bytes))
+        )
     print()
 
-    hdr = (f"  {'CONTAINER':<30}{'SIZE':>10} {'STORE £':>8} {'WRITE £':>8} {'WR/MO':>7} "
-           f"{'%':>5}  {'BAR':<{barw}} {'AGE':>6} {'Δ/DAY':>10}")
+    hdr = (
+        f"  {'CONTAINER':<30}{'SIZE':>10} {'STORE £':>8} {'WRITE £':>8} {'WR/MO':>7} "
+        f"{'%':>5}  {'BAR':<{barw}} {'AGE':>6} {'Δ/DAY':>10}"
+    )
     print(BOLD(hdr))
     print(DIM("  " + "-" * (len(hdr) - 2)))
     for r in shown:
@@ -550,9 +668,11 @@ def render_terminal(account: str, rows: list[dict], prev: dict | None,
         appends_mo = append_rate_per_day(r["bytes"], p) * scale * DAYS_PER_MONTH
         big = r["bytes"] >= 20 * 1024**2
         name_c = (YELLOW if big else CYAN)(f"{name:<30.30}")
-        print(f"  {name_c}{human(r['bytes']):>10} {gbp(store):>8} {gbp(write):>8} "
-              f"{human_count(appends_mo):>7} {pct:>4.1f}%  {bar:<{barw}} "
-              f"{age(r['newest']):>6} {rate_c:>10}")
+        print(
+            f"  {name_c}{human(r['bytes']):>10} {gbp(store):>8} {gbp(write):>8} "
+            f"{human_count(appends_mo):>7} {pct:>4.1f}%  {bar:<{barw}} "
+            f"{age(r['newest']):>6} {rate_c:>10}"
+        )
     baseline = 0.0  # measured total (scale=1, model_retention==actual): the "today" number
     for r in rows:  # cost totals over ALL containers, not just the shown top-N
         scale = effective_scale(r["name"].replace("insights-logs-", ""), p)
@@ -564,14 +684,23 @@ def render_terminal(account: str, rows: list[dict], prev: dict | None,
         baseline += bs + bw
     if top and len(rows) > top:
         rest = sum(r["bytes"] for r in rows[top:])
-        print(DIM(f"  … {len(rows)-top} more containers, {human(rest)}"))
+        print(DIM(f"  … {len(rows) - top} more containers, {human(rest)}"))
     print(DIM("  " + "-" * (len(hdr) - 2)))
     total_label = f"{'TOTAL':<30}"
-    print("  " + BOLD(total_label) + BOLD(f"{human(total):>10}")
-          + BOLD(f" {gbp(tot_store):>8}") + BOLD(f" {gbp(tot_write):>8}")
-          + BOLD(f" {human_count(tot_appends):>7}"))
+    print(
+        "  "
+        + BOLD(total_label)
+        + BOLD(f"{human(total):>10}")
+        + BOLD(f" {gbp(tot_store):>8}")
+        + BOLD(f" {gbp(tot_write):>8}")
+        + BOLD(f" {human_count(tot_appends):>7}")
+    )
     ret_src = "detected" if retention_detected else "assumed"
-    scenario = (p["model_retention"] != p["actual_retention"] or p["volume_scale"] != 1.0 or p["per_container"])
+    scenario = (
+        p["model_retention"] != p["actual_retention"]
+        or p["volume_scale"] != 1.0
+        or p["per_container"]
+    )
     m = p.get("measured")
     # Non-append ops are account-wide (no container dimension), so they sit outside
     # the per-row totals but very much inside the bill — listing alone is ~10% of it.
@@ -580,9 +709,14 @@ def render_terminal(account: str, rows: list[dict], prev: dict | None,
     total_cost = tot_store + tot_write + other
     print()
     label = "modeled monthly cost" if scenario else "est. monthly cost"
-    print(DIM(f"  {label} ≈ ") + BOLD(gbp(total_cost)) +
-          DIM(f"  (storage {gbp(tot_store)} + write-ops {gbp(tot_write)} ≈ "
-              f"{human_count(tot_appends)} appends/mo + other ops {gbp(other)})"))
+    print(
+        DIM(f"  {label} ≈ ")
+        + BOLD(gbp(total_cost))
+        + DIM(
+            f"  (storage {gbp(tot_store)} + write-ops {gbp(tot_write)} ≈ "
+            f"{human_count(tot_appends)} appends/mo + other ops {gbp(other)})"
+        )
+    )
     if scenario:
         delta = total_cost - baseline
         arrow = (GREEN if delta <= 0 else RED)(f"{'+' if delta > 0 else ''}{gbp(delta)}")
@@ -595,43 +729,88 @@ def render_terminal(account: str, rows: list[dict], prev: dict | None,
         print(DIM("  scenario: " + " · ".join(knobs)))
     print()
     if m:
-        print(GREEN("  MEASURED") + DIM(
-            f" — op counts read from Azure Monitor over {m['window']} ({m['days']}d): "
-            f"{human_count(m['append_ops_per_day'])} appends/day, "
-            f"{human_count(m['list_ops_per_day'])} lists/day, "
-            f"{human_count(m['read_ops_per_day'])} reads/day, "
-            f"{human(m['ingress_bytes_per_day'])}/day ingress."))
-        print(DIM(f"  mean append size calibrated live at {p['avg_append']:,.0f} B "
-                  f"(default {AVG_APPEND_BYTES:,} B is Entra-only and unreliable here)."))
+        print(
+            GREEN("  MEASURED")
+            + DIM(
+                f" — op counts read from Azure Monitor over {m['window']} ({m['days']}d): "
+                f"{human_count(m['append_ops_per_day'])} appends/day, "
+                f"{human_count(m['list_ops_per_day'])} lists/day, "
+                f"{human_count(m['read_ops_per_day'])} reads/day, "
+                f"{human(m['ingress_bytes_per_day'])}/day ingress."
+            )
+        )
+        print(
+            DIM(
+                f"  mean append size calibrated live at {p['avg_append']:,.0f} B "
+                f"(default {AVG_APPEND_BYTES:,} B is Entra-only and unreliable here)."
+            )
+        )
         ratio = m.get("trend_ratio")
         if m["days"] > 1 and ratio and (ratio >= 1.25 or ratio <= 0.8):
             direction = "RAMPING UP" if ratio > 1 else "FALLING"
-            print(YELLOW(f"  {direction}") + DIM(
-                f" — the last full day ran at {human_count(m['latest_day_appends'])} appends "
-                f"({ratio:.2f}x the {m['days']}-day average), so this total is a TRAILING figure. "
-                f"Rerun with --metrics-days 1 for the current run-rate."))
-        print(DIM("  per-container £ are the account-wide op count allocated by BYTE SHARE — the "
-                  "Transactions"))
-        print(DIM("  metric has no container dimension, so rows under-state small-record streams "
-                  "(Entra) and"))
-        print(DIM("  over-state large-batch ones (Defender). Account totals are exact; row splits "
-                  "are indicative."))
+            print(
+                YELLOW(f"  {direction}")
+                + DIM(
+                    f" — the last full day ran at {human_count(m['latest_day_appends'])} appends "
+                    f"({ratio:.2f}x the {m['days']}-day average), so this total is a TRAILING figure. "
+                    f"Rerun with --metrics-days 1 for the current run-rate."
+                )
+            )
+        print(
+            DIM(
+                "  per-container £ are the account-wide op count allocated by BYTE SHARE — the "
+                "Transactions"
+            )
+        )
+        print(
+            DIM(
+                "  metric has no container dimension, so rows under-state small-record streams "
+                "(Entra) and"
+            )
+        )
+        print(
+            DIM(
+                "  over-state large-batch ones (Defender). Account totals are exact; row splits "
+                "are indicative."
+            )
+        )
     else:
-        print(RED("  MODELLED — no Azure Monitor data") + DIM(
-            f"; appends inferred from resident bytes ÷ ({p['avg_append']:,} B × "
-            f"{p['actual_retention']:g}d)."))
-        print(DIM("  This path is only as good as --avg-append-bytes and has been 4.9x wrong "
-                  "before (#228)."))
-        print(DIM("  Grant 'Monitoring Reader' on the account, or drop --no-metrics, for real "
-                  "numbers."))
-    print(DIM(f"  anchor: Hot LRS uksouth · storage £{p['storage']}/GiB-mo · "
-              f"write £{p['write_10k']}/10k · read £{p['read_10k']}/10k · "
-              f"{p['avg_append']:,.0f}B/append · retention {p['actual_retention']:g}d ({ret_src})"))
-    print(DIM("  write-ops dominate the bill and scale with fleet/collector activity, not resident size.\n"))
+        print(
+            RED("  MODELLED — no Azure Monitor data")
+            + DIM(
+                f"; appends inferred from resident bytes ÷ ({p['avg_append']:,} B × "
+                f"{p['actual_retention']:g}d)."
+            )
+        )
+        print(
+            DIM(
+                "  This path is only as good as --avg-append-bytes and has been 4.9x wrong "
+                "before (#228)."
+            )
+        )
+        print(
+            DIM(
+                "  Grant 'Monitoring Reader' on the account, or drop --no-metrics, for real "
+                "numbers."
+            )
+        )
+    print(
+        DIM(
+            f"  anchor: Hot LRS uksouth · storage £{p['storage']}/GiB-mo · "
+            f"write £{p['write_10k']}/10k · read £{p['read_10k']}/10k · "
+            f"{p['avg_append']:,.0f}B/append · retention {p['actual_retention']:g}d ({ret_src})"
+        )
+    )
+    print(
+        DIM(
+            "  write-ops dominate the bill and scale with fleet/collector activity, not resident size.\n"
+        )
+    )
 
 
-def render_html(path: str, account: str, rows: list[dict], prev: dict | None,
-                oldest: dict | None, p: dict) -> None:
+def render_html(
+    path: str, account: str, rows: list[dict], prev: dict | None, oldest: dict | None, p: dict
+) -> None:
     total = sum(r["bytes"] for r in rows) or 1
     biggest = max((r["bytes"] for r in rows), default=1) or 1
     tot_store = tot_write = tot_appends = 0.0
@@ -655,14 +834,17 @@ def render_html(path: str, account: str, rows: list[dict], prev: dict | None,
             f"<td class='num'>{gbp(write)}</td><td class='num'>{human_count(appends_mo)}</td>"
             f"<td class='num'>{pct:.1f}%</td>"
             f"<td class='bar'><span style='width:{w:.1f}%'></span></td>"
-            f"<td class='num'>{r['blobs']:,}</td><td class='num'>{rate_s}</td></tr>")
+            f"<td class='num'>{r['blobs']:,}</td><td class='num'>{rate_s}</td></tr>"
+        )
     other = other_ops_cost(p.get("measured"), p)
     tot_cost = tot_store + tot_write + other
     since = ""
     if prev:
         d = sum(r["bytes"] for r in rows) - prev.get("totals", {}).get("bytes", 0)
         dt_h = (time.time() - prev.get("epoch", 0)) / 3600
-        since = f"<p class='sub'>Since last snapshot ({dt_h:.1f}h ago): <b>{human_signed(d)}</b></p>"
+        since = (
+            f"<p class='sub'>Since last snapshot ({dt_h:.1f}h ago): <b>{human_signed(d)}</b></p>"
+        )
     m = p.get("measured")
     provenance = (
         f"<b>Measured</b> — op counts from Azure Monitor over {m['window']} ({m['days']}d): "
@@ -672,8 +854,8 @@ def render_html(path: str, account: str, rows: list[dict], prev: dict | None,
         "byte share (the Transactions metric has no container dimension), so rows under-state "
         "small-record streams and over-state large-batch ones — account totals are exact, row "
         "splits indicative."
-        if m else
-        f"<b>Modelled, not measured</b> — no Azure Monitor data; appends inferred from resident "
+        if m
+        else f"<b>Modelled, not measured</b> — no Azure Monitor data; appends inferred from resident "
         f"bytes &divide; ({p['avg_append']:,.0f}&nbsp;B &times; {p['actual_retention']:g}d). This "
         "path has been 4.9&times; wrong before (#228); grant 'Monitoring Reader' for real numbers."
     )
@@ -691,15 +873,15 @@ def render_html(path: str, account: str, rows: list[dict], prev: dict | None,
  tfoot td{{font-weight:700;border-top:2px solid #30363d}}
 </style>
 <h1>graph2otel storage — {account}</h1>
-<p class=sub>{len(rows)} containers · {human(total)} total · {datetime.now().strftime('%Y-%m-%d %H:%M')}</p>
+<p class=sub>{len(rows)} containers · {human(total)} total · {datetime.now().strftime("%Y-%m-%d %H:%M")}</p>
 {since}
 <table><thead><tr><th>Container</th><th class=num>Size</th><th class=num>Store £/mo</th>
 <th class=num>Write £/mo</th><th class=num>Writes/mo</th><th class=num>%</th>
 <th>Share</th><th class=num>Blobs</th><th class=num>Δ/day</th></tr></thead>
-<tbody>{''.join(trs)}</tbody>
+<tbody>{"".join(trs)}</tbody>
 <tfoot><tr><td>TOTAL</td><td class=num>{human(total)}</td><td class=num>{gbp(tot_store)}</td>
 <td class=num>{gbp(tot_write)}</td><td class=num>{human_count(tot_appends)}</td><td colspan=4></td></tr></tfoot></table>
-<p class=sub>{'Modeled' if (p['model_retention'] != p['actual_retention'] or p['volume_scale'] != 1.0 or p['per_container']) else 'Est.'} monthly cost ≈ <b>{gbp(tot_cost)}</b> — appends {gbp(tot_write)} + storage {gbp(tot_store)} + other ops {gbp(other)} (Hot LRS uksouth, actual retention {p['actual_retention']:g}d, model retention {p['model_retention']:g}d, volume ×{p['volume_scale']:g}, write-ops dominated). HV = high-volume (&ge;20&nbsp;MB). Δ/day from the oldest snapshot.</p>
+<p class=sub>{"Modeled" if (p["model_retention"] != p["actual_retention"] or p["volume_scale"] != 1.0 or p["per_container"]) else "Est."} monthly cost ≈ <b>{gbp(tot_cost)}</b> — appends {gbp(tot_write)} + storage {gbp(tot_store)} + other ops {gbp(other)} (Hot LRS uksouth, actual retention {p["actual_retention"]:g}d, model retention {p["model_retention"]:g}d, volume ×{p["volume_scale"]:g}, write-ops dominated). HV = high-volume (&ge;20&nbsp;MB). Δ/day from the oldest snapshot.</p>
 <p class=sub>{provenance}</p>
 """
     open(path, "w").write(html)
@@ -707,40 +889,83 @@ def render_html(path: str, account: str, rows: list[dict], prev: dict | None,
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Size + track graph2otel blob-storage containers.")
-    ap.add_argument("--account", default=DEFAULT_ACCOUNT, help=f"storage account name (default {DEFAULT_ACCOUNT})")
+    ap.add_argument(
+        "--account",
+        default=DEFAULT_ACCOUNT,
+        help=f"storage account name (default {DEFAULT_ACCOUNT})",
+    )
     ap.add_argument("--history", default=DEFAULT_HISTORY, help="snapshot history JSONL path")
     ap.add_argument("--top", type=int, help="only show the N largest containers")
     ap.add_argument("--use-key", action="store_true", help="force account-key auth (skip AAD)")
     ap.add_argument("--no-record", action="store_true", help="do not append a snapshot to history")
     ap.add_argument("--html", metavar="PATH", help="also write a standalone HTML report")
     ap.add_argument("--json", action="store_true", help="print the snapshot as JSON (no table)")
-    ap.add_argument("--retention-days", type=float, metavar="D",
-                    help="ACTUAL lifecycle delete age — the measurement anchor used to read each "
-                         "container's append rate from its bytes (default: auto-detect, else "
-                         f"{DEFAULT_RETENTION_DAYS}). Override only if auto-detect is wrong.")
-    ap.add_argument("--model-retention-days", type=float, metavar="D",
-                    help="WHAT-IF retention to price against (default: same as actual). Model a "
-                         "different retention without changing the measured append rate — storage "
-                         "scales with it, write-ops don't.")
-    ap.add_argument("--volume-scale", type=float, default=1.0, metavar="X",
-                    help="scale every container's activity by X (e.g. 2.0 = double the traffic/poll "
-                         "frequency). Both write-ops and resident storage scale with it.")
-    ap.add_argument("--scale", action="append", default=[], metavar="NAME=X",
-                    help="scale one container's activity: NAME is a substring of the container name, "
-                         "X the factor. Repeatable. E.g. --scale graphactivity=0.5 models halving "
-                         "graph2otel's own poll frequency.")
-    ap.add_argument("--metrics-days", type=int, default=DEFAULT_METRIC_DAYS, metavar="N",
-                    help="whole UTC days of Azure Monitor history to average the measured op rate "
-                         f"over (default {DEFAULT_METRIC_DAYS}; today is always excluded)")
-    ap.add_argument("--no-metrics", action="store_true",
-                    help="skip Azure Monitor and use the modelled bytes/avg_append estimate. Only "
-                         "an order-of-magnitude check — it has been 4.9x wrong (#228).")
-    ap.add_argument("--price-storage-gb-mo", type=float, default=PRICE_STORAGE_GB_MONTH, help="£/GiB-month storage price")
-    ap.add_argument("--price-write-10k", type=float, default=PRICE_WRITE_PER_10K, help="£ per 10k write ops")
-    ap.add_argument("--price-read-10k", type=float, default=PRICE_READ_PER_10K, help="£ per 10k read ops")
-    ap.add_argument("--avg-append-bytes", type=int, default=None,
-                    help="override the mean AppendBlock size in bytes (default: calibrated live "
-                         f"from Ingress/AppendBlock, or {AVG_APPEND_BYTES} when metrics are off)")
+    ap.add_argument(
+        "--retention-days",
+        type=float,
+        metavar="D",
+        help="ACTUAL lifecycle delete age — the measurement anchor used to read each "
+        "container's append rate from its bytes (default: auto-detect, else "
+        f"{DEFAULT_RETENTION_DAYS}). Override only if auto-detect is wrong.",
+    )
+    ap.add_argument(
+        "--model-retention-days",
+        type=float,
+        metavar="D",
+        help="WHAT-IF retention to price against (default: same as actual). Model a "
+        "different retention without changing the measured append rate — storage "
+        "scales with it, write-ops don't.",
+    )
+    ap.add_argument(
+        "--volume-scale",
+        type=float,
+        default=1.0,
+        metavar="X",
+        help="scale every container's activity by X (e.g. 2.0 = double the traffic/poll "
+        "frequency). Both write-ops and resident storage scale with it.",
+    )
+    ap.add_argument(
+        "--scale",
+        action="append",
+        default=[],
+        metavar="NAME=X",
+        help="scale one container's activity: NAME is a substring of the container name, "
+        "X the factor. Repeatable. E.g. --scale graphactivity=0.5 models halving "
+        "graph2otel's own poll frequency.",
+    )
+    ap.add_argument(
+        "--metrics-days",
+        type=int,
+        default=DEFAULT_METRIC_DAYS,
+        metavar="N",
+        help="whole UTC days of Azure Monitor history to average the measured op rate "
+        f"over (default {DEFAULT_METRIC_DAYS}; today is always excluded)",
+    )
+    ap.add_argument(
+        "--no-metrics",
+        action="store_true",
+        help="skip Azure Monitor and use the modelled bytes/avg_append estimate. Only "
+        "an order-of-magnitude check — it has been 4.9x wrong (#228).",
+    )
+    ap.add_argument(
+        "--price-storage-gb-mo",
+        type=float,
+        default=PRICE_STORAGE_GB_MONTH,
+        help="£/GiB-month storage price",
+    )
+    ap.add_argument(
+        "--price-write-10k", type=float, default=PRICE_WRITE_PER_10K, help="£ per 10k write ops"
+    )
+    ap.add_argument(
+        "--price-read-10k", type=float, default=PRICE_READ_PER_10K, help="£ per 10k read ops"
+    )
+    ap.add_argument(
+        "--avg-append-bytes",
+        type=int,
+        default=None,
+        help="override the mean AppendBlock size in bytes (default: calibrated live "
+        f"from Ingress/AppendBlock, or {AVG_APPEND_BYTES} when metrics are off)",
+    )
     args = ap.parse_args()
 
     if args.metrics_days < 1:
@@ -786,7 +1011,9 @@ def main() -> None:
         "read_10k": args.price_read_10k,
         "avg_append": avg_append,
         "actual_retention": actual_retention,
-        "model_retention": args.model_retention_days if args.model_retention_days is not None else actual_retention,
+        "model_retention": args.model_retention_days
+        if args.model_retention_days is not None
+        else actual_retention,
         "volume_scale": args.volume_scale,
         "per_container": per_container,
         "measured": measured,
@@ -817,8 +1044,9 @@ def main() -> None:
     if args.json:
         print(json.dumps(snap, indent=2))
     else:
-        render_terminal(args.account, rows, prev, oldest, auth_label, args.top,
-                        pricing, retention_detected)
+        render_terminal(
+            args.account, rows, prev, oldest, auth_label, args.top, pricing, retention_detected
+        )
         errs = [r for r in rows if r.get("error")]
         if errs:
             print(RED(f"  {len(errs)} container(s) errored:"))

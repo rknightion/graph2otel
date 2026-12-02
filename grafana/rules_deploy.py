@@ -48,17 +48,30 @@ RULE_KIND = "alertrules.v0alpha1.rules.alerting.grafana.app"
 # than a sample: every one of these has either drifted live already or encodes a
 # decision an earlier issue shipped (#298 execErrState, #299 the threshold inside
 # expressions, #307 the runbook annotations, #293/#296 the routable labels).
-COMPARED = ("title", "for", "noDataState", "execErrState", "trigger",
-            "labels", "annotations", "expressions")
+COMPARED = (
+    "title",
+    "for",
+    "noDataState",
+    "execErrState",
+    "trigger",
+    "labels",
+    "annotations",
+    "expressions",
+)
 
 # Keep the opt-in bounded to the seven reviewed rules. A future Teams rule
 # needs its own activation decision; it must not ride along on this switch.
-TEAMS_ALERT_UIDS = frozenset({
-    "g2o-teams-call-records-stale", "g2o-teams-healthy-call-share-low",
-    "g2o-teams-service-incident-open", "g2o-teams-site-network-noncompliant",
-    "g2o-teams-site-poor-stream-share-high", "g2o-teams-trunk-effectiveness-low",
-    "g2o-teams-trunk-sip-5xx-high",
-})
+TEAMS_ALERT_UIDS = frozenset(
+    {
+        "g2o-teams-call-records-stale",
+        "g2o-teams-healthy-call-share-low",
+        "g2o-teams-service-incident-open",
+        "g2o-teams-site-network-noncompliant",
+        "g2o-teams-site-poor-stream-share-high",
+        "g2o-teams-trunk-effectiveness-low",
+        "g2o-teams-trunk-sip-5xx-high",
+    }
+)
 
 
 class DeployError(RuntimeError):
@@ -82,9 +95,8 @@ def gcx(args: list, context: str, parse: bool = True):
     # exactly the diagnostic this tool exists to produce — which rules failed and
     # why — behind "gcx exited 4".
     if done.returncode not in (0, 4):
-        detail = (done.stderr.strip() or done.stdout.strip() or "no diagnostic")
-        raise DeployError(f"gcx {' '.join(args[:3])} exited "
-                          f"{done.returncode}: {detail}")
+        detail = done.stderr.strip() or done.stdout.strip() or "no diagnostic"
+        raise DeployError(f"gcx {' '.join(args[:3])} exited {done.returncode}: {detail}")
     if not parse:
         return done.stdout
     try:
@@ -105,8 +117,8 @@ def gcx(args: list, context: str, parse: bool = True):
             return json.loads(rest)
         except json.JSONDecodeError as exc:
             raise DeployError(
-                f"gcx {' '.join(args[:3])} returned invalid JSON after its "
-                "agent-mode hint banner") from exc
+                f"gcx {' '.join(args[:3])} returned invalid JSON after its agent-mode hint banner"
+            ) from exc
     raise DeployError(f"gcx {' '.join(args[:3])} returned invalid JSON")
 
 
@@ -116,19 +128,18 @@ def resolve_folder_uid(folders: list, title: str) -> str:
     An ambiguous title is an error rather than a first match: filing 19 rules
     into the wrong folder of two with the same name is worse than not deploying.
     """
-    hits = [f for f in folders
-            if (f.get("spec", {}).get("title") or f.get("title")) == title]
+    hits = [f for f in folders if (f.get("spec", {}).get("title") or f.get("title")) == title]
     if not hits:
-        have = sorted(
-            (f.get("spec", {}).get("title") or f.get("title") or "?")
-            for f in folders)
+        have = sorted((f.get("spec", {}).get("title") or f.get("title") or "?") for f in folders)
         raise DeployError(
             f"no folder titled {title!r} on this stack. Create it first "
-            f"(the deploy does not create folders). Present: {have}")
+            f"(the deploy does not create folders). Present: {have}"
+        )
     if len(hits) > 1:
         raise DeployError(
             f"{len(hits)} folders are titled {title!r} — refusing to guess "
-            f"which one the rules belong in. Pass --folder-uid explicitly.")
+            f"which one the rules belong in. Pass --folder-uid explicitly."
+        )
     uid = hits[0].get("metadata", {}).get("name") or hits[0].get("uid")
     if not uid:
         raise DeployError(f"folder {title!r} has no resolvable uid")
@@ -146,7 +157,8 @@ def substitute_folder(manifest: bytes, folder_uid: str) -> bytes:
     if token not in manifest:
         raise DeployError(
             f"manifest carries no {build_rules.FOLDER_TOKEN} token — refusing "
-            f"to push a manifest whose folder was resolved somewhere else")
+            f"to push a manifest whose folder was resolved somewhere else"
+        )
     return manifest.replace(token, folder_uid.encode())
 
 
@@ -240,20 +252,25 @@ def _push_dir(context: str, files: dict) -> dict:
         for fname, data in sorted(files.items()):
             with open(os.path.join(tmp, fname), "wb") as f:
                 f.write(data)
-        out = gcx(["resources", "push", "-p", tmp, "--omit-manager-fields",
-                   "-o", "json"], context, parse=False)
+        out = gcx(
+            ["resources", "push", "-p", tmp, "--omit-manager-fields", "-o", "json"],
+            context,
+            parse=False,
+        )
     batch = _mutation_batch(out)
     if batch is None:
         raise DeployError(
             "gcx resources push returned no gcx.mutation_batch document, so the "
             "outcome of the push is unknown — refusing to report it as zero. "
-            f"Output was: {out.strip()[:400] or '(empty)'}")
-    return {"pushed": batch.get("summary", {}).get("succeeded", 0),
-            "failures": batch.get("failures", [])}
+            f"Output was: {out.strip()[:400] or '(empty)'}"
+        )
+    return {
+        "pushed": batch.get("summary", {}).get("succeeded", 0),
+        "failures": batch.get("failures", []),
+    }
 
 
-def push(context: str, folder_uids: dict, manifests: dict,
-         absent: set) -> dict:
+def push(context: str, folder_uids: dict, manifests: dict, absent: set) -> dict:
     """Create-or-update every manifest by stable `metadata.name`.
 
     Never delete-then-create: `metadata.name` is the identity, so a repeat push
@@ -272,13 +289,18 @@ def push(context: str, folder_uids: dict, manifests: dict,
         resolved[fname] = substitute_folder(data, folder_uid)
 
     phases = {}
-    creating = {f: strip_group_labels(d) for f, d in resolved.items()
-                if f[: -len(".yaml")] in absent}
+    creating = {
+        f: strip_group_labels(d) for f, d in resolved.items() if f[: -len(".yaml")] in absent
+    }
     if creating:
         phases["create"] = _push_dir(context, creating)
         if phases["create"]["failures"]:
-            return {"phases": phases, "pushed": phases["create"]["pushed"],
-                    "failures": phases["create"]["failures"], "ungrouped": []}
+            return {
+                "phases": phases,
+                "pushed": phases["create"]["pushed"],
+                "failures": phases["create"]["failures"],
+                "ungrouped": [],
+            }
 
     # Phase 2 pushes every rule WITH its group. For a rule that already belongs
     # to the group this is an ordinary update. For one this run just created it
@@ -308,9 +330,11 @@ def push(context: str, folder_uids: dict, manifests: dict,
     # They stay named in `ungrouped` afterwards: the content is now current but
     # the rule genuinely is not in the group, and the read-back reports that as
     # its own signal rather than as content drift.
-    retry = {fname: strip_group_labels(data)
-             for fname, data in resolved.items()
-             if fname[: -len(".yaml")] in set(ungrouped)}
+    retry = {
+        fname: strip_group_labels(data)
+        for fname, data in resolved.items()
+        if fname[: -len(".yaml")] in set(ungrouped)
+    }
     if retry:
         # Guarded on `retry`, not on `ungrouped`: a name reported by the API
         # that matches nothing in this push would otherwise send an EMPTY
@@ -320,8 +344,12 @@ def push(context: str, folder_uids: dict, manifests: dict,
         phases["regroup"] = _push_dir(context, retry)
         real_failures.extend(phases["regroup"]["failures"])
 
-    return {"phases": phases, "pushed": phases["group"]["pushed"],
-            "failures": real_failures, "ungrouped": sorted(ungrouped)}
+    return {
+        "phases": phases,
+        "pushed": phases["group"]["pushed"],
+        "failures": real_failures,
+        "ungrouped": sorted(ungrouped),
+    }
 
 
 def manifest_group(manifest: bytes) -> str:
@@ -343,8 +371,7 @@ def fetch_live(context: str, names: list) -> dict:
     live = {}
     for name in names:
         try:
-            doc = gcx(["resources", "get", f"{RULE_KIND}/{name}", "-o", "json"],
-                      context)
+            doc = gcx(["resources", "get", f"{RULE_KIND}/{name}", "-o", "json"], context)
         except DeployError as exc:
             if "404" in str(exc) or "NotFound" in str(exc):
                 continue
@@ -376,8 +403,7 @@ def compare(projected: dict, live: dict) -> list:
 
     for field in COMPARED:
         if want.get(field) != got.get(field):
-            diffs.append(f"{field}: source {want.get(field)!r} != "
-                         f"live {got.get(field)!r}")
+            diffs.append(f"{field}: source {want.get(field)!r} != live {got.get(field)!r}")
 
     return diffs
 
@@ -404,11 +430,9 @@ def pause_manifests(manifests: dict, names: set, *, resumed=frozenset()) -> dict
     for name, paused in sorted(_pause_overrides(names, resumed).items()):
         fname = f"{name}.yaml"
         lines = out[fname].decode().split("\n")
-        hits = [i for i, line in enumerate(lines)
-                if line.startswith("  paused: ")]
+        hits = [i for i, line in enumerate(lines) if line.startswith("  paused: ")]
         if len(hits) != 1:
-            raise DeployError(f"{fname}: expected one spec.paused line, "
-                              f"found {len(hits)}")
+            raise DeployError(f"{fname}: expected one spec.paused line, found {len(hits)}")
         lines[hits[0]] = "  paused: true" if paused else "  paused: false"
         out[fname] = "\n".join(lines).encode()
     return out
@@ -423,25 +447,37 @@ def project_all(include_detections: bool = True) -> dict:
     projected = {}
     for index, rule in enumerate(build_rules.RULES):
         projected[rule["uid"]] = build_rules.to_app_platform(
-            rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, index)
+            rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, index
+        )
     if include_detections:
         for index, rule in enumerate(build_rules.DETECTIONS):
             projected[rule["uid"]] = build_rules.to_app_platform(
-                rule, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL,
-                index)
+                rule, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL, index
+            )
     return projected
 
 
-def readback(context: str, include_detections: bool = True,
-             paused: set | frozenset = frozenset(), *, resumed=frozenset()) -> dict:
+def readback(
+    context: str,
+    include_detections: bool = True,
+    paused: set | frozenset = frozenset(),
+    *,
+    resumed=frozenset(),
+) -> dict:
     """Compare every generated rule, with stack pause choices, against live content."""
     projected = project_all(include_detections)
     for name, state in _pause_overrides(paused, resumed).items():
         projected[name]["spec"]["paused"] = state
 
     live = fetch_live(context, sorted(projected))
-    receipt = {"compared": len(projected), "absent": [], "divergent": {},
-               "matching": [], "ungrouped": [], "status": "matched"}
+    receipt = {
+        "compared": len(projected),
+        "absent": [],
+        "divergent": {},
+        "matching": [],
+        "ungrouped": [],
+        "status": "matched",
+    }
     for name in sorted(projected):
         if name not in live:
             receipt["absent"].append(name)
@@ -466,44 +502,64 @@ def readback(context: str, include_detections: bool = True,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--context", required=True,
-                        help="gcx context name (NOT the server hostname)")
+    parser.add_argument(
+        "--context", required=True, help="gcx context name (NOT the server hostname)"
+    )
     parser.add_argument("--folder-title", default="graph2otel")
-    parser.add_argument("--folder-uid", default=None,
-                        help="skip title resolution and use this UID")
+    parser.add_argument("--folder-uid", default=None, help="skip title resolution and use this UID")
     parser.add_argument("--detections-folder-title", default="graph2otel detections")
-    parser.add_argument("--include-detections", action="store_true",
-                        help="also deploy the PAUSED portable detection pack. Off "
-                             "by default: those are security-content examples an "
-                             "operator opts into, not graph2otel health rules, and "
-                             "they land in their own folder.")
+    parser.add_argument(
+        "--include-detections",
+        action="store_true",
+        help="also deploy the PAUSED portable detection pack. Off "
+        "by default: those are security-content examples an "
+        "operator opts into, not graph2otel health rules, and "
+        "they land in their own folder.",
+    )
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--readback-only", action="store_true",
-                      help="compare source against the stack, change nothing")
-    mode.add_argument("--validate-only", action="store_true",
-                      help="check manifest and pause choices without contacting the stack")
-    parser.add_argument("--pause", default="",
-                        help="comma-separated rule names to deploy PAUSED on this "
-                             "stack, and to expect paused on read-back. For an "
-                             "operator who does not want one of the generated "
-                             "rules evaluating; empty pauses none.")
-    parser.add_argument("--activate-teams", action="store_true",
-                        help="activate the seven Teams alert rules on this stack; "
-                             "also expect them active in strict read-back")
-    parser.add_argument("--teams-transition", action="store_true",
-                        help="only update the existing seven Teams rules; "
-                             "still verify all managed rules after the transition")
+    mode.add_argument(
+        "--readback-only",
+        action="store_true",
+        help="compare source against the stack, change nothing",
+    )
+    mode.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="check manifest and pause choices without contacting the stack",
+    )
+    parser.add_argument(
+        "--pause",
+        default="",
+        help="comma-separated rule names to deploy PAUSED on this "
+        "stack, and to expect paused on read-back. For an "
+        "operator who does not want one of the generated "
+        "rules evaluating; empty pauses none.",
+    )
+    parser.add_argument(
+        "--activate-teams",
+        action="store_true",
+        help="activate the seven Teams alert rules on this stack; "
+        "also expect them active in strict read-back",
+    )
+    parser.add_argument(
+        "--teams-transition",
+        action="store_true",
+        help="only update the existing seven Teams rules; "
+        "still verify all managed rules after the transition",
+    )
     args = parser.parse_args()
 
     scope = project_all(args.include_detections)
-    manifests = {f"{uid}.yaml": data
-                 for uid, data in build_rules.render_app_platform().items()
-                 for uid in [uid[: -len(".yaml")]] if uid in scope}
+    manifests = {
+        f"{uid}.yaml": data
+        for uid, data in build_rules.render_app_platform().items()
+        for uid in [uid[: -len(".yaml")]]
+        if uid in scope
+    }
     paused = parse_paused(args.pause)
     unknown = sorted(paused - set(scope))
     if unknown:
-        parser.error("--pause names rules this deploy does not manage: "
-                     + ", ".join(unknown))
+        parser.error("--pause names rules this deploy does not manage: " + ", ".join(unknown))
 
     resumed = TEAMS_ALERT_UIDS if args.activate_teams else frozenset()
     if (args.activate_teams or args.teams_transition) and TEAMS_ALERT_UIDS - scope.keys():
@@ -518,16 +574,15 @@ def main() -> int:
             groups = {build_rules.ALERT_GROUP: args.folder_title}
             if args.include_detections:
                 groups[build_rules.DETECTION_GROUP] = args.detections_folder_title
-            folders = gcx(["resources", "get", "folders", "-o", "json"],
-                          args.context)
-            items = folders.get("items", folders) if isinstance(
-                folders, dict) else folders
+            folders = gcx(["resources", "get", "folders", "-o", "json"], args.context)
+            items = folders.get("items", folders) if isinstance(folders, dict) else folders
             folder_uids = {}
             for group, title in groups.items():
                 folder_uids[group] = (
-                    args.folder_uid if args.folder_uid
-                    and group == build_rules.ALERT_GROUP
-                    else resolve_folder_uid(items, title))
+                    args.folder_uid
+                    if args.folder_uid and group == build_rules.ALERT_GROUP
+                    else resolve_folder_uid(items, title)
+                )
 
             # Which rules do not exist yet decides whether the create phase runs
             # at all, so it is read BEFORE any mutation rather than inferred from
@@ -537,32 +592,43 @@ def main() -> int:
             if args.teams_transition and absent:
                 raise DeployError("refusing a Teams transition with missing live definitions")
 
-            result = push(args.context, folder_uids,
-                          {f"{uid}.yaml": manifests[f"{uid}.yaml"] for uid in targets}, absent)
-            print(json.dumps({"push": result, "folders": folder_uids,
-                              "created": sorted(absent)}, indent=2))
+            result = push(
+                args.context,
+                folder_uids,
+                {f"{uid}.yaml": manifests[f"{uid}.yaml"] for uid in targets},
+                absent,
+            )
+            print(
+                json.dumps(
+                    {"push": result, "folders": folder_uids, "created": sorted(absent)}, indent=2
+                )
+            )
             if result["failures"]:
                 return 1
 
         receipt = readback(args.context, args.include_detections, paused, resumed=resumed)
     except DeployError as exc:
-        print(json.dumps({"status": "operational_error", "error": str(exc)},
-                         indent=2))
+        print(json.dumps({"status": "operational_error", "error": str(exc)}, indent=2))
         return 2
 
     print(json.dumps(receipt, indent=2))
     if receipt["status"] == "matched_content_ungrouped":
-        print(f"\n{len(receipt['matching'])} rules match the stack "
-              f"semantically; {len(receipt['ungrouped'])} sit outside their "
-              f"named group because this API cannot group a rule it created "
-              f"({', '.join(receipt['ungrouped'])})", file=sys.stderr)
+        print(
+            f"\n{len(receipt['matching'])} rules match the stack "
+            f"semantically; {len(receipt['ungrouped'])} sit outside their "
+            f"named group because this API cannot group a rule it created "
+            f"({', '.join(receipt['ungrouped'])})",
+            file=sys.stderr,
+        )
         return 0
     if receipt["status"] != "matched":
-        print(f"\nSTACK DOES NOT MATCH SOURCE — {len(receipt['absent'])} absent, "
-              f"{len(receipt['divergent'])} divergent", file=sys.stderr)
+        print(
+            f"\nSTACK DOES NOT MATCH SOURCE — {len(receipt['absent'])} absent, "
+            f"{len(receipt['divergent'])} divergent",
+            file=sys.stderr,
+        )
         return 1
-    print(f"\n{receipt['compared']} rules match the stack semantically",
-          file=sys.stderr)
+    print(f"\n{receipt['compared']} rules match the stack semantically", file=sys.stderr)
     return 0
 
 

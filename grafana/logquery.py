@@ -83,9 +83,7 @@ class Filter:
 
     def __init__(self, key: str, op: str, value: str):
         if op not in OPERATORS:
-            raise ValueError(
-                f"unknown filter operator {op!r}; use one of {sorted(OPERATORS)}"
-            )
+            raise ValueError(f"unknown filter operator {op!r}; use one of {sorted(OPERATORS)}")
         if not key:
             raise ValueError("a filter needs an attribute key")
         self.key = key
@@ -124,8 +122,7 @@ class Raw:
             )
         if not reason.strip():
             raise ValueError(
-                f"raw filter {text!r} must state why the typed filter model "
-                "cannot express it"
+                f"raw filter {text!r} must state why the typed filter model cannot express it"
             )
         self.text = text.strip()
         self._keys = declared

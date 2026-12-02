@@ -175,13 +175,38 @@ AVAILABILITY_REASONS = {
 # Words that must not be title-cased into gibberish when a panel title is
 # derived from a metric name.
 ACRONYMS = {
-    "uxa": "UXA", "mfa": "MFA", "pim": "PIM", "ca": "CA", "epm": "EPM",
-    "dlp": "DLP", "gpo": "GPO", "gsa": "GSA", "mdo": "MDO", "rbac": "RBAC",
-    "wip": "WIP", "os": "OS", "dkim": "DKIM", "tpm": "TPM", "cve": "CVE",
-    "cvss": "CVSS", "epss": "EPSS", "eol": "EOL", "eos": "EOS", "esp": "ESP",
-    "sku": "SKU", "mtd": "MTD", "pki": "PKI", "mdm": "MDM", "id": "ID",
-    "api": "API", "url": "URL", "ip": "IP", "oauth": "OAuth", "http": "HTTP",
-    "tls": "TLS", "vbs": "VBS",
+    "uxa": "UXA",
+    "mfa": "MFA",
+    "pim": "PIM",
+    "ca": "CA",
+    "epm": "EPM",
+    "dlp": "DLP",
+    "gpo": "GPO",
+    "gsa": "GSA",
+    "mdo": "MDO",
+    "rbac": "RBAC",
+    "wip": "WIP",
+    "os": "OS",
+    "dkim": "DKIM",
+    "tpm": "TPM",
+    "cve": "CVE",
+    "cvss": "CVSS",
+    "epss": "EPSS",
+    "eol": "EOL",
+    "eos": "EOS",
+    "esp": "ESP",
+    "sku": "SKU",
+    "mtd": "MTD",
+    "pki": "PKI",
+    "mdm": "MDM",
+    "id": "ID",
+    "api": "API",
+    "url": "URL",
+    "ip": "IP",
+    "oauth": "OAuth",
+    "http": "HTTP",
+    "tls": "TLS",
+    "vbs": "VBS",
 }
 
 
@@ -223,10 +248,9 @@ def _metric_group_keys(metric, by: list | None) -> list:
     """Return aggregation keys without discarding emitter-boundary tenant identity."""
     keys = list(by) if by is not None else group_keys(metric.keys)
     keys = [
-        key for key in keys
-        if key in metric.keys or (
-            key == "tenant_id" and metric.scope == TENANT_SCOPE
-        )
+        key
+        for key in keys
+        if key in metric.keys or (key == "tenant_id" and metric.scope == TENANT_SCOPE)
     ]
     if metric.scope == TENANT_SCOPE and "tenant_id" not in keys:
         keys.insert(0, "tenant_id")
@@ -249,8 +273,9 @@ class Builder:
     grid by :func:`v2.grid`, so no board module ever writes an x/y coordinate.
     """
 
-    def __init__(self, name: str, title: str, description: str, tags: list,
-                 catalog, needs_loki: bool = True):
+    def __init__(
+        self, name: str, title: str, description: str, tags: list, catalog, needs_loki: bool = True
+    ):
         self.name = name
         self.title = title
         self.description = description
@@ -268,14 +293,14 @@ class Builder:
         self.tenant_metric = tenant_source.prom
 
         self._id = 0
-        self._panels = []          # list of (kind, spec) in declaration order
-        self._exprs = []           # every PromQL string, for the coverage gate
-        self._loki_exprs = []      # every LogQL string, deliberately separate
-        self._covered = set()      # catalog metric names a query really names
-        self.violations = []       # accumulated build-time rule breaches
-        self.extra_vars = []       # board-declared template variables
-        self._sentinels = {}       # sentinel name -> query, declaration order
-        self._annotations = []     # dashboard-level annotation queries
+        self._panels = []  # list of (kind, spec) in declaration order
+        self._exprs = []  # every PromQL string, for the coverage gate
+        self._loki_exprs = []  # every LogQL string, deliberately separate
+        self._covered = set()  # catalog metric names a query really names
+        self.violations = []  # accumulated build-time rule breaches
+        self.extra_vars = []  # board-declared template variables
+        self._sentinels = {}  # sentinel name -> query, declaration order
+        self._annotations = []  # dashboard-level annotation queries
 
     @property
     def covered(self) -> set:
@@ -292,23 +317,36 @@ class Builder:
         self._panels.append({"w": w, "h": h, "spec": spec})
         return spec
 
-    def _prom_query(self, expr: str, ref: str = "A", legend: str = None,
-                    instant: bool = False) -> dict:
+    def _prom_query(
+        self, expr: str, ref: str = "A", legend: str = None, instant: bool = False
+    ) -> dict:
         self._exprs.append(expr)
         self._covered |= self.cat.metrics_referenced_by(expr)
-        q = {"refId": ref, "expr": expr, "datasource": PROM_DS,
-             "editorMode": "code", "range": not instant, "instant": instant}
+        q = {
+            "refId": ref,
+            "expr": expr,
+            "datasource": PROM_DS,
+            "editorMode": "code",
+            "range": not instant,
+            "instant": instant,
+        }
         if legend is not None:
             q["legendFormat"] = legend
         return q
 
-    def _loki_query(self, expr: str, ref: str = "A", legend: str = None,
-                    query_type: str = "range") -> dict:
+    def _loki_query(
+        self, expr: str, ref: str = "A", legend: str = None, query_type: str = "range"
+    ) -> dict:
         # NOT self._exprs: a metric name inside a LogQL filter must never
         # satisfy the Prometheus metric-coverage gate.
         self._loki_exprs.append(expr)
-        q = {"refId": ref, "expr": expr, "datasource": LOKI_DS,
-             "editorMode": "code", "queryType": query_type}
+        q = {
+            "refId": ref,
+            "expr": expr,
+            "datasource": LOKI_DS,
+            "editorMode": "code",
+            "queryType": query_type,
+        }
         if legend is not None:
             q["legendFormat"] = legend
         return q
@@ -321,17 +359,36 @@ class Builder:
         # row and the staleness gate would fire on an unchanged board.
         self._panels.append({"row": True, "title": title, "id": self._next_id()})
 
-    def text(self, content: str, title: str = "", h: int = 4, w: int = 24, *, panel_id: int | None = None):
-        return self._add({
-            "id": self._next_id() if panel_id is None else panel_id, "type": "text", "title": title,
-            "gridPos": {}, "options": {"mode": "markdown", "content": content},
-        }, w, h)
+    def text(
+        self, content: str, title: str = "", h: int = 4, w: int = 24, *, panel_id: int | None = None
+    ):
+        return self._add(
+            {
+                "id": self._next_id() if panel_id is None else panel_id,
+                "type": "text",
+                "title": title,
+                "gridPos": {},
+                "options": {"mode": "markdown", "content": content},
+            },
+            w,
+            h,
+        )
 
     # ----- Prometheus panels ----------------------------------------------
 
-    def metric(self, name: str, title: str = None, by: list = None,
-               viz: str = None, desc: str = "", w: int = 12, h: int = 8,
-               quantile: float = 0.95, *, panel_id: int | None = None):
+    def metric(
+        self,
+        name: str,
+        title: str = None,
+        by: list = None,
+        viz: str = None,
+        desc: str = "",
+        w: int = 12,
+        h: int = 8,
+        quantile: float = 0.95,
+        *,
+        panel_id: int | None = None,
+    ):
         """Panel one cataloged metric, with everything derived from the catalog.
 
         The aggregation comes from ``additive``: a non-additive metric (a score,
@@ -340,13 +397,34 @@ class Builder:
         (#235). The grouping comes from the metric's real attribute keys, so a
         panel cannot group by a label the metric does not carry.
         """
-        return self.metrics([name], title=title or titleize(name), by=by, viz=viz,
-                            desc=desc, w=w, h=h, quantile=quantile,
-                            derive_rate_title=title is None, panel_id=panel_id)
+        return self.metrics(
+            [name],
+            title=title or titleize(name),
+            by=by,
+            viz=viz,
+            desc=desc,
+            w=w,
+            h=h,
+            quantile=quantile,
+            derive_rate_title=title is None,
+            panel_id=panel_id,
+        )
 
-    def metrics(self, names: list, title: str, by: list = None, viz: str = None,
-                desc: str = "", w: int = 12, h: int = 8, quantile: float = 0.95,
-                legends: list = None, derive_rate_title: bool = False, *, panel_id: int | None = None):
+    def metrics(
+        self,
+        names: list,
+        title: str,
+        by: list = None,
+        viz: str = None,
+        desc: str = "",
+        w: int = 12,
+        h: int = 8,
+        quantile: float = 0.95,
+        legends: list = None,
+        derive_rate_title: bool = False,
+        *,
+        panel_id: int | None = None,
+    ):
         """Panel several related metrics together on one set of axes.
 
         Units, value mappings and thresholds come from the presentation registry
@@ -374,8 +452,11 @@ class Builder:
             queries.append(self._prom_query(expr, ref=chr(65 + i), legend=legend))
             # A sum instrument is always displayed through rate(), so its unit is
             # the unit of that rate — not the counter's own unit (#304).
-            units.add(presentation.rate_unit(m.unit) if m.kind == "sum"
-                      else presentation.gauge_unit(m.unit))
+            units.add(
+                presentation.rate_unit(m.unit)
+                if m.kind == "sum"
+                else presentation.gauge_unit(m.unit)
+            )
             any_hist = any_hist or m.kind == "histogram"
 
         if viz is None:
@@ -395,14 +476,30 @@ class Builder:
             # cannot drift; leaving it unused was #304's "limiting generated
             # context" finding.
             desc = self.cat.metric(names[0]).description or ""
-        if derive_rate_title and any(
-                self.cat.metric(n).kind == "sum" for n in names) and not any_hist:
+        if (
+            derive_rate_title
+            and any(self.cat.metric(n).kind == "sum" for n in names)
+            and not any_hist
+        ):
             title = presentation.rate_title(title)
-        return self._viz_panel(viz, title, queries, unit, desc, w, h, entry=entry, panel_id=panel_id)
+        return self._viz_panel(
+            viz, title, queries, unit, desc, w, h, entry=entry, panel_id=panel_id
+        )
 
-    def raw(self, title: str, exprs: list, viz: str = "timeseries", unit: str = None,
-            desc: str = "", w: int = 12, h: int = 8, legends: list = None,
-            about: str = "", *, panel_id: int | None = None):
+    def raw(
+        self,
+        title: str,
+        exprs: list,
+        viz: str = "timeseries",
+        unit: str = None,
+        desc: str = "",
+        w: int = 12,
+        h: int = 8,
+        legends: list = None,
+        about: str = "",
+        *,
+        panel_id: int | None = None,
+    ):
         """Panel a hand-written PromQL expression.
 
         Coverage still comes from reading the expression, not from a claim, so a
@@ -423,9 +520,10 @@ class Builder:
             queries.append(self._prom_query(e, ref=chr(65 + i), legend=legend))
         entry = presentation.agreed([about]) if about else None
         if unit is None:
-            unit = (entry.unit if entry and entry.unit
-                    else self._derived_unit(exprs))
-        return self._viz_panel(viz, title, queries, unit, desc, w, h, entry=entry, panel_id=panel_id)
+            unit = entry.unit if entry and entry.unit else self._derived_unit(exprs)
+        return self._viz_panel(
+            viz, title, queries, unit, desc, w, h, entry=entry, panel_id=panel_id
+        )
 
     def _derived_unit(self, exprs: list) -> str:
         """The unit a hand-written expression really produces.
@@ -440,17 +538,22 @@ class Builder:
         if not names:
             return "short"
         rated = any(presentation.plots_a_rate(e) for e in exprs)
-        units = {presentation.rate_unit(self.cat.metric(n).unit) if rated
-                 else presentation.gauge_unit(self.cat.metric(n).unit)
-                 for n in names}
+        units = {
+            presentation.rate_unit(self.cat.metric(n).unit)
+            if rated
+            else presentation.gauge_unit(self.cat.metric(n).unit)
+            for n in names
+        }
         return units.pop() if len(units) == 1 else ("cps" if rated else "short")
 
     def _expr(self, m, keys: list, quantile: float) -> str:
         sel = "" if m.scope == "process" else f"{{{TENANT_SEL}}}"
         if m.kind == "histogram":
             grp = ", ".join(["le"] + keys)
-            return (f"histogram_quantile({quantile}, sum by ({grp}) "
-                    f"(rate({m.prom}_bucket{sel}[{RATE}])))")
+            return (
+                f"histogram_quantile({quantile}, sum by ({grp}) "
+                f"(rate({m.prom}_bucket{sel}[{RATE}])))"
+            )
         inner = f"{m.prom}{sel}"
         if m.kind == "sum":
             inner = f"rate({inner}[{RATE}])"
@@ -461,16 +564,34 @@ class Builder:
             return f"{agg} by ({', '.join(keys)}) ({inner})"
         return f"{agg}({inner})"
 
-    def _viz_panel(self, viz: str, title: str, queries: list, unit: str,
-                   desc: str, w: int, h: int, entry=None, *, panel_id: int | None = None):
+    def _viz_panel(
+        self,
+        viz: str,
+        title: str,
+        queries: list,
+        unit: str,
+        desc: str,
+        w: int,
+        h: int,
+        entry=None,
+        *,
+        panel_id: int | None = None,
+    ):
         # Thresholds are ALWAYS written. Omitting them is not neutral: Grafana
         # substitutes a green base with a red step at 80, which is how a neutral
         # inventory count of 95 devices rendered as an alarm (#304).
-        thresholds = (entry.thresholds.field_config() if entry and entry.thresholds
-                      else presentation.neutral_thresholds())
+        thresholds = (
+            entry.thresholds.field_config()
+            if entry and entry.thresholds
+            else presentation.neutral_thresholds()
+        )
         field_config = {
-            "defaults": {"unit": unit, "custom": {}, "noValue": NO_METRIC,
-                         "thresholds": thresholds},
+            "defaults": {
+                "unit": unit,
+                "custom": {},
+                "noValue": NO_METRIC,
+                "thresholds": thresholds,
+            },
             "overrides": [],
         }
         if entry is not None and entry.mappings is not None:
@@ -479,12 +600,19 @@ class Builder:
         options = {}
         if viz == "timeseries":
             field_config["defaults"]["custom"] = {
-                "drawStyle": "line", "lineWidth": 1, "fillOpacity": 10,
-                "showPoints": "never", "spanNulls": True,
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never",
+                "spanNulls": True,
             }
             options = {
-                "legend": {"displayMode": "table", "placement": "bottom",
-                           "showLegend": True, "calcs": ["lastNotNull", "max"]},
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": True,
+                    "calcs": ["lastNotNull", "max"],
+                },
                 "tooltip": {"mode": "multi", "sort": "desc"},
             }
         elif viz == "stat":
@@ -495,8 +623,10 @@ class Builder:
             options = {
                 "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
                 "colorMode": "value" if colored else "none",
-                "graphMode": "area", "textMode": "auto",
-                "justifyMode": "auto", "orientation": "auto",
+                "graphMode": "area",
+                "textMode": "auto",
+                "justifyMode": "auto",
+                "orientation": "auto",
             }
         elif viz == "table":
             # One frame with a column per label. Without format=table each series
@@ -505,21 +635,35 @@ class Builder:
                 q["instant"] = True
                 q["range"] = False
                 q["format"] = "table"
-            options = {"showHeader": True, "cellHeight": "sm",
-                       "footer": {"show": False, "reducer": ["sum"], "fields": ""}}
+            options = {
+                "showHeader": True,
+                "cellHeight": "sm",
+                "footer": {"show": False, "reducer": ["sum"], "fields": ""},
+            }
         elif viz == "bargauge":
-            options = {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
-                       "displayMode": "gradient", "orientation": "horizontal",
-                       "showUnfilled": True}
+            options = {
+                "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": False},
+                "displayMode": "gradient",
+                "orientation": "horizontal",
+                "showUnfilled": True,
+            }
         elif viz == "heatmap":
-            options = {"calculate": False,
-                       "cellGap": 1,
-                       "color": {"mode": "scheme", "scheme": "Oranges", "steps": 64},
-                       "yAxis": {"unit": unit}}
+            options = {
+                "calculate": False,
+                "cellGap": 1,
+                "color": {"mode": "scheme", "scheme": "Oranges", "steps": 64},
+                "yAxis": {"unit": unit},
+            }
         panel = {
-            "id": self._next_id() if panel_id is None else panel_id, "type": viz, "title": title,
-            "description": desc, "gridPos": {}, "datasource": PROM_DS,
-            "fieldConfig": field_config, "options": options, "targets": queries,
+            "id": self._next_id() if panel_id is None else panel_id,
+            "type": viz,
+            "title": title,
+            "description": desc,
+            "gridPos": {},
+            "datasource": PROM_DS,
+            "fieldConfig": field_config,
+            "options": options,
+            "targets": queries,
         }
         if viz == "table" and queries:
             panel["transformations"] = [HIDE_TABLE_TIME]
@@ -568,8 +712,7 @@ class Builder:
 
     # ----- Loki panels (#162) ---------------------------------------------
 
-    def _selector(self, event: str, filters: list = None,
-                  by: list = None) -> str:
+    def _selector(self, event: str, filters: list = None, by: list = None) -> str:
         """Build the ONLY correct LogQL shape for a graph2otel log record.
 
         ``service_name`` is the sole stream label; ``event_name`` and every other
@@ -583,16 +726,16 @@ class Builder:
         attribute was a valid LogQL stage matching nothing, silently, forever.
         """
         self.cat.log(event)  # fails the build on a misspelled event name
-        self.violations.extend(
-            logquery.violations(self.cat, event, filters=filters, by=by))
-        parts = ['{service_name="graph2otel"}', f"| event_name=`{event}`",
-                 f'| tenant_id=~"$tenant"']
-        parts.extend(f"| {rendered}"
-                     for rendered in logquery.render_filters(filters))
+        self.violations.extend(logquery.violations(self.cat, event, filters=filters, by=by))
+        parts = [
+            '{service_name="graph2otel"}',
+            f"| event_name=`{event}`",
+            f'| tenant_id=~"$tenant"',
+        ]
+        parts.extend(f"| {rendered}" for rendered in logquery.render_filters(filters))
         return " ".join(parts)
 
-    def _pivot_selector(self, events: list, key: str, value_var: str,
-                        by: list = None) -> str:
+    def _pivot_selector(self, events: list, key: str, value_var: str, by: list = None) -> str:
         """The selector for one entity pivot: many events, one identifier (#305).
 
         Two typed filters, not one. In LogQL an absent structured-metadata key
@@ -608,23 +751,30 @@ class Builder:
         and exactly the kind of thing that stops being harmless once someone adds
         an event name that collides.
         """
-        filters = [logquery.f(key, "re", ".+"),
-                   logquery.f(key, "eq", f"${value_var}")]
+        filters = [logquery.f(key, "re", ".+"), logquery.f(key, "eq", f"${value_var}")]
         for event in events:
             self.cat.log(event)  # fails the build on a stale event name
-            self.violations.extend(
-                logquery.violations(self.cat, event, filters=filters, by=by))
+            self.violations.extend(logquery.violations(self.cat, event, filters=filters, by=by))
         alternation = "|".join(re.escape(event) for event in events)
-        parts = ['{service_name="graph2otel"}',
-                 f"| event_name=~`^({alternation})$`",
-                 f'| tenant_id=~"$tenant"']
-        parts.extend(f"| {rendered}"
-                     for rendered in logquery.render_filters(filters))
+        parts = [
+            '{service_name="graph2otel"}',
+            f"| event_name=~`^({alternation})$`",
+            f'| tenant_id=~"$tenant"',
+        ]
+        parts.extend(f"| {rendered}" for rendered in logquery.render_filters(filters))
         return " ".join(parts)
 
-    def pivot_table(self, keyed_events: list, value_var: str, title: str,
-                    desc: str = "", no_value: str = "", topk: int = 20,
-                    w: int = 8, h: int = 10):
+    def pivot_table(
+        self,
+        keyed_events: list,
+        value_var: str,
+        title: str,
+        desc: str = "",
+        no_value: str = "",
+        topk: int = 20,
+        w: int = 8,
+        h: int = 10,
+    ):
         """Which log signals name one entity, and how often (#305).
 
         One query target per identifier key, so an analyst pasting either an id or
@@ -635,12 +785,9 @@ class Builder:
         for i, (key, events) in enumerate(keyed_events):
             sel = self._pivot_selector(events, key, value_var, by=["event_name"])
             keys = _tenant_group_keys(["event_name"])
-            expr = (f"topk({topk}, sum by ({', '.join(keys)}) "
-                    f"(count_over_time({sel} [$__auto])))")
-            targets.append(self._loki_query(expr, ref=chr(65 + i),
-                                            legend=_label_legend(keys)))
-        panel = self._viz_panel("table", title, [], "short",
-                                desc + _loki_note(), w, h)
+            expr = f"topk({topk}, sum by ({', '.join(keys)}) (count_over_time({sel} [$__auto])))"
+            targets.append(self._loki_query(expr, ref=chr(65 + i), legend=_label_legend(keys)))
+        panel = self._viz_panel("table", title, [], "short", desc + _loki_note(), w, h)
         panel["datasource"] = LOKI_DS
         panel["targets"] = targets
         panel["fieldConfig"]["defaults"]["noValue"] = no_value or NO_LOKI
@@ -649,42 +796,93 @@ class Builder:
         ]
         return panel
 
-    def pivot_logs(self, keyed_events: list, value_var: str, title: str,
-                   desc: str = "", no_value: str = "", w: int = 16, h: int = 10):
+    def pivot_logs(
+        self,
+        keyed_events: list,
+        value_var: str,
+        title: str,
+        desc: str = "",
+        no_value: str = "",
+        w: int = 16,
+        h: int = 10,
+    ):
         """Every record naming one entity, across every event that can name it."""
         targets = [
-            self._loki_query(self._pivot_selector(events, key, value_var),
-                             ref=chr(65 + i))
+            self._loki_query(self._pivot_selector(events, key, value_var), ref=chr(65 + i))
             for i, (key, events) in enumerate(keyed_events)
         ]
         return self._logs_panel(title, desc, targets, no_value or NO_LOKI, w, h)
 
-    def logs(self, event: str, title: str, filters: list = None, desc: str = "",
-             w: int = 24, h: int = 10, *, panel_id: int | None = None):
+    def logs(
+        self,
+        event: str,
+        title: str,
+        filters: list = None,
+        desc: str = "",
+        w: int = 24,
+        h: int = 10,
+        *,
+        panel_id: int | None = None,
+    ):
         """Raw log lines for one event. An explicit ID does not advance the sequence."""
         expr = self._selector(event, filters)
-        return self._logs_panel(title, desc, [self._loki_query(expr)],
-                                NO_LOKI, w, h, panel_id=panel_id)
+        return self._logs_panel(
+            title, desc, [self._loki_query(expr)], NO_LOKI, w, h, panel_id=panel_id
+        )
 
-    def _logs_panel(self, title: str, desc: str, targets: list, no_value: str,
-                    w: int, h: int, *, panel_id: int | None = None):
-        return self._add({
-            "id": self._next_id() if panel_id is None else panel_id, "type": "logs", "title": title,
-            "description": desc + _loki_note(), "gridPos": {}, "datasource": LOKI_DS,
-            # Neutral thresholds even on a logs panel: the gate has no exemption
-            # list, because an exemption list is a second thing to audit and the
-            # first collector to land in it would never come back out.
-            "fieldConfig": {"defaults": {"noValue": no_value,
-                                         "thresholds": presentation.neutral_thresholds()},
-                            "overrides": []},
-            "options": {"showTime": True, "wrapLogMessage": True,
-                        "sortOrder": "Descending", "enableLogDetails": True,
-                        "dedupStrategy": "none", "prettifyLogMessage": False},
-            "targets": targets,
-        }, w, h)
+    def _logs_panel(
+        self,
+        title: str,
+        desc: str,
+        targets: list,
+        no_value: str,
+        w: int,
+        h: int,
+        *,
+        panel_id: int | None = None,
+    ):
+        return self._add(
+            {
+                "id": self._next_id() if panel_id is None else panel_id,
+                "type": "logs",
+                "title": title,
+                "description": desc + _loki_note(),
+                "gridPos": {},
+                "datasource": LOKI_DS,
+                # Neutral thresholds even on a logs panel: the gate has no exemption
+                # list, because an exemption list is a second thing to audit and the
+                # first collector to land in it would never come back out.
+                "fieldConfig": {
+                    "defaults": {
+                        "noValue": no_value,
+                        "thresholds": presentation.neutral_thresholds(),
+                    },
+                    "overrides": [],
+                },
+                "options": {
+                    "showTime": True,
+                    "wrapLogMessage": True,
+                    "sortOrder": "Descending",
+                    "enableLogDetails": True,
+                    "dedupStrategy": "none",
+                    "prettifyLogMessage": False,
+                },
+                "targets": targets,
+            },
+            w,
+            h,
+        )
 
-    def log_rate(self, event: str, title: str, by: list = None, filters: list = None,
-                 desc: str = "", w: int = 12, h: int = 8):
+    def log_rate(
+        self,
+        event: str,
+        title: str,
+        by: list = None,
+        filters: list = None,
+        desc: str = "",
+        w: int = 12,
+        h: int = 8,
+    ):
         """count_over_time for one event, optionally split by structured metadata."""
         sel = self._selector(event, filters, by=by)
         keys = _tenant_group_keys(by)
@@ -696,8 +894,17 @@ class Builder:
         panel["fieldConfig"]["defaults"]["noValue"] = NO_LOKI
         return panel
 
-    def log_table(self, event: str, title: str, by: list, filters: list = None,
-                  topk: int = 20, desc: str = "", w: int = 12, h: int = 8):
+    def log_table(
+        self,
+        event: str,
+        title: str,
+        by: list,
+        filters: list = None,
+        topk: int = 20,
+        desc: str = "",
+        w: int = 12,
+        h: int = 8,
+    ):
         """Top-N breakdown of one event by a structured-metadata key.
 
         Range + reduce rather than an instant ``topk``: an instant query
@@ -706,10 +913,7 @@ class Builder:
         """
         sel = self._selector(event, filters, by=by)
         keys = _tenant_group_keys(by)
-        expr = (
-            f"topk({topk}, sum by ({', '.join(keys)}) "
-            f"(count_over_time({sel} [$__auto])))"
-        )
+        expr = f"topk({topk}, sum by ({', '.join(keys)}) (count_over_time({sel} [$__auto])))"
         q = self._loki_query(expr, legend=_label_legend(keys))
         panel = self._viz_panel("table", title, [], "short", desc + _loki_note(), w, h)
         panel["datasource"] = LOKI_DS
@@ -724,39 +928,61 @@ class Builder:
 
     def variables(self) -> list:
         """Every declared variable, as typed v2 objects, in picker order."""
-        out = [v2.datasource_variable(
-            "datasource", "Prometheus datasource", "prometheus",
-            default=PROM_DATASOURCE_DEFAULT,
-            regex=PROM_DATASOURCE_EXCLUDE_REGEX,
-            description="Where graph2otel's OTLP metrics land after normalization. "
-                        f"Defaults to Grafana Cloud's {PROM_DATASOURCE_DEFAULT}; pick "
-                        "another Prometheus datasource for a different stack.",
-        )]
+        out = [
+            v2.datasource_variable(
+                "datasource",
+                "Prometheus datasource",
+                "prometheus",
+                default=PROM_DATASOURCE_DEFAULT,
+                regex=PROM_DATASOURCE_EXCLUDE_REGEX,
+                description="Where graph2otel's OTLP metrics land after normalization. "
+                f"Defaults to Grafana Cloud's {PROM_DATASOURCE_DEFAULT}; pick "
+                "another Prometheus datasource for a different stack.",
+            )
+        ]
         if self.needs_loki:
-            out.append(v2.datasource_variable(
-                "loki_datasource", "Loki datasource", "loki",
-                default=LOKI_DATASOURCE_DEFAULT,
-                regex=LOKI_DATASOURCE_EXCLUDE_REGEX,
-                description="Required by the log panels. Defaults to Grafana Cloud's "
-                            f"{LOKI_DATASOURCE_DEFAULT}. Leave unset and they say so "
-                            "rather than looking broken.",
-            ))
-        out.append(v2.query_variable(
-            "tenant", f"label_values({self.tenant_metric}, tenant_id)",
-            label="Tenant", multi=True, include_all=True,
-            description="tenant_id is on every signal (#143). A single-tenant deployment "
-                        "with no tenant id configured stamps no label; select All.",
-        ))
+            out.append(
+                v2.datasource_variable(
+                    "loki_datasource",
+                    "Loki datasource",
+                    "loki",
+                    default=LOKI_DATASOURCE_DEFAULT,
+                    regex=LOKI_DATASOURCE_EXCLUDE_REGEX,
+                    description="Required by the log panels. Defaults to Grafana Cloud's "
+                    f"{LOKI_DATASOURCE_DEFAULT}. Leave unset and they say so "
+                    "rather than looking broken.",
+                )
+            )
+        out.append(
+            v2.query_variable(
+                "tenant",
+                f"label_values({self.tenant_metric}, tenant_id)",
+                label="Tenant",
+                multi=True,
+                include_all=True,
+                description="tenant_id is on every signal (#143). A single-tenant deployment "
+                "with no tenant id configured stamps no label; select All.",
+            )
+        )
         out.extend(self.extra_vars)
-        out.extend(v2.sentinel(name, query)
-                   for name, query in self._sentinels.items())
+        out.extend(v2.sentinel(name, query) for name, query in self._sentinels.items())
         return out
 
-    def variable(self, name: str, query: str, *, label: str = "",
-                 multi: bool = False, include_all: bool = False):
+    def variable(
+        self,
+        name: str,
+        query: str,
+        *,
+        label: str = "",
+        multi: bool = False,
+        include_all: bool = False,
+    ):
         """Declare an extra visible query variable (board modules only)."""
-        self.extra_vars.append(v2.query_variable(
-            name, query, label=label or name, multi=multi, include_all=include_all))
+        self.extra_vars.append(
+            v2.query_variable(
+                name, query, label=label or name, multi=multi, include_all=include_all
+            )
+        )
 
     def text_variable(self, name: str, label: str, *, description: str = ""):
         """Declare a free-text input variable (the entity pivots, #305).
@@ -766,8 +992,7 @@ class Builder:
         metric labels (#112). A device id is something the analyst is holding, so
         the only honest input is a text box.
         """
-        self.extra_vars.append(v2.text_variable(name, label,
-                                               description=description))
+        self.extra_vars.append(v2.text_variable(name, label, description=description))
 
     def sentinel(self, name: str, collector_pattern: str = "") -> str:
         """Declare a hidden presence sentinel and return its name.
@@ -785,8 +1010,9 @@ class Builder:
         """
         metric = self.cat.metric(TENANT_SOURCE_METRIC).prom
         if collector_pattern:
-            selector = (f"{{{TENANT_SEL},collector=~`{collector_pattern}`,"
-                        'state!~"disabled|covered"}')
+            selector = (
+                f'{{{TENANT_SEL},collector=~`{collector_pattern}`,state!~"disabled|covered"}}'
+            )
         else:
             selector = f"{{{TENANT_SEL}}}"
         query = f"label_values({metric}{selector}, collector)"
@@ -799,8 +1025,7 @@ class Builder:
         self._sentinels[name] = query
         return name
 
-    def annotation(self, name: str, event: str, *, color: str,
-                   filters: list = None):
+    def annotation(self, name: str, event: str, *, color: str, filters: list = None):
         """Mark every occurrence of a log event on every time axis (#310).
 
         The query goes through :meth:`_selector`, so the event name and every
@@ -842,19 +1067,23 @@ class Builder:
 
 
 def _loki_note() -> str:
-    return ("\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki "
-            "*structured metadata*, not stream labels: filter with "
-            "`| event_name=…` after `{service_name=\"graph2otel\"}`. A stream selector "
-            "on an attribute matches zero rows silently (#90).")
+    return (
+        "\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki "
+        "*structured metadata*, not stream labels: filter with "
+        '`| event_name=…` after `{service_name="graph2otel"}`. A stream selector '
+        "on an attribute matches zero rows silently (#90)."
+    )
 
 
 def _value_mapping(field: str, values: dict) -> dict:
     return {
         "matcher": {"id": "byName", "options": field},
-        "properties": [{
-            "id": "mappings",
-            "value": [{"type": "value", "options": values}],
-        }],
+        "properties": [
+            {
+                "id": "mappings",
+                "value": [{"type": "value", "options": values}],
+            }
+        ],
     }
 
 

@@ -100,6 +100,7 @@ def slug(title: str) -> str:
 # panel translation
 # ---------------------------------------------------------------------------
 
+
 def _query(target: dict) -> dict:
     ds = target.get("datasource") or {}
     ds_type = ds.get("type", "prometheus")
@@ -193,6 +194,7 @@ def panel_element(spec: dict, width: int, height: int) -> tuple[str, dict]:
 # layout
 # ---------------------------------------------------------------------------
 
+
 def grid(items: list) -> dict:
     """24-column shelf pack over ``{"w", "h", "spec"}`` items, per row.
 
@@ -204,21 +206,24 @@ def grid(items: list) -> dict:
     for item in items:
         width, height = item["w"], item["h"]
         if width > GRID_COLUMNS:
-            raise ValueError(
-                f"panel width {width} exceeds the {GRID_COLUMNS}-column grid"
-            )
+            raise ValueError(f"panel width {width} exceeds the {GRID_COLUMNS}-column grid")
         if x + width > GRID_COLUMNS:
             x, y, shelf_height = 0, y + shelf_height, 0
-        out.append({
-            "kind": "GridLayoutItem",
-            "spec": {
-                "x": x, "y": y, "width": width, "height": height,
-                "element": {
-                    "kind": "ElementReference",
-                    "name": element_name(item["spec"]["id"]),
+        out.append(
+            {
+                "kind": "GridLayoutItem",
+                "spec": {
+                    "x": x,
+                    "y": y,
+                    "width": width,
+                    "height": height,
+                    "element": {
+                        "kind": "ElementReference",
+                        "name": element_name(item["spec"]["id"]),
+                    },
                 },
-            },
-        })
+            }
+        )
         x += width
         shelf_height = max(shelf_height, height)
     return {"kind": "GridLayout", "spec": {"items": out}}
@@ -250,14 +255,18 @@ def condition(present=None, census: str | None = None) -> dict | None:
         )
 
     items = [
-        {"kind": "ConditionalRenderingVariable",
-         "spec": {"variable": name, "operator": "matches", "value": ".+"}}
+        {
+            "kind": "ConditionalRenderingVariable",
+            "spec": {"variable": name, "operator": "matches", "value": ".+"},
+        }
         for name in names
     ]
-    items.append({
-        "kind": "ConditionalRenderingVariable",
-        "spec": {"variable": census, "operator": "notMatches", "value": ".+"},
-    })
+    items.append(
+        {
+            "kind": "ConditionalRenderingVariable",
+            "spec": {"variable": census, "operator": "notMatches", "value": ".+"},
+        }
+    )
     return {
         "kind": "ConditionalRenderingGroup",
         # Always "or", never "and". See this module's docstring.
@@ -272,8 +281,9 @@ def _with_condition(spec: dict, present, census) -> dict:
     return spec
 
 
-def rowspec(title: str, items: list, *, present=None, census: str | None = None,
-            collapse: bool = False) -> dict:
+def rowspec(
+    title: str, items: list, *, present=None, census: str | None = None, collapse: bool = False
+) -> dict:
     """One ``RowsLayoutRow`` holding a grid of panels.
 
     An empty title hides the header, so a section with a single implicit row does
@@ -285,8 +295,7 @@ def rowspec(title: str, items: list, *, present=None, census: str | None = None,
     return {"kind": "RowsLayoutRow", "spec": _with_condition(spec, present, census)}
 
 
-def leaf(title: str, rows: list, *, present=None,
-         census: str | None = None) -> dict:
+def leaf(title: str, rows: list, *, present=None, census: str | None = None) -> dict:
     """A tab whose content is rows of panels.
 
     Used both for a domain's leaf feature tabs and, unconditionally, for the
@@ -297,8 +306,7 @@ def leaf(title: str, rows: list, *, present=None,
     return {"kind": "TabsLayoutTab", "spec": _with_condition(spec, present, census)}
 
 
-def domain(title: str, leaves: list, *, present=None,
-           census: str | None = None) -> dict:
+def domain(title: str, leaves: list, *, present=None, census: str | None = None) -> dict:
     """A top-level tab whose content is a nested tab layout of leaves.
 
     Leaves keep their own conditional rendering: an opt-in section inside an
@@ -312,9 +320,16 @@ def domain(title: str, leaves: list, *, present=None,
 # variables
 # ---------------------------------------------------------------------------
 
-def datasource_variable(name: str, label: str, plugin_id: str, *,
-                        default: str = "", regex: str = "",
-                        description: str = "") -> dict:
+
+def datasource_variable(
+    name: str,
+    label: str,
+    plugin_id: str,
+    *,
+    default: str = "",
+    regex: str = "",
+    description: str = "",
+) -> dict:
     """A ``DatasourceVariable``.
 
     v2 renames the two fields #295's tests asserted on — ``type`` becomes
@@ -342,10 +357,18 @@ def datasource_variable(name: str, label: str, plugin_id: str, *,
     return {"kind": "DatasourceVariable", "spec": spec}
 
 
-def query_variable(name: str, query: str, *, label: str = "",
-                   multi: bool = False, include_all: bool = False,
-                   description: str = "", hide: str = "dontHide",
-                   skip_url_sync: bool = False, sort: str = SORT_ALPHABETICAL) -> dict:
+def query_variable(
+    name: str,
+    query: str,
+    *,
+    label: str = "",
+    multi: bool = False,
+    include_all: bool = False,
+    description: str = "",
+    hide: str = "dontHide",
+    skip_url_sync: bool = False,
+    sort: str = SORT_ALPHABETICAL,
+) -> dict:
     """A Prometheus-backed ``QueryVariable``.
 
     Note for anyone adding a Loki-backed variable later: the Loki **variable**
@@ -378,8 +401,7 @@ def query_variable(name: str, query: str, *, label: str = "",
     return {"kind": "QueryVariable", "spec": spec}
 
 
-def text_variable(name: str, label: str, *, description: str = "",
-                  default: str = "") -> dict:
+def text_variable(name: str, label: str, *, description: str = "", default: str = "") -> dict:
     """A free-text input variable (``TextVariable``), for the entity pivots (#305).
 
     The field list is taken from Grafana's own ``TextVariableSpec`` in the
@@ -424,16 +446,17 @@ def sentinel(name: str, query: str) -> dict:
             "value-threshold sentinel hides a healthy-but-empty collector; drive "
             "presence from graph2otel_collector_availability instead"
         )
-    return query_variable(name, query, hide="hideVariable", skip_url_sync=True,
-                          sort=SORT_NONE)
+    return query_variable(name, query, hide="hideVariable", skip_url_sync=True, sort=SORT_NONE)
 
 
 # ---------------------------------------------------------------------------
 # manifest
 # ---------------------------------------------------------------------------
 
-def annotation(name: str, expr: str, *, color: str, group: str = "loki",
-               datasource: str = "${loki_datasource}") -> dict:
+
+def annotation(
+    name: str, expr: str, *, color: str, group: str = "loki", datasource: str = "${loki_datasource}"
+) -> dict:
     """One v2 ``AnnotationQuery``.
 
     The shape is taken from a live v2 dashboard on a real stack rather than from
@@ -463,9 +486,17 @@ def annotation(name: str, expr: str, *, color: str, group: str = "loki",
     }
 
 
-def manifest(*, name: str, title: str, description: str, tags: list,
-             variables: list, elements: dict, tabs: list,
-             annotations: list = None) -> dict:
+def manifest(
+    *,
+    name: str,
+    title: str,
+    description: str,
+    tags: list,
+    variables: list,
+    elements: dict,
+    tabs: list,
+    annotations: list = None,
+) -> dict:
     """Assemble the v2 dashboard resource.
 
     ``metadata.name`` is the v2 identity — there is no top-level ``uid`` — and
@@ -529,8 +560,7 @@ def _conditional_groups(tabs: list):
             yield spec["title"], spec["conditionalRendering"]
         for row in _rows_of(spec):
             if "conditionalRendering" in row["spec"]:
-                yield row["spec"]["title"] or "(untitled row)", \
-                    row["spec"]["conditionalRendering"]
+                yield row["spec"]["title"] or "(untitled row)", row["spec"]["conditionalRendering"]
 
 
 VIEW_PANEL_RE = re.compile(r"[?&]viewPanel=(\d+)")
