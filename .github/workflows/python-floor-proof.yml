@@ -1,0 +1,51 @@
+name: Native Python floor proof
+
+on:
+  push:
+    branches: [run-20261202-1/proof-graph2otel-python-floor]
+    paths: [.github/workflows/python-floor-proof.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  floor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 06a166df5bff45f360a5a6fb04b67bd7d6121e20
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare old and repaired syntax on the native runner Python
+        shell: bash
+        run: |
+          /usr/bin/python3 -I -B - <<'PY'
+          import ast
+          import pathlib
+          import subprocess
+          import sys
+
+          old, base, repaired = '87ab585479c8cbe76cc01ad5d6b3d101d96ec9b5', 'db2d8728fc6167ae1c4a402d80b8c902466ba26d', '06a166df5bff45f360a5a6fb04b67bd7d6121e20'
+          assert sys.version_info[:2] == (3, 12), sys.version
+          assert subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == repaired
+          paths = ["scripts/storage-report.py"]
+          for p in paths:
+              previous = subprocess.check_output(['git', 'show', f'{old}:{p}'])
+              orig = subprocess.check_output(['git', 'show', f'{base}:{p}'])
+              current = pathlib.Path(p).read_bytes()
+              try:
+                  compile(previous, p, 'exec')
+              except SyntaxError as err:
+                  assert 'multiple exception types must be parenthesized' in err.msg
+              else:
+                  raise AssertionError(f'{p}: expected exact old bare-handler failure')
+              compile(current, p, 'exec')
+              assert ast.dump(ast.parse(orig)) == ast.dump(ast.parse(current)), p
+              assert orig.splitlines()[0] == current.splitlines()[0]
+          print(f'Native {sys.version.split()[0]}: {len(paths)} exact old syntax failures; all repaired blobs compile and match protected ASTs.')
+          help_run = subprocess.run([sys.executable, '-I', paths[0], '--help'], capture_output=True, text=True, timeout=5)
+          assert help_run.returncode == 0 and not help_run.stderr and 'usage:' in help_run.stdout.lower()
+          print('Exact repaired storage CLI --help exited 0 without making storage requests.')
+          PY
