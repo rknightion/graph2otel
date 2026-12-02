@@ -119,13 +119,12 @@ class TreeReuse(unittest.TestCase):
             "build / vet / test", "golangci-lint", "govulncheck", "goreleaser build (snapshot)",
             "docker image builds", "helm lint + template", "Grafana assets + generated docs",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
-            "privacy-sweep / Privacy sweep", "zizmor / Run zizmor", "coverage (Codacy)", "ci-success",
+            "privacy-sweep / Privacy sweep", "zizmor / Run zizmor", "ci-success",
         )
         jobs = [
             green | {"name": name, "run_attempt": 2, "run_id": 17, "head_sha": self.head, "id": index}
             for index, name in enumerate(job_names, start=80)
         ]
-        jobs[-2]["conclusion"] = "skipped"
         jobs[1]["steps"] = [
             green | {"number": index, "name": name}
             for index, name in enumerate((
