@@ -128,16 +128,18 @@ def add(b: Builder, mod) -> dict:
         slug = mod.DOMAIN.lower().replace("-", "_")
         present = b.sentinel(f"has_{slug}", availability_pattern)
         b.sentinel(CENSUS_SENTINEL)
-    return v2.domain(mod.DOMAIN, leaves, present=present,
-                     census=CENSUS_SENTINEL if present else None)
+    return v2.domain(
+        mod.DOMAIN, leaves, present=present, census=CENSUS_SENTINEL if present else None
+    )
 
 
 def _prepend(leaf: dict, item: dict):
     """Put one panel first in a leaf's opening row, re-packing that row."""
     rows = leaf["spec"]["layout"]["spec"]["rows"]
     grid = rows[0]["spec"]["layout"]["spec"]["items"]
-    existing = [{"w": i["spec"]["width"], "h": i["spec"]["height"],
-                 "spec": {"id": _id_of(i)}} for i in grid]
+    existing = [
+        {"w": i["spec"]["width"], "h": i["spec"]["height"], "spec": {"id": _id_of(i)}} for i in grid
+    ]
     rows[0]["spec"]["layout"] = v2.grid([item, *existing])
 
 
@@ -202,8 +204,7 @@ def _pivot_links(b: Builder, panel: dict, event: str):
     """
     keys = set(b.cat.log(event).keys)
     links = [
-        {"title": entity.link_title(), "url": pivots.PIVOT_URL,
-         "targetBlank": False}
+        {"title": entity.link_title(), "url": pivots.PIVOT_URL, "targetBlank": False}
         for entity in pivots.ENTITIES
         if keys & set(entity.keys)
     ]

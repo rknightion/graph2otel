@@ -47,18 +47,20 @@ class TestManifest(unittest.TestCase):
 
     def test_rejects_unknown_probe_fields(self):
         with self.assertRaisesRegex(semantic_canary.ManifestError, "unknown"):
-            semantic_canary.validate_manifest(
-                _manifest(_query_probe(shell="curl example.invalid"))
-            )
+            semantic_canary.validate_manifest(_manifest(_query_probe(shell="curl example.invalid")))
 
     def test_rejects_rule_without_stable_uid(self):
         with self.assertRaisesRegex(semantic_canary.ManifestError, "uid"):
-            semantic_canary.validate_manifest(_manifest({
-                "id": "rule",
-                "kind": "rule_health",
-                "datasource": "prometheus",
-                "folder_uid": "graph2otel",
-            }))
+            semantic_canary.validate_manifest(
+                _manifest(
+                    {
+                        "id": "rule",
+                        "kind": "rule_health",
+                        "datasource": "prometheus",
+                        "folder_uid": "graph2otel",
+                    }
+                )
+            )
 
 
 class TestResultClassification(unittest.TestCase):
@@ -95,10 +97,14 @@ class TestResultClassification(unittest.TestCase):
             _query_probe(required_labels=["tenant_id", "collector"]),
             {
                 "status": "success",
-                "data": {"result": [{
-                    "metric": {"tenant_id": "tenant-a", "collector": "entra.users"},
-                    "value": [1, "1"],
-                }]},
+                "data": {
+                    "result": [
+                        {
+                            "metric": {"tenant_id": "tenant-a", "collector": "entra.users"},
+                            "value": [1, "1"],
+                        }
+                    ]
+                },
             },
         )
         self.assertEqual(result["status"], "passed")
@@ -110,10 +116,14 @@ class TestResultClassification(unittest.TestCase):
             _query_probe(kind="logql", datasource="loki"),
             {
                 "status": "success",
-                "data": {"result": [{
-                    "stream": {"tenant_id": "tenant-a"},
-                    "values": [[1, "1"]],
-                }]},
+                "data": {
+                    "result": [
+                        {
+                            "stream": {"tenant_id": "tenant-a"},
+                            "values": [[1, "1"]],
+                        }
+                    ]
+                },
             },
         )
         self.assertEqual(result["status"], "passed")
@@ -146,36 +156,54 @@ class TestDatasourceAndRuleHealth(unittest.TestCase):
         }
         failed = semantic_canary.classify_rule(
             probe,
-            [{"rules": [{
-                "uid": probe["uid"],
-                "health": "error",
-                "lastEvaluation": "2026-07-26T19:00:00Z",
-                "queriedDatasourceUIDs": [PROM_UID],
-            }]}],
+            [
+                {
+                    "rules": [
+                        {
+                            "uid": probe["uid"],
+                            "health": "error",
+                            "lastEvaluation": "2026-07-26T19:00:00Z",
+                            "queriedDatasourceUIDs": [PROM_UID],
+                        }
+                    ]
+                }
+            ],
             PROM_UID,
         )
         self.assertEqual(failed["outcome"], "evaluator_error")
 
         never = semantic_canary.classify_rule(
             probe,
-            [{"rules": [{
-                "uid": probe["uid"],
-                "health": "ok",
-                "lastEvaluation": "",
-                "queriedDatasourceUIDs": [PROM_UID],
-            }]}],
+            [
+                {
+                    "rules": [
+                        {
+                            "uid": probe["uid"],
+                            "health": "ok",
+                            "lastEvaluation": "",
+                            "queriedDatasourceUIDs": [PROM_UID],
+                        }
+                    ]
+                }
+            ],
             PROM_UID,
         )
         self.assertEqual(never["outcome"], "never_evaluated")
 
         passed = semantic_canary.classify_rule(
             probe,
-            [{"rules": [{
-                "uid": probe["uid"],
-                "health": "ok",
-                "lastEvaluation": "2026-07-26T19:00:00Z",
-                "queriedDatasourceUIDs": [PROM_UID],
-            }]}],
+            [
+                {
+                    "rules": [
+                        {
+                            "uid": probe["uid"],
+                            "health": "ok",
+                            "lastEvaluation": "2026-07-26T19:00:00Z",
+                            "queriedDatasourceUIDs": [PROM_UID],
+                        }
+                    ]
+                }
+            ],
             PROM_UID,
         )
         self.assertEqual(passed["status"], "passed")
@@ -218,12 +246,18 @@ class TestSuiteCommands(unittest.TestCase):
             if args[1:3] == ["logs", "query"]:
                 return {"status": "success", "data": {"result": []}}
             if args[1:4] == ["alert", "rules", "list"]:
-                return [{"rules": [{
-                    "uid": "g2o-collector-staleness",
-                    "health": "ok",
-                    "lastEvaluation": "2026-07-26T19:00:00Z",
-                    "queriedDatasourceUIDs": [PROM_UID],
-                }]}]
+                return [
+                    {
+                        "rules": [
+                            {
+                                "uid": "g2o-collector-staleness",
+                                "health": "ok",
+                                "lastEvaluation": "2026-07-26T19:00:00Z",
+                                "queriedDatasourceUIDs": [PROM_UID],
+                            }
+                        ]
+                    }
+                ]
             self.fail(f"unexpected command: {args}")
 
         receipt = semantic_canary.run_suite(
@@ -234,22 +268,58 @@ class TestSuiteCommands(unittest.TestCase):
         )
 
         self.assertEqual(receipt["status"], "passed")
-        self.assertEqual([probe["id"] for probe in receipt["probes"]],
-                         ["availability", "logs", "rule"])
-        self.assertEqual(calls[0], [
-            "gcx", "datasources", "get", PROM_UID,
-            "--context", CONTEXT, "-o", "json",
-        ])
-        self.assertIn([
-            "gcx", "logs", "query", "--context", CONTEXT,
-            "-d", LOKI_UID,
-            'sum(count_over_time({service_name="graph2otel"}[1h]))',
-            "--since", "1h", "--step", "5m", "-o", "json",
-        ], calls)
-        self.assertIn([
-            "gcx", "alert", "rules", "list", "--context", CONTEXT,
-            "--folder", "graph2otel", "--limit", "0", "-o", "json",
-        ], calls)
+        self.assertEqual(
+            [probe["id"] for probe in receipt["probes"]], ["availability", "logs", "rule"]
+        )
+        self.assertEqual(
+            calls[0],
+            [
+                "gcx",
+                "datasources",
+                "get",
+                PROM_UID,
+                "--context",
+                CONTEXT,
+                "-o",
+                "json",
+            ],
+        )
+        self.assertIn(
+            [
+                "gcx",
+                "logs",
+                "query",
+                "--context",
+                CONTEXT,
+                "-d",
+                LOKI_UID,
+                'sum(count_over_time({service_name="graph2otel"}[1h]))',
+                "--since",
+                "1h",
+                "--step",
+                "5m",
+                "-o",
+                "json",
+            ],
+            calls,
+        )
+        self.assertIn(
+            [
+                "gcx",
+                "alert",
+                "rules",
+                "list",
+                "--context",
+                CONTEXT,
+                "--folder",
+                "graph2otel",
+                "--limit",
+                "0",
+                "-o",
+                "json",
+            ],
+            calls,
+        )
 
     def test_backend_parse_failure_is_a_semantic_probe_failure(self):
         def fake_invoke(args):
@@ -275,14 +345,19 @@ class TestGCXFailureBoundary(unittest.TestCase):
             stderr="Error: Invalid PromQL query\nparse error",
         )
         with (
-            mock.patch.object(
-                semantic_canary.subprocess, "run", return_value=completed
-            ),
+            mock.patch.object(semantic_canary.subprocess, "run", return_value=completed),
             self.assertRaises(semantic_canary.QueryError),
         ):
-            semantic_canary.invoke_gcx([
-                "gcx", "metrics", "query", "sum(", "-o", "json",
-            ])
+            semantic_canary.invoke_gcx(
+                [
+                    "gcx",
+                    "metrics",
+                    "query",
+                    "sum(",
+                    "-o",
+                    "json",
+                ]
+            )
 
     def test_auth_or_transport_error_remains_operational(self):
         completed = mock.Mock(
@@ -291,14 +366,19 @@ class TestGCXFailureBoundary(unittest.TestCase):
             stderr="authentication failed",
         )
         with (
-            mock.patch.object(
-                semantic_canary.subprocess, "run", return_value=completed
-            ),
+            mock.patch.object(semantic_canary.subprocess, "run", return_value=completed),
             self.assertRaises(semantic_canary.OperationalError),
         ):
-            semantic_canary.invoke_gcx([
-                "gcx", "metrics", "query", "up", "-o", "json",
-            ])
+            semantic_canary.invoke_gcx(
+                [
+                    "gcx",
+                    "metrics",
+                    "query",
+                    "up",
+                    "-o",
+                    "json",
+                ]
+            )
 
 
 class TestCommittedManifest(unittest.TestCase):
@@ -331,15 +411,13 @@ class TestCommittedManifest(unittest.TestCase):
         lag (median 5.97, n=223) — the exact reason its recording rule recorded
         nothing for 30+ days while reporting healthy. A probe with a 1h lookback
         would repeat that mistake: green because it can never see data."""
-        probe = next(p for p in self._manifest()["probes"]
-                     if p["id"] == "compliance-alert-log")
+        probe = next(p for p in self._manifest()["probes"] if p["id"] == "compliance-alert-log")
         self.assertEqual(probe["since"], "7d")
 
     def test_alert_query_and_uid_match_generated_source(self):
         probes = {probe["id"]: probe for probe in self._manifest()["probes"]}
         staleness = next(
-            rule for rule in build_rules.RULES
-            if rule["uid"] == "g2o-collector-staleness"
+            rule for rule in build_rules.RULES if rule["uid"] == "g2o-collector-staleness"
         )
         self.assertEqual(
             probes["collector-staleness-query"]["query"],

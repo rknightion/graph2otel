@@ -57,8 +57,12 @@ OUT_DIR = os.path.join(REPO, "dashboards")
 OUT_FILE = f"{DASHBOARD_NAME}.json"
 TEAMS_NAME = "graph2otel-teams"
 TEAMS_OUT_FILE = f"{TEAMS_NAME}.json"
-TEAMS_PACKAGES = ("internal/collectors/m365/teams/", "internal/collectors/m365/teamsphone/",
-                  "internal/collectors/m365/teamsusage/", "internal/collectors/m365/servicehealth/")
+TEAMS_PACKAGES = (
+    "internal/collectors/m365/teams/",
+    "internal/collectors/m365/teamsphone/",
+    "internal/collectors/m365/teamsusage/",
+    "internal/collectors/m365/servicehealth/",
+)
 WAIVERS = os.path.join(HERE, "waivers.json")
 
 # One dashboard, one tab per board module, in tab order (#399). Self-obs last:
@@ -148,22 +152,31 @@ def overview(b: Builder) -> dict:
     """
     b.row("Overview")
     census = b.availability(".+")
-    guide = b.text(common.PREAMBLE, title="Read this before writing your own query",
-                   h=10)
-    guide.setdefault("links", []).append({
-        "title": "Open Teams dashboard",
-        "url": (f"/d/{TEAMS_NAME}?dtab=overview&from=${{__from}}&to=${{__to}}"
-                "&${tenant:queryparam}&${datasource:queryparam}&${loki_datasource:queryparam}"),
-    })
+    guide = b.text(common.PREAMBLE, title="Read this before writing your own query", h=10)
+    guide.setdefault("links", []).append(
+        {
+            "title": "Open Teams dashboard",
+            "url": (
+                f"/d/{TEAMS_NAME}?dtab=overview&from=${{__from}}&to=${{__to}}"
+                "&${tenant:queryparam}&${datasource:queryparam}&${loki_datasource:queryparam}"
+            ),
+        }
+    )
     how_to_pivot = b.text(pivots.PREAMBLE, title="Investigate one entity", h=10)
-    leaf = v2.leaf("Overview", [
-        v2.rowspec("", [
-            {"w": 24, "h": 8, "spec": census},
-            {"w": 12, "h": 10, "spec": guide},
-            {"w": 12, "h": 10, "spec": how_to_pivot},
-        ]),
-        *pivots.rows(b),
-    ])
+    leaf = v2.leaf(
+        "Overview",
+        [
+            v2.rowspec(
+                "",
+                [
+                    {"w": 24, "h": 8, "spec": census},
+                    {"w": 12, "h": 10, "spec": guide},
+                    {"w": 12, "h": 10, "spec": how_to_pivot},
+                ],
+            ),
+            *pivots.rows(b),
+        ],
+    )
     b.sentinel(CENSUS_SENTINEL)
     # Deploy / configuration markers on every time axis in the estate (#310).
     # graph2otel.startup fires once per configured tenant on every process start
@@ -175,8 +188,11 @@ def overview(b: Builder) -> dict:
     # every start, so a config change is two consecutive markers with different
     # config.fingerprint values, and an upgrade is two with different version
     # values. The annotation deliberately does not claim otherwise.
-    b.annotation("graph2otel starts, versions and config changes",
-                 "graph2otel.startup", color="rgba(255, 152, 0, 1)")
+    b.annotation(
+        "graph2otel starts, versions and config changes",
+        "graph2otel.startup",
+        color="rgba(255, 152, 0, 1)",
+    )
     return leaf
 
 
@@ -201,13 +217,15 @@ def gate_violations(cat, b: Builder, man: dict) -> list:
     Structural gates run before anything is written: they mean the build itself
     is wrong, so a manifest should not be shipped on the back of them.
     """
-    return (list(b.violations)
-            + v2.manifest_violations(man)
-            + presentation.manifest_violations(man)
-            + presentation.violations(cat, b.covered)
-            + pivots.violations(cat)
-            + pivots.link_violations(cat, man)
-            + leaf_budget_violations(man, LEAF_WAIVERS))
+    return (
+        list(b.violations)
+        + v2.manifest_violations(man)
+        + presentation.manifest_violations(man)
+        + presentation.violations(cat, b.covered)
+        + pivots.violations(cat)
+        + pivots.link_violations(cat, man)
+        + leaf_budget_violations(man, LEAF_WAIVERS)
+    )
 
 
 def leaf_panel_counts(man: dict) -> dict:
@@ -265,9 +283,7 @@ def leaf_budget_violations(man: dict, waivers: dict) -> list:
                 "undocumented escape hatch rather than a decision"
             )
     for title in sorted(set(waivers) - set(counts)):
-        violations.append(
-            f"LEAF_WAIVERS names leaf {title!r}, which no longer exists"
-        )
+        violations.append(f"LEAF_WAIVERS names leaf {title!r}, which no longer exists")
     return violations
 
 
@@ -314,21 +330,37 @@ def teams_covered(cat, manifest) -> set:
 
 def teams_coverage_violations(cat, manifest) -> list:
     """Teams metrics, and the Teams-profile m365 ones, must reach a placed Teams panel."""
-    needed = {m.name for m in cat.metrics.values()
-              if m.domain == "teams" or (m.domain != "graph2otel" and any(
-                  p == prefix.rstrip("/") or p.startswith(prefix) for p in m.packages for prefix in TEAMS_PACKAGES))}
-    return [f"Teams dashboard is missing metric {name}"
-            for name in sorted(needed - teams_covered(cat, manifest))]
+    needed = {
+        m.name
+        for m in cat.metrics.values()
+        if m.domain == "teams"
+        or (
+            m.domain != "graph2otel"
+            and any(
+                p == prefix.rstrip("/") or p.startswith(prefix)
+                for p in m.packages
+                for prefix in TEAMS_PACKAGES
+            )
+        )
+    }
+    return [
+        f"Teams dashboard is missing metric {name}"
+        for name in sorted(needed - teams_covered(cat, manifest))
+    ]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true",
-                    help="run every gate but write nothing (CI mode)")
-    ap.add_argument("--catalog", default=catalog_mod.CATALOGUE,
-                    help="signal catalog to build against; a non-default path "
-                         "never writes, so a sabotage run cannot ship its own "
-                         "mutation")
+    ap.add_argument(
+        "--check", action="store_true", help="run every gate but write nothing (CI mode)"
+    )
+    ap.add_argument(
+        "--catalog",
+        default=catalog_mod.CATALOGUE,
+        help="signal catalog to build against; a non-default path "
+        "never writes, so a sabotage run cannot ship its own "
+        "mutation",
+    )
     args = ap.parse_args()
 
     cat = catalog_mod.load(args.catalog)
@@ -337,11 +369,13 @@ def main() -> int:
     teams_manifest = load_teams()
     covered = b.covered | teams_covered(cat, teams_manifest)
 
-    violations = (gate_violations(cat, b, manifest)
-                  + v2.manifest_violations(teams_manifest)
-                  + presentation.manifest_violations(teams_manifest, check_registry=False)
-                  + leaf_budget_violations(teams_manifest, {})
-                  + teams_coverage_violations(cat, teams_manifest))
+    violations = (
+        gate_violations(cat, b, manifest)
+        + v2.manifest_violations(teams_manifest)
+        + presentation.manifest_violations(teams_manifest, check_registry=False)
+        + leaf_budget_violations(teams_manifest, {})
+        + teams_coverage_violations(cat, teams_manifest)
+    )
     if violations:
         print("dashboard build violations:", file=sys.stderr)
         for v in violations:
@@ -369,53 +403,74 @@ def main() -> int:
 
     total = len(cat.metrics)
     placed = v2.placed_element_names(manifest)
-    leaves = sum(len(t["spec"]["layout"]["spec"]["tabs"])
-                 if t["spec"]["layout"]["kind"] == "TabsLayout" else 1
-                 for t in manifest["spec"]["layout"]["spec"]["tabs"])
-    print(f"coverage: {len(covered)}/{total} catalog metrics on a panel "
-          f"({len(waivers)} waived, Graph: {len(placed)} panels across "
-          f"{len(manifest['spec']['layout']['spec']['tabs'])} tabs and {leaves} leaves, "
-          f"Teams: {len(v2.placed_element_names(teams_manifest))} panels across "
-          f"{len(leaf_panel_counts(teams_manifest))} tabs, "
-          f"{len(cat.logs)} log events over {len(log_domains)} log-panelled domains, "
-          f"largest leaf {max(leaf_panel_counts(manifest).values())}/"
-          f"{LEAF_PANEL_CEILING} panels)",
-          file=sys.stderr)
+    leaves = sum(
+        len(t["spec"]["layout"]["spec"]["tabs"])
+        if t["spec"]["layout"]["kind"] == "TabsLayout"
+        else 1
+        for t in manifest["spec"]["layout"]["spec"]["tabs"]
+    )
+    print(
+        f"coverage: {len(covered)}/{total} catalog metrics on a panel "
+        f"({len(waivers)} waived, Graph: {len(placed)} panels across "
+        f"{len(manifest['spec']['layout']['spec']['tabs'])} tabs and {leaves} leaves, "
+        f"Teams: {len(v2.placed_element_names(teams_manifest))} panels across "
+        f"{len(leaf_panel_counts(teams_manifest))} tabs, "
+        f"{len(cat.logs)} log events over {len(log_domains)} log-panelled domains, "
+        f"largest leaf {max(leaf_panel_counts(manifest).values())}/"
+        f"{LEAF_PANEL_CEILING} panels)",
+        file=sys.stderr,
+    )
 
     failed = False
     if missing:
-        print(f"\nUNPANELLED CATALOGUE METRICS ({len(missing)}) — every metric graph2otel "
-              f"emits must reach a panel or carry a waiver:", file=sys.stderr)
+        print(
+            f"\nUNPANELLED CATALOGUE METRICS ({len(missing)}) — every metric graph2otel "
+            f"emits must reach a panel or carry a waiver:",
+            file=sys.stderr,
+        )
         for n in missing:
             m = cat.metric(n)
-            print(f"  - {n}  ({m.prom}, {m.kind}, emitted by {m.packages[0]})",
-                  file=sys.stderr)
-        print("\nAdd it to the matching grafana/boards/*.py SECTIONS, or — if it is "
-              "deliberately unpanelled — to grafana/waivers.json WITH A REASON.",
-              file=sys.stderr)
+            print(f"  - {n}  ({m.prom}, {m.kind}, emitted by {m.packages[0]})", file=sys.stderr)
+        print(
+            "\nAdd it to the matching grafana/boards/*.py SECTIONS, or — if it is "
+            "deliberately unpanelled — to grafana/waivers.json WITH A REASON.",
+            file=sys.stderr,
+        )
         failed = True
     if stale:
-        print(f"\nSTALE WAIVERS ({len(stale)}) — waived metrics the catalog no longer "
-              f"has, so the waiver excuses nothing:", file=sys.stderr)
+        print(
+            f"\nSTALE WAIVERS ({len(stale)}) — waived metrics the catalog no longer "
+            f"has, so the waiver excuses nothing:",
+            file=sys.stderr,
+        )
         for n in stale:
             print(f"  - {n}", file=sys.stderr)
         print("\nDelete them from grafana/waivers.json.", file=sys.stderr)
         failed = True
     if reasonless:
-        print(f"\nWAIVERS WITH NO REASON ({len(reasonless)}) — a waiver without a reason "
-              f"is an undocumented escape hatch, which is not a gate:", file=sys.stderr)
+        print(
+            f"\nWAIVERS WITH NO REASON ({len(reasonless)}) — a waiver without a reason "
+            f"is an undocumented escape hatch, which is not a gate:",
+            file=sys.stderr,
+        )
         for n in reasonless:
             print(f"  - {n}", file=sys.stderr)
         failed = True
     if domains_without_logs:
-        print(f"\nDOMAINS WITH A LOG-SHAPED SIGNAL BUT NO LOG PANEL "
-              f"({len(domains_without_logs)}) — #162:", file=sys.stderr)
+        print(
+            f"\nDOMAINS WITH A LOG-SHAPED SIGNAL BUT NO LOG PANEL "
+            f"({len(domains_without_logs)}) — #162:",
+            file=sys.stderr,
+        )
         for d in domains_without_logs:
             events = sorted(log.event for log in cat.logs.values() if log.domain == d)
             print(f"  - {d}  (e.g. {events[0]})", file=sys.stderr)
-        print("\nAdd a LOGS entry to that domain's board module. Use the "
-              '{service_name="graph2otel"} | attr=… form — a stream selector on an '
-              "attribute matches zero rows silently (#90).", file=sys.stderr)
+        print(
+            "\nAdd a LOGS entry to that domain's board module. Use the "
+            '{service_name="graph2otel"} | attr=… form — a stream selector on an '
+            "attribute matches zero rows silently (#90).",
+            file=sys.stderr,
+        )
         failed = True
     return 1 if failed else 0
 

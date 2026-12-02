@@ -84,16 +84,18 @@ class TestRegistryIsKeyedByTheCatalog(unittest.TestCase):
 
     def test_the_registry_reports_an_entry_for_an_unknown_metric(self):
         found = presentation.violations(
-            CAT, {"entra.users.total"},
-            entries={"entra.does.not.exist": presentation.Presentation(unit="s")})
+            CAT,
+            {"entra.users.total"},
+            entries={"entra.does.not.exist": presentation.Presentation(unit="s")},
+        )
         self.assertTrue(any("entra.does.not.exist" in v for v in found), found)
 
     def test_the_registry_reports_an_entry_for_an_unpanelled_metric(self):
         """A registry entry for a metric on no panel is dead weight that reads
         as coverage — the same failure mode as a stale coverage waiver."""
         found = presentation.violations(
-            CAT, set(),
-            entries={"entra.users.total": presentation.Presentation(unit="s")})
+            CAT, set(), entries={"entra.users.total": presentation.Presentation(unit="s")}
+        )
         self.assertTrue(any("entra.users.total" in v for v in found), found)
 
     def test_the_shipped_registry_has_no_violations(self):
@@ -134,20 +136,23 @@ class TestRateHonesty(unittest.TestCase):
 
     def test_a_derived_counter_title_says_rate_and_drops_the_count_word(self):
         self.assertEqual(presentation.rate_title("Signin count"), "Signin rate")
-        self.assertEqual(presentation.rate_title("Message trace messages"),
-                         "Message trace messages rate")
+        self.assertEqual(
+            presentation.rate_title("Message trace messages"), "Message trace messages rate"
+        )
 
     def test_a_title_that_already_says_rate_is_left_alone(self):
-        self.assertEqual(presentation.rate_title("Scrape error rate"),
-                         "Scrape error rate")
+        self.assertEqual(presentation.rate_title("Scrape error rate"), "Scrape error rate")
 
     def test_a_histogram_quantile_is_not_a_rate(self):
         """``histogram_quantile(0.95, sum by (le) (rate(x_bucket[5m])))``
         contains ``rate(`` but its result is in the bucket's unit — seconds,
         not seconds per second. Treating it as a rate would relabel every
         latency panel."""
-        self.assertFalse(presentation.plots_a_rate(
-            "histogram_quantile(0.95, sum by (le) (rate(x_bucket[$__rate_interval])))"))
+        self.assertFalse(
+            presentation.plots_a_rate(
+                "histogram_quantile(0.95, sum by (le) (rate(x_bucket[$__rate_interval])))"
+            )
+        )
         self.assertTrue(presentation.plots_a_rate("sum(rate(x_total[$__rate_interval]))"))
 
 
@@ -179,25 +184,34 @@ class TestTheGeneratedManifest(unittest.TestCase):
             neutral += 1
             self.assertEqual(
                 [s.get("color") for s in p["thresholds"]["steps"]],
-                [presentation.NEUTRAL_COLOR], p["title"])
+                [presentation.NEUTRAL_COLOR],
+                p["title"],
+            )
         self.assertGreater(neutral, 200, neutral)
 
     def test_only_a_handful_of_panels_are_coloured_at_all(self):
         """Restraint is the deliverable, not a side effect. A registry that
         coloured most of the estate would have stopped meaning anything."""
-        coloured = [p["title"] for p in self.panels
-                    if len((p["thresholds"] or {}).get("steps", [])) > 1]
+        coloured = [
+            p["title"] for p in self.panels if len((p["thresholds"] or {}).get("steps", [])) > 1
+        ]
         self.assertGreater(len(coloured), 0)
         self.assertLess(len(coloured), 20, coloured)
 
     def test_every_rate_panel_is_formatted_per_second(self):
-        wrong = [(p["title"], p["unit"]) for p in self.panels
-                 if p["rate"] and p["unit"] not in presentation.PER_SECOND_UNITS]
+        wrong = [
+            (p["title"], p["unit"])
+            for p in self.panels
+            if p["rate"] and p["unit"] not in presentation.PER_SECOND_UNITS
+        ]
         self.assertEqual(wrong, [])
 
     def test_every_rate_panel_title_says_rate(self):
-        wrong = [p["title"] for p in self.panels
-                 if p["rate"] and not presentation.title_says_rate(p["title"])]
+        wrong = [
+            p["title"]
+            for p in self.panels
+            if p["rate"] and not presentation.title_says_rate(p["title"])
+        ]
         self.assertEqual(wrong, [])
 
     def test_the_gate_saw_a_realistic_number_of_rate_panels(self):
@@ -326,6 +340,7 @@ class TestDeployAnnotations(unittest.TestCase):
 
     def test_a_misspelled_annotation_event_fails_the_build(self):
         from builder import Builder  # noqa: PLC0415
+
         b = Builder(name="g", title="t", description="d", tags=[], catalog=CAT)
         with self.assertRaises(KeyError):
             b.annotation("bad", "graph2otel.startupp", color="red")
@@ -333,8 +348,9 @@ class TestDeployAnnotations(unittest.TestCase):
     def test_a_misspelled_annotation_filter_key_fails_the_build(self):
         from builder import Builder  # noqa: PLC0415
         from logquery import f  # noqa: PLC0415
+
         b = Builder(name="g", title="t", description="d", tags=[], catalog=CAT)
-        b.annotation("bad", "graph2otel.startup", color="red",
-                     filters=[f("config_fingerprnt", "ne", "")])
-        self.assertTrue(any("config_fingerprnt" in v for v in b.violations),
-                        b.violations)
+        b.annotation(
+            "bad", "graph2otel.startup", color="red", filters=[f("config_fingerprnt", "ne", "")]
+        )
+        self.assertTrue(any("config_fingerprnt" in v for v in b.violations), b.violations)

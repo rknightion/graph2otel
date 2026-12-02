@@ -48,8 +48,8 @@ class TestTypedFilters(unittest.TestCase):
 
     def test_typed_filters_render_in_order(self):
         self.assertEqual(
-            logquery.render_filters([f("a", "eq", "1"), f("b", "ne", "2")]),
-            ["a=`1`", "b!=`2`"])
+            logquery.render_filters([f("a", "eq", "1"), f("b", "ne", "2")]), ["a=`1`", "b!=`2`"]
+        )
 
 
 class TestRawEscape(unittest.TestCase):
@@ -88,9 +88,7 @@ class TestFrameworkOverlay(unittest.TestCase):
     def test_tenant_id_is_permitted_even_though_the_event_row_omits_it(self):
         self.assertNotIn("tenant_id", CAT.log(EVENT).keys)
         self.assertIn("tenant_id", logquery.permitted_keys(CAT, EVENT))
-        self.assertEqual(
-            logquery.violations(CAT, EVENT, filters=[f("tenant_id", "eq", "x")]),
-            [])
+        self.assertEqual(logquery.violations(CAT, EVENT, filters=[f("tenant_id", "eq", "x")]), [])
 
     def test_ingest_transport_is_permitted(self):
         self.assertIn("ingest_transport", logquery.permitted_keys(CAT, EVENT))
@@ -107,21 +105,22 @@ class TestFrameworkOverlay(unittest.TestCase):
     def test_the_overlay_is_exactly_the_emitter_boundary_keys(self):
         """It is an overlay for emitter-boundary attributes, not a general
         escape from catalog validation."""
-        self.assertEqual(set(logquery.FRAMEWORK_KEYS),
-                         {"tenant_id", "ingest_transport", "event_name"})
+        self.assertEqual(
+            set(logquery.FRAMEWORK_KEYS), {"tenant_id", "ingest_transport", "event_name"}
+        )
 
 
 class TestValidationAgainstTheCatalog(unittest.TestCase):
     def test_a_real_attribute_passes(self):
         self.assertEqual(
-            logquery.violations(CAT, EVENT,
-                                filters=[f("status_error_code", "ne", "0")],
-                                by=["status_error_code"]),
-            [])
+            logquery.violations(
+                CAT, EVENT, filters=[f("status_error_code", "ne", "0")], by=["status_error_code"]
+            ),
+            [],
+        )
 
     def test_a_misspelled_filter_key_is_reported(self):
-        found = logquery.violations(
-            CAT, EVENT, filters=[f("status_erorr_code", "ne", "0")])
+        found = logquery.violations(CAT, EVENT, filters=[f("status_erorr_code", "ne", "0")])
         self.assertEqual(len(found), 1)
         self.assertIn("status_erorr_code", found[0])
         self.assertIn("zero rows silently", found[0])
@@ -133,9 +132,7 @@ class TestValidationAgainstTheCatalog(unittest.TestCase):
 
     def test_filter_and_group_violations_are_reported_together(self):
         """One build reports all of them rather than stopping at the first."""
-        found = logquery.violations(CAT, EVENT,
-                                    filters=[f("nope_a", "eq", "1")],
-                                    by=["nope_b"])
+        found = logquery.violations(CAT, EVENT, filters=[f("nope_a", "eq", "1")], by=["nope_b"])
         self.assertEqual(len(found), 2)
 
 
@@ -183,36 +180,55 @@ class TestMutation(unittest.TestCase):
             SECTIONS=[("S", ["entra.users.total"])],
             LOGS=logs,
         )
-        builder = Builder(name="g", title="t", description="d", tags=[],
-                          catalog=CAT)
+        builder = Builder(name="g", title="t", description="d", tags=[], catalog=CAT)
         common.add(builder, module)
         return builder
 
     def test_a_correct_declaration_produces_no_violations(self):
-        builder = self._build_with_logs([
-            {"kind": "rate", "event": EVENT, "title": "T",
-             "filters": [f("status_error_code", "ne", "0")],
-             "by": ["status_error_code"]},
-        ])
+        builder = self._build_with_logs(
+            [
+                {
+                    "kind": "rate",
+                    "event": EVENT,
+                    "title": "T",
+                    "filters": [f("status_error_code", "ne", "0")],
+                    "by": ["status_error_code"],
+                },
+            ]
+        )
         self.assertEqual(builder.violations, [])
 
     def test_a_MISSPELLED_FILTER_KEY_fails_the_build(self):
-        builder = self._build_with_logs([
-            {"kind": "rate", "event": EVENT, "title": "T",
-             "filters": [f("status_erorr_code", "ne", "0")],
-             "by": ["status_error_code"]},
-        ])
-        self.assertTrue(any("status_erorr_code" in v for v in builder.violations),
-                        builder.violations)
+        builder = self._build_with_logs(
+            [
+                {
+                    "kind": "rate",
+                    "event": EVENT,
+                    "title": "T",
+                    "filters": [f("status_erorr_code", "ne", "0")],
+                    "by": ["status_error_code"],
+                },
+            ]
+        )
+        self.assertTrue(
+            any("status_erorr_code" in v for v in builder.violations), builder.violations
+        )
 
     def test_a_MISSPELLED_GROUP_KEY_fails_the_build(self):
-        builder = self._build_with_logs([
-            {"kind": "rate", "event": EVENT, "title": "T",
-             "filters": [f("status_error_code", "ne", "0")],
-             "by": ["status_erorr_code"]},
-        ])
-        self.assertTrue(any("status_erorr_code" in v for v in builder.violations),
-                        builder.violations)
+        builder = self._build_with_logs(
+            [
+                {
+                    "kind": "rate",
+                    "event": EVENT,
+                    "title": "T",
+                    "filters": [f("status_error_code", "ne", "0")],
+                    "by": ["status_erorr_code"],
+                },
+            ]
+        )
+        self.assertTrue(
+            any("status_erorr_code" in v for v in builder.violations), builder.violations
+        )
 
 
 if __name__ == "__main__":

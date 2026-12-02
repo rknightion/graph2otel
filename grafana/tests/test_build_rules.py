@@ -36,30 +36,30 @@ CAT = catalog_mod.load()
 # each rule as "(primary)"/"default-enabled" (isPaused: false) vs "(companion)"
 # (isPaused: true) in doc blocks 1-5.
 EXPECTED_PAUSED = {
-    "g2o-entra-cred-expiry-critical": False,        # primary, doc block 1
-    "g2o-entra-cred-expiry-warning": True,           # companion
+    "g2o-entra-cred-expiry-critical": False,  # primary, doc block 1
+    "g2o-entra-cred-expiry-warning": True,  # companion
     "g2o-intune-apple-token-expiry-critical": True,  # companion
-    "g2o-intune-cert-expiry-critical": True,         # companion
-    "g2o-intune-compliance-ratio-low": False,        # primary, doc block 2
+    "g2o-intune-cert-expiry-critical": True,  # companion
+    "g2o-intune-compliance-ratio-low": False,  # primary, doc block 2
     "g2o-intune-compliance-noncompliant-spike": True,  # companion
-    "g2o-collector-staleness": False,                # primary, doc block 3
-    "g2o-collector-degraded-sustained": False,       # companion, doc block 3 (#408)
+    "g2o-collector-staleness": False,  # primary, doc block 3
+    "g2o-collector-degraded-sustained": False,  # companion, doc block 3 (#408)
     # companion, doc block 3 (#422). Paused because its 20x multiplier is a
     # placeholder, not a measured bound: SafetyLag is subtracted from the
     # watermark and is not exported, so the ratio is inflated by an unknown
     # amount. Unblock by measuring the live per-collector maximum over a week.
     "g2o-collector-watermark-stalled": True,
-    "g2o-checkpoint-persist-errors": True,           # companion
-    "g2o-record-integrity-loss": False,               # primary, doc block 6
-    "g2o-payload-type-mismatch": True,                # companion, doc block 6
-    "g2o-throttle-saturation": False,                # primary, doc block 4
-    "g2o-export-throttle-exhausted": False,           # impact signal for intune-export
-    "g2o-throttle-budget-consumption": True,         # companion
-    "g2o-mdca-uploads-stopped": False,               # default-enabled, doc block 5
-    "g2o-mdca-parse-failing": False,                 # default-enabled, doc block 5
-    "g2o-record-attrs-truncated": False,             # default-enabled, doc block 7
-    "g2o-record-over-horizon": True,                 # companion, doc block 7
-    "g2o-otlp-delivery-failing": False,              # default-enabled, doc block 8
+    "g2o-checkpoint-persist-errors": True,  # companion
+    "g2o-record-integrity-loss": False,  # primary, doc block 6
+    "g2o-payload-type-mismatch": True,  # companion, doc block 6
+    "g2o-throttle-saturation": False,  # primary, doc block 4
+    "g2o-export-throttle-exhausted": False,  # impact signal for intune-export
+    "g2o-throttle-budget-consumption": True,  # companion
+    "g2o-mdca-uploads-stopped": False,  # default-enabled, doc block 5
+    "g2o-mdca-parse-failing": False,  # default-enabled, doc block 5
+    "g2o-record-attrs-truncated": False,  # default-enabled, doc block 7
+    "g2o-record-over-horizon": True,  # companion, doc block 7
+    "g2o-otlp-delivery-failing": False,  # default-enabled, doc block 8
     "g2o-teams-healthy-call-share-low": True,
     "g2o-teams-site-network-noncompliant": True,
     "g2o-teams-site-poor-stream-share-high": True,
@@ -112,7 +112,6 @@ class TestPipelineShape(unittest.TestCase):
             self.assertEqual(c["model"]["expression"], "B", r["uid"])
 
 
-
 class TestTeamsServiceIncidentRule(unittest.TestCase):
     def test_is_prometheus_backed_on_the_resolved_state_gauge(self):
         rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-teams-service-incident-open")
@@ -120,7 +119,11 @@ class TestTeamsServiceIncidentRule(unittest.TestCase):
         self.assertEqual(query["model"]["datasource"]["type"], "prometheus")
         expr = query["model"]["expr"]
         self.assertIn("m365_service_health_issues_total", expr)
-        for matcher in ('service="Microsoft Teams"', 'classification="incident"', 'is_resolved="false"'):
+        for matcher in (
+            'service="Microsoft Teams"',
+            'classification="incident"',
+            'is_resolved="false"',
+        ):
             self.assertIn(matcher, expr)
         self.assertIn("sum by (tenant_id)", expr)
         self.assertNotIn("count_over_time", expr)
@@ -134,8 +137,7 @@ class TestTeamsCallRecordsStale(unittest.TestCase):
     """The stale-arrival rule is PromQL over the teams.calls counter."""
 
     def setUp(self):
-        self.rule = next(r for r in build_rules.RULES
-                         if r["uid"] == "g2o-teams-call-records-stale")
+        self.rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-teams-call-records-stale")
         self.expr = self.rule["data"][0]["model"]["expr"]
 
     def test_is_prometheus_backed_over_the_calls_counter(self):
@@ -147,8 +149,7 @@ class TestTeamsCallRecordsStale(unittest.TestCase):
         self.assertIn("[12h]", self.expr)
         self.assertIn("[4h]", self.expr)
         self.assertIn("unless on (tenant_id)", self.expr)
-        for gate in ("day_of_week() >= 1", "day_of_week() <= 5",
-                     "hour() >= 12", "hour() < 18"):
+        for gate in ("day_of_week() >= 1", "day_of_week() <= 5", "hour() >= 12", "hour() < 18"):
             self.assertIn(gate, self.expr)
 
     def test_identity_survives(self):
@@ -190,14 +191,8 @@ class TestEvaluatorErrorState(unittest.TestCase):
         )
 
     def test_no_data_state_remains_independent(self):
-        staleness = next(
-            r for r in build_rules.RULES
-            if r["uid"] == "g2o-collector-staleness"
-        )
-        healthy_empty = next(
-            r for r in build_rules.RULES
-            if r["uid"] == "g2o-throttle-saturation"
-        )
+        staleness = next(r for r in build_rules.RULES if r["uid"] == "g2o-collector-staleness")
+        healthy_empty = next(r for r in build_rules.RULES if r["uid"] == "g2o-throttle-saturation")
         self.assertEqual(staleness["noDataState"], "Alerting")
         self.assertEqual(healthy_empty["noDataState"], "OK")
         self.assertEqual(staleness["execErrState"], "Error")
@@ -328,15 +323,19 @@ class TestReverseValidation(unittest.TestCase):
 
     def test_an_unresolvable_token_is_reported(self):
         """The gate must actually fail — a gate nobody has seen fail is a hope."""
-        bogus = [{
-            "uid": "test-bogus-rule",
-            "data": [{
-                "model": {
-                    "datasource": {"type": "prometheus"},
-                    "expr": "sum(graph2otel_this_metric_does_not_exist_total)",
-                }
-            }],
-        }]
+        bogus = [
+            {
+                "uid": "test-bogus-rule",
+                "data": [
+                    {
+                        "model": {
+                            "datasource": {"type": "prometheus"},
+                            "expr": "sum(graph2otel_this_metric_does_not_exist_total)",
+                        }
+                    }
+                ],
+            }
+        ]
         violations = build_rules.reverse_validate(CAT, bogus)
         self.assertEqual(len(violations), 1)
         self.assertIn("test-bogus-rule", violations[0])
@@ -344,31 +343,35 @@ class TestReverseValidation(unittest.TestCase):
 
     def test_an_offset_modifier_does_not_hide_the_metric_beside_it(self):
         """`offset 7d` is skipped as a duration, never the metric it modifies."""
-        bogus = [{
-            "uid": "test-offset-rule",
-            "data": [{
-                "model": {
-                    "datasource": {"type": "prometheus"},
-                    "expr": "sum(graph2otel_not_a_metric_total offset 7d)",
-                }
-            }],
-        }]
+        bogus = [
+            {
+                "uid": "test-offset-rule",
+                "data": [
+                    {
+                        "model": {
+                            "datasource": {"type": "prometheus"},
+                            "expr": "sum(graph2otel_not_a_metric_total offset 7d)",
+                        }
+                    }
+                ],
+            }
+        ]
         violations = build_rules.reverse_validate(CAT, bogus)
         self.assertEqual(len(violations), 1)
         self.assertIn("'graph2otel_not_a_metric_total' is not a catalogued", violations[0])
 
     def test_degraded_rule_exclusion_of_an_unknown_collector_is_refused(self):
         """A typo in the exclusion list would exclude nothing; it must fail the build."""
-        with mock.patch.dict(build_rules.DEGRADED_RULE_UNSUPPORTED_COLLECTORS,
-                             {"purview.retention_labelz": "typo"}):
+        with mock.patch.dict(
+            build_rules.DEGRADED_RULE_UNSUPPORTED_COLLECTORS, {"purview.retention_labelz": "typo"}
+        ):
             with self.assertRaises(KeyError):
                 build_rules._degraded_rule_exclusions()
 
     def test_throttle_limit_percentage_bug_is_fixed(self):
         """#219: the shipped rule queried a metric name that cannot exist —
         the unit is '%', so OTLP normalization appends _percent."""
-        rule = next(r for r in build_rules.RULES
-                    if r["uid"] == "g2o-throttle-budget-consumption")
+        rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-throttle-budget-consumption")
         expr = rule["data"][0]["model"]["expr"]
         self.assertIn("graph2otel_throttle_limit_percentage_percent", expr)
         # The wrong (pre-#219) name is a PREFIX of the fixed one, so a plain
@@ -376,8 +379,7 @@ class TestReverseValidation(unittest.TestCase):
         self.assertIsNone(re.search(r"graph2otel_throttle_limit_percentage(?!_percent)", expr))
 
     def test_record_integrity_alert_uses_only_dropped_and_errored_outcomes(self):
-        rule = next(r for r in build_rules.RULES
-                    if r["uid"] == "g2o-record-integrity-loss")
+        rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-record-integrity-loss")
         expr = rule["data"][0]["model"]["expr"]
         self.assertIn('outcome=~"dropped|errored"', expr)
         self.assertIn("increase(graph2otel_record_outcomes_total", expr)
@@ -385,11 +387,8 @@ class TestReverseValidation(unittest.TestCase):
 
 
 class TestStaleness(unittest.TestCase):
-
-
     def test_output_is_deterministic(self):
-        self.assertEqual(build_rules.render_app_platform(),
-                         build_rules.render_app_platform())
+        self.assertEqual(build_rules.render_app_platform(), build_rules.render_app_platform())
 
 
 class TestYamlRoundTrips(unittest.TestCase):
@@ -408,8 +407,7 @@ class TestYamlRoundTrips(unittest.TestCase):
         # Derived, not a literal: the count moves whenever a rule or detection
         # lands (14 + 5 at #300, 14 + 11 at #313), and a literal here fails on
         # the count rather than on the property the test is about.
-        self.assertEqual(len(rendered),
-                         len(build_rules.RULES) + len(build_rules.DETECTIONS))
+        self.assertEqual(len(rendered), len(build_rules.RULES) + len(build_rules.DETECTIONS))
         uids = set()
         for fname, data in rendered.items():
             doc = yaml.safe_load(data)
@@ -466,25 +464,29 @@ class TestRoutableLabelContract(unittest.TestCase):
                 self.assertIn(component, build_rules.COMPONENT_VALUES, rule["uid"])
 
     def test_validate_labels_rejects_a_rule_missing_pipeline(self):
-        bogus = [{
-            "uid": "test-missing-pipeline",
-            "labels": {"severity": "warning", "source": "entra", "category": "compliance"},
-        }]
+        bogus = [
+            {
+                "uid": "test-missing-pipeline",
+                "labels": {"severity": "warning", "source": "entra", "category": "compliance"},
+            }
+        ]
         violations = build_rules.validate_labels(bogus)
         self.assertEqual(len(violations), 1)
         self.assertIn("test-missing-pipeline", violations[0])
         self.assertIn("pipeline", violations[0])
 
     def test_validate_labels_rejects_out_of_set_severity_source_category(self):
-        bogus = [{
-            "uid": "test-bad-values",
-            "labels": {
-                "pipeline": "graph2otel",
-                "severity": "critical",
-                "source": "not-a-real-domain",
-                "category": "not-a-real-category",
-            },
-        }]
+        bogus = [
+            {
+                "uid": "test-bad-values",
+                "labels": {
+                    "pipeline": "graph2otel",
+                    "severity": "critical",
+                    "source": "not-a-real-domain",
+                    "category": "not-a-real-category",
+                },
+            }
+        ]
         violations = build_rules.validate_labels(bogus)
         self.assertEqual(len(violations), 2)
         joined = " ".join(violations)
@@ -492,16 +494,18 @@ class TestRoutableLabelContract(unittest.TestCase):
         self.assertIn("category", joined)
 
     def test_validate_labels_rejects_out_of_set_component(self):
-        bogus = [{
-            "uid": "test-bad-component",
-            "labels": {
-                "pipeline": "graph2otel",
-                "severity": "warning",
-                "source": "intune",
-                "category": "compliance",
-                "component": "not-a-real-component",
-            },
-        }]
+        bogus = [
+            {
+                "uid": "test-bad-component",
+                "labels": {
+                    "pipeline": "graph2otel",
+                    "severity": "warning",
+                    "source": "intune",
+                    "category": "compliance",
+                    "component": "not-a-real-component",
+                },
+            }
+        ]
         violations = build_rules.validate_labels(bogus)
         self.assertEqual(len(violations), 1)
         self.assertIn("component", violations[0])
@@ -516,8 +520,7 @@ class TestNoRoutingAssetsShipped(unittest.TestCase):
     committed YAML/JSON top-level keys, not a filename convention."""
 
     def test_committed_alert_files_carry_no_routing_keys(self):
-        violations = build_rules.routing_asset_violations(
-            [build_rules.ALERTS_DIR])
+        violations = build_rules.routing_asset_violations([build_rules.ALERTS_DIR])
         self.assertEqual(violations, [])
 
     def test_alerts_directory_contains_exactly_the_expected_entries(self):
@@ -588,11 +591,16 @@ class TestDetectionExamples(unittest.TestCase):
     def test_a_detection_without_a_tuning_note_is_refused_at_construction(self):
         with self.assertRaises(ValueError):
             build_rules._loki_alert(
-                "x", "t", "sum(count_over_time({service_name=\"graph2otel\"} [5m]))",
-                "gt", [0],
-                {"severity": "critical", "source": "entra",
-                 "category": "identity-threat"},
-                "s", "d", tuning="   ")
+                "x",
+                "t",
+                'sum(count_over_time({service_name="graph2otel"} [5m]))',
+                "gt",
+                [0],
+                {"severity": "critical", "source": "entra", "category": "identity-threat"},
+                "s",
+                "d",
+                tuning="   ",
+            )
 
     def test_every_field_a_detection_filters_on_exists_in_the_catalog(self):
         """A LogQL filter on an attribute graph2otel does not emit matches zero
@@ -620,8 +628,7 @@ class TestDetectionExamples(unittest.TestCase):
         not ported. This asserts none of that shape leaked into the ones that
         were: a GUID, a dotted IPv4 literal, or an IPv6 prefix.
         """
-        guid = re.compile(
-            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+        guid = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
         ipv4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
         ipv6 = re.compile(r"\b[0-9a-f]{1,4}:[0-9a-f:]{2,}::?/\d{1,3}")
         for rule in build_rules.DETECTIONS:
@@ -692,8 +699,9 @@ class TestSecondDetectionWave(unittest.TestCase):
         for rule in build_rules.DETECTIONS:
             expr = rule["data"][0]["model"]["expr"]
             events = set(re.findall(r"event_name=`([^`]+)`", expr))
-            attrs = set(re.findall(r"\|\s*([a-z_][a-z0-9_]*)\s*(?:=~|!~|=|!=)\s*`",
-                                   expr)) - {"event_name"}
+            attrs = set(re.findall(r"\|\s*([a-z_][a-z0-9_]*)\s*(?:=~|!~|=|!=)\s*`", expr)) - {
+                "event_name"
+            }
             pairs[rule["uid"]] = {(e, a) for e in events for a in attrs}
         for uid in sorted(self.WAVE_TWO):
             mine = pairs[uid]
@@ -702,12 +710,11 @@ class TestSecondDetectionWave(unittest.TestCase):
                 if other == uid or other in self.WAVE_TWO:
                     continue
                 self.assertFalse(
-                    mine <= theirs,
-                    f"{uid} asks the same (event, attribute) question as {other}")
+                    mine <= theirs, f"{uid} asks the same (event, attribute) question as {other}"
+                )
 
     def test_the_new_detections_spread_across_more_than_one_source_domain(self):
-        sources = {self._detection(uid)["labels"]["source"]
-                   for uid in self.WAVE_TWO}
+        sources = {self._detection(uid)["labels"]["source"] for uid in self.WAVE_TWO}
         self.assertGreaterEqual(len(sources), 3, sources)
 
     def test_the_mail_remediation_rule_requires_the_attribute_to_be_present(self):
@@ -715,8 +722,7 @@ class TestSecondDetectionWave(unittest.TestCase):
         LogQL compares a missing structured-metadata key as the empty string, so
         `action_result!~"success"` alone would fire on every record that simply
         has no action_result. The presence term is what stops that."""
-        expr = self._detection(
-            "g2o-detect-mail-remediation-failed")["data"][0]["model"]["expr"]
+        expr = self._detection("g2o-detect-mail-remediation-failed")["data"][0]["model"]["expr"]
         self.assertIn("action_result=~`.+`", expr)
         self.assertIn("action_result!~", expr)
 
@@ -731,8 +737,9 @@ class TestSecondDetectionWave(unittest.TestCase):
             for value in re.findall(r"[=!]~`([^`]+)`", expr):
                 if value == ".+":
                     continue
-                self.assertTrue(value.startswith("(?i)"),
-                                f"{uid}: regex {value!r} is case-sensitive")
+                self.assertTrue(
+                    value.startswith("(?i)"), f"{uid}: regex {value!r} is case-sensitive"
+                )
 
     def test_every_hunt_validates_through_the_typed_filter_contract(self):
         """The hunts are built by the same _sel() path as the detections, so a
@@ -753,8 +760,8 @@ class TestSecondDetectionWave(unittest.TestCase):
         shipped rule. A hunting page whose queries nobody validates is worse than
         no page: the reader concludes their tenant is clean."""
         bad = build_rules._hunt(
-            "Sabotage", "entra.signin", by="client_app_usedd",
-            question="q", look_for="l")
+            "Sabotage", "entra.signin", by="client_app_usedd", question="q", look_for="l"
+        )
         before = len(build_rules.DETECTION_VIOLATIONS)
         build_rules.hunt_query(bad)
         found = build_rules.DETECTION_VIOLATIONS[before:]
@@ -821,8 +828,14 @@ class TestRecordingRulesAreRetired(unittest.TestCase):
         )
 
     def test_the_builder_declares_no_recording_rules(self):
-        for gone in ("RECORDING", "RECORDING_DIR", "render_recording",
-                     "_record", "_recording_expr", "recording_rule_orphans"):
+        for gone in (
+            "RECORDING",
+            "RECORDING_DIR",
+            "render_recording",
+            "_record",
+            "_recording_expr",
+            "recording_rule_orphans",
+        ):
             self.assertFalse(
                 hasattr(build_rules, gone),
                 f"build_rules.{gone} survived the #297 retirement",
@@ -834,9 +847,19 @@ class TestRecordingRulesAreRetired(unittest.TestCase):
         rule under a different name."""
         offenders = []
         for dirpath, dirnames, fnames in os.walk(build_rules.REPO):
-            dirnames[:] = [d for d in dirnames
-                           if d not in {".git", "__pycache__", "node_modules",
-                                        "third_party", ".superpowers", "testdata"}]
+            dirnames[:] = [
+                d
+                for d in dirnames
+                if d
+                not in {
+                    ".git",
+                    "__pycache__",
+                    "node_modules",
+                    "third_party",
+                    ".superpowers",
+                    "testdata",
+                }
+            ]
             for fname in fnames:
                 if not fname.endswith((".yaml", ".yml", ".json")):
                     continue
@@ -866,24 +889,30 @@ class TestExportThrottleExhaustedFiresOnFirstEvent(unittest.TestCase):
         labels = 'tenant_id="fixture-tenant",report_name="FixtureReport"'
         test = {
             "evaluation_interval": "1m",
-            "tests": [{
-                "interval": "1m",
-                "input_series": [
-                    # Absent for 10 minutes, then born at 1 and flat: one event.
-                    {"series": f"{metric}{{{labels}}}", "values": "_x10 1 1 1 1 1"},
-                ],
-                "promql_expr_test": [{
-                    "expr": f"round({expr})", "eval_time": "14m",
-                    "exp_samples": [{"labels": f"{{{labels}}}", "value": 1}],
-                }],
-            }],
+            "tests": [
+                {
+                    "interval": "1m",
+                    "input_series": [
+                        # Absent for 10 minutes, then born at 1 and flat: one event.
+                        {"series": f"{metric}{{{labels}}}", "values": "_x10 1 1 1 1 1"},
+                    ],
+                    "promql_expr_test": [
+                        {
+                            "expr": f"round({expr})",
+                            "eval_time": "14m",
+                            "exp_samples": [{"labels": f"{{{labels}}}", "value": 1}],
+                        }
+                    ],
+                }
+            ],
         }
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "rule_test.yaml")
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump(test, fh)  # JSON is valid YAML
-            run = subprocess.run(["promtool", "test", "rules", path],
-                                 capture_output=True, text=True)
+            run = subprocess.run(
+                ["promtool", "test", "rules", path], capture_output=True, text=True
+            )
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     def _eval_exhausted(self, values, eval_times):
@@ -897,21 +926,27 @@ class TestExportThrottleExhaustedFiresOnFirstEvent(unittest.TestCase):
         for at, want in eval_times:
             test = {
                 "evaluation_interval": "1m",
-                "tests": [{
-                    "interval": "1m",
-                    "input_series": [{"series": f"{metric}{{{labels}}}", "values": values}],
-                    "promql_expr_test": [{
-                        "expr": f"round({expr})", "eval_time": at,
-                        "exp_samples": [{"labels": f"{{{labels}}}", "value": want}],
-                    }],
-                }],
+                "tests": [
+                    {
+                        "interval": "1m",
+                        "input_series": [{"series": f"{metric}{{{labels}}}", "values": values}],
+                        "promql_expr_test": [
+                            {
+                                "expr": f"round({expr})",
+                                "eval_time": at,
+                                "exp_samples": [{"labels": f"{{{labels}}}", "value": want}],
+                            }
+                        ],
+                    }
+                ],
             }
             with tempfile.TemporaryDirectory() as tmp:
                 path = os.path.join(tmp, "rule_test.yaml")
                 with open(path, "w", encoding="utf-8") as fh:
                     json.dump(test, fh)
-                run = subprocess.run(["promtool", "test", "rules", path],
-                                     capture_output=True, text=True)
+                run = subprocess.run(
+                    ["promtool", "test", "rules", path], capture_output=True, text=True
+                )
             out[at] = (run.returncode, run.stdout + run.stderr)
         return out
 
@@ -976,8 +1011,7 @@ class TestAppPlatformProjection(unittest.TestCase):
 
     def _project(self, uid="g2o-collector-staleness"):
         rule = next(r for r in build_rules.RULES if r["uid"] == uid)
-        return build_rules.to_app_platform(
-            rule, group="graph2otel-alerts", interval="5m", index=6)
+        return build_rules.to_app_platform(rule, group="graph2otel-alerts", interval="5m", index=6)
 
     def test_identity_is_the_stable_uid_as_metadata_name(self):
         m = self._project()
@@ -997,8 +1031,7 @@ class TestAppPlatformProjection(unittest.TestCase):
         VISIBLY. Omitting the annotation instead would silently file every rule
         in the General folder, which is the failure mode worth avoiding."""
         annotations = self._project()["metadata"]["annotations"]
-        self.assertEqual(annotations["grafana.app/folder"],
-                         build_rules.FOLDER_TOKEN)
+        self.assertEqual(annotations["grafana.app/folder"], build_rules.FOLDER_TOKEN)
         self.assertIn("REPLACE", build_rules.FOLDER_TOKEN)
 
     def test_expressions_are_a_map_keyed_by_refid_not_a_data_list(self):
@@ -1016,15 +1049,16 @@ class TestAppPlatformProjection(unittest.TestCase):
 
     def test_durations_are_go_duration_strings_not_second_counts(self):
         spec = self._project()["spec"]
-        self.assertEqual(spec["expressions"]["A"]["relativeTimeRange"],
-                         {"from": "1h0m0s", "to": "0s"})
+        self.assertEqual(
+            spec["expressions"]["A"]["relativeTimeRange"], {"from": "1h0m0s", "to": "0s"}
+        )
         # Derived from the rule rather than spelled out: this assertion is about
         # the wire FORMAT, and pinning the literal only made a pending-window
         # change fail a test with nothing to say about it (#406).
-        rule = next(r for r in build_rules.RULES
-                    if r["uid"] == "g2o-collector-staleness")
-        self.assertEqual(spec["for"],
-                         build_rules.go_duration(build_rules.parse_duration(rule["for"])))
+        rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-collector-staleness")
+        self.assertEqual(
+            spec["for"], build_rules.go_duration(build_rules.parse_duration(rule["for"]))
+        )
         self.assertRegex(spec["for"], r"^\d+[hm]")
 
     def test_only_datasource_backed_nodes_carry_a_datasource_and_time_range(self):
@@ -1047,12 +1081,12 @@ class TestAppPlatformProjection(unittest.TestCase):
 
     def test_paused_is_carried_for_every_paused_rule(self):
         for rule in build_rules.RULES:
-            m = build_rules.to_app_platform(
-                rule, group="graph2otel-alerts", interval="5m", index=0)
+            m = build_rules.to_app_platform(rule, group="graph2otel-alerts", interval="5m", index=0)
             self.assertEqual(m["spec"]["paused"], rule["isPaused"], rule["uid"])
         for rule in build_rules.DETECTIONS:
             m = build_rules.to_app_platform(
-                rule, group="graph2otel-detections", interval="5m", index=0)
+                rule, group="graph2otel-detections", interval="5m", index=0
+            )
             self.assertTrue(m["spec"]["paused"], rule["uid"])
 
     def test_every_rule_and_detection_gets_one_committed_manifest(self):
@@ -1060,15 +1094,13 @@ class TestAppPlatformProjection(unittest.TestCase):
         expected = {f"{r['uid']}.yaml" for r in build_rules.RULES}
         expected |= {f"{r['uid']}.yaml" for r in build_rules.DETECTIONS}
         self.assertEqual(set(rendered), expected)
-        self.assertEqual(len(rendered),
-                         len(build_rules.RULES) + len(build_rules.DETECTIONS))
+        self.assertEqual(len(rendered), len(build_rules.RULES) + len(build_rules.DETECTIONS))
 
     def test_committed_manifests_are_not_stale(self):
         for fname, data in build_rules.render_app_platform().items():
             path = os.path.join(build_rules.RULES_DIR, fname)
             with open(path, "rb") as f:
-                self.assertEqual(f.read(), data,
-                                 f"{fname} is stale — run `just rules`")
+                self.assertEqual(f.read(), data, f"{fname} is stale — run `just rules`")
 
     def test_no_classic_file_provisioning_bundle_is_committed(self):
         """#294: one representation only. A committed `apiVersion: 1` +
@@ -1091,11 +1123,11 @@ class TestAppPlatformProjection(unittest.TestCase):
         of the allowed values ["NoData","Ok","Alerting","KeepLast"]`. The classic
         file-provisioning API accepted `OK`, so this is a genuine representation
         difference between the two APIs, and no documentation mentions it."""
-        healthy_empty = next(r for r in build_rules.RULES
-                             if r["uid"] == "g2o-throttle-saturation")
+        healthy_empty = next(r for r in build_rules.RULES if r["uid"] == "g2o-throttle-saturation")
         self.assertEqual(healthy_empty["noDataState"], "OK")
         m = build_rules.to_app_platform(
-            healthy_empty, group="graph2otel-alerts", interval="5m", index=0)
+            healthy_empty, group="graph2otel-alerts", interval="5m", index=0
+        )
         self.assertEqual(m["spec"]["noDataState"], "Ok")
 
     def test_no_manifest_carries_the_rejected_spelling(self):
@@ -1118,22 +1150,20 @@ class TestAppPlatformProjection(unittest.TestCase):
     def test_a_zero_for_is_omitted_rather_than_spelled(self):
         """The server drops `for: 0m0s`, so emitting it makes every
         instant-firing rule permanently divergent and buries real drift."""
-        instant = next(r for r in build_rules.RULES
-                       if build_rules.parse_duration(r["for"]) == 0)
-        m = build_rules.to_app_platform(
-            instant, group="graph2otel-alerts", interval="5m", index=0)
+        instant = next(r for r in build_rules.RULES if build_rules.parse_duration(r["for"]) == 0)
+        m = build_rules.to_app_platform(instant, group="graph2otel-alerts", interval="5m", index=0)
         self.assertNotIn("for", m["spec"])
 
     def test_a_nonzero_for_is_carried(self):
         # The paired negative of the test above: a zero `for` is omitted from the
         # spec, a nonzero one survives the projection. Which nonzero value it is
         # does not matter here, so it comes from the rule (#406).
-        rule = next(r for r in build_rules.RULES
-                    if r["uid"] == "g2o-collector-staleness")
+        rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-collector-staleness")
         self.assertGreater(build_rules.parse_duration(rule["for"]), 0)
         self.assertEqual(
             self._project()["spec"]["for"],
-            build_rules.go_duration(build_rules.parse_duration(rule["for"])))
+            build_rules.go_duration(build_rules.parse_duration(rule["for"])),
+        )
 
     def test_parse_duration_refuses_to_guess(self):
         """An unparseable `for` silently becoming 0 would turn a 5-minute alert

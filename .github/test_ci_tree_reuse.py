@@ -46,20 +46,32 @@ class TreeReuse(unittest.TestCase):
         self.after = self.git("rev-parse", "HEAD")
         self.repo = {"id": 42}
         self.pull = {
-            "number": 7, "state": "closed", "merged_at": "2026-01-01T01:03:00Z",
+            "number": 7,
+            "state": "closed",
+            "merged_at": "2026-01-01T01:03:00Z",
             "merge_commit_sha": self.after,
             "head": {"ref": "topic", "sha": self.head, "repo": self.repo},
             "base": {"ref": "main", "sha": self.base, "repo": self.repo},
         }
         self.event = {
-            "before": self.base, "after": self.after, "ref": "refs/heads/main",
-            "created": False, "deleted": False, "forced": False, "repository": self.repo,
+            "before": self.base,
+            "after": self.after,
+            "ref": "refs/heads/main",
+            "created": False,
+            "deleted": False,
+            "forced": False,
+            "repository": self.repo,
         }
         self.env = {
-            "GITHUB_REPOSITORY_ID": "42", "GITHUB_REPOSITORY": "example/project",
-            "GITHUB_EVENT_NAME": "push", "GITHUB_SHA": self.after,
-            "GITHUB_REF": "refs/heads/main", "GITHUB_REF_PROTECTED": "true",
-            "RUNNER_ARCH": "X64", "ImageOS": "ubuntu24", "ImageVersion": "20260101.1",
+            "GITHUB_REPOSITORY_ID": "42",
+            "GITHUB_REPOSITORY": "example/project",
+            "GITHUB_EVENT_NAME": "push",
+            "GITHUB_SHA": self.after,
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REF_PROTECTED": "true",
+            "RUNNER_ARCH": "X64",
+            "ImageOS": "ubuntu24",
+            "ImageVersion": "20260101.1",
         }
         self.routes = {
             f"/git/commits/{self.head}": {"sha": self.head, "tree": {"sha": self.tree}},
@@ -78,9 +90,16 @@ class TreeReuse(unittest.TestCase):
 
     def witness(self, sha):
         self.git("switch", "-q", "--detach", sha)
-        with patch.dict(os.environ, self.env | {
-            "GITHUB_SHA": sha, "GITHUB_EVENT_NAME": "pull_request", "GITHUB_REF": "refs/pull/7/merge",
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            self.env
+            | {
+                "GITHUB_SHA": sha,
+                "GITHUB_EVENT_NAME": "pull_request",
+                "GITHUB_REF": "refs/pull/7/merge",
+            },
+            clear=True,
+        ):
             return pr_witness(self.api, {"pull_request": self.pull, "repository": self.repo})
 
     def test_same_tree_witness_uses_real_merge_checkout(self):
@@ -107,8 +126,7 @@ class TreeReuse(unittest.TestCase):
         marker = self.witness(self.synthetic)
         self.commit_route = f"/commits/{self.after}/pulls?per_page=100"
         self.run_route = (
-            "/actions/workflows/12/runs?event=pull_request"
-            f"&head_sha={self.head}&per_page=100"
+            f"/actions/workflows/12/runs?event=pull_request&head_sha={self.head}&per_page=100"
         )
         self.jobs_route = "/actions/runs/17/attempts/2/jobs?per_page=100"
         self.checks_route = f"/commits/{self.head}/check-runs?filter=all&per_page=100"
@@ -116,57 +134,111 @@ class TreeReuse(unittest.TestCase):
         green = complete | {"conclusion": "success"}
         job_names = (
             "changes / classify",
-            "build / vet / test", "golangci-lint", "govulncheck", "goreleaser build (snapshot)",
-            "docker image builds", "helm lint + template", "Grafana assets + generated docs",
+            "build / vet / test",
+            "golangci-lint",
+            "govulncheck",
+            "goreleaser build (snapshot)",
+            "docker image builds",
+            "helm lint + template",
+            "Grafana assets + generated docs",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
-            "privacy-sweep / Privacy sweep", "zizmor / Run zizmor", "coverage (Codacy)", "ci-success",
+            "privacy-sweep / Privacy sweep",
+            "zizmor / Run zizmor",
+            "coverage (Codacy)",
+            "ci-success",
         )
         jobs = [
-            green | {"name": name, "run_attempt": 2, "run_id": 17, "head_sha": self.head, "id": index}
+            green
+            | {"name": name, "run_attempt": 2, "run_id": 17, "head_sha": self.head, "id": index}
             for index, name in enumerate(job_names, start=80)
         ]
         jobs[-2]["conclusion"] = "skipped"
         jobs[1]["steps"] = [
             green | {"number": index, "name": name}
-            for index, name in enumerate((
-                f"Witness PR 7 {marker}", "go.mod tidy check", "go test -race",
-                "vet + test the tools modules", "Verify tree proof and fallback behavior",
-            ), start=3)
+            for index, name in enumerate(
+                (
+                    f"Witness PR 7 {marker}",
+                    "go.mod tidy check",
+                    "go test -race",
+                    "vet + test the tools modules",
+                    "Verify tree proof and fallback behavior",
+                ),
+                start=3,
+            )
         ]
         run = {
-            "status": "completed", "conclusion": "success", "updated_at": "2026-01-01T01:02:00Z",
-            "id": 17, "run_number": 3, "run_attempt": 2, "check_suite_id": 18, "workflow_id": 12,
-            "path": ".github/workflows/ci.yml", "event": "pull_request",
-            "head_sha": self.head, "head_branch": "topic", "pull_requests": [],
-            "repository": self.repo, "head_repository": self.repo,
+            "status": "completed",
+            "conclusion": "success",
+            "updated_at": "2026-01-01T01:02:00Z",
+            "id": 17,
+            "run_number": 3,
+            "run_attempt": 2,
+            "check_suite_id": 18,
+            "workflow_id": 12,
+            "path": ".github/workflows/ci.yml",
+            "event": "pull_request",
+            "head_sha": self.head,
+            "head_branch": "topic",
+            "pull_requests": [],
+            "repository": self.repo,
+            "head_repository": self.repo,
         }
-        self.routes.update({
-            self.commit_route: [self.pull],
-            "/branches/main": {
-                "name": "main", "protected": True, "protection": {
-                    "enabled": False, "required_status_checks": {
-                        "enforcement_level": "off", "contexts": [], "checks": [],
+        self.routes.update(
+            {
+                self.commit_route: [self.pull],
+                "/branches/main": {
+                    "name": "main",
+                    "protected": True,
+                    "protection": {
+                        "enabled": False,
+                        "required_status_checks": {
+                            "enforcement_level": "off",
+                            "contexts": [],
+                            "checks": [],
+                        },
                     },
                 },
-            },
-            "/rules/branches/main": [{
-                "type": "required_status_checks",
-                "parameters": {
-                    "strict_required_status_checks_policy": False, "do_not_enforce_on_create": False,
-                    "required_status_checks": [{"context": "ci-success", "integration_id": 15368}],
+                "/rules/branches/main": [
+                    {
+                        "type": "required_status_checks",
+                        "parameters": {
+                            "strict_required_status_checks_policy": False,
+                            "do_not_enforce_on_create": False,
+                            "required_status_checks": [
+                                {"context": "ci-success", "integration_id": 15368}
+                            ],
+                        },
+                    }
+                ],
+                "/actions/workflows/ci.yml": {
+                    "id": 12,
+                    "state": "active",
+                    "path": ".github/workflows/ci.yml",
                 },
-            }],
-            "/actions/workflows/ci.yml": {"id": 12, "state": "active", "path": ".github/workflows/ci.yml"},
-            self.run_route: {"total_count": 2, "workflow_runs": [
-                run | {"id": 16, "run_number": 2, "conclusion": "cancelled"}, run,
-            ]},
-            self.jobs_route: {"total_count": len(jobs), "jobs": jobs},
-            self.checks_route: {"total_count": 1, "check_runs": [
-                green | {"name": "ci-success", "id": jobs[-1]["id"], "app": {"id": 15368},
-                         "head_sha": self.head, "check_suite": {"id": 18},
-                         "details_url": f"https://github.com/example/project/actions/runs/17/job/{jobs[-1]['id']}"},
-            ]},
-        })
+                self.run_route: {
+                    "total_count": 2,
+                    "workflow_runs": [
+                        run | {"id": 16, "run_number": 2, "conclusion": "cancelled"},
+                        run,
+                    ],
+                },
+                self.jobs_route: {"total_count": len(jobs), "jobs": jobs},
+                self.checks_route: {
+                    "total_count": 1,
+                    "check_runs": [
+                        green
+                        | {
+                            "name": "ci-success",
+                            "id": jobs[-1]["id"],
+                            "app": {"id": 15368},
+                            "head_sha": self.head,
+                            "check_suite": {"id": 18},
+                            "details_url": f"https://github.com/example/project/actions/runs/17/job/{jobs[-1]['id']}",
+                        },
+                    ],
+                },
+            }
+        )
 
     def proof(self):
         self.git("switch", "-q", "--detach", self.event["after"])
@@ -185,8 +257,11 @@ class TreeReuse(unittest.TestCase):
         self.evidence()
         jobs = self.routes[self.jobs_route]["jobs"]
         suites = (
-            "build / vet / test", "goreleaser build (snapshot)", "docker image builds",
-            "helm lint + template", "Grafana assets + generated docs",
+            "build / vet / test",
+            "goreleaser build (snapshot)",
+            "docker image builds",
+            "helm lint + template",
+            "Grafana assets + generated docs",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
         )
         for job in jobs:
@@ -222,11 +297,20 @@ class TreeReuse(unittest.TestCase):
         self.evidence()
         run_page = self.routes[self.run_route]
         runs = run_page["workflow_runs"]
-        for status, conclusion in (("completed", "failure"), ("completed", "cancelled"), ("in_progress", None)):
+        for status, conclusion in (
+            ("completed", "failure"),
+            ("completed", "cancelled"),
+            ("in_progress", None),
+        ):
             with self.subTest(status=status, conclusion=conclusion):
-                runs.append(runs[1] | {"id": 19, "run_number": 4, "status": status, "conclusion": conclusion})
+                runs.append(
+                    runs[1]
+                    | {"id": 19, "run_number": 4, "status": status, "conclusion": conclusion}
+                )
                 run_page["total_count"] = len(runs)
-                with self.assertRaisesRegex(Fallback, "latest CI run did not complete successfully"):
+                with self.assertRaisesRegex(
+                    Fallback, "latest CI run did not complete successfully"
+                ):
                     self.proof()
                 runs.pop()
 
@@ -238,7 +322,10 @@ class TreeReuse(unittest.TestCase):
             (lambda: jobs[0].update(run_attempt=1), "all intended completed job results"),
             (lambda: jobs[1].update(run_attempt=1), "intended completed job results"),
             (lambda: jobs[1]["steps"][0].update(conclusion="skipped"), "fresh checkout witness"),
-            (lambda: jobs[1]["steps"][0].update(name="Witness PR 7 missing"), "fresh checkout witness"),
+            (
+                lambda: jobs[1]["steps"][0].update(name="Witness PR 7 missing"),
+                "fresh checkout witness",
+            ),
             (lambda: jobs[1]["steps"][2].update(conclusion="failure"), "build and test results"),
         ):
             before = copy.deepcopy(jobs)
@@ -269,8 +356,11 @@ class TreeReuse(unittest.TestCase):
             {"context": "pr-metadata-success", "integration_id": 15368},
         ]
         self.routes[self.checks_route]["check_runs"].append(
-            self.routes[self.checks_route]["check_runs"][0] | {
-                "name": "pr-metadata-success", "id": 900, "check_suite": {"id": 901},
+            self.routes[self.checks_route]["check_runs"][0]
+            | {
+                "name": "pr-metadata-success",
+                "id": 900,
+                "check_suite": {"id": 901},
                 "details_url": "https://github.com/example/project/actions/runs/902/job/900",
             }
         )

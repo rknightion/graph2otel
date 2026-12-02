@@ -130,19 +130,14 @@ class Thresholds:
         pairs = list(steps or [])
         if not pairs:
             raise ValueError(
-                "a threshold with no coloured step colours nothing; it is a "
-                "citation with no effect"
+                "a threshold with no coloured step colours nothing; it is a citation with no effect"
             )
         for color, value in pairs:
             if color not in COLORS:
-                raise ValueError(
-                    f"unknown threshold colour {color!r}; use one of "
-                    f"{sorted(COLORS)}"
-                )
+                raise ValueError(f"unknown threshold colour {color!r}; use one of {sorted(COLORS)}")
             if not isinstance(value, (int, float)):
                 raise ValueError(
-                    f"threshold step {color!r} needs a numeric boundary, got "
-                    f"{value!r}"
+                    f"threshold step {color!r} needs a numeric boundary, got {value!r}"
                 )
         if not (evidence or "").strip():
             raise ValueError(
@@ -156,8 +151,10 @@ class Thresholds:
     def field_config(self) -> dict:
         return {
             "mode": "absolute",
-            "steps": [{"color": NEUTRAL_COLOR, "value": None},
-                      *({"color": c, "value": v} for c, v in self.steps)],
+            "steps": [
+                {"color": NEUTRAL_COLOR, "value": None},
+                *({"color": c, "value": v} for c, v in self.steps),
+            ],
         }
 
 
@@ -179,11 +176,14 @@ class Mappings:
         self.evidence = evidence.strip()
 
     def field_config(self) -> list:
-        return [{
-            "type": "value",
-            "options": {str(k): {"text": t, "index": i}
-                        for i, (k, t) in enumerate(self.values.items())},
-        }]
+        return [
+            {
+                "type": "value",
+                "options": {
+                    str(k): {"text": t, "index": i} for i, (k, t) in enumerate(self.values.items())
+                },
+            }
+        ]
 
 
 class Presentation:
@@ -191,15 +191,13 @@ class Presentation:
 
     __slots__ = ("unit", "mappings", "thresholds")
 
-    def __init__(self, unit: str = None, mappings: Mappings = None,
-                 thresholds: Thresholds = None):
+    def __init__(self, unit: str = None, mappings: Mappings = None, thresholds: Thresholds = None):
         self.unit = unit
         self.mappings = mappings
         self.thresholds = thresholds
 
     def citations(self) -> list:
-        return [c.evidence for c in (self.mappings, self.thresholds)
-                if c is not None]
+        return [c.evidence for c in (self.mappings, self.thresholds) if c is not None]
 
 
 # --- shared cited encodings -------------------------------------------------
@@ -208,6 +206,7 @@ class Presentation:
 # description, which the catalog carries verbatim. That description IS the
 # citation: it is generated from the Go source that writes the value, so it
 # cannot drift from the encoding without the catalog changing too.
+
 
 def _flag(off: str, on: str) -> Mappings:
     """A cited 0/1 switch mapping.
@@ -221,9 +220,11 @@ def _flag(off: str, on: str) -> Mappings:
     """
     return Mappings(
         {0: off, 1: on},
-        evidence=("0/1 encoding declared by the emitter's own description, which "
-                  "the wire-derived catalog carries verbatim from the Go source "
-                  "that writes the value."),
+        evidence=(
+            "0/1 encoding declared by the emitter's own description, which "
+            "the wire-derived catalog carries verbatim from the Go source "
+            "that writes the value."
+        ),
     )
 
 
@@ -237,77 +238,88 @@ ENTRIES: dict = {
         unit="percentunit",
         thresholds=Thresholds(
             [("red", 1.0)],
-            evidence=("1.0 is a scrape consuming its entire poll interval, so it "
-                      "cannot finish before the next one is due. The boundary is "
-                      "the configured poll interval itself, not a chosen number."),
+            evidence=(
+                "1.0 is a scrape consuming its entire poll interval, so it "
+                "cannot finish before the next one is due. The boundary is "
+                "the configured poll interval itself, not a chosen number."
+            ),
         ),
     ),
     "defender.vulnerability.max_epss": Presentation(unit="percentunit"),
-
     # --- enum ladders -------------------------------------------------------
     "m365.service_health.status": Presentation(
         mappings=Mappings(
-            {-1: "Unmapped status",
-             0: "Operational",
-             1: "Restored or resolved",
-             2: "Recovering",
-             3: "Investigating",
-             4: "Degradation",
-             5: "Interruption"},
-            evidence=("severity ladder defined by statusEnum in "
-                      "internal/collectors/m365/servicehealth/servicehealth.go, "
-                      "which maps Microsoft's microsoftServiceHealthStatus values "
-                      "onto 0-5 with -1 for an unmapped value. A level Microsoft "
-                      "adds beyond 5 renders as its bare number, which is visible "
-                      "rather than mislabelled."),
+            {
+                -1: "Unmapped status",
+                0: "Operational",
+                1: "Restored or resolved",
+                2: "Recovering",
+                3: "Investigating",
+                4: "Degradation",
+                5: "Interruption",
+            },
+            evidence=(
+                "severity ladder defined by statusEnum in "
+                "internal/collectors/m365/servicehealth/servicehealth.go, "
+                "which maps Microsoft's microsoftServiceHealthStatus values "
+                "onto 0-5 with -1 for an unmapped value. A level Microsoft "
+                "adds beyond 5 renders as its bare number, which is visible "
+                "rather than mislabelled."
+            ),
         ),
         thresholds=Thresholds(
             [("red", 4)],
-            evidence=("levels 4 and 5 are Microsoft's own serviceDegradation and "
-                      "serviceInterruption: the service is impaired, which is a "
-                      "state Microsoft defines rather than one this repository "
-                      "picked. Levels 1-3 are recovery and investigation, which "
-                      "are not impairment, so they are not coloured."),
+            evidence=(
+                "levels 4 and 5 are Microsoft's own serviceDegradation and "
+                "serviceInterruption: the service is impaired, which is a "
+                "state Microsoft defines rather than one this repository "
+                "picked. Levels 1-3 are recovery and investigation, which "
+                "are not impairment, so they are not coloured."
+            ),
         ),
     ),
     "entra.gsa.onboarding_status": Presentation(
         mappings=Mappings(
-            {-1: "Unmapped status",
-             0: "Onboarded",
-             1: "In progress",
-             2: "Error or offboarded"},
-            evidence=("ladder declared in internal/collectors/entra/gsa/gsa.go and "
-                      "restated in the collector's own registry annotation: "
-                      "0=onboarded, 1=in-progress, 2=error-or-offboarded, "
-                      "-1=unmapped."),
+            {-1: "Unmapped status", 0: "Onboarded", 1: "In progress", 2: "Error or offboarded"},
+            evidence=(
+                "ladder declared in internal/collectors/entra/gsa/gsa.go and "
+                "restated in the collector's own registry annotation: "
+                "0=onboarded, 1=in-progress, 2=error-or-offboarded, "
+                "-1=unmapped."
+            ),
         ),
     ),
-
     # --- 0/1 flags ----------------------------------------------------------
-    "entra.auth_methods_policy.method.enabled": Presentation(
-        mappings=_flag("Disabled", "Enabled")),
+    "entra.auth_methods_policy.method.enabled": Presentation(mappings=_flag("Disabled", "Enabled")),
     "entra.organization.on_premises_sync_enabled": Presentation(
         mappings=Mappings(
             {0: "Cloud-only", 1: "Synced from on-premises"},
-            evidence=("the emitter's description states 1 means the tenant is "
-                      "currently synced from an on-premises directory."))),
-    "intune.autopilot.profile.setting": Presentation(
-        mappings=_flag("Disabled", "Enabled")),
+            evidence=(
+                "the emitter's description states 1 means the tenant is "
+                "currently synced from an on-premises directory."
+            ),
+        )
+    ),
+    "intune.autopilot.profile.setting": Presentation(mappings=_flag("Disabled", "Enabled")),
     "intune.update_ring.pause_state": Presentation(
         mappings=Mappings(
             {0: "Not paused", 1: "Paused"},
-            evidence=("the emitter's description states 1=paused, 0=not paused."))),
+            evidence=("the emitter's description states 1=paused, 0=not paused."),
+        )
+    ),
     "intune.update_ring.rollback_active": Presentation(
         mappings=Mappings(
             {0: "Inactive", 1: "Rollback active"},
-            evidence=("the emitter's description states 1=active, "
-                      "0=inactive."))),
+            evidence=("the emitter's description states 1=active, 0=inactive."),
+        )
+    ),
     "m365.sharepoint.external_resharing_enabled": Presentation(
-        mappings=_flag("Disabled", "Enabled")),
+        mappings=_flag("Disabled", "Enabled")
+    ),
     "m365.sharepoint.idle_session_signout_enabled": Presentation(
-        mappings=_flag("Disabled", "Enabled")),
-    "m365.sharepoint.legacy_auth_enabled": Presentation(
-        mappings=_flag("Disabled", "Enabled")),
+        mappings=_flag("Disabled", "Enabled")
+    ),
+    "m365.sharepoint.legacy_auth_enabled": Presentation(mappings=_flag("Disabled", "Enabled")),
     # Deliberately the same Disabled/Enabled wording as its three companions
     # rather than "Unrestricted"/"Restricted to managed devices". They share one
     # "SharePoint tenant switches" panel, and a panel-wide mapping only applies
@@ -316,34 +328,44 @@ ENTRIES: dict = {
     # is carried by the citation and the panel description, which is where prose
     # belongs; the axis label only needs to say which way the switch is thrown.
     "m365.sharepoint.unmanaged_sync_restricted": Presentation(
-        mappings=_flag("Disabled", "Enabled")),
-
+        mappings=_flag("Disabled", "Enabled")
+    ),
     # --- self-observability states ------------------------------------------
     "graph2otel.scrape.success": Presentation(
         mappings=Mappings(
             {0: "Partial or failed", 1: "Success or empty"},
-            evidence=("the emitter's description states 1 if the last scrape "
-                      "result was empty or success, 0 for partial or failure.")),
+            evidence=(
+                "the emitter's description states 1 if the last scrape "
+                "result was empty or success, 0 for partial or failure."
+            ),
+        ),
         thresholds=Thresholds(
             [("green", 1)],
-            evidence=("0 is a partial or failed scrape, which is a completed "
-                      "runtime failure the emitter defines. Green starts at 1 so "
-                      "the failing state is the uncoloured one and cannot be "
-                      "mistaken for a threshold this repository invented."),
+            evidence=(
+                "0 is a partial or failed scrape, which is a completed "
+                "runtime failure the emitter defines. Green starts at 1 so "
+                "the failing state is the uncoloured one and cannot be "
+                "mistaken for a threshold this repository invented."
+            ),
         ),
     ),
     "graph2otel.otlp.delivery.degraded": Presentation(
         mappings=Mappings(
             {0: "Recovered", 1: "Degraded"},
-            evidence=("the emitter's description states this is whether the most "
-                      "recent exporter callback failure remains unrecovered by a "
-                      "subsequent successful export (#268).")),
+            evidence=(
+                "the emitter's description states this is whether the most "
+                "recent exporter callback failure remains unrecovered by a "
+                "subsequent successful export (#268)."
+            ),
+        ),
         thresholds=Thresholds(
             [("red", 1)],
-            evidence=("1 means the most recent exporter failure has not been "
-                      "followed by a success, so telemetry is being lost now. "
-                      "This is the delivery-degradation state #268 defines, not a "
-                      "rate this repository chose a limit for."),
+            evidence=(
+                "1 means the most recent exporter failure has not been "
+                "followed by a success, so telemetry is being lost now. "
+                "This is the delivery-degradation state #268 defines, not a "
+                "rate this repository chose a limit for."
+            ),
         ),
     ),
 }
@@ -351,10 +373,12 @@ ENTRIES: dict = {
 # Every metric this registry colours. Used by the tests to separate the cited
 # panels from the ones that must be neutral.
 THRESHOLDED_METRICS = frozenset(
-    name for name, entry in ENTRIES.items() if entry.thresholds is not None)
+    name for name, entry in ENTRIES.items() if entry.thresholds is not None
+)
 
 
 # --- derivation -------------------------------------------------------------
+
 
 def gauge_unit(ucum: str) -> str:
     """Grafana unit for an instantaneous value in ``ucum``."""
@@ -399,8 +423,7 @@ def neutral_thresholds() -> dict:
     Written on every panel with no cited threshold, because omitting the field
     is not neutral — Grafana substitutes a green base and a red step at 80.
     """
-    return {"mode": "absolute",
-            "steps": [{"color": NEUTRAL_COLOR, "value": None}]}
+    return {"mode": "absolute", "steps": [{"color": NEUTRAL_COLOR, "value": None}]}
 
 
 def agreed(names: list) -> Presentation | None:
@@ -422,8 +445,7 @@ def agreed(names: list) -> Presentation | None:
             continue
         if all(_same(v, first) for v in values):
             setattr(out, field, first)
-    return out if any(getattr(out, f) for f in
-                      ("unit", "mappings", "thresholds")) else None
+    return out if any(getattr(out, f) for f in ("unit", "mappings", "thresholds")) else None
 
 
 def _same(a, b) -> bool:
@@ -452,11 +474,11 @@ def cite(desc: str, entry: Presentation | None) -> str:
     if not cites:
         return desc
     joined = " ".join(cites)
-    return f"{desc}\n\n{CITATION_PREFIX} {joined}" if desc else \
-        f"{CITATION_PREFIX} {joined}"
+    return f"{desc}\n\n{CITATION_PREFIX} {joined}" if desc else f"{CITATION_PREFIX} {joined}"
 
 
 # --- gates ------------------------------------------------------------------
+
 
 def violations(cat, covered: set, entries: dict = None) -> list:
     """Registry entries that describe nothing.
@@ -500,18 +522,21 @@ def panel_presentation(man: dict) -> list:
         if defaults is None:
             continue
         queries = spec.get("data", {}).get("spec", {}).get("queries", [])
-        exprs = [q.get("spec", {}).get("query", {}).get("spec", {}).get("expr", "")
-                 for q in queries]
-        out.append({
-            "element": name,
-            "title": spec.get("title", ""),
-            "description": spec.get("description", "") or "",
-            "unit": defaults.get("unit"),
-            "thresholds": defaults.get("thresholds"),
-            "mappings": defaults.get("mappings"),
-            "exprs": exprs,
-            "rate": any(plots_a_rate(e) for e in exprs),
-        })
+        exprs = [
+            q.get("spec", {}).get("query", {}).get("spec", {}).get("expr", "") for q in queries
+        ]
+        out.append(
+            {
+                "element": name,
+                "title": spec.get("title", ""),
+                "description": spec.get("description", "") or "",
+                "unit": defaults.get("unit"),
+                "thresholds": defaults.get("thresholds"),
+                "mappings": defaults.get("mappings"),
+                "exprs": exprs,
+                "rate": any(plots_a_rate(e) for e in exprs),
+            }
+        )
     return out
 
 

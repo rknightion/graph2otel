@@ -64,7 +64,8 @@ from promname import prom_name  # noqa: E402
 
 CAT = catalog_mod.load()
 SELF_OBS = {
-    name: metric for name, metric in CAT.metrics.items()
+    name: metric
+    for name, metric in CAT.metrics.items()
     if metric.domain == catalog_mod.SELF_OBS_DOMAIN
 }
 
@@ -78,11 +79,7 @@ MANIFEST = BUILDER.render([OVERVIEW_LEAF, *DOMAIN_TABS])
 
 # Every non-row panel's pre-translation v1 spec, by its numeric id — ids are
 # unique across the whole estate (one shared Builder), so this is a safe map.
-PANEL_BY_ID = {
-    item["spec"]["id"]: item["spec"]
-    for item in BUILDER._panels
-    if not item.get("row")
-}
+PANEL_BY_ID = {item["spec"]["id"]: item["spec"] for item in BUILDER._panels if not item.get("row")}
 DOMAIN_TAB_BY_TITLE = {tab["spec"]["title"]: tab for tab in DOMAIN_TABS}
 
 
@@ -94,8 +91,7 @@ def _domain_panel_ids(tab: dict) -> set:
     can be reused here instead of a second hand-rolled layout walk.
     """
     shell = {"spec": {"layout": {"kind": "TabsLayout", "spec": {"tabs": [tab]}}}}
-    return {int(name.removeprefix("panel-"))
-            for name in v2.placed_element_names(shell)}
+    return {int(name.removeprefix("panel-")) for name in v2.placed_element_names(shell)}
 
 
 def _domain_panel_list(tab: dict) -> list:
@@ -171,8 +167,7 @@ class TestPromName(unittest.TestCase):
 
     def test_a_unit_word_already_in_the_name_is_not_appended_twice(self):
         self.assertEqual(prom_name("a.age_seconds", "s", "gauge"), "a_age_seconds")
-        self.assertEqual(prom_name("a.days_until_expiry", "d", "gauge"),
-                         "a_days_until_expiry")
+        self.assertEqual(prom_name("a.days_until_expiry", "d", "gauge"), "a_days_until_expiry")
 
 
 class TestCoverageGate(unittest.TestCase):
@@ -184,14 +179,15 @@ class TestCoverageGate(unittest.TestCase):
 
     def test_an_unpanelled_metric_is_reported(self):
         """The gate must actually fail — a gate nobody has seen fail is a hope."""
-        missing, _, _ = build_dashboard.coverage(
-            CAT, COVERED - {"intune.devices.count"}, {})
+        missing, _, _ = build_dashboard.coverage(CAT, COVERED - {"intune.devices.count"}, {})
         self.assertIn("intune.devices.count", missing)
 
     def test_a_waiver_excuses_an_unpanelled_metric(self):
         missing, _, _ = build_dashboard.coverage(
-            CAT, COVERED - {"intune.devices.count"},
-            {"intune.devices.count": "deliberately unpanelled for this test"})
+            CAT,
+            COVERED - {"intune.devices.count"},
+            {"intune.devices.count": "deliberately unpanelled for this test"},
+        )
         self.assertNotIn("intune.devices.count", missing)
 
     def test_a_waiver_for_a_metric_that_no_longer_exists_fails(self):
@@ -199,20 +195,21 @@ class TestCoverageGate(unittest.TestCase):
         self.assertEqual(stale, ["gone.metric"])
 
     def test_a_waiver_with_no_reason_fails(self):
-        _, _, reasonless = build_dashboard.coverage(
-            CAT, COVERED, {"intune.devices.count": "   "})
+        _, _, reasonless = build_dashboard.coverage(CAT, COVERED, {"intune.devices.count": "   "})
         self.assertEqual(reasonless, ["intune.devices.count"])
 
     def test_coverage_is_right_boundary_anchored(self):
         """A longer name must not credit a shorter one that prefixes it."""
         self.assertEqual(
             CAT.metrics_referenced_by("sum(intune_devices_overview_total{})"),
-            {"intune.devices.overview.total"})
+            {"intune.devices.overview.total"},
+        )
 
     def test_a_histogram_is_credited_through_its_bucket_series(self):
         self.assertIn(
             "intune.uxa.boot_time_ms",
-            CAT.metrics_referenced_by("rate(intune_uxa_boot_time_ms_milliseconds_bucket{}[5m])"))
+            CAT.metrics_referenced_by("rate(intune_uxa_boot_time_ms_milliseconds_bucket{}[5m])"),
+        )
 
 
 class TestSelfObservabilityScopeGate(unittest.TestCase):
@@ -244,13 +241,15 @@ class TestSelfObservabilityScopeGate(unittest.TestCase):
                     self.assertIn(TENANT_SEL, expr, f"{metric.name}: {expr}")
                 else:
                     self.assertNotIn(TENANT_SEL, expr, f"{metric.name}: {expr}")
-        self.assertEqual(referenced, set(SELF_OBS),
-                         "generated self-observability metrics missing a panel")
+        self.assertEqual(
+            referenced, set(SELF_OBS), "generated self-observability metrics missing a panel"
+        )
 
     def test_process_total_is_declared_and_panelled_without_tenant_filter(self):
         metric = SELF_OBS["graph2otel.series.total"]
         exprs = [
-            expr for expr in _domain_prom_exprs(self.tab)
+            expr
+            for expr in _domain_prom_exprs(self.tab)
             if metric.name in CAT.metrics_referenced_by(expr)
         ]
         self.assertEqual(len(exprs), 1)
@@ -277,9 +276,9 @@ class TestTenantPreservingQueries(unittest.TestCase):
 
     def _groups(self, expr):
         return [
-            [] if match.group("group") is None else [
-                key.strip() for key in match.group("group").split(",")
-            ]
+            []
+            if match.group("group") is None
+            else [key.strip() for key in match.group("group").split(",")]
             for match in self.AGGREGATION.finditer(expr)
         ]
 
@@ -413,10 +412,7 @@ class TestTenantPreservingQueries(unittest.TestCase):
         for panel in panels:
             with self.subTest(panel=panel["title"]):
                 group = self._groups(panel["targets"][0]["expr"])[0]
-                keys = {
-                    tuple(record.get(label, "") for label in group)
-                    for record in fixtures
-                }
+                keys = {tuple(record.get(label, "") for label in group) for record in fixtures}
                 self.assertEqual(len(keys), 2)
 
     def test_every_generated_tenant_aggregation_keeps_tenant_id(self):
@@ -434,9 +430,7 @@ class TestTenantPreservingQueries(unittest.TestCase):
                     continue
                 checked += 1
                 if catalog_mod.PROCESS_SCOPE in scopes:
-                    violations.append(
-                        f"{panel['title']}: mixes process and tenant metrics"
-                    )
+                    violations.append(f"{panel['title']}: mixes process and tenant metrics")
                     continue
                 for group in self._groups(expr):
                     if "tenant_id" not in group:
@@ -444,8 +438,7 @@ class TestTenantPreservingQueries(unittest.TestCase):
         # A gate that skips everything it should have inspected passes for
         # free (#399 C7) — prove the walk actually reached tenant-scoped
         # queries across the whole estate, not zero of them.
-        self.assertGreater(checked, 100,
-                            "expected many tenant-scoped queries across the estate")
+        self.assertGreater(checked, 100, "expected many tenant-scoped queries across the estate")
         self.assertEqual(violations, [], "\n".join(violations[:20]))
 
     def test_every_generated_tenant_series_has_an_explicit_tenant_legend(self):
@@ -453,24 +446,16 @@ class TestTenantPreservingQueries(unittest.TestCase):
         checked = 0
         for item in BUILDER._panels:
             panel = item.get("spec")
-            if panel is None or panel["type"] not in {
-                "timeseries", "stat", "bargauge"
-            }:
+            if panel is None or panel["type"] not in {"timeseries", "stat", "bargauge"}:
                 continue
             for target in panel.get("targets", []):
                 names = CAT.metrics_referenced_by(target.get("expr", ""))
-                if not any(
-                    CAT.metric(name).scope == catalog_mod.TENANT_SCOPE
-                    for name in names
-                ):
+                if not any(CAT.metric(name).scope == catalog_mod.TENANT_SCOPE for name in names):
                     continue
                 checked += 1
                 if "{{tenant_id}}" not in target.get("legendFormat", ""):
-                    violations.append(
-                        f"{panel['title']}: {target.get('expr', '')}"
-                    )
-        self.assertGreater(checked, 50,
-                            "expected many tenant-scoped series-carrying panels")
+                    violations.append(f"{panel['title']}: {target.get('expr', '')}")
+        self.assertGreater(checked, 50, "expected many tenant-scoped series-carrying panels")
         self.assertEqual(violations, [], "\n".join(violations[:20]))
 
     def test_process_scoped_query_does_not_gain_tenant_identity(self):
@@ -488,7 +473,8 @@ class TestOutcomeAccountingPanels(unittest.TestCase):
     def test_record_outcomes_do_not_stack_overlapping_lifecycle_stages(self):
         panel = self.panels["Source-record rate by outcome"]
         self.assertNotIn(
-            "stacking", panel["fieldConfig"]["defaults"]["custom"],
+            "stacking",
+            panel["fieldConfig"]["defaults"]["custom"],
         )
         expr = panel["targets"][0]["expr"]
         self.assertIn("graph2otel_record_outcomes_total", expr)
@@ -497,15 +483,11 @@ class TestOutcomeAccountingPanels(unittest.TestCase):
 
     def test_outcome_panels_preserve_tenant_identity(self):
         expected_groupings = {
-            "Collector run rate by reconciled result":
-                "sum by (tenant_id, collector, ingest_transport, result)",
-            "Source-record rate by outcome":
-                "sum by (tenant_id, collector, ingest_transport, outcome)",
-            "Dropped / errored source-record rate":
-                "sum by (tenant_id, collector, ingest_transport, outcome)",
-            "Payload type-mismatch rate":
-                "sum by (tenant_id, collector, ingest_transport, field, "
-                "expected_type, actual_type)",
+            "Collector run rate by reconciled result": "sum by (tenant_id, collector, ingest_transport, result)",
+            "Source-record rate by outcome": "sum by (tenant_id, collector, ingest_transport, outcome)",
+            "Dropped / errored source-record rate": "sum by (tenant_id, collector, ingest_transport, outcome)",
+            "Payload type-mismatch rate": "sum by (tenant_id, collector, ingest_transport, field, "
+            "expected_type, actual_type)",
         }
         for title, grouping in expected_groupings.items():
             with self.subTest(panel=title):
@@ -519,14 +501,12 @@ class TestOutcomeAccountingPanels(unittest.TestCase):
         self.assertTrue(any("histogram_quantile(0.50" in expr for expr in exprs))
         self.assertTrue(any("histogram_quantile(0.95" in expr for expr in exprs))
         self.assertTrue(all("graph2otel_event_lag_seconds_bucket" in expr for expr in exprs))
-        self.assertTrue(all(
-            "sum by (le, tenant_id, collector, ingest_transport)" in expr
-            for expr in exprs
-        ))
-        self.assertTrue(all(
-            "{{tenant_id}}" in target["legendFormat"]
-            for target in panel["targets"]
-        ))
+        self.assertTrue(
+            all("sum by (le, tenant_id, collector, ingest_transport)" in expr for expr in exprs)
+        )
+        self.assertTrue(
+            all("{{tenant_id}}" in target["legendFormat"] for target in panel["targets"])
+        )
 
     def test_loss_and_payload_drift_are_visible(self):
         self.assertIn("Dropped / errored source-record rate", self.panels)
@@ -560,10 +540,9 @@ class TestOTLPDeliveryPanels(unittest.TestCase):
             self.assertNotIn("$collector", expr)
             self.assertNotIn("collector", expr)
         self.assertEqual(referenced, self.METRICS)
-        self.assertTrue(all(
-            SELF_OBS[name].scope == catalog_mod.PROCESS_SCOPE
-            for name in self.METRICS
-        ))
+        self.assertTrue(
+            all(SELF_OBS[name].scope == catalog_mod.PROCESS_SCOPE for name in self.METRICS)
+        )
 
     def test_export_callback_rates_are_split_by_signal_and_unstacked(self):
         panel = self.panels["Exporter callback rates by signal"]
@@ -571,11 +550,7 @@ class TestOTLPDeliveryPanels(unittest.TestCase):
         self.assertEqual(len(exprs), 3)
         self.assertTrue(all(expr.startswith("sum by (signal) (rate(") for expr in exprs))
         self.assertEqual(
-            {
-                name
-                for expr in exprs
-                for name in CAT.metrics_referenced_by(expr)
-            },
+            {name for expr in exprs for name in CAT.metrics_referenced_by(expr)},
             {
                 "graph2otel.otlp.delivery.export_attempts",
                 "graph2otel.otlp.delivery.export_successes",
@@ -586,10 +561,8 @@ class TestOTLPDeliveryPanels(unittest.TestCase):
 
     def test_flush_and_shutdown_failures_preserve_signal_identity(self):
         for title, metric_name in {
-            "Force-flush failure rate by signal":
-                "graph2otel.otlp.delivery.force_flush_failures",
-            "Shutdown failure total by signal":
-                "graph2otel.otlp.delivery.shutdown_failures",
+            "Force-flush failure rate by signal": "graph2otel.otlp.delivery.force_flush_failures",
+            "Shutdown failure total by signal": "graph2otel.otlp.delivery.shutdown_failures",
         }.items():
             with self.subTest(panel=title):
                 expr = self.panels[title]["targets"][0]["expr"]
@@ -621,13 +594,13 @@ class TestOTLPDeliveryPanels(unittest.TestCase):
         rule's silence. Recording rules were retired entirely by #297, so RULES
         is the whole generated rule surface.
         """
-        delivery = [r for r in build_rules.RULES
-                    if "graph2otel_otlp_delivery_" in json.dumps(r)]
+        delivery = [r for r in build_rules.RULES if "graph2otel_otlp_delivery_" in json.dumps(r)]
         for rule in delivery:
             with self.subTest(uid=rule["uid"]):
                 description = rule["annotations"]["description"]
                 self.assertIn(
-                    "cannot be the metrics-path watchdog", description,
+                    "cannot be the metrics-path watchdog",
+                    description,
                     f"{rule['uid']}: a delivery rule must state that its own evidence "
                     "travels through the metrics exporter, so silence from it is not "
                     "proof that delivery is healthy",
@@ -655,9 +628,7 @@ class TestCapacityAndCostPanels(unittest.TestCase):
         self.panels = _domain_panels(self.tab)
 
     def test_exact_collector_volume_preserves_bounded_attribution(self):
-        source = self.panels[
-            "Exact source-record rate by collector and traffic class"
-        ]
+        source = self.panels["Exact source-record rate by collector and traffic class"]
         self.assertIn(
             "sum by (tenant_id, collector, ingest_transport, traffic_class)",
             source["targets"][0]["expr"],
@@ -668,9 +639,7 @@ class TestCapacityAndCostPanels(unittest.TestCase):
         )
         self.assertIn("exact", source["description"].lower())
 
-        points = self.panels[
-            "Exact emitted-point rate by collector, signal and traffic class"
-        ]
+        points = self.panels["Exact emitted-point rate by collector, signal and traffic class"]
         self.assertIn(
             "sum by (tenant_id, collector, ingest_transport, signal, traffic_class)",
             points["targets"][0]["expr"],
@@ -683,10 +652,8 @@ class TestCapacityAndCostPanels(unittest.TestCase):
 
     def test_exact_transport_panels_are_process_wide_and_preserve_signal(self):
         expected = {
-            "Exact transmitted OTLP payload rate by signal":
-                "graph2otel_otlp_transmitted_payload_bytes_total",
-            "Exact exporter retry rate by signal":
-                "graph2otel_otlp_retry_attempts_total",
+            "Exact transmitted OTLP payload rate by signal": "graph2otel_otlp_transmitted_payload_bytes_total",
+            "Exact exporter retry rate by signal": "graph2otel_otlp_retry_attempts_total",
         }
         for title, metric in expected.items():
             with self.subTest(panel=title):
@@ -701,9 +668,7 @@ class TestCapacityAndCostPanels(unittest.TestCase):
                 self.assertNotIn("collector", expr)
 
     def test_transport_byte_panel_states_the_exact_boundary(self):
-        desc = self.panels[
-            "Exact transmitted OTLP payload rate by signal"
-        ]["description"].lower()
+        desc = self.panels["Exact transmitted OTLP payload rate by signal"]["description"].lower()
         self.assertIn("post-compression", desc)
         self.assertIn("excludes", desc)
         self.assertIn("framing", desc)
@@ -714,8 +679,7 @@ class TestCapacityAndCostPanels(unittest.TestCase):
         self.assertIn("estimated", title.lower())
         self.assertIn("estimate, not invoice", panel["description"].lower())
         self.assertIn(
-            "max by (tenant_id, collector, ingest_transport, currency, "
-            "price_version, attribution)",
+            "max by (tenant_id, collector, ingest_transport, currency, price_version, attribution)",
             panel["targets"][0]["expr"],
         )
         self.assertIn(
@@ -748,9 +712,7 @@ class TestCollectorAvailabilityPanels(unittest.TestCase):
         # One estate-wide tenant dropdown now (Builder.TENANT_SOURCE_METRIC),
         # not a per-board tenant_metric.
         self.assertEqual(BUILDER.tenant_metric, self.availability)
-        collector = next(
-            v for v in BUILDER.variables() if v["spec"]["name"] == "collector"
-        )
+        collector = next(v for v in BUILDER.variables() if v["spec"]["name"] == "collector")
         self.assertEqual(
             collector["spec"]["query"]["spec"]["query"],
             f'label_values({self.availability}{{tenant_id=~"$tenant"}}, collector)',
@@ -761,7 +723,7 @@ class TestCollectorAvailabilityPanels(unittest.TestCase):
         self.assertEqual(panel["type"], "table")
         self.assertEqual(
             panel["targets"][0]["expr"],
-            f'max by (tenant_id, collector, collector_transport, state, reason) '
+            f"max by (tenant_id, collector, collector_transport, state, reason) "
             f'({self.availability}{{tenant_id=~"$tenant",collector=~"$collector"}})',
         )
 
@@ -770,7 +732,9 @@ class TestCollectorAvailabilityPanels(unittest.TestCase):
         self.assertIn("Intentional collector absence", self.panels)
         self.assertIn("Collector availability failures", self.panels)
         self.assertIn("Subscription and capability limitations", self.panels)
-        self.assertIn("non-failure", self.panels["Subscription and capability limitations"]["description"])
+        self.assertIn(
+            "non-failure", self.panels["Subscription and capability limitations"]["description"]
+        )
 
     def test_subscription_limitations_are_not_reported_as_failures(self):
         limitations = self.panels["Subscription and capability limitations"]
@@ -788,8 +752,7 @@ class TestCollectorAvailabilityPanels(unittest.TestCase):
 
     def test_availability_never_uses_record_ingest_transport_or_an_alert(self):
         availability_exprs = [
-            expr for expr in _domain_prom_exprs(self.tab)
-            if self.availability in expr
+            expr for expr in _domain_prom_exprs(self.tab) if self.availability in expr
         ]
         self.assertTrue(availability_exprs)
         self.assertTrue(all("ingest_transport" not in expr for expr in availability_exprs))
@@ -801,15 +764,12 @@ class TestExecutiveHealthSummary(unittest.TestCase):
     EXPECTED_DRILLDOWNS = {
         "Current source collection failures": "Collector availability failures",
         "Known source-to-emitter record loss": "Dropped / errored source-record rate",
-        "Current exporter callback degradation":
-            "Current exporter degradation by signal",
+        "Current exporter callback degradation": "Current exporter degradation by signal",
         "Checkpoint persistence failures": "Checkpoint persist error rate",
         "Source-event emission lag": "Source-event lag at emission",
         "Series clipped last interval": "Series clipped, by mode (process-wide)",
-        "Microsoft API assumption violations":
-            "Microsoft API drift rate — a response no longer matches what a collector expects",
-        "Maximum reported throttle consumption":
-            "Graph-reported throttle budget consumed",
+        "Microsoft API assumption violations": "Microsoft API drift rate — a response no longer matches what a collector expects",
+        "Maximum reported throttle consumption": "Graph-reported throttle budget consumed",
     }
 
     def setUp(self):
@@ -824,8 +784,7 @@ class TestExecutiveHealthSummary(unittest.TestCase):
         before the detail panels they drill down into.
         """
         leaves = self.tab["spec"]["layout"]["spec"]["tabs"]
-        self.assertEqual(leaves[0]["spec"]["title"],
-                         "Executive health and data-loss summary")
+        self.assertEqual(leaves[0]["spec"]["title"], "Executive health and data-loss summary")
         self.assertLess(
             self.panels["Current source collection failures"]["id"],
             self.panels["Current exporter degradation by signal"]["id"],
@@ -837,8 +796,7 @@ class TestExecutiveHealthSummary(unittest.TestCase):
             set(self.panels) & set(self.EXPECTED_DRILLDOWNS),
         )
         queries = {
-            title: self.panels[title]["targets"][0]["expr"]
-            for title in self.EXPECTED_DRILLDOWNS
+            title: self.panels[title]["targets"][0]["expr"] for title in self.EXPECTED_DRILLDOWNS
         }
         self.assertIn(
             'state=~"degraded|failed|startup_failed"',
@@ -883,9 +841,7 @@ class TestExecutiveHealthSummary(unittest.TestCase):
         )
 
     def test_healthy_empty_and_intentional_absence_are_not_source_failures(self):
-        expr = self.panels[
-            "Current source collection failures"
-        ]["targets"][0]["expr"]
+        expr = self.panels["Current source collection failures"]["targets"][0]["expr"]
         for value in [
             "healthy_empty",
             "disabled",
@@ -898,16 +854,12 @@ class TestExecutiveHealthSummary(unittest.TestCase):
                 self.assertNotIn(value, expr)
 
     def test_delivery_and_readiness_boundaries_are_explicit(self):
-        delivery = self.panels[
-            "Current exporter callback degradation"
-        ]["description"].lower()
+        delivery = self.panels["Current exporter callback degradation"]["description"].lower()
         self.assertIn("exporter accepted", delivery)
         self.assertIn("not backend retention", delivery)
         self.assertIn("not exactly-once", delivery)
 
-        boundary = self.panels["What this summary cannot prove"]["options"][
-            "content"
-        ].lower()
+        boundary = self.panels["What this summary cannot prove"]["options"]["content"].lower()
         for phrase in [
             "/readyz",
             "admin status",
@@ -967,10 +919,7 @@ class TestDomainAvailabilityPresentation(unittest.TestCase):
         for domain_name, pattern in self.DOMAIN_PATTERNS.items():
             tab = DOMAIN_TAB_BY_TITLE[domain_name]
             with self.subTest(board=domain_name):
-                panels = [
-                    p for p in _domain_panel_list(tab)
-                    if p["title"] == "Signal availability"
-                ]
+                panels = [p for p in _domain_panel_list(tab) if p["title"] == "Signal availability"]
                 self.assertEqual(len(panels), 1)
                 panel = panels[0]
                 self.assertEqual(panel["type"], "table")
@@ -1006,12 +955,10 @@ class TestDomainAvailabilityPresentation(unittest.TestCase):
         }
         for domain_name in self.DOMAIN_PATTERNS:
             tab = DOMAIN_TAB_BY_TITLE[domain_name]
-            panel = next(
-                p for p in _domain_panel_list(tab)
-                if p["title"] == "Signal availability"
-            )
+            panel = next(p for p in _domain_panel_list(tab) if p["title"] == "Signal availability")
             override = next(
-                item for item in panel["fieldConfig"]["overrides"]
+                item
+                for item in panel["fieldConfig"]["overrides"]
                 if item["matcher"] == {"id": "byName", "options": "state"}
             )
             mapping = next(
@@ -1025,9 +972,9 @@ class TestDomainAvailabilityPresentation(unittest.TestCase):
     def test_mappings_cover_the_generated_go_contract(self):
         path = os.path.join(os.path.dirname(GRAFANA), "docs", "collectors.md")
         with open(path) as f:
-            availability_section = f.read().split(
-                "## Collector availability", 1
-            )[1].split("\n## ", 1)[0]
+            availability_section = (
+                f.read().split("## Collector availability", 1)[1].split("\n## ", 1)[0]
+            )
         pairs = re.findall(
             r"^\| `([^`]+)` \| `([^`]+)` \|$",
             availability_section,
@@ -1053,13 +1000,8 @@ class TestDomainAvailabilityPresentation(unittest.TestCase):
         }
         for domain_name in self.DOMAIN_PATTERNS:
             tab = DOMAIN_TAB_BY_TITLE[domain_name]
-            panel = next(
-                p for p in _domain_panel_list(tab)
-                if p["title"] == "Signal availability"
-            )
-            text = panel["description"] + json.dumps(
-                panel["fieldConfig"]["overrides"]
-            )
+            panel = next(p for p in _domain_panel_list(tab) if p["title"] == "Signal availability")
+            text = panel["description"] + json.dumps(panel["fieldConfig"]["overrides"])
             for reason in required:
                 with self.subTest(board=domain_name, reason=reason):
                     self.assertIn(reason, text)
@@ -1080,8 +1022,7 @@ class TestDomainAvailabilityPresentation(unittest.TestCase):
                     self.assertIn("not evidence", no_value)
                     if panel["type"] == "stat":
                         self.assertEqual(panel["options"]["colorMode"], "none")
-        self.assertGreater(checked, 50,
-                            "expected many prometheus metric panels across domains")
+        self.assertGreater(checked, 50, "expected many prometheus metric panels across domains")
 
 
 class TestLogPanels(unittest.TestCase):
@@ -1097,8 +1038,10 @@ class TestLogPanels(unittest.TestCase):
                 checked += 1
                 labels = re.findall(r"([a-z_][a-z0-9_]*)\s*[=!~]", inner)
                 self.assertEqual(
-                    set(labels), {"service_name"},
-                    f"LogQL stream selector on a non-stream label: {expr}")
+                    set(labels),
+                    {"service_name"},
+                    f"LogQL stream selector on a non-stream label: {expr}",
+                )
         self.assertGreater(checked, 0, "expected at least one LogQL selector")
 
     def test_logql_never_reaches_the_metric_coverage_corpus(self):
@@ -1109,8 +1052,7 @@ class TestLogPanels(unittest.TestCase):
         gate would then report coverage it does not have.
         """
         for expr in BUILDER._exprs:
-            self.assertNotIn("service_name=", expr,
-                             f"LogQL leaked into the PromQL corpus: {expr}")
+            self.assertNotIn("service_name=", expr, f"LogQL leaked into the PromQL corpus: {expr}")
         self.assertEqual(set(BUILDER._exprs) & set(BUILDER._loki_exprs), set())
 
     def test_the_estate_declares_a_loki_datasource_variable_when_it_has_log_panels(self):
@@ -1130,9 +1072,11 @@ class TestLogPanels(unittest.TestCase):
                 continue
             checked += 1
             self.assertIn("Loki", spec.get("description", ""), spec["title"])
-            self.assertIn("noValue", spec["fieldConfig"]["defaults"],
-                          f"{spec['title']} shows 'No data' instead of an "
-                          f"explanation when Loki is unset")
+            self.assertIn(
+                "noValue",
+                spec["fieldConfig"]["defaults"],
+                f"{spec['title']} shows 'No data' instead of an explanation when Loki is unset",
+            )
         self.assertGreater(checked, 0, "expected at least one Loki panel")
 
 
@@ -1198,8 +1142,7 @@ class TestDatasourceVariableDefaults(unittest.TestCase):
         self.assertIsNone(re.match(PROM_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-ml-metrics"))
         self.assertIsNone(re.match(PROM_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-usage"))
         self.assertIsNotNone(re.match(PROM_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-prom"))
-        self.assertIsNotNone(
-            re.match(PROM_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-robknight-prom"))
+        self.assertIsNotNone(re.match(PROM_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-robknight-prom"))
 
     def test_loki_exclusion_regex_hides_alert_history_and_usage_insights(self):
         """Live-verified 2026-07-27 against the m7kni Grafana Cloud stack:
@@ -1210,13 +1153,15 @@ class TestDatasourceVariableDefaults(unittest.TestCase):
         near-misses that must never be the resolved default.
         """
         self.assertIsNone(
-            re.match(LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-alert-state-history"))
+            re.match(LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-alert-state-history")
+        )
+        self.assertIsNone(re.match(LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-usage-insights"))
         self.assertIsNone(
-            re.match(LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-usage-insights"))
-        self.assertIsNone(re.match(
-            LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-robknight-alert-state-history"))
-        self.assertIsNone(re.match(
-            LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-robknight-usage-insights"))
+            re.match(LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-robknight-alert-state-history")
+        )
+        self.assertIsNone(
+            re.match(LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-robknight-usage-insights")
+        )
         self.assertIsNotNone(re.match(LOKI_DATASOURCE_EXCLUDE_REGEX, "grafanacloud-logs"))
 
 
@@ -1238,8 +1183,11 @@ class TestStructure(unittest.TestCase):
         # silently never populate — label_values on a metric with no tenant_id
         # label returns nothing, which looks identical to "no tenants yet".
         process_metric = next(
-            (name for name, metric in CAT.metrics.items()
-             if metric.scope != catalog_mod.TENANT_SCOPE),
+            (
+                name
+                for name, metric in CAT.metrics.items()
+                if metric.scope != catalog_mod.TENANT_SCOPE
+            ),
             None,
         )
         self.assertIsNotNone(process_metric, "catalog has no process-scoped metric")
@@ -1275,9 +1223,11 @@ class TestStructure(unittest.TestCase):
     def test_committed_dashboard_is_not_stale(self):
         path = os.path.join(build_dashboard.OUT_DIR, build_dashboard.OUT_FILE)
         with open(path) as f:
-            self.assertEqual(f.read(), dumps(MANIFEST),
-                             f"{build_dashboard.OUT_FILE} is stale — run "
-                             "`python3 build_dashboard.py`")
+            self.assertEqual(
+                f.read(),
+                dumps(MANIFEST),
+                f"{build_dashboard.OUT_FILE} is stale — run `python3 build_dashboard.py`",
+            )
 
     def test_the_generated_file_is_valid_v2_dashboard_json(self):
         path = os.path.join(build_dashboard.OUT_DIR, build_dashboard.OUT_FILE)
@@ -1295,8 +1245,9 @@ class TestStructure(unittest.TestCase):
         self.assertEqual(present, {build_dashboard.OUT_FILE, build_dashboard.TEAMS_OUT_FILE})
 
     def test_group_keys_drops_an_id_that_has_a_name_twin(self):
-        self.assertEqual(group_keys(["policy_id", "policy_name", "state"]),
-                         ["policy_name", "state"])
+        self.assertEqual(
+            group_keys(["policy_id", "policy_name", "state"]), ["policy_name", "state"]
+        )
         self.assertEqual(group_keys(["policy_id", "state"]), ["policy_id", "state"])
 
 

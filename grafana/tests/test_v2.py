@@ -38,10 +38,15 @@ import v2  # noqa: E402
 def _panel(pid: int, title: str = "P", viz: str = "timeseries", **extra) -> dict:
     """A minimal v1-shaped panel spec, as the existing constructors return one."""
     spec = {
-        "id": pid, "type": viz, "title": title, "description": "",
-        "gridPos": {}, "datasource": {"type": "prometheus", "uid": "${datasource}"},
+        "id": pid,
+        "type": viz,
+        "title": title,
+        "description": "",
+        "gridPos": {},
+        "datasource": {"type": "prometheus", "uid": "${datasource}"},
         "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
-        "options": {}, "targets": [],
+        "options": {},
+        "targets": [],
     }
     spec.update(extra)
     return spec
@@ -97,8 +102,7 @@ class TestPanelTranslation(unittest.TestCase):
 
     def test_viz_type_moves_to_vizconfig_group_and_options_into_its_spec(self):
         """In v2 the viz type is ``vizConfig.group``, not a top-level ``type``."""
-        _, el = v2.panel_element(
-            _panel(1, viz="table", options={"showHeader": True}), 24, 10)
+        _, el = v2.panel_element(_panel(1, viz="table", options={"showHeader": True}), 24, 10)
         viz = el["spec"]["vizConfig"]
         self.assertEqual(viz["group"], "table")
         self.assertEqual(viz["spec"]["options"], {"showHeader": True})
@@ -111,8 +115,13 @@ class TestPanelTranslation(unittest.TestCase):
 
     def test_a_text_panel_with_no_targets_still_translates(self):
         """Text panels carry no ``targets`` key at all in the v1 shape."""
-        spec = {"id": 3, "type": "text", "title": "", "gridPos": {},
-                "options": {"mode": "markdown", "content": "hi"}}
+        spec = {
+            "id": 3,
+            "type": "text",
+            "title": "",
+            "gridPos": {},
+            "options": {"mode": "markdown", "content": "hi"},
+        }
         _, el = v2.panel_element(spec, 24, 4)
         self.assertEqual(el["spec"]["data"]["spec"]["queries"], [])
         self.assertEqual(el["spec"]["vizConfig"]["group"], "text")
@@ -120,9 +129,14 @@ class TestPanelTranslation(unittest.TestCase):
 
 class TestQueryTranslation(unittest.TestCase):
     def test_prometheus_target_becomes_a_panelquery_in_the_prometheus_group(self):
-        target = {"refId": "A", "expr": "up", "editorMode": "code",
-                  "range": True, "instant": False,
-                  "datasource": {"type": "prometheus", "uid": "${datasource}"}}
+        target = {
+            "refId": "A",
+            "expr": "up",
+            "editorMode": "code",
+            "range": True,
+            "instant": False,
+            "datasource": {"type": "prometheus", "uid": "${datasource}"},
+        }
         _, el = v2.panel_element(_panel(1, targets=[target]), 12, 8)
         q = el["spec"]["data"]["spec"]["queries"][0]
         self.assertEqual(q["kind"], "PanelQuery")
@@ -135,19 +149,33 @@ class TestQueryTranslation(unittest.TestCase):
     def test_loki_target_is_routed_to_the_loki_group(self):
         """The datasource type decides the query group, so a log panel cannot be
         emitted into the prometheus group by accident."""
-        target = {"refId": "A", "expr": '{service_name="graph2otel"}',
-                  "queryType": "range",
-                  "datasource": {"type": "loki", "uid": "${loki_datasource}"}}
+        target = {
+            "refId": "A",
+            "expr": '{service_name="graph2otel"}',
+            "queryType": "range",
+            "datasource": {"type": "loki", "uid": "${loki_datasource}"},
+        }
         _, el = v2.panel_element(
-            _panel(1, viz="logs", targets=[target],
-                   datasource={"type": "loki", "uid": "${loki_datasource}"}), 24, 10)
+            _panel(
+                1,
+                viz="logs",
+                targets=[target],
+                datasource={"type": "loki", "uid": "${loki_datasource}"},
+            ),
+            24,
+            10,
+        )
         q = el["spec"]["data"]["spec"]["queries"][0]
         self.assertEqual(q["spec"]["query"]["group"], "loki")
 
     def test_legend_format_survives_translation(self):
         """#301's tenant-preserving legends are per-query, so they must carry."""
-        target = {"refId": "A", "expr": "up", "legendFormat": "{{tenant_id}}",
-                  "datasource": {"type": "prometheus", "uid": "${datasource}"}}
+        target = {
+            "refId": "A",
+            "expr": "up",
+            "legendFormat": "{{tenant_id}}",
+            "datasource": {"type": "prometheus", "uid": "${datasource}"},
+        }
         _, el = v2.panel_element(_panel(1, targets=[target]), 12, 8)
         spec = el["spec"]["data"]["spec"]["queries"][0]["spec"]["query"]["spec"]
         self.assertEqual(spec["legendFormat"], "{{tenant_id}}")
@@ -163,15 +191,25 @@ class TestTransformationTranslation(unittest.TestCase):
 
     def test_v1_transformation_is_rewritten_into_the_v2_kind_group_spec_shape(self):
         _, el = v2.panel_element(
-            _panel(1, viz="table", transformations=[
-                {"id": "labelsToFields", "options": {"mode": "columns"}}]),
-            24, 8)
+            _panel(
+                1,
+                viz="table",
+                transformations=[{"id": "labelsToFields", "options": {"mode": "columns"}}],
+            ),
+            24,
+            8,
+        )
         got = el["spec"]["data"]["spec"]["transformations"]
-        self.assertEqual(got, [{
-            "kind": "Transformation",
-            "group": "labelsToFields",
-            "spec": {"options": {"mode": "columns"}},
-        }])
+        self.assertEqual(
+            got,
+            [
+                {
+                    "kind": "Transformation",
+                    "group": "labelsToFields",
+                    "spec": {"options": {"mode": "columns"}},
+                }
+            ],
+        )
 
     def test_a_panel_with_no_transformations_gets_an_empty_list(self):
         _, el = v2.panel_element(_panel(1), 12, 8)
@@ -182,9 +220,12 @@ class TestTransformationTranslation(unittest.TestCase):
         fail loudly rather than nest it into an unrenderable double wrapper."""
         with self.assertRaises(ValueError):
             v2.panel_element(
-                _panel(1, transformations=[
-                    {"kind": "Transformation", "group": "reduce", "spec": {}}]),
-                12, 8)
+                _panel(
+                    1, transformations=[{"kind": "Transformation", "group": "reduce", "spec": {}}]
+                ),
+                12,
+                8,
+            )
 
 
 class TestGridPacking(unittest.TestCase):
@@ -208,8 +249,7 @@ class TestGridPacking(unittest.TestCase):
         grid = v2.grid([_item(7)])
         item = grid["spec"]["items"][0]
         self.assertEqual(item["kind"], "GridLayoutItem")
-        self.assertEqual(item["spec"]["element"],
-                         {"kind": "ElementReference", "name": "panel-7"})
+        self.assertEqual(item["spec"]["element"], {"kind": "ElementReference", "name": "panel-7"})
 
     def test_a_panel_wider_than_the_grid_is_a_build_error(self):
         with self.assertRaises(ValueError):
@@ -242,10 +282,8 @@ class TestConditionBuilder(unittest.TestCase):
         evidence of disabled (#303)."""
         cond = v2.condition(present="has_entra", census="census_present")
         items = cond["spec"]["items"]
-        self.assertEqual([i["spec"]["operator"] for i in items],
-                         ["matches", "notMatches"])
-        self.assertEqual([i["spec"]["variable"] for i in items],
-                         ["has_entra", "census_present"])
+        self.assertEqual([i["spec"]["operator"] for i in items], ["matches", "notMatches"])
+        self.assertEqual([i["spec"]["variable"] for i in items], ["has_entra", "census_present"])
         for i in items:
             self.assertEqual(i["kind"], "ConditionalRenderingVariable")
             self.assertEqual(i["spec"]["value"], ".+")
@@ -305,8 +343,7 @@ class TestLayoutPrimitives(unittest.TestCase):
 
     def test_domain_wraps_leaves_in_a_tab_holding_a_nested_tabs_layout(self):
         leaf = v2.leaf("Risk", [v2.rowspec("", [_item(1)])])
-        dom = v2.domain("Entra", [leaf], present="has_entra",
-                        census="census_present")
+        dom = v2.domain("Entra", [leaf], present="has_entra", census="census_present")
         self.assertEqual(dom["kind"], "TabsLayoutTab")
         self.assertEqual(dom["spec"]["layout"]["kind"], "TabsLayout")
         self.assertEqual(dom["spec"]["conditionalRendering"]["spec"]["condition"], "or")
@@ -314,8 +351,12 @@ class TestLayoutPrimitives(unittest.TestCase):
     def test_a_conditional_leaf_carries_its_own_or_group(self):
         """Opt-in sections (beta, Experimental, HIGH VOLUME) are exactly the
         leaves whose conditional rendering matters most."""
-        leaf = v2.leaf("Global Secure Access", [v2.rowspec("", [_item(1)])],
-                       present="has_gsa", census="census_present")
+        leaf = v2.leaf(
+            "Global Secure Access",
+            [v2.rowspec("", [_item(1)])],
+            present="has_gsa",
+            census="census_present",
+        )
         self.assertEqual(leaf["spec"]["conditionalRendering"]["spec"]["condition"], "or")
 
     def test_an_unconditional_domain_has_no_conditional_rendering_key(self):
@@ -333,8 +374,13 @@ class TestVariables(unittest.TestCase):
 
     def test_datasource_variable_uses_pluginid_and_string_hide(self):
         var = v2.datasource_variable(
-            "datasource", "Prometheus datasource", "prometheus",
-            default="grafanacloud-prom", regex="(?!x).+", description="d")
+            "datasource",
+            "Prometheus datasource",
+            "prometheus",
+            default="grafanacloud-prom",
+            regex="(?!x).+",
+            description="d",
+        )
         self.assertEqual(var["kind"], "DatasourceVariable")
         spec = var["spec"]
         self.assertEqual(spec["pluginId"], "prometheus")
@@ -343,15 +389,21 @@ class TestVariables(unittest.TestCase):
 
     def test_datasource_variable_preserves_the_295_saved_default_and_exclusion(self):
         var = v2.datasource_variable(
-            "datasource", "L", "prometheus",
-            default="grafanacloud-prom", regex="(?!grafanacloud-usage).+")
-        self.assertEqual(var["spec"]["current"],
-                         {"text": "grafanacloud-prom", "value": "grafanacloud-prom"})
+            "datasource",
+            "L",
+            "prometheus",
+            default="grafanacloud-prom",
+            regex="(?!grafanacloud-usage).+",
+        )
+        self.assertEqual(
+            var["spec"]["current"], {"text": "grafanacloud-prom", "value": "grafanacloud-prom"}
+        )
         self.assertEqual(var["spec"]["regex"], "(?!grafanacloud-usage).+")
 
     def test_query_variable_carries_the_prometheus_query_spec_shape(self):
-        var = v2.query_variable("tenant", "label_values(m, tenant_id)",
-                                label="Tenant", multi=True, include_all=True)
+        var = v2.query_variable(
+            "tenant", "label_values(m, tenant_id)", label="Tenant", multi=True, include_all=True
+        )
         self.assertEqual(var["kind"], "QueryVariable")
         spec = var["spec"]
         self.assertEqual(spec["query"]["group"], "prometheus")
@@ -383,16 +435,23 @@ class TestVariables(unittest.TestCase):
 class TestManifest(unittest.TestCase):
     def test_manifest_carries_the_v2_envelope_and_names_the_dashboard(self):
         man = v2.manifest(
-            name="graph2otel", title="graph2otel", description="d", tags=["t"],
-            variables=[], elements={}, tabs=[])
+            name="graph2otel",
+            title="graph2otel",
+            description="d",
+            tags=["t"],
+            variables=[],
+            elements={},
+            tabs=[],
+        )
         self.assertEqual(man["apiVersion"], v2.API_VERSION)
         self.assertEqual(man["kind"], v2.KIND)
         self.assertEqual(man["metadata"]["name"], "graph2otel")
         self.assertEqual(man["spec"]["layout"]["kind"], "TabsLayout")
 
     def test_time_settings_replace_the_v1_top_level_time_and_refresh(self):
-        man = v2.manifest(name="g", title="t", description="d", tags=[],
-                          variables=[], elements={}, tabs=[])
+        man = v2.manifest(
+            name="g", title="t", description="d", tags=[], variables=[], elements={}, tabs=[]
+        )
         ts = man["spec"]["timeSettings"]
         self.assertEqual(ts["from"], "now-24h")
         self.assertEqual(ts["to"], "now")
@@ -409,8 +468,15 @@ class TestManifestGates(unittest.TestCase):
     """
 
     def _manifest(self, elements, tabs, variables=None):
-        return v2.manifest(name="g", title="t", description="d", tags=[],
-                           variables=variables or [], elements=elements, tabs=tabs)
+        return v2.manifest(
+            name="g",
+            title="t",
+            description="d",
+            tags=[],
+            variables=variables or [],
+            elements=elements,
+            tabs=tabs,
+        )
 
     def test_an_element_that_is_never_placed_is_a_violation(self):
         """C10: a panel can be built — crediting the metric coverage gate — yet
@@ -421,8 +487,7 @@ class TestManifestGates(unittest.TestCase):
         tabs = [v2.leaf("L", [v2.rowspec("", [_item(1)])])]
         man = self._manifest({name: el, orphan_name: orphan}, tabs)
         violations = v2.manifest_violations(man)
-        self.assertTrue(any("panel-2" in v and "not placed" in v for v in violations),
-                        violations)
+        self.assertTrue(any("panel-2" in v and "not placed" in v for v in violations), violations)
 
     def test_a_reference_to_an_element_that_does_not_exist_is_a_violation(self):
         tabs = [v2.leaf("L", [v2.rowspec("", [_item(9)])])]
@@ -441,16 +506,28 @@ class TestManifestGates(unittest.TestCase):
         visible — the right default — but it means **rendering can never catch a
         misspelled sentinel**. Only this gate can."""
         name, el = v2.panel_element(_panel(1), 12, 8)
-        tabs = [v2.domain("D", [v2.leaf("L", [v2.rowspec("", [_item(1)])])],
-                          present="has_typo", census="census_present")]
+        tabs = [
+            v2.domain(
+                "D",
+                [v2.leaf("L", [v2.rowspec("", [_item(1)])])],
+                present="has_typo",
+                census="census_present",
+            )
+        ]
         man = self._manifest({name: el}, tabs)
         violations = v2.manifest_violations(man)
         self.assertTrue(any("has_typo" in v for v in violations), violations)
 
     def test_declared_sentinels_satisfy_the_reference_gate(self):
         name, el = v2.panel_element(_panel(1), 12, 8)
-        tabs = [v2.domain("D", [v2.leaf("L", [v2.rowspec("", [_item(1)])])],
-                          present="has_d", census="census_present")]
+        tabs = [
+            v2.domain(
+                "D",
+                [v2.leaf("L", [v2.rowspec("", [_item(1)])])],
+                present="has_d",
+                census="census_present",
+            )
+        ]
         variables = [
             v2.sentinel("has_d", "label_values(m, collector)"),
             v2.sentinel("census_present", "label_values(m, collector)"),
@@ -466,10 +543,14 @@ class TestManifestGates(unittest.TestCase):
         leaf = v2.leaf("L", [v2.rowspec("", [_item(1)])])
         bad = v2.domain("D", [leaf], present="has_d", census="census_present")
         bad["spec"]["conditionalRendering"]["spec"]["condition"] = "and"
-        man = self._manifest({name: el}, [bad], [
-            v2.sentinel("has_d", "label_values(m, collector)"),
-            v2.sentinel("census_present", "label_values(m, collector)"),
-        ])
+        man = self._manifest(
+            {name: el},
+            [bad],
+            [
+                v2.sentinel("has_d", "label_values(m, collector)"),
+                v2.sentinel("census_present", "label_values(m, collector)"),
+            ],
+        )
         violations = v2.manifest_violations(man)
         self.assertTrue(any("condition" in v for v in violations), violations)
 
@@ -481,8 +562,9 @@ class TestManifestGates(unittest.TestCase):
         bad = v2.domain("D", [leaf], present="has_d", census="census_present")
         items = bad["spec"]["conditionalRendering"]["spec"]["items"]
         del items[1]
-        man = self._manifest({name: el}, [bad], [
-            v2.sentinel("has_d", "label_values(m, collector)")])
+        man = self._manifest(
+            {name: el}, [bad], [v2.sentinel("has_d", "label_values(m, collector)")]
+        )
         violations = v2.manifest_violations(man)
         self.assertTrue(any("escape" in v for v in violations), violations)
 
@@ -491,8 +573,10 @@ class TestManifestGates(unittest.TestCase):
         so two tabs sharing a title make one of them unaddressable."""
         n1, e1 = v2.panel_element(_panel(1), 12, 8)
         n2, e2 = v2.panel_element(_panel(2), 12, 8)
-        tabs = [v2.leaf("Same", [v2.rowspec("", [_item(1)])]),
-                v2.leaf("Same", [v2.rowspec("", [_item(2)])])]
+        tabs = [
+            v2.leaf("Same", [v2.rowspec("", [_item(1)])]),
+            v2.leaf("Same", [v2.rowspec("", [_item(2)])]),
+        ]
         man = self._manifest({n1: e1, n2: e2}, tabs)
         violations = v2.manifest_violations(man)
         self.assertTrue(any("Same" in v for v in violations), violations)
@@ -521,13 +605,19 @@ class TestManifestGates(unittest.TestCase):
         target = _panel(2)
         n1, e1 = v2.panel_element(src, 12, 8)
         n2, e2 = v2.panel_element(target, 12, 8)
-        leaf = v2.leaf("L", [v2.rowspec("", [
-            {"w": 12, "h": 8, "spec": src}, {"w": 12, "h": 8, "spec": target}])])
+        leaf = v2.leaf(
+            "L",
+            [v2.rowspec("", [{"w": 12, "h": 8, "spec": src}, {"w": 12, "h": 8, "spec": target}])],
+        )
         tabs = [v2.domain("D", [leaf], present="has_d", census="census_present")]
-        man = self._manifest({n1: e1, n2: e2}, tabs, [
-            v2.sentinel("has_d", "label_values(m, collector)"),
-            v2.sentinel("census_present", "label_values(m, collector)"),
-        ])
+        man = self._manifest(
+            {n1: e1, n2: e2},
+            tabs,
+            [
+                v2.sentinel("has_d", "label_values(m, collector)"),
+                v2.sentinel("census_present", "label_values(m, collector)"),
+            ],
+        )
         violations = v2.manifest_violations(man)
         self.assertTrue(any("blank page" in v for v in violations), violations)
 
@@ -536,13 +626,19 @@ class TestManifestGates(unittest.TestCase):
         target = _panel(2)
         n1, e1 = v2.panel_element(src, 12, 8)
         n2, e2 = v2.panel_element(target, 12, 8)
-        leaf = v2.leaf("L", [v2.rowspec("", [
-            {"w": 12, "h": 8, "spec": src}, {"w": 12, "h": 8, "spec": target}])])
+        leaf = v2.leaf(
+            "L",
+            [v2.rowspec("", [{"w": 12, "h": 8, "spec": src}, {"w": 12, "h": 8, "spec": target}])],
+        )
         tabs = [v2.domain("D", [leaf], present="has_d", census="census_present")]
-        man = self._manifest({n1: e1, n2: e2}, tabs, [
-            v2.sentinel("has_d", "label_values(m, collector)"),
-            v2.sentinel("census_present", "label_values(m, collector)"),
-        ])
+        man = self._manifest(
+            {n1: e1, n2: e2},
+            tabs,
+            [
+                v2.sentinel("has_d", "label_values(m, collector)"),
+                v2.sentinel("census_present", "label_values(m, collector)"),
+            ],
+        )
         self.assertEqual(v2.manifest_violations(man), [])
 
     def test_a_drilldown_into_unconditional_content_is_accepted(self):
@@ -550,8 +646,16 @@ class TestManifestGates(unittest.TestCase):
         target = _panel(2)
         n1, e1 = v2.panel_element(src, 12, 8)
         n2, e2 = v2.panel_element(target, 12, 8)
-        tabs = [v2.leaf("L", [v2.rowspec("", [
-            {"w": 12, "h": 8, "spec": src}, {"w": 12, "h": 8, "spec": target}])])]
+        tabs = [
+            v2.leaf(
+                "L",
+                [
+                    v2.rowspec(
+                        "", [{"w": 12, "h": 8, "spec": src}, {"w": 12, "h": 8, "spec": target}]
+                    )
+                ],
+            )
+        ]
         man = self._manifest({n1: e1, n2: e2}, tabs)
         self.assertEqual(v2.manifest_violations(man), [])
 
@@ -561,8 +665,7 @@ class TestManifestGates(unittest.TestCase):
         to prove it saw some."""
         name, el = v2.panel_element(_panel(1), 12, 8)
         tabs = [v2.leaf("L", [v2.rowspec("", [_item(1)])])]
-        self.assertEqual(v2.placed_element_names(self._manifest({name: el}, tabs)),
-                         {"panel-1"})
+        self.assertEqual(v2.placed_element_names(self._manifest({name: el}, tabs)), {"panel-1"})
 
 
 class TestTranslatesTheRealEstate(unittest.TestCase):
@@ -583,8 +686,7 @@ class TestTranslatesTheRealEstate(unittest.TestCase):
         builder, domain_tabs, _ = build_dashboard.build_all(catalog_mod.load())
         cls.builder = builder
         cls.tabs = domain_tabs
-        cls.manifest = builder.render(
-            [build_dashboard.overview(builder), *domain_tabs])
+        cls.manifest = builder.render([build_dashboard.overview(builder), *domain_tabs])
 
     def _items(self):
         for item in self.builder._panels:
@@ -643,10 +745,10 @@ class TestTranslatesTheRealEstate(unittest.TestCase):
         self.assertGreater(len(placed), 300)
 
     def test_the_real_estate_has_the_seven_expected_top_level_tabs(self):
-        titles = [t["spec"]["title"]
-                  for t in self.manifest["spec"]["layout"]["spec"]["tabs"]]
-        self.assertEqual(titles, ["Overview", "Entra", "Intune", "Defender",
-                                  "M365", "Purview", "Self-obs"])
+        titles = [t["spec"]["title"] for t in self.manifest["spec"]["layout"]["spec"]["tabs"]]
+        self.assertEqual(
+            titles, ["Overview", "Entra", "Intune", "Defender", "M365", "Purview", "Self-obs"]
+        )
 
     def test_overview_is_never_conditional(self):
         """It is the one surface that must render when the census is missing —
@@ -661,8 +763,7 @@ class TestTranslatesTheRealEstate(unittest.TestCase):
             if cond is None:
                 continue
             seen += 1
-            self.assertEqual(cond["spec"]["condition"], "or",
-                             tab["spec"]["title"])
+            self.assertEqual(cond["spec"]["condition"], "or", tab["spec"]["title"])
             operators = [i["spec"]["operator"] for i in cond["spec"]["items"]]
             self.assertIn("notMatches", operators, tab["spec"]["title"])
         # Five Microsoft domains are conditional; Overview and Self-obs are not.
@@ -682,9 +783,12 @@ class TestLeafPanelBudget(unittest.TestCase):
     def test_the_ceiling_leaves_deliberate_headroom_over_the_measured_maximum(self):
         import build_dashboard  # noqa: PLC0415
 
-        self.assertGreater(build_dashboard.LEAF_PANEL_CEILING, 18,
-                           "ceiling must exceed the largest leaf measured at "
-                           "the time it was chosen, or it fails on arrival")
+        self.assertGreater(
+            build_dashboard.LEAF_PANEL_CEILING,
+            18,
+            "ceiling must exceed the largest leaf measured at "
+            "the time it was chosen, or it fails on arrival",
+        )
 
     def test_a_leaf_over_the_ceiling_is_reported(self):
         """A gate nobody has seen fail is a hope, not a gate."""
@@ -693,11 +797,11 @@ class TestLeafPanelBudget(unittest.TestCase):
         over = build_dashboard.LEAF_PANEL_CEILING + 1
         items = [{"w": 1, "h": 1, "spec": _panel(i + 1)} for i in range(over)]
         tabs = [v2.domain("D", [v2.leaf("Fat", [v2.rowspec("", items)])])]
-        man = v2.manifest(name="g", title="t", description="d", tags=[],
-                          variables=[], elements={}, tabs=tabs)
+        man = v2.manifest(
+            name="g", title="t", description="d", tags=[], variables=[], elements={}, tabs=tabs
+        )
         violations = build_dashboard.leaf_budget_violations(man, {})
-        self.assertTrue(any("Fat" in v and str(over) in v for v in violations),
-                        violations)
+        self.assertTrue(any("Fat" in v and str(over) in v for v in violations), violations)
 
     def test_a_waiver_excuses_a_leaf_but_only_with_a_reason(self):
         import build_dashboard  # noqa: PLC0415
@@ -705,11 +809,10 @@ class TestLeafPanelBudget(unittest.TestCase):
         over = build_dashboard.LEAF_PANEL_CEILING + 1
         items = [{"w": 1, "h": 1, "spec": _panel(i + 1)} for i in range(over)]
         tabs = [v2.domain("D", [v2.leaf("Fat", [v2.rowspec("", items)])])]
-        man = v2.manifest(name="g", title="t", description="d", tags=[],
-                          variables=[], elements={}, tabs=tabs)
-        self.assertEqual(
-            build_dashboard.leaf_budget_violations(man, {"Fat": "measured, fine"}),
-            [])
+        man = v2.manifest(
+            name="g", title="t", description="d", tags=[], variables=[], elements={}, tabs=tabs
+        )
+        self.assertEqual(build_dashboard.leaf_budget_violations(man, {"Fat": "measured, fine"}), [])
         # A waiver with no reason is an undocumented escape hatch, which is not
         # a gate — same rule as the metric coverage waivers.
         self.assertTrue(build_dashboard.leaf_budget_violations(man, {"Fat": "  "}))
@@ -720,10 +823,10 @@ class TestLeafPanelBudget(unittest.TestCase):
         import build_dashboard  # noqa: PLC0415
 
         tabs = [v2.domain("D", [v2.leaf("Thin", [v2.rowspec("", [_item(1)])])])]
-        man = v2.manifest(name="g", title="t", description="d", tags=[],
-                          variables=[], elements={}, tabs=tabs)
-        violations = build_dashboard.leaf_budget_violations(
-            man, {"Thin": "was fat once"})
+        man = v2.manifest(
+            name="g", title="t", description="d", tags=[], variables=[], elements={}, tabs=tabs
+        )
+        violations = build_dashboard.leaf_budget_violations(man, {"Thin": "was fat once"})
         self.assertTrue(any("Thin" in v for v in violations), violations)
 
     def test_the_real_estate_is_within_budget(self):
@@ -733,9 +836,8 @@ class TestLeafPanelBudget(unittest.TestCase):
         builder, tabs, _ = build_dashboard.build_all(catalog_mod.load())
         man = builder.render([build_dashboard.overview(builder), *tabs])
         self.assertEqual(
-            build_dashboard.leaf_budget_violations(man, build_dashboard.LEAF_WAIVERS),
-            [])
-
+            build_dashboard.leaf_budget_violations(man, build_dashboard.LEAF_WAIVERS), []
+        )
 
 
 if __name__ == "__main__":

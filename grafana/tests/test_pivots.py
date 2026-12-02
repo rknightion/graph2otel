@@ -37,8 +37,7 @@ import v2  # noqa: E402
 CAT = catalog_mod.load()
 BUILDER, MANIFEST, _ = build_dashboard.build(CAT)
 
-REQUIRED_KINDS = ["device", "application", "account", "message", "alert",
-                  "incident"]
+REQUIRED_KINDS = ["device", "application", "account", "message", "alert", "incident"]
 
 
 def _mutated(mutate) -> catalog_mod.Catalog:
@@ -83,8 +82,9 @@ class TestEntityDeclarations(unittest.TestCase):
         for e in pivots.ENTITIES:
             for key in e.keys:
                 with self.subTest(f"{e.kind}.{key}"):
-                    self.assertTrue(pivots.events_for(CAT, key),
-                                    f"{key} is on no cataloged log event")
+                    self.assertTrue(
+                        pivots.events_for(CAT, key), f"{key} is on no cataloged log event"
+                    )
 
     def test_every_anchor_names_a_real_event_that_really_carries_the_key(self):
         for e in pivots.ENTITIES:
@@ -111,15 +111,18 @@ class TestTheDisappearanceGate(unittest.TestCase):
     """#305 C2: generation fails if a referenced event or attribute disappears."""
 
     def test_a_renamed_attribute_on_an_anchor_event_fails_the_gate(self):
-        cat = _mutated(lambda raw: _rename_key(
-            raw, "intune.device_hardware", "device_id", "device_idx"))
+        cat = _mutated(
+            lambda raw: _rename_key(raw, "intune.device_hardware", "device_id", "device_idx")
+        )
         found = pivots.violations(cat)
-        self.assertTrue(any("intune.device_hardware" in v and "device_id" in v
-                            for v in found), found)
+        self.assertTrue(
+            any("intune.device_hardware" in v and "device_id" in v for v in found), found
+        )
 
     def test_an_attribute_that_disappears_everywhere_fails_the_gate(self):
-        cat = _mutated(lambda raw: _rename_key_everywhere(
-            raw, "network_message_id", "networkMessageId"))
+        cat = _mutated(
+            lambda raw: _rename_key_everywhere(raw, "network_message_id", "networkMessageId")
+        )
         found = pivots.violations(cat)
         self.assertTrue(any("network_message_id" in v for v in found), found)
 
@@ -129,8 +132,7 @@ class TestTheDisappearanceGate(unittest.TestCase):
         self.assertTrue(any("defender.alert_evidence" in v for v in found), found)
 
     def test_a_disappeared_synonym_fails_the_gate(self):
-        cat = _mutated(lambda raw: _rename_key_everywhere(
-            raw, "serial_number", "serialNumber"))
+        cat = _mutated(lambda raw: _rename_key_everywhere(raw, "serial_number", "serialNumber"))
         found = pivots.violations(cat)
         self.assertTrue(any("serial_number" in v for v in found), found)
 
@@ -140,8 +142,9 @@ class TestTheDisappearanceGate(unittest.TestCase):
         A validator connected to nothing is the #304 failure: it passes review
         because the code is right and it never runs.
         """
-        cat = _mutated(lambda raw: _rename_key(
-            raw, "defender.device_logon", "device_id", "device_idx"))
+        cat = _mutated(
+            lambda raw: _rename_key(raw, "defender.device_logon", "device_id", "device_idx")
+        )
         builder, manifest, _ = build_dashboard.build(cat)
         found = build_dashboard.gate_violations(cat, builder, manifest)
         self.assertTrue(any("device_id" in v for v in found), found)
@@ -158,8 +161,9 @@ class TestTheGeneratedQueryShape(unittest.TestCase):
         return out
 
     def test_the_pivots_ship_queries_at_all(self):
-        self.assertGreaterEqual(len(self._pivot_targets()), 2 * sum(
-            len(e.keys) for e in pivots.ENTITIES))
+        self.assertGreaterEqual(
+            len(self._pivot_targets()), 2 * sum(len(e.keys) for e in pivots.ENTITIES)
+        )
 
     def test_every_pivot_query_is_the_one_correct_logql_shape(self):
         """#305 C3, and #90: an attribute in the stream selector matches zero
@@ -167,8 +171,10 @@ class TestTheGeneratedQueryShape(unittest.TestCase):
         selector = re.compile(r"\{([^}]*)\}")
         for expr in self._pivot_targets():
             with self.subTest(expr[:80]):
-                self.assertTrue(expr.startswith("{service_name=\"graph2otel\"}")
-                                or "{service_name=\"graph2otel\"}" in expr)
+                self.assertTrue(
+                    expr.startswith('{service_name="graph2otel"}')
+                    or '{service_name="graph2otel"}' in expr
+                )
                 for inner in selector.findall(expr):
                     labels = re.findall(r"([a-z_][a-z0-9_]*)\s*[=!~]", inner)
                     self.assertEqual(set(labels), {"service_name"}, expr)
@@ -230,8 +236,9 @@ class TestTheInvestigationSurface(unittest.TestCase):
             self.assertNotIn("conditionalRendering", row["spec"])
 
     def test_every_entity_has_its_own_row_with_both_pivot_panels(self):
-        rows = {row["spec"]["title"]: row
-                for row in self._overview()["spec"]["layout"]["spec"]["rows"]}
+        rows = {
+            row["spec"]["title"]: row for row in self._overview()["spec"]["layout"]["spec"]["rows"]
+        }
         for e in pivots.ENTITIES:
             with self.subTest(e.kind):
                 self.assertIn(e.row_title(), rows)
@@ -241,17 +248,18 @@ class TestTheInvestigationSurface(unittest.TestCase):
     def test_the_entity_rows_are_collapsed_by_default(self):
         """Six expanded rows would run every entity's queries for the five
         entities the analyst is not investigating."""
-        rows = {row["spec"]["title"]: row
-                for row in self._overview()["spec"]["layout"]["spec"]["rows"]}
+        rows = {
+            row["spec"]["title"]: row for row in self._overview()["spec"]["layout"]["spec"]["rows"]
+        }
         for e in pivots.ENTITIES:
             self.assertTrue(rows[e.row_title()]["spec"]["collapse"], e.kind)
 
     def test_the_landing_leaf_stays_within_the_per_leaf_panel_budget(self):
         counts = build_dashboard.leaf_panel_counts(MANIFEST)
-        self.assertLessEqual(counts["Overview"],
-                             build_dashboard.LEAF_PANEL_CEILING)
-        self.assertEqual(build_dashboard.leaf_budget_violations(
-            MANIFEST, build_dashboard.LEAF_WAIVERS), [])
+        self.assertLessEqual(counts["Overview"], build_dashboard.LEAF_PANEL_CEILING)
+        self.assertEqual(
+            build_dashboard.leaf_budget_violations(MANIFEST, build_dashboard.LEAF_WAIVERS), []
+        )
 
     def test_pivot_panels_degrade_honestly_with_no_input(self):
         for item in BUILDER._panels:
@@ -262,8 +270,7 @@ class TestTheInvestigationSurface(unittest.TestCase):
                 self.assertEqual(spec["datasource"]["type"], "loki")
                 no_value = spec["fieldConfig"]["defaults"]["noValue"]
                 self.assertIn("paste", no_value.lower())
-                self.assertTrue(
-                    spec["fieldConfig"]["defaults"]["thresholds"]["steps"])
+                self.assertTrue(spec["fieldConfig"]["defaults"]["thresholds"]["steps"])
 
     def test_no_pivot_panel_claims_to_correlate(self):
         """#305's non-goal: a Loki link is navigation, never a join or a verdict.
@@ -275,8 +282,7 @@ class TestTheInvestigationSurface(unittest.TestCase):
             spec = item.get("spec") or {}
             if not str(spec.get("title", "")).startswith(pivots.TITLE_PREFIXES):
                 continue
-            self.assertIn("not a join", spec["description"].lower(),
-                          spec["title"])
+            self.assertIn("not a join", spec["description"].lower(), spec["title"])
 
 
 class TestTheLinksIntoTheSurface(unittest.TestCase):
@@ -296,8 +302,7 @@ class TestTheLinksIntoTheSurface(unittest.TestCase):
 
     def test_every_entity_is_reachable_from_at_least_one_panel(self):
         """An unreachable pivot is a surface nobody finds."""
-        reached = {e.kind for links in self._pivot_links().values()
-                   for e, _ in links}
+        reached = {e.kind for links in self._pivot_links().values() for e, _ in links}
         self.assertEqual(reached, set(REQUIRED_KINDS))
 
     def test_every_pivot_link_states_the_direction_not_just_the_noun(self):
@@ -308,8 +313,9 @@ class TestTheLinksIntoTheSurface(unittest.TestCase):
     def test_every_pivot_link_targets_a_real_tab_slug(self):
         """A wrong ``dtab`` slug is ignored SILENTLY and falls back to the first
         tab, so it cannot be caught by clicking it (#307, measured #399)."""
-        slugs = {v2.slug(tab["spec"]["title"])
-                 for tab in MANIFEST["spec"]["layout"]["spec"]["tabs"]}
+        slugs = {
+            v2.slug(tab["spec"]["title"]) for tab in MANIFEST["spec"]["layout"]["spec"]["tabs"]
+        }
         checked = 0
         for _, links in self._pivot_links().items():
             for _, link in links:
@@ -337,15 +343,15 @@ class TestTheLinksIntoTheSurface(unittest.TestCase):
         entity = pivots.ENTITIES[0]
         victim = None
         for name, element in man["spec"]["elements"].items():
-            titles = [link.get("title")
-                      for link in element["spec"].get("links") or []]
+            titles = [link.get("title") for link in element["spec"].get("links") or []]
             if entity.link_title() in titles:
                 victim = name
                 break
         self.assertIsNotNone(victim, "no panel carries the device pivot link")
         target = man["spec"]["elements"][victim]["spec"]["data"]["spec"]
         target["queries"][0]["spec"]["query"]["spec"]["expr"] = (
-            '{service_name="graph2otel"} | event_name=`purview.dlp_policy`')
+            '{service_name="graph2otel"} | event_name=`purview.dlp_policy`'
+        )
         found = pivots.link_violations(CAT, man)
         self.assertTrue(any(victim in v for v in found), found)
 

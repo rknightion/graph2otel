@@ -13,7 +13,8 @@ from boards.teams_quality import counter_increase
 
 CAT = catalog_mod.load()
 SELF_OBS = {
-    name: metric for name, metric in CAT.metrics.items()
+    name: metric
+    for name, metric in CAT.metrics.items()
     if metric.domain == catalog_mod.SELF_OBS_DOMAIN
 }
 
@@ -31,28 +32,38 @@ AVAILABILITY_PATTERN = None
 EXTRA_FIRST = True
 
 SECTIONS = [
-    ("Blob ingest health", [
-        "graph2otel.blob.categories",
-        "graph2otel.blob.endpoint_paths",
-        "graph2otel.blob.event_age",
-        "graph2otel.blob.records_dropped",
-        "graph2otel.blob.self_excluded",
-        ("Blob record rate: emitted as metrics vs gated",
-         ["graph2otel.blob.metric_emitted", "graph2otel.blob.metric_gated"],
-         {"viz": "timeseries"}),
-        "graph2otel.logpipeline.self_excluded",
-    ]),
+    (
+        "Blob ingest health",
+        [
+            "graph2otel.blob.categories",
+            "graph2otel.blob.endpoint_paths",
+            "graph2otel.blob.event_age",
+            "graph2otel.blob.records_dropped",
+            "graph2otel.blob.self_excluded",
+            (
+                "Blob record rate: emitted as metrics vs gated",
+                ["graph2otel.blob.metric_emitted", "graph2otel.blob.metric_gated"],
+                {"viz": "timeseries"},
+            ),
+            "graph2otel.logpipeline.self_excluded",
+        ],
+    ),
     # Grafana annotation publishing (#310's writer, panelled here because every
     # graph2otel.* metric must reach a panel or carry a waiver and this is the
     # self-obs board). Presentation is deliberately neutral: "duplicate" is the
     # steady state on a state-shaped source, so colouring dropped annotations
     # would claim an operational verdict nobody measured.
-    ("Grafana annotation publishing", [
-        "graph2otel.annotation.degraded",
-        ("Annotation outcome rate: published vs dropped",
-         ["graph2otel.annotation.published", "graph2otel.annotation.dropped"],
-         {"viz": "timeseries"}),
-    ]),
+    (
+        "Grafana annotation publishing",
+        [
+            "graph2otel.annotation.degraded",
+            (
+                "Annotation outcome rate: published vs dropped",
+                ["graph2otel.annotation.published", "graph2otel.annotation.dropped"],
+                {"viz": "timeseries"},
+            ),
+        ],
+    ),
 ]
 
 # Prometheus names are read from the generated catalog rather than typed here.
@@ -113,17 +124,11 @@ DELIVERY_DEGRADED = SELF_OBS["graph2otel.otlp.delivery.degraded"].prom
 DELIVERY_ATTEMPTS = SELF_OBS["graph2otel.otlp.delivery.export_attempts"].prom
 DELIVERY_SUCCESSES = SELF_OBS["graph2otel.otlp.delivery.export_successes"].prom
 DELIVERY_FAILURES = SELF_OBS["graph2otel.otlp.delivery.export_failures"].prom
-DELIVERY_FLUSH_FAILURES = SELF_OBS[
-    "graph2otel.otlp.delivery.force_flush_failures"
-].prom
-DELIVERY_SHUTDOWN_FAILURES = SELF_OBS[
-    "graph2otel.otlp.delivery.shutdown_failures"
-].prom
+DELIVERY_FLUSH_FAILURES = SELF_OBS["graph2otel.otlp.delivery.force_flush_failures"].prom
+DELIVERY_SHUTDOWN_FAILURES = SELF_OBS["graph2otel.otlp.delivery.shutdown_failures"].prom
 INGEST_SOURCE_RECORDS = SELF_OBS["graph2otel.ingest.source_records"].prom
 INGEST_EMITTED_POINTS = SELF_OBS["graph2otel.ingest.emitted_points"].prom
-OTLP_TRANSMITTED_PAYLOAD_BYTES = SELF_OBS[
-    "graph2otel.otlp.transmitted_payload.bytes"
-].prom
+OTLP_TRANSMITTED_PAYLOAD_BYTES = SELF_OBS["graph2otel.otlp.transmitted_payload.bytes"].prom
 OTLP_RETRY_ATTEMPTS = SELF_OBS["graph2otel.otlp.retry_attempts"].prom
 INGEST_COST_PROJECTED = SELF_OBS["graph2otel.ingest.cost.projected"].prom
 API_UNEXPECTED = SELF_OBS["graph2otel.api.unexpected"].prom
@@ -141,21 +146,25 @@ def _summary_panel(panel):
 
 
 def _drilldown(summary, target):
-    summary["fieldConfig"]["defaults"]["links"] = [{
-        "title": f"Open {target['title']}",
-        "url": (
-            f"/d/{DASHBOARD_NAME}?viewPanel={target['id']}"
-            f"&from=${{__from}}&to=${{__to}}&${{__all_variables}}"
-        ),
-        "targetBlank": False,
-    }]
+    summary["fieldConfig"]["defaults"]["links"] = [
+        {
+            "title": f"Open {target['title']}",
+            "url": (
+                f"/d/{DASHBOARD_NAME}?viewPanel={target['id']}"
+                f"&from=${{__from}}&to=${{__to}}&${{__all_variables}}"
+            ),
+            "targetBlank": False,
+        }
+    ]
 
 
 def extra(b):
     b.variable(
         "collector",
         f'label_values({COLLECTOR_AVAILABILITY}{{tenant_id=~"$tenant"}}, collector)',
-        label="Collector", multi=True, include_all=True,
+        label="Collector",
+        multi=True,
+        include_all=True,
     )
 
     b.row("Executive health and data-loss summary")
@@ -170,95 +179,133 @@ def extra(b):
         h=5,
         w=24,
     )
-    source_failures = _summary_panel(b.raw(
-        "Current source collection failures",
-        [
-            "max by (tenant_id, collector, collector_transport, state, reason) ("
-            f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
-            'state=~"degraded|failed|startup_failed"}'
-            " or "
-            f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
-            'state="blocked",reason="permission_denied"}'
-            ")"
-        ],
-        viz="table", w=6, h=6,
-        desc="Current runtime, startup and permission failures only. Healthy-empty, "
-             "configured absence, alternative coverage and subscription limitations "
-             "are intentionally not failures.",
-    ))
-    record_loss = _summary_panel(b.raw(
-        "Known source-to-emitter record loss",
-        [
-            "sum by (tenant_id) (increase("
-            f'{RECORD_OUTCOMES}{{{TENANT_SEL},collector=~"$collector",'
-            'outcome=~"dropped|errored"}[$__range]))'
-        ],
-        viz="table", w=6, h=6,
-        desc="Source rows deliberately dropped or lost to decode/processing errors "
-             "during the selected range. This stops at the emitter boundary.",
-    ))
-    delivery_degradation = _summary_panel(b.raw(
-        "Current exporter callback degradation",
-        [f"max by (signal) ({DELIVERY_DEGRADED})"],
-        viz="table", w=6, h=6, about="graph2otel.otlp.delivery.degraded",
-        desc="Latest process-local callback state by signal. Success means the exporter "
-             "accepted the callback; it is not backend retention and not exactly-once "
-             "delivery evidence.",
-    ))
-    checkpoint_failures = _summary_panel(b.raw(
-        "Checkpoint persistence failures",
-        [
-            "sum by (tenant_id) (increase("
-            f'{CHECKPOINT_ERRORS}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
-        ],
-        viz="table", w=6, h=6,
-        desc="Checkpoint writes that failed during the selected range. A nonzero value "
-             "means restart replay risk even when the collection itself succeeded.",
-    ))
-    event_lag = _summary_panel(b.raw(
-        "Source-event emission lag",
-        [
-            "histogram_quantile(0.95, sum by "
-            "(le, tenant_id, collector, ingest_transport) "
-            f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))"
-        ],
-        viz="table", unit="s", w=6, h=6,
-        desc="P95 source timestamp to graph2otel emission lag by collector and transport. "
-             "This does not measure backend acceptance or OTLP delivery latency.",
-    ))
-    clipped_series = _summary_panel(b.raw(
-        "Series clipped last interval",
-        [f"sum by (mode) ({SERIES_CLIPPED})"],
-        viz="table", w=6, h=6,
-        desc="Process-wide metric series folded or dropped by the central cardinality "
-             "limiter during the latest export interval.",
-    ))
-    api_violations = _summary_panel(b.raw(
-        "Microsoft API assumption violations",
-        [
-            "sum by (tenant_id) (increase("
-            f'{API_UNEXPECTED}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
-        ],
-        viz="table", w=6, h=6,
-        desc="Report-only wire values that violated a collector's validated API "
-             "assumptions during the selected range. Records are not dropped.",
-    ))
-    throttle_consumption = _summary_panel(b.raw(
-        "Maximum reported throttle consumption",
-        [f"max by (tenant_id, workload) ({THROTTLE_PCT}{_T})"],
-        viz="table", unit="percent", w=6, h=6,
-        desc="Maximum currently reported Microsoft Graph throttle-budget consumption. "
-             "The header is not present on every response, so absence is unknown.",
-    ))
+    source_failures = _summary_panel(
+        b.raw(
+            "Current source collection failures",
+            [
+                "max by (tenant_id, collector, collector_transport, state, reason) ("
+                f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
+                'state=~"degraded|failed|startup_failed"}'
+                " or "
+                f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
+                'state="blocked",reason="permission_denied"}'
+                ")"
+            ],
+            viz="table",
+            w=6,
+            h=6,
+            desc="Current runtime, startup and permission failures only. Healthy-empty, "
+            "configured absence, alternative coverage and subscription limitations "
+            "are intentionally not failures.",
+        )
+    )
+    record_loss = _summary_panel(
+        b.raw(
+            "Known source-to-emitter record loss",
+            [
+                "sum by (tenant_id) (increase("
+                f'{RECORD_OUTCOMES}{{{TENANT_SEL},collector=~"$collector",'
+                'outcome=~"dropped|errored"}[$__range]))'
+            ],
+            viz="table",
+            w=6,
+            h=6,
+            desc="Source rows deliberately dropped or lost to decode/processing errors "
+            "during the selected range. This stops at the emitter boundary.",
+        )
+    )
+    delivery_degradation = _summary_panel(
+        b.raw(
+            "Current exporter callback degradation",
+            [f"max by (signal) ({DELIVERY_DEGRADED})"],
+            viz="table",
+            w=6,
+            h=6,
+            about="graph2otel.otlp.delivery.degraded",
+            desc="Latest process-local callback state by signal. Success means the exporter "
+            "accepted the callback; it is not backend retention and not exactly-once "
+            "delivery evidence.",
+        )
+    )
+    checkpoint_failures = _summary_panel(
+        b.raw(
+            "Checkpoint persistence failures",
+            [
+                "sum by (tenant_id) (increase("
+                f'{CHECKPOINT_ERRORS}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
+            ],
+            viz="table",
+            w=6,
+            h=6,
+            desc="Checkpoint writes that failed during the selected range. A nonzero value "
+            "means restart replay risk even when the collection itself succeeded.",
+        )
+    )
+    event_lag = _summary_panel(
+        b.raw(
+            "Source-event emission lag",
+            [
+                "histogram_quantile(0.95, sum by "
+                "(le, tenant_id, collector, ingest_transport) "
+                f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))"
+            ],
+            viz="table",
+            unit="s",
+            w=6,
+            h=6,
+            desc="P95 source timestamp to graph2otel emission lag by collector and transport. "
+            "This does not measure backend acceptance or OTLP delivery latency.",
+        )
+    )
+    clipped_series = _summary_panel(
+        b.raw(
+            "Series clipped last interval",
+            [f"sum by (mode) ({SERIES_CLIPPED})"],
+            viz="table",
+            w=6,
+            h=6,
+            desc="Process-wide metric series folded or dropped by the central cardinality "
+            "limiter during the latest export interval.",
+        )
+    )
+    api_violations = _summary_panel(
+        b.raw(
+            "Microsoft API assumption violations",
+            [
+                "sum by (tenant_id) (increase("
+                f'{API_UNEXPECTED}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
+            ],
+            viz="table",
+            w=6,
+            h=6,
+            desc="Report-only wire values that violated a collector's validated API "
+            "assumptions during the selected range. Records are not dropped.",
+        )
+    )
+    throttle_consumption = _summary_panel(
+        b.raw(
+            "Maximum reported throttle consumption",
+            [f"max by (tenant_id, workload) ({THROTTLE_PCT}{_T})"],
+            viz="table",
+            unit="percent",
+            w=6,
+            h=6,
+            desc="Maximum currently reported Microsoft Graph throttle-budget consumption. "
+            "The header is not present on every response, so absence is unknown.",
+        )
+    )
 
     b.row("OTLP delivery (process-wide)")
     delivery_detail = b.raw(
         "Current exporter degradation by signal",
         [f"max by (signal) ({DELIVERY_DEGRADED})"],
-        viz="table", w=24, h=6, about="graph2otel.otlp.delivery.degraded",
+        viz="table",
+        w=24,
+        h=6,
+        about="graph2otel.otlp.delivery.degraded",
         desc="Current process-local exporter callback state for metrics and logs. "
-             "1 means the latest failure has not been cleared by a later successful "
-             "export; 0 means it has. This does not change liveness or readiness.",
+        "1 means the latest failure has not been cleared by a later successful "
+        "export; 0 means it has. This does not change liveness or readiness.",
     )
     b.raw(
         "Exporter callback rates by signal",
@@ -272,178 +319,232 @@ def extra(b):
             "accepted {{signal}}",
             "failed {{signal}}",
         ],
-        w=24, h=8,
+        w=24,
+        h=8,
         desc="Exporter callback attempts, accepted callbacks, and failures for the "
-             "metrics and logs pipelines independently. These overlapping rates are "
-             "deliberately unstacked; attempts equal successes plus failures.",
+        "metrics and logs pipelines independently. These overlapping rates are "
+        "deliberately unstacked; attempts equal successes plus failures.",
     )
     b.raw(
         "Force-flush failure rate by signal",
         [f"sum by (signal) (rate({DELIVERY_FLUSH_FAILURES}[{RATE}]))"],
         legends=["{{signal}}"],
-        w=12, h=6,
+        w=12,
+        h=6,
         desc="Failed force-flush callbacks by signal. A later successful export clears "
-             "degradation; an empty successful flush does not claim payload acceptance.",
+        "degradation; an empty successful flush does not claim payload acceptance.",
     )
     b.raw(
         "Shutdown failure total by signal",
         [f"sum by (signal) ({DELIVERY_SHUTDOWN_FAILURES})"],
         legends=["{{signal}}"],
-        w=12, h=6,
+        w=12,
+        h=6,
         desc="Process-lifetime failed shutdown callbacks by signal. Shutdown failure "
-             "does not alter dependency-free liveness or readiness semantics.",
+        "does not alter dependency-free liveness or readiness semantics.",
     )
     b.raw(
         "Exact transmitted OTLP payload rate by signal",
         [f"sum by (signal) (rate({OTLP_TRANSMITTED_PAYLOAD_BYTES}[{RATE}]))"],
         legends=["{{signal}}"],
-        unit="Bps", w=12, h=6,
+        unit="Bps",
+        w=12,
+        h=6,
         desc="Exact post-compression OTLP payload bytes accepted by the client "
-             "transport on each send. This process-wide measurement excludes HTTP/gRPC "
-             "framing, TLS, TCP/IP and kernel retransmission.",
+        "transport on each send. This process-wide measurement excludes HTTP/gRPC "
+        "framing, TLS, TCP/IP and kernel retransmission.",
     )
     b.raw(
         "Exact exporter retry rate by signal",
         [f"sum by (signal) (rate({OTLP_RETRY_ATTEMPTS}[{RATE}]))"],
         legends=["{{signal}}"],
-        w=12, h=6,
+        w=12,
+        h=6,
         desc="Exact second-and-later exporter retry-loop attempts for metrics and logs. "
-             "Redirects and transparent connection retries are excluded.",
+        "Redirects and transparent connection retries are excluded.",
     )
     b.row("Collector availability")
     availability = f"{COLLECTOR_AVAILABILITY}{_AVAIL_SEL}"
     b.raw(
         "Current collector availability",
         [f"max by (tenant_id, collector, collector_transport, state, reason) ({availability})"],
-        viz="table", w=24, h=12,
+        viz="table",
+        w=24,
+        h=12,
         desc="One current value-1 row per tenant and logical collector. collector_transport is "
-             "the resolved collector transport, not the log-record ingest_transport.",
+        "the resolved collector transport, not the log-record ingest_transport.",
     )
     b.raw(
         "Collector availability by state",
         [f"count by (tenant_id, state) ({availability})"],
         legends=["{{tenant_id}} {{state}}"],
-        viz="bargauge", w=12, h=7,
+        viz="bargauge",
+        w=12,
+        h=7,
         desc="Current logical-collector counts by bounded availability state. This is a "
-             "snapshot, not a scrape-success or record-throughput count.",
+        "snapshot, not a scrape-success or record-throughput count.",
     )
     b.raw(
         "Intentional collector absence",
-        [f'max by (tenant_id, collector, collector_transport, state, reason) '
-         f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", state=~"disabled|covered"}})'],
-        viz="table", w=12, h=7,
+        [
+            f"max by (tenant_id, collector, collector_transport, state, reason) "
+            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", state=~"disabled|covered"}})'
+        ],
+        viz="table",
+        w=12,
+        h=7,
         desc="Disabled and covered collectors are intentional absence, shown separately "
-             "from runtime or startup failures.",
+        "from runtime or startup failures.",
     )
     availability_failure_detail = b.raw(
         "Collector availability failures",
-        [f'max by (tenant_id, collector, collector_transport, state, reason) '
-         f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-         f'state=~"degraded|failed|startup_failed"}})',
-         f'max by (tenant_id, collector, collector_transport, state, reason) '
-         f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-         f'state="blocked", reason="permission_denied"}})'],
-        viz="table", w=12, h=7,
+        [
+            f"max by (tenant_id, collector, collector_transport, state, reason) "
+            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+            f'state=~"degraded|failed|startup_failed"}})',
+            f"max by (tenant_id, collector, collector_transport, state, reason) "
+            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+            f'state="blocked", reason="permission_denied"}})',
+        ],
+        viz="table",
+        w=12,
+        h=7,
         desc="Current permission-denied blocks, degraded runs, failed runs, and startup failures. "
-             "This is deliberately separate from configured absence and subscription limitations.",
+        "This is deliberately separate from configured absence and subscription limitations.",
     )
     b.raw(
         "Subscription and capability limitations",
-        [f'max by (tenant_id, collector, collector_transport, state, reason) '
-         f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-         f'state="limited", reason="partial_license"}})',
-         f'max by (tenant_id, collector, collector_transport, state, reason) '
-         f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-         f'state="blocked", reason="license_unavailable"}})'],
-        viz="table", w=12, h=7,
+        [
+            f"max by (tenant_id, collector, collector_transport, state, reason) "
+            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+            f'state="limited", reason="partial_license"}})',
+            f"max by (tenant_id, collector, collector_transport, state, reason) "
+            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+            f'state="blocked", reason="license_unavailable"}})',
+        ],
+        viz="table",
+        w=12,
+        h=7,
         desc="This non-failure view shows subscription and capability limitations: a partial license can "
-             "keep a collector running with a reduced capability set, while an unavailable license blocks it. "
-             "Exact omitted capabilities are available from the admin status, not labels.",
+        "keep a collector running with a reduced capability set, while an unavailable license blocks it. "
+        "Exact omitted capabilities are available from the admin status, not labels.",
     )
     b.row("Collector health (generated signal catalog)")
-    b.raw("Scrape success by collector", [f"{SCRAPE_SUCCESS}{_SEL}"],
-          legends=["{{tenant_id}} {{collector}}"],
-          about="graph2otel.scrape.success",
-          desc="1 when the last reconciled run was empty or successful; 0 when it was "
-               "partial or failed (including a recovered panic). A green tick is not "
-               "evidence of data: several collectors succeed on an empty collection "
-               "by design.")
-    b.raw("Scrape duration by collector", [f"{SCRAPE_DURATION}{_SEL}"],
-          legends=["{{tenant_id}} {{collector}}"], unit="s")
-    b.raw("Scrape staleness (seconds since last healthy result)",
-          [f"{SCRAPE_STALENESS}{_SEL}"],
-          viz="table", unit="s",
-          desc="Counts up from process start until the first empty or successful result, "
-               "so a collector that has never been healthy shows a growing value rather "
-               "than no series.")
-    b.raw("Age of the latest completed scrape",
-          [f"time() - {SCRAPE_LAST}{_SEL}"],
-          legends=["{{tenant_id}} {{collector}}"], unit="s",
-          desc="Wall-clock age of the latest completed run, whether it succeeded or failed.")
-    b.raw("Scrape budget (duration / interval)", [f"{SCRAPE_BUDGET}{_SEL}"],
-          legends=["{{tenant_id}} {{collector}}"],
-          about="graph2otel.scrape.budget",
-          desc="At or above 1 a scrape takes as long as its own poll interval — no "
-               "headroom, risk of overrun.")
-    b.raw("Effective expected poll interval per collector",
-          [f"{EXPECTED_INTERVAL}{_SEL}"],
-          viz="table", unit="s",
-          desc="The scheduler's EFFECTIVE interval per collector (#299) — a clamped or "
-               "defaulted value, never the raw config override. This is exactly what the "
-               "collector-staleness alert's staleness/expected-interval ratio compares "
-               "against, so a collector with a short or long interval gets its own "
-               "correct multiple instead of one placeholder threshold.")
-    b.raw("Window watermark age (seconds behind now)",
-          [f"time() - {WATERMARK_TIMESTAMP}{_SEL}"],
-          viz="table", unit="s",
-          about="graph2otel.collector.watermark_timestamp",
-          desc="How far behind the clock each window collector's durable cursor sits "
-               "(#422). This is the direct read of the #417 fault, which every "
-               "success/staleness signal missed for 11 days: a livelocked collector "
-               "re-polls one frozen window, dedupes everything it fetches, and reports a "
-               "healthy scrape forever while this value climbs without bound. A QUIET "
-               "tenant does NOT climb — logpipeline advances the watermark to "
-               "(window end - safety lag) even when the window drained zero records — so "
-               "a rising value here means the window itself stopped moving, not that "
-               "nothing happened. Only window cursors appear: blob consumers track a byte "
-               "offset with no timestamp, and a collector that has not yet drained a "
-               "window is absent rather than shown as infinitely stale.")
-    b.raw("Scrape error rate by error type",
-          [f"sum by (tenant_id, collector, error_type) "
-           f"(rate({SCRAPE_ERRORS}{_SEL}[{RATE}]))"],
-          legends=["{{tenant_id}} {{collector}} {{error_type}}"])
-    checkpoint_detail = b.raw("Checkpoint persist error rate",
-          [f"sum by (tenant_id, collector) "
-           f"(rate({CHECKPOINT_ERRORS}{_SEL}[{RATE}]))"],
-          legends=["{{tenant_id}} {{collector}}"],
-          desc="The window succeeded but its high-water mark did not reach disk. The "
-               "next tick still advances; the window is only re-polled after a restart.")
+    b.raw(
+        "Scrape success by collector",
+        [f"{SCRAPE_SUCCESS}{_SEL}"],
+        legends=["{{tenant_id}} {{collector}}"],
+        about="graph2otel.scrape.success",
+        desc="1 when the last reconciled run was empty or successful; 0 when it was "
+        "partial or failed (including a recovered panic). A green tick is not "
+        "evidence of data: several collectors succeed on an empty collection "
+        "by design.",
+    )
+    b.raw(
+        "Scrape duration by collector",
+        [f"{SCRAPE_DURATION}{_SEL}"],
+        legends=["{{tenant_id}} {{collector}}"],
+        unit="s",
+    )
+    b.raw(
+        "Scrape staleness (seconds since last healthy result)",
+        [f"{SCRAPE_STALENESS}{_SEL}"],
+        viz="table",
+        unit="s",
+        desc="Counts up from process start until the first empty or successful result, "
+        "so a collector that has never been healthy shows a growing value rather "
+        "than no series.",
+    )
+    b.raw(
+        "Age of the latest completed scrape",
+        [f"time() - {SCRAPE_LAST}{_SEL}"],
+        legends=["{{tenant_id}} {{collector}}"],
+        unit="s",
+        desc="Wall-clock age of the latest completed run, whether it succeeded or failed.",
+    )
+    b.raw(
+        "Scrape budget (duration / interval)",
+        [f"{SCRAPE_BUDGET}{_SEL}"],
+        legends=["{{tenant_id}} {{collector}}"],
+        about="graph2otel.scrape.budget",
+        desc="At or above 1 a scrape takes as long as its own poll interval — no "
+        "headroom, risk of overrun.",
+    )
+    b.raw(
+        "Effective expected poll interval per collector",
+        [f"{EXPECTED_INTERVAL}{_SEL}"],
+        viz="table",
+        unit="s",
+        desc="The scheduler's EFFECTIVE interval per collector (#299) — a clamped or "
+        "defaulted value, never the raw config override. This is exactly what the "
+        "collector-staleness alert's staleness/expected-interval ratio compares "
+        "against, so a collector with a short or long interval gets its own "
+        "correct multiple instead of one placeholder threshold.",
+    )
+    b.raw(
+        "Window watermark age (seconds behind now)",
+        [f"time() - {WATERMARK_TIMESTAMP}{_SEL}"],
+        viz="table",
+        unit="s",
+        about="graph2otel.collector.watermark_timestamp",
+        desc="How far behind the clock each window collector's durable cursor sits "
+        "(#422). This is the direct read of the #417 fault, which every "
+        "success/staleness signal missed for 11 days: a livelocked collector "
+        "re-polls one frozen window, dedupes everything it fetches, and reports a "
+        "healthy scrape forever while this value climbs without bound. A QUIET "
+        "tenant does NOT climb — logpipeline advances the watermark to "
+        "(window end - safety lag) even when the window drained zero records — so "
+        "a rising value here means the window itself stopped moving, not that "
+        "nothing happened. Only window cursors appear: blob consumers track a byte "
+        "offset with no timestamp, and a collector that has not yet drained a "
+        "window is absent rather than shown as infinitely stale.",
+    )
+    b.raw(
+        "Scrape error rate by error type",
+        [f"sum by (tenant_id, collector, error_type) (rate({SCRAPE_ERRORS}{_SEL}[{RATE}]))"],
+        legends=["{{tenant_id}} {{collector}} {{error_type}}"],
+    )
+    checkpoint_detail = b.raw(
+        "Checkpoint persist error rate",
+        [f"sum by (tenant_id, collector) (rate({CHECKPOINT_ERRORS}{_SEL}[{RATE}]))"],
+        legends=["{{tenant_id}} {{collector}}"],
+        desc="The window succeeded but its high-water mark did not reach disk. The "
+        "next tick still advances; the window is only re-polled after a restart.",
+    )
 
     b.row("Record outcome accounting")
-    b.raw("Collector run rate by reconciled result",
-          [f"sum by (tenant_id, collector, ingest_transport, result) "
-           f"(rate({SCRAPE_OUTCOMES}{_SEL}[{RATE}]))"],
-          legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{result}}"],
-          desc="Separates healthy-empty polls from successful data-bearing polls and "
-               "from partial or failed runs.")
+    b.raw(
+        "Collector run rate by reconciled result",
+        [
+            f"sum by (tenant_id, collector, ingest_transport, result) "
+            f"(rate({SCRAPE_OUTCOMES}{_SEL}[{RATE}]))"
+        ],
+        legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{result}}"],
+        desc="Separates healthy-empty polls from successful data-bearing polls and "
+        "from partial or failed runs.",
+    )
     b.raw(
         "Source-record rate by outcome",
-        [f"sum by (tenant_id, collector, ingest_transport, outcome) "
-         f"(rate({RECORD_OUTCOMES}{_SEL}[{RATE}]))"],
+        [
+            f"sum by (tenant_id, collector, ingest_transport, outcome) "
+            f"(rate({RECORD_OUTCOMES}{_SEL}[{RATE}]))"
+        ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{outcome}}"],
         desc="One source row counts once at each lifecycle boundary; fetched, mapped, "
-             "and terminal outcomes overlap and are deliberately unstacked. This is "
-             "not the number of OTEL metric points or log records.",
+        "and terminal outcomes overlap and are deliberately unstacked. This is "
+        "not the number of OTEL metric points or log records.",
     )
     record_loss_detail = b.raw(
         "Dropped / errored source-record rate",
-        [f"sum by (tenant_id, collector, ingest_transport, outcome) "
-         f"(rate({RECORD_OUTCOMES}"
-         f'{{{TENANT_SEL}, collector=~"$collector", outcome=~"dropped|errored"}}'
-         f"[{RATE}]))"],
+        [
+            f"sum by (tenant_id, collector, ingest_transport, outcome) "
+            f"(rate({RECORD_OUTCOMES}"
+            f'{{{TENANT_SEL}, collector=~"$collector", outcome=~"dropped|errored"}}'
+            f"[{RATE}]))"
+        ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{outcome}}"],
         desc="Any nonzero value is record loss. `dropped` is a deliberate rejection "
-             "such as a missing event timestamp; `errored` is decode or processing failure.",
+        "such as a missing event timestamp; `errored` is decode or processing failure.",
     )
     event_lag_detail = b.raw(
         "Source-event lag at emission",
@@ -456,162 +557,259 @@ def extra(b):
             f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))",
         ],
         unit="s",
-        legends=["p50 {{tenant_id}} {{collector}} {{ingest_transport}}",
-                 "p95 {{tenant_id}} {{collector}} {{ingest_transport}}"],
+        legends=[
+            "p50 {{tenant_id}} {{collector}} {{ingest_transport}}",
+            "p95 {{tenant_id}} {{collector}} {{ingest_transport}}",
+        ],
         desc="Source timestamp to graph2otel emission. It does not measure backend "
-             "acceptance or OTLP delivery latency.",
+        "acceptance or OTLP delivery latency.",
     )
     b.raw(
         "Payload type-mismatch rate",
-        [f"sum by (tenant_id, collector, ingest_transport, field, expected_type, "
-         f"actual_type) "
-         f"(rate({TYPE_MISMATCHES}{_SEL}[{RATE}]))"],
+        [
+            f"sum by (tenant_id, collector, ingest_transport, field, expected_type, "
+            f"actual_type) "
+            f"(rate({TYPE_MISMATCHES}{_SEL}[{RATE}]))"
+        ],
         viz="table",
         desc="Report-only payload drift. Labels contain only source-controlled field "
-             "names and closed JSON types, never field values.",
+        "names and closed JSON types, never field values.",
     )
 
     b.row("Ingest volume and estimated cost")
     b.raw(
         "Exact source-record rate by collector and traffic class",
-        [f"sum by (tenant_id, collector, ingest_transport, traffic_class) "
-         f"(rate({INGEST_SOURCE_RECORDS}{_SEL}[{RATE}]))"],
-        legends=[
-            "{{tenant_id}} {{collector}} {{ingest_transport}} {{traffic_class}}"
+        [
+            f"sum by (tenant_id, collector, ingest_transport, traffic_class) "
+            f"(rate({INGEST_SOURCE_RECORDS}{_SEL}[{RATE}]))"
         ],
-        w=12, h=7,
+        legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{traffic_class}}"],
+        w=12,
+        h=7,
         desc="Exact logical source records fetched by completed collector runs. This "
-             "traffic-class view comes from the same immutable snapshot as "
-             "record.outcomes{outcome=\"fetched\"}. Normal runtime emits steady_state "
-             "and cold_start_backfill; manual_replay is reserved and not emitted here.",
+        "traffic-class view comes from the same immutable snapshot as "
+        'record.outcomes{outcome="fetched"}. Normal runtime emits steady_state '
+        "and cold_start_backfill; manual_replay is reserved and not emitted here.",
     )
     b.raw(
         "Exact emitted-point rate by collector, signal and traffic class",
-        [f"sum by (tenant_id, collector, ingest_transport, signal, traffic_class) "
-         f"(rate({INGEST_EMITTED_POINTS}{_SEL}[{RATE}]))"],
-        legends=[
-            "{{tenant_id}} {{collector}} {{ingest_transport}} {{signal}} "
-            "{{traffic_class}}"
+        [
+            f"sum by (tenant_id, collector, ingest_transport, signal, traffic_class) "
+            f"(rate({INGEST_EMITTED_POINTS}{_SEL}[{RATE}]))"
         ],
-        w=12, h=7,
+        legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{signal}} {{traffic_class}}"],
+        w=12,
+        h=7,
         desc="Exact metric and log points after the central limiter and handed to the "
-             "OpenTelemetry SDK. This is not backend acceptance or retention.",
+        "OpenTelemetry SDK. This is not backend acceptance or retention.",
     )
     b.raw(
         "Estimated projected collector cost (configured period)",
-        [f"max by (tenant_id, collector, ingest_transport, currency, price_version, "
-         f"attribution) ({INGEST_COST_PROJECTED}"
-         f'{{{TENANT_SEL}, collector=~"$collector", attribution="estimated"}})'],
+        [
+            f"max by (tenant_id, collector, ingest_transport, currency, price_version, "
+            f"attribution) ({INGEST_COST_PROJECTED}"
+            f'{{{TENANT_SEL}, collector=~"$collector", attribution="estimated"}})'
+        ],
         legends=[
             "{{tenant_id}} {{collector}} {{ingest_transport}} {{currency}} "
             "{{price_version}} {{attribution}}"
         ],
-        viz="table", w=24, h=8,
+        viz="table",
+        w=24,
+        h=8,
         desc="Estimate, not invoice. Present only when cost.enabled is true, using the "
-             "operator-supplied rates and configured projection period. This projects "
-             "recurring steady_state rows from cumulative process-lifetime observations; "
-             "exceptional interval cost remains in the admin view. Logical record and "
-             "point components are exact; the collector payload-byte allocation is "
-             "estimated. A configured budget is display-only and never changes "
-             "collector behavior.",
+        "operator-supplied rates and configured projection period. This projects "
+        "recurring steady_state rows from cumulative process-lifetime observations; "
+        "exceptional interval cost remains in the admin view. Logical record and "
+        "point components are exact; the collector payload-byte allocation is "
+        "estimated. A configured budget is display-only and never changes "
+        "collector behavior.",
     )
 
     b.row("Build and licensing")
-    b.raw("Build info (process-wide)", [BUILD_INFO], viz="table", w=12, h=6,
-          desc="One series for the graph2otel process. Tenant selection does not apply: "
-               "duplicating build identity per tenant would create misleading copies of "
-               "the same process fact.")
+    b.raw(
+        "Build info (process-wide)",
+        [BUILD_INFO],
+        viz="table",
+        w=12,
+        h=6,
+        desc="One series for the graph2otel process. Tenant selection does not apply: "
+        "duplicating build identity per tenant would create misleading copies of "
+        "the same process fact.",
+    )
     b.raw("Detected license tier by tenant", [f"{LICENSE_TIER}{_T}"], viz="table", w=12, h=6)
 
     b.row("Export jobs (Intune report exports, M365 audit query)")
-    b.raw("Export job rate by result",
-          [f"sum by (tenant_id, report_name, result) "
-           f"(rate({EXPORT_JOBS}{_T}[{RATE}]))"],
-          legends=["{{tenant_id}} {{report_name}} {{result}}"], w=8)
-    b.raw("Export job duration", [f"{EXPORT_DURATION}{_T}"],
-          legends=["{{tenant_id}} {{report_name}}"], unit="s", w=8)
-    b.raw("Export polls to terminal state", [f"{EXPORT_POLLS}{_T}"],
-          legends=["{{tenant_id}} {{report_name}}"], w=8)
-    b.raw("Downloaded export size", [f"{EXPORT_BYTES}{_T}"],
-          legends=["{{tenant_id}} {{report_name}}"], unit="bytes", w=12, h=6)
-    b.raw("Exports ended by exhausted throttle budget",
-          [f"sum by (tenant_id, report_name) "
-           f"({counter_increase(EXPORT_THROTTLE_EXHAUSTED + _T, RATE)})"],
-          legends=["{{tenant_id}} {{report_name}}"], w=12, h=6,
-          desc="Export calls that ended on a 429 because the in-tick retry budget ran "
-               "out, so that tick's data was not fetched. Absorbed 429s do not count "
-               "here; they are in the Throttle (429) rate panel. The "
-               "g2o-export-throttle-exhausted alert fires on this.")
+    b.raw(
+        "Export job rate by result",
+        [f"sum by (tenant_id, report_name, result) (rate({EXPORT_JOBS}{_T}[{RATE}]))"],
+        legends=["{{tenant_id}} {{report_name}} {{result}}"],
+        w=8,
+    )
+    b.raw(
+        "Export job duration",
+        [f"{EXPORT_DURATION}{_T}"],
+        legends=["{{tenant_id}} {{report_name}}"],
+        unit="s",
+        w=8,
+    )
+    b.raw(
+        "Export polls to terminal state",
+        [f"{EXPORT_POLLS}{_T}"],
+        legends=["{{tenant_id}} {{report_name}}"],
+        w=8,
+    )
+    b.raw(
+        "Downloaded export size",
+        [f"{EXPORT_BYTES}{_T}"],
+        legends=["{{tenant_id}} {{report_name}}"],
+        unit="bytes",
+        w=12,
+        h=6,
+    )
+    b.raw(
+        "Exports ended by exhausted throttle budget",
+        [
+            f"sum by (tenant_id, report_name) "
+            f"({counter_increase(EXPORT_THROTTLE_EXHAUSTED + _T, RATE)})"
+        ],
+        legends=["{{tenant_id}} {{report_name}}"],
+        w=12,
+        h=6,
+        desc="Export calls that ended on a 429 because the in-tick retry budget ran "
+        "out, so that tick's data was not fetched. Absorbed 429s do not count "
+        "here; they are in the Throttle (429) rate panel. The "
+        "g2o-export-throttle-exhausted alert fires on this.",
+    )
 
     b.row("Cardinality limiter (#235)")
-    b.raw("Active series by source metric (process-wide)",
-          [f"topk(25, {SERIES_ACTIVE})"], viz="table", w=12, h=8,
-          desc="Distinct series emitted per source metric across the shared process AFTER "
-               "limiting — the series actually billed. Tenant selection does not apply.")
-    clipped_series_detail = b.raw("Series clipped, by mode (process-wide)",
-          [f"sum by (metric_name, mode) ({SERIES_CLIPPED})"], w=12, h=8,
-          desc="mode=folded were summed into the `other` bucket; mode=dropped were "
-               "discarded because the metric is not additive and a synthetic aggregate "
-               "would be worse than the loss. Counts cover the shared process; tenant "
-               "selection does not apply.")
-    b.raw("Total active series (process-wide)", [SERIES_TOTAL], viz="stat",
-          w=12, h=4,
-          desc="Total distinct active series across the shared process during the last "
-               "export interval. Tenant selection does not apply.")
-    b.raw("Configured per-metric series limit (process-wide)", [SERIES_LIMIT], viz="stat",
-          w=12, h=4,
-          desc="One process-wide cardinality policy. Tenant selection does not apply.")
+    b.raw(
+        "Active series by source metric (process-wide)",
+        [f"topk(25, {SERIES_ACTIVE})"],
+        viz="table",
+        w=12,
+        h=8,
+        desc="Distinct series emitted per source metric across the shared process AFTER "
+        "limiting — the series actually billed. Tenant selection does not apply.",
+    )
+    clipped_series_detail = b.raw(
+        "Series clipped, by mode (process-wide)",
+        [f"sum by (metric_name, mode) ({SERIES_CLIPPED})"],
+        w=12,
+        h=8,
+        desc="mode=folded were summed into the `other` bucket; mode=dropped were "
+        "discarded because the metric is not additive and a synthetic aggregate "
+        "would be worse than the loss. Counts cover the shared process; tenant "
+        "selection does not apply.",
+    )
+    b.raw(
+        "Total active series (process-wide)",
+        [SERIES_TOTAL],
+        viz="stat",
+        w=12,
+        h=4,
+        desc="Total distinct active series across the shared process during the last "
+        "export interval. Tenant selection does not apply.",
+    )
+    b.raw(
+        "Configured per-metric series limit (process-wide)",
+        [SERIES_LIMIT],
+        viz="stat",
+        w=12,
+        h=4,
+        desc="One process-wide cardinality policy. Tenant selection does not apply.",
+    )
 
     b.row("Graph throttling and outbound HTTP")
-    b.raw("Throttle (429) rate by workload",
-          [f"sum by (tenant_id, workload) "
-           f"(rate({THROTTLE_COUNT}{_T}[{RATE}]))"],
-          legends=["{{tenant_id}} {{workload}}"], w=8)
-    b.raw("Adaptive limiter effective rate (requests per minute)",
-          [f"{THROTTLE_EFFECTIVE_RATE}{_T}"],
-          legends=["{{tenant_id}} {{workload}}"], w=8,
-          desc="Current client-side request rate of an adaptive workload limiter "
-               "(intune-export only). It halves on a 429 down to a floor, and "
-               "recovers in steps after a quiet period.")
+    b.raw(
+        "Throttle (429) rate by workload",
+        [f"sum by (tenant_id, workload) (rate({THROTTLE_COUNT}{_T}[{RATE}]))"],
+        legends=["{{tenant_id}} {{workload}}"],
+        w=8,
+    )
+    b.raw(
+        "Adaptive limiter effective rate (requests per minute)",
+        [f"{THROTTLE_EFFECTIVE_RATE}{_T}"],
+        legends=["{{tenant_id}} {{workload}}"],
+        w=8,
+        desc="Current client-side request rate of an adaptive workload limiter "
+        "(intune-export only). It halves on a 429 down to a floor, and "
+        "recovers in steps after a quiet period.",
+    )
     throttle_detail = b.raw(
-        "Graph-reported throttle budget consumed", [f"{THROTTLE_PCT}{_T}"],
-          legends=["{{tenant_id}} {{workload}}"], unit="percent", w=8,
-          desc="From the x-ms-throttle-limit-percentage response header, which is not "
-               "sent on every 429 or every workload — an absent series does NOT mean "
-               "the budget is healthy.")
-    b.raw("Outbound Graph request latency (p95)",
-          [f"histogram_quantile(0.95, sum by (le, tenant_id) "
-           f"(rate({HTTP_DURATION}_bucket{_T}[{RATE}])))"],
-          legends=["{{tenant_id}}"], unit="s", w=8)
-    b.raw("Outbound Graph 4xx / 5xx rate by workload",
-          [f"sum by (tenant_id, workload) (rate({HTTP_4XX}{_T}[{RATE}]))",
-           f"sum by (tenant_id, workload) (rate({HTTP_5XX}{_T}[{RATE}]))"],
-          legends=[
-              "4xx {{tenant_id}} {{workload}}",
-              "5xx {{tenant_id}} {{workload}}",
-          ], w=24, h=8)
+        "Graph-reported throttle budget consumed",
+        [f"{THROTTLE_PCT}{_T}"],
+        legends=["{{tenant_id}} {{workload}}"],
+        unit="percent",
+        w=8,
+        desc="From the x-ms-throttle-limit-percentage response header, which is not "
+        "sent on every 429 or every workload — an absent series does NOT mean "
+        "the budget is healthy.",
+    )
+    b.raw(
+        "Outbound Graph request latency (p95)",
+        [
+            f"histogram_quantile(0.95, sum by (le, tenant_id) "
+            f"(rate({HTTP_DURATION}_bucket{_T}[{RATE}])))"
+        ],
+        legends=["{{tenant_id}}"],
+        unit="s",
+        w=8,
+    )
+    b.raw(
+        "Outbound Graph 4xx / 5xx rate by workload",
+        [
+            f"sum by (tenant_id, workload) (rate({HTTP_4XX}{_T}[{RATE}]))",
+            f"sum by (tenant_id, workload) (rate({HTTP_5XX}{_T}[{RATE}]))",
+        ],
+        legends=[
+            "4xx {{tenant_id}} {{workload}}",
+            "5xx {{tenant_id}} {{workload}}",
+        ],
+        w=24,
+        h=8,
+    )
 
     b.row("Non-Graph transport HTTP")
     for title, duration, errors4, errors5, throttle in [
         ("Exchange Online", EXO_DURATION, EXO_4XX, EXO_5XX, EXO_THROTTLE),
-        ("Teams admin API", TEAMS_ADMIN_DURATION, TEAMS_ADMIN_4XX, TEAMS_ADMIN_5XX, TEAMS_ADMIN_THROTTLE),
+        (
+            "Teams admin API",
+            TEAMS_ADMIN_DURATION,
+            TEAMS_ADMIN_4XX,
+            TEAMS_ADMIN_5XX,
+            TEAMS_ADMIN_THROTTLE,
+        ),
         ("Advanced hunting", HUNT_DURATION, HUNT_4XX, HUNT_5XX, HUNT_THROTTLE),
         ("MDCA", MDCA_DURATION, MDCA_4XX, MDCA_5XX, MDCA_THROTTLE),
         ("O365 Activity", O365_DURATION, O365_4XX, O365_5XX, O365_THROTTLE),
     ]:
-        b.raw(f"{title} request latency (p95)",
-              [f"histogram_quantile(0.95, sum by (le, tenant_id) "
-               f"(rate({duration}_bucket{_T}[{RATE}])))"],
-              legends=["{{tenant_id}}"], unit="s", w=12, h=7)
-        b.raw(f"{title} error and throttle rate",
-              [f"sum by (tenant_id) (rate({errors4}{_T}[{RATE}]))",
-               f"sum by (tenant_id) (rate({errors5}{_T}[{RATE}]))",
-               f"sum by (tenant_id) (rate({throttle}{_T}[{RATE}]))"],
-              legends=[
-                  "4xx {{tenant_id}}",
-                  "5xx {{tenant_id}}",
-                  "429 throttle {{tenant_id}}",
-              ], w=12, h=7)
+        b.raw(
+            f"{title} request latency (p95)",
+            [
+                f"histogram_quantile(0.95, sum by (le, tenant_id) "
+                f"(rate({duration}_bucket{_T}[{RATE}])))"
+            ],
+            legends=["{{tenant_id}}"],
+            unit="s",
+            w=12,
+            h=7,
+        )
+        b.raw(
+            f"{title} error and throttle rate",
+            [
+                f"sum by (tenant_id) (rate({errors4}{_T}[{RATE}]))",
+                f"sum by (tenant_id) (rate({errors5}{_T}[{RATE}]))",
+                f"sum by (tenant_id) (rate({throttle}{_T}[{RATE}]))",
+            ],
+            legends=[
+                "4xx {{tenant_id}}",
+                "5xx {{tenant_id}}",
+                "429 throttle {{tenant_id}}",
+            ],
+            w=12,
+            h=7,
+        )
 
     b.row("Microsoft API drift")
     api_detail = b.metric(
@@ -620,42 +818,46 @@ def extra(b):
         w=24,
         h=8,
         desc="Report-only wire values outside a collector's mapped assumptions. "
-             "Unexpected values do not drop records.",
+        "Unexpected values do not drop records.",
     )
 
     b.row("Backend accept window (#401)")
     b.raw(
         "Records dropped as older than the backend accept window",
-        [f"sum by (tenant_id, collector, ingest_transport) "
-         f"(increase({OVER_HORIZON}{_SEL}[{RATE}]))"],
+        [
+            f"sum by (tenant_id, collector, ingest_transport) "
+            f"(increase({OVER_HORIZON}{_SEL}[{RATE}]))"
+        ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}}"],
         desc="Any nonzero value is data loss, and it is EXPECTED on a blob-derived "
-             "stream: those replay historical records, so a record can age past the "
-             "backend's 7-day accept window before it is ever read (#401). graph2otel "
-             "drops it rather than sending a record the gateway rejects per-entry, "
-             "because the loss is identical either way and only this way is it "
-             "countable. Pair with 'Source-event lag at emission' above: a rising p95 "
-             "there is the leading indicator of this counter starting to move. Note "
-             "that record_outcomes counts these as emitted, so this counter — not "
-             "that one — is the authoritative statement that they did not land.",
+        "stream: those replay historical records, so a record can age past the "
+        "backend's 7-day accept window before it is ever read (#401). graph2otel "
+        "drops it rather than sending a record the gateway rejects per-entry, "
+        "because the loss is identical either way and only this way is it "
+        "countable. Pair with 'Source-event lag at emission' above: a rising p95 "
+        "there is the leading indicator of this counter starting to move. Note "
+        "that record_outcomes counts these as emitted, so this counter — not "
+        "that one — is the authoritative statement that they did not land.",
     )
 
     b.row("Record size limit (#419)")
     b.raw(
         "Records whose attributes were clipped to fit the backend size limit",
-        [f"sum by (tenant_id, collector, ingest_transport) "
-         f"(increase({ATTRS_TRUNCATED}{_SEL}[{RATE}]))"],
+        [
+            f"sum by (tenant_id, collector, ingest_transport) "
+            f"(increase({ATTRS_TRUNCATED}{_SEL}[{RATE}]))"
+        ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}}"],
         desc="A nonzero value is CONTENT loss, not record loss: the record landed, "
-             "but one or more attribute values were shortened to keep the entry "
-             "under Loki's 64 KiB structured-metadata limit, which refuses an "
-             "oversized entry per-entry and loses it outright (#419). The record "
-             "itself carries attrs_truncated=\"true\", attrs_truncated_bytes, and "
-             "attrs_truncated_keys naming the fields that were shortened — query "
-             "'{service_name=\"graph2otel\"} | attrs_truncated = \"true\"' to see "
-             "which shape is oversized. A collector appearing here consistently is "
-             "one whose source field genuinely does not fit and may want a cap at "
-             "the mapper instead.",
+        "but one or more attribute values were shortened to keep the entry "
+        "under Loki's 64 KiB structured-metadata limit, which refuses an "
+        "oversized entry per-entry and loses it outright (#419). The record "
+        'itself carries attrs_truncated="true", attrs_truncated_bytes, and '
+        "attrs_truncated_keys naming the fields that were shortened — query "
+        '\'{service_name="graph2otel"} | attrs_truncated = "true"\' to see '
+        "which shape is oversized. A collector appearing here consistently is "
+        "one whose source field genuinely does not fit and may want a cap at "
+        "the mapper instead.",
     )
 
     for summary, target in [
@@ -672,23 +874,31 @@ def extra(b):
 
 
 LOGS = [
-    {"kind": "logs", "event": "graph2otel.blob_category",
-     "title": "Blob diagnostic categories — which container, mapped or not",
-     "desc": "One record per diagnostic category found in the storage account, saying "
-             "whether graph2otel has a mapper for it. An unmapped category is data "
-             "arriving that nothing reads.",
-     "w": 24, "h": 10},
-    {"kind": "logs", "event": "graph2otel.startup",
-     "title": "Starts, versions and configuration fingerprints",
-     "desc": "One record per configured tenant on every process start, carrying the "
-             "version, the Go runtime version and a one-way configuration "
-             "fingerprint. This is the detail behind the deploy annotations on every "
-             "time axis. A configuration change is two consecutive records whose "
-             "config.fingerprint differs — the fingerprint is a hash, so it says "
-             "THAT the configuration changed and never what it changed to. It is "
-             "deliberately over-sensitive: it covers the whole configuration, so a "
-             "change that does not alter behaviour can still move it. A rotated "
-             "credential does not, because credentials are redacted by type before "
-             "hashing.",
-     "w": 24, "h": 10},
+    {
+        "kind": "logs",
+        "event": "graph2otel.blob_category",
+        "title": "Blob diagnostic categories — which container, mapped or not",
+        "desc": "One record per diagnostic category found in the storage account, saying "
+        "whether graph2otel has a mapper for it. An unmapped category is data "
+        "arriving that nothing reads.",
+        "w": 24,
+        "h": 10,
+    },
+    {
+        "kind": "logs",
+        "event": "graph2otel.startup",
+        "title": "Starts, versions and configuration fingerprints",
+        "desc": "One record per configured tenant on every process start, carrying the "
+        "version, the Go runtime version and a one-way configuration "
+        "fingerprint. This is the detail behind the deploy annotations on every "
+        "time axis. A configuration change is two consecutive records whose "
+        "config.fingerprint differs — the fingerprint is a hash, so it says "
+        "THAT the configuration changed and never what it changed to. It is "
+        "deliberately over-sensitive: it covers the whole configuration, so a "
+        "change that does not alter behaviour can still move it. A rotated "
+        "credential does not, because credentials are redacted by type before "
+        "hashing.",
+        "w": 24,
+        "h": 10,
+    },
 ]

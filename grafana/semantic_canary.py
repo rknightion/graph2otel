@@ -23,8 +23,14 @@ class QueryError(RuntimeError):
 
 
 QUERY_FIELDS = {
-    "id", "kind", "datasource", "query", "empty", "required_labels",
-    "since", "step",
+    "id",
+    "kind",
+    "datasource",
+    "query",
+    "empty",
+    "required_labels",
+    "since",
+    "step",
 }
 RULE_FIELDS = {"id", "kind", "datasource", "folder_uid", "uid"}
 QUERY_KINDS = {"promql": "prometheus", "logql": "loki"}
@@ -51,9 +57,7 @@ def validate_manifest(doc: dict) -> dict:
         allowed = RULE_FIELDS if kind == "rule_health" else QUERY_FIELDS
         extra = set(probe) - allowed
         if extra:
-            raise ManifestError(
-                f"probe {probe.get('id', '?')} has unknown fields: {sorted(extra)}"
-            )
+            raise ManifestError(f"probe {probe.get('id', '?')} has unknown fields: {sorted(extra)}")
         probe_id = probe.get("id")
         if not isinstance(probe_id, str) or not probe_id:
             raise ManifestError("every probe needs a non-empty id")
@@ -63,31 +67,22 @@ def validate_manifest(doc: dict) -> dict:
 
         if kind in QUERY_KINDS:
             if probe.get("datasource") != QUERY_KINDS[kind]:
-                raise ManifestError(
-                    f"probe {probe_id} datasource must be {QUERY_KINDS[kind]}"
-                )
+                raise ManifestError(f"probe {probe_id} datasource must be {QUERY_KINDS[kind]}")
             if not isinstance(probe.get("query"), str) or not probe["query"]:
                 raise ManifestError(f"probe {probe_id} needs a query")
             if probe.get("empty") not in EMPTY_POLICIES:
                 raise ManifestError(f"probe {probe_id} has invalid empty policy")
             labels = probe.get("required_labels")
-            if (not isinstance(labels, list)
-                    or any(not isinstance(label, str) or not label
-                           for label in labels)):
-                raise ManifestError(
-                    f"probe {probe_id} required_labels must be strings"
-                )
+            if not isinstance(labels, list) or any(
+                not isinstance(label, str) or not label for label in labels
+            ):
+                raise ManifestError(f"probe {probe_id} required_labels must be strings")
             for field in ("since", "step"):
-                if field in probe and (
-                        not isinstance(probe[field], str) or not probe[field]):
-                    raise ManifestError(
-                        f"probe {probe_id} {field} must be a non-empty string"
-                    )
+                if field in probe and (not isinstance(probe[field], str) or not probe[field]):
+                    raise ManifestError(f"probe {probe_id} {field} must be a non-empty string")
         elif kind == "rule_health":
             if probe.get("datasource") not in {"prometheus", "loki"}:
-                raise ManifestError(
-                    f"probe {probe_id} needs a supported datasource"
-                )
+                raise ManifestError(f"probe {probe_id} needs a supported datasource")
             if not isinstance(probe.get("folder_uid"), str) or not probe["folder_uid"]:
                 raise ManifestError(f"probe {probe_id} needs a folder_uid")
             if not isinstance(probe.get("uid"), str) or not probe["uid"]:
@@ -121,30 +116,37 @@ def classify_datasource(expected: str, response: dict) -> dict:
 def classify_query(probe: dict, response: dict) -> dict:
     result = {"id": probe["id"], "kind": probe["kind"]}
     if response.get("status") != "success":
-        result.update({
-            "status": "failed",
-            "outcome": "query_error",
-            "error": response.get("error") or response.get("message") or
-                     "backend did not return success",
-        })
+        result.update(
+            {
+                "status": "failed",
+                "outcome": "query_error",
+                "error": response.get("error")
+                or response.get("message")
+                or "backend did not return success",
+            }
+        )
         return result
 
     series = response.get("data", {}).get("result")
     if not isinstance(series, list):
-        result.update({
-            "status": "failed",
-            "outcome": "invalid_response",
-            "error": "data.result is not a list",
-        })
+        result.update(
+            {
+                "status": "failed",
+                "outcome": "invalid_response",
+                "error": "data.result is not a list",
+            }
+        )
         return result
     result["series"] = len(series)
     if not series:
-        result.update({
-            "status": ("passed" if probe["empty"] == "empty_allowed"
-                       else "failed"),
-            "outcome": ("healthy_empty" if probe["empty"] == "empty_allowed"
-                        else "unexpected_empty"),
-        })
+        result.update(
+            {
+                "status": ("passed" if probe["empty"] == "empty_allowed" else "failed"),
+                "outcome": (
+                    "healthy_empty" if probe["empty"] == "empty_allowed" else "unexpected_empty"
+                ),
+            }
+        )
         return result
 
     missing = set()
@@ -154,15 +156,15 @@ def classify_query(probe: dict, response: dict) -> dict:
             labels = item.get("stream")
         if not isinstance(labels, dict):
             labels = {}
-        missing.update(
-            label for label in probe["required_labels"] if label not in labels
-        )
+        missing.update(label for label in probe["required_labels"] if label not in labels)
     if missing:
-        result.update({
-            "status": "failed",
-            "outcome": "missing_labels",
-            "missing_labels": sorted(missing),
-        })
+        result.update(
+            {
+                "status": "failed",
+                "outcome": "missing_labels",
+                "missing_labels": sorted(missing),
+            }
+        )
         return result
 
     result.update({"status": "passed", "outcome": "nonempty"})
@@ -186,49 +188,65 @@ def classify_rule(probe: dict, response, datasource_uid: str) -> dict:
         if rule.get("uid") == probe["uid"]
     ]
     if len(matches) != 1:
-        result.update({
-            "status": "failed",
-            "outcome": "missing_rule" if not matches else "duplicate_rule",
-            "matches": len(matches),
-        })
+        result.update(
+            {
+                "status": "failed",
+                "outcome": "missing_rule" if not matches else "duplicate_rule",
+                "matches": len(matches),
+            }
+        )
         return result
 
     rule = matches[0]
     if str(rule.get("health", "")).lower() != "ok":
-        result.update({
-            "status": "failed",
-            "outcome": "evaluator_error",
-            "health": rule.get("health"),
-        })
+        result.update(
+            {
+                "status": "failed",
+                "outcome": "evaluator_error",
+                "health": rule.get("health"),
+            }
+        )
         return result
     if not rule.get("lastEvaluation"):
-        result.update({
-            "status": "failed",
-            "outcome": "never_evaluated",
-        })
+        result.update(
+            {
+                "status": "failed",
+                "outcome": "never_evaluated",
+            }
+        )
         return result
     queried = rule.get("queriedDatasourceUIDs", [])
     if datasource_uid not in queried:
-        result.update({
-            "status": "failed",
-            "outcome": "wrong_datasource",
-            "queried_datasources": queried,
-        })
+        result.update(
+            {
+                "status": "failed",
+                "outcome": "wrong_datasource",
+                "queried_datasources": queried,
+            }
+        )
         return result
 
-    result.update({
-        "status": "passed",
-        "outcome": "healthy",
-        "last_evaluation": rule["lastEvaluation"],
-    })
+    result.update(
+        {
+            "status": "passed",
+            "outcome": "healthy",
+            "last_evaluation": rule["lastEvaluation"],
+        }
+    )
     return result
 
 
 def _query_command(probe: dict, context: str, datasource_uid: str) -> list:
     domain = "metrics" if probe["kind"] == "promql" else "logs"
     args = [
-        "gcx", domain, "query", "--context", context,
-        "-d", datasource_uid, probe["query"],
+        "gcx",
+        domain,
+        "query",
+        "--context",
+        context,
+        "-d",
+        datasource_uid,
+        probe["query"],
     ]
     if "since" in probe:
         args.extend(["--since", probe["since"]])
@@ -238,11 +256,11 @@ def _query_command(probe: dict, context: str, datasource_uid: str) -> list:
     return args
 
 
-def run_suite(manifest: dict, context: str, datasource_uids: dict,
-              invoke) -> dict:
+def run_suite(manifest: dict, context: str, datasource_uids: dict, invoke) -> dict:
     validate_manifest(manifest)
     roles = [
-        role for role in ("prometheus", "loki")
+        role
+        for role in ("prometheus", "loki")
         if any(probe["datasource"] == role for probe in manifest["probes"])
     ]
     receipt = {
@@ -257,10 +275,18 @@ def run_suite(manifest: dict, context: str, datasource_uids: dict,
         uid = datasource_uids.get(role)
         if not uid:
             raise OperationalError(f"missing runtime datasource UID for {role}")
-        response = invoke([
-            "gcx", "datasources", "get", uid,
-            "--context", context, "-o", "json",
-        ])
+        response = invoke(
+            [
+                "gcx",
+                "datasources",
+                "get",
+                uid,
+                "--context",
+                context,
+                "-o",
+                "json",
+            ]
+        )
         check = classify_datasource(role, response)
         check.update({"role": role, "uid": uid})
         receipt["datasources"].append(check)
@@ -278,9 +304,7 @@ def run_suite(manifest: dict, context: str, datasource_uids: dict,
             }
         elif probe["kind"] in QUERY_KINDS:
             try:
-                response = invoke(
-                    _query_command(probe, context, datasource_uids[role])
-                )
+                response = invoke(_query_command(probe, context, datasource_uids[role]))
             except QueryError as exc:
                 result = {
                     "id": probe["id"],
@@ -294,17 +318,28 @@ def run_suite(manifest: dict, context: str, datasource_uids: dict,
         else:
             folder_uid = probe["folder_uid"]
             if folder_uid not in rule_cache:
-                rule_cache[folder_uid] = invoke([
-                    "gcx", "alert", "rules", "list", "--context", context,
-                    "--folder", folder_uid, "--limit", "0", "-o", "json",
-                ])
-            result = classify_rule(
-                probe, rule_cache[folder_uid], datasource_uids[role]
-            )
+                rule_cache[folder_uid] = invoke(
+                    [
+                        "gcx",
+                        "alert",
+                        "rules",
+                        "list",
+                        "--context",
+                        context,
+                        "--folder",
+                        folder_uid,
+                        "--limit",
+                        "0",
+                        "-o",
+                        "json",
+                    ]
+                )
+            result = classify_rule(probe, rule_cache[folder_uid], datasource_uids[role])
         receipt["probes"].append(result)
 
-    if (any(item["status"] != "passed" for item in receipt["datasources"])
-            or any(item["status"] != "passed" for item in receipt["probes"])):
+    if any(item["status"] != "passed" for item in receipt["datasources"]) or any(
+        item["status"] != "passed" for item in receipt["probes"]
+    ):
         receipt["status"] = "failed"
     return receipt
 
@@ -312,7 +347,10 @@ def run_suite(manifest: dict, context: str, datasource_uids: dict,
 def invoke_gcx(args: list) -> dict:
     try:
         completed = subprocess.run(
-            args, check=False, capture_output=True, text=True,
+            args,
+            check=False,
+            capture_output=True,
+            text=True,
         )
     except OSError as exc:
         raise OperationalError(f"cannot execute gcx: {exc}") from exc
@@ -324,12 +362,13 @@ def invoke_gcx(args: list) -> dict:
             'invalid parameter "query"',
             "parse error",
         )
-        if (len(args) > 2 and args[1] in {"metrics", "logs"}
-                and any(marker in detail for marker in query_markers)):
+        if (
+            len(args) > 2
+            and args[1] in {"metrics", "logs"}
+            and any(marker in detail for marker in query_markers)
+        ):
             raise QueryError(detail or "backend rejected query")
-        raise OperationalError(
-            f"gcx exited {completed.returncode}: {detail or 'no diagnostic'}"
-        )
+        raise OperationalError(f"gcx exited {completed.returncode}: {detail or 'no diagnostic'}")
     try:
         return json.loads(completed.stdout)
     except json.JSONDecodeError as exc:
