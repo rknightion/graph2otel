@@ -101,7 +101,7 @@ jobs:
             gh issue comment "$existing" --body-file /tmp/graph-beta-drift-body.md
             echo "updated issue #${existing}"
           else
-            gh issue create --title "$DRIFT_TITLE" --label "$DRIFT_LABEL" \
+            gh issue create --title "$DRIFT_TITLE" --label "$DRIFT_LABEL" --label needs-triage \
               --body-file /tmp/graph-beta-drift-body.md
           fi
 
