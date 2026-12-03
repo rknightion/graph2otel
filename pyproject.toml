@@ -1,0 +1,51 @@
+[project]
+name = "graph2otel-helpers"
+version = "0.0.0"
+requires-python = ">=3.15"
+
+[project.optional-dependencies]
+# Only used when an operator opts in to the WinRM diagnostic seeder.
+winrm = ["pywinrm==0.5.0"]
+
+[dependency-groups]
+dev = ["ruff==0.17.6", "ty==1.0.0", "pyyaml>=6.0.3"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend = ".github/python/ruff.toml"
+# The hub owns this extensionless tool; its own privacy gate stays in CI.
+extend-exclude = [".github/privacy/sweep"]
+
+[tool.ruff.format]
+# Keep the Python gate out of prose and documentation examples.
+exclude = ["*.md"]
+
+[tool.ruff.per-file-target-version]
+# The direct storage CLI uses system python3, including Ubuntu 24.04's Python 3.12.
+"scripts/storage-report.py" = "py312"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"pytest".msg = "Use the standard-library unittest and unittest.mock APIs instead."
+"yaml".msg = "Keep helpers on the standard library; emit Grafana YAML with yamlify() in grafana/build_rules.py."
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false
+
+[tool.ty.environment]
+extra-paths = ["grafana", "grafana/tests", "scripts", ".github"]
+
+[[tool.ty.overrides]]
+# unittest.assertIsNotNone does not narrow like a Python assert.
+include = ["grafana/tests/test_build_dashboard.py", "grafana/tests/test_pivots.py", "grafana/tests/test_rules_navigation.py"]
+
+[tool.ty.overrides.rules]
+missing-union-attribute = "ignore"
+
+[[tool.ty.overrides]]
+# These suites exercise optional dashboard lookups and assert on the returned structure.
+include = ["grafana/tests/test_teams_dashboard.py", "grafana/tests/test_v2.py"]
+
+[tool.ty.overrides.rules]
+not-subscriptable = "ignore"

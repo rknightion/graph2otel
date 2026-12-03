@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import v2  # noqa: E402
+import v2
 
 
 def _panel(pid: int, title: str = "P", viz: str = "timeseries", **extra) -> dict:
@@ -680,8 +680,8 @@ class TestTranslatesTheRealEstate(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        import build_dashboard  # noqa: PLC0415
-        import catalog as catalog_mod  # noqa: PLC0415
+        import build_dashboard
+        import catalog as catalog_mod
 
         builder, domain_tabs, _ = build_dashboard.build_all(catalog_mod.load())
         cls.builder = builder
@@ -781,7 +781,7 @@ class TestLeafPanelBudget(unittest.TestCase):
     """
 
     def test_the_ceiling_leaves_deliberate_headroom_over_the_measured_maximum(self):
-        import build_dashboard  # noqa: PLC0415
+        import build_dashboard
 
         self.assertGreater(
             build_dashboard.LEAF_PANEL_CEILING,
@@ -792,7 +792,7 @@ class TestLeafPanelBudget(unittest.TestCase):
 
     def test_a_leaf_over_the_ceiling_is_reported(self):
         """A gate nobody has seen fail is a hope, not a gate."""
-        import build_dashboard  # noqa: PLC0415
+        import build_dashboard
 
         over = build_dashboard.LEAF_PANEL_CEILING + 1
         items = [{"w": 1, "h": 1, "spec": _panel(i + 1)} for i in range(over)]
@@ -804,7 +804,7 @@ class TestLeafPanelBudget(unittest.TestCase):
         self.assertTrue(any("Fat" in v and str(over) in v for v in violations), violations)
 
     def test_a_waiver_excuses_a_leaf_but_only_with_a_reason(self):
-        import build_dashboard  # noqa: PLC0415
+        import build_dashboard
 
         over = build_dashboard.LEAF_PANEL_CEILING + 1
         items = [{"w": 1, "h": 1, "spec": _panel(i + 1)} for i in range(over)]
@@ -820,7 +820,7 @@ class TestLeafPanelBudget(unittest.TestCase):
     def test_a_waiver_for_a_leaf_that_is_now_within_budget_is_reported(self):
         """A waiver that outlives its problem is a comment pretending to be a
         decision, and it silently re-permits the regression it was written for."""
-        import build_dashboard  # noqa: PLC0415
+        import build_dashboard
 
         tabs = [v2.domain("D", [v2.leaf("Thin", [v2.rowspec("", [_item(1)])])])]
         man = v2.manifest(
@@ -830,8 +830,8 @@ class TestLeafPanelBudget(unittest.TestCase):
         self.assertTrue(any("Thin" in v for v in violations), violations)
 
     def test_the_real_estate_is_within_budget(self):
-        import build_dashboard  # noqa: PLC0415
-        import catalog as catalog_mod  # noqa: PLC0415
+        import build_dashboard
+        import catalog as catalog_mod
 
         builder, tabs, _ = build_dashboard.build_all(catalog_mod.load())
         man = builder.render([build_dashboard.overview(builder), *tabs])

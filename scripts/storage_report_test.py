@@ -11,9 +11,11 @@ survive as an honest fallback, and the two must agree when fed consistent inputs
 """
 
 from __future__ import annotations
+
 import importlib.util
 import os
 import unittest
+from typing import ClassVar
 
 _SPEC = importlib.util.spec_from_file_location(
     "storage_report", os.path.join(os.path.dirname(os.path.abspath(__file__)), "storage-report.py")
@@ -161,7 +163,7 @@ class TestOtherOpsCost(unittest.TestCase):
 class TestMetricParsing(unittest.TestCase):
     """Parse the `az monitor metrics list` envelope without an Azure round-trip."""
 
-    ENVELOPE = {
+    ENVELOPE: ClassVar[dict] = {
         "value": [
             {
                 "name": {"value": "Transactions"},

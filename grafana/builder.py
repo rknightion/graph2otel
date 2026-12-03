@@ -318,7 +318,7 @@ class Builder:
         return spec
 
     def _prom_query(
-        self, expr: str, ref: str = "A", legend: str = None, instant: bool = False
+        self, expr: str, ref: str = "A", legend: str | None = None, instant: bool = False
     ) -> dict:
         self._exprs.append(expr)
         self._covered |= self.cat.metrics_referenced_by(expr)
@@ -335,7 +335,7 @@ class Builder:
         return q
 
     def _loki_query(
-        self, expr: str, ref: str = "A", legend: str = None, query_type: str = "range"
+        self, expr: str, ref: str = "A", legend: str | None = None, query_type: str = "range"
     ) -> dict:
         # NOT self._exprs: a metric name inside a LogQL filter must never
         # satisfy the Prometheus metric-coverage gate.
@@ -379,9 +379,9 @@ class Builder:
     def metric(
         self,
         name: str,
-        title: str = None,
-        by: list = None,
-        viz: str = None,
+        title: str | None = None,
+        by: list | None = None,
+        viz: str | None = None,
         desc: str = "",
         w: int = 12,
         h: int = 8,
@@ -414,13 +414,13 @@ class Builder:
         self,
         names: list,
         title: str,
-        by: list = None,
-        viz: str = None,
+        by: list | None = None,
+        viz: str | None = None,
         desc: str = "",
         w: int = 12,
         h: int = 8,
         quantile: float = 0.95,
-        legends: list = None,
+        legends: list | None = None,
         derive_rate_title: bool = False,
         *,
         panel_id: int | None = None,
@@ -491,11 +491,11 @@ class Builder:
         title: str,
         exprs: list,
         viz: str = "timeseries",
-        unit: str = None,
+        unit: str | None = None,
         desc: str = "",
         w: int = 12,
         h: int = 8,
-        legends: list = None,
+        legends: list | None = None,
         about: str = "",
         *,
         panel_id: int | None = None,
@@ -712,7 +712,7 @@ class Builder:
 
     # ----- Loki panels (#162) ---------------------------------------------
 
-    def _selector(self, event: str, filters: list = None, by: list = None) -> str:
+    def _selector(self, event: str, filters: list | None = None, by: list | None = None) -> str:
         """Build the ONLY correct LogQL shape for a graph2otel log record.
 
         ``service_name`` is the sole stream label; ``event_name`` and every other
@@ -730,12 +730,14 @@ class Builder:
         parts = [
             '{service_name="graph2otel"}',
             f"| event_name=`{event}`",
-            f'| tenant_id=~"$tenant"',
+            '| tenant_id=~"$tenant"',
         ]
         parts.extend(f"| {rendered}" for rendered in logquery.render_filters(filters))
         return " ".join(parts)
 
-    def _pivot_selector(self, events: list, key: str, value_var: str, by: list = None) -> str:
+    def _pivot_selector(
+        self, events: list, key: str, value_var: str, by: list | None = None
+    ) -> str:
         """The selector for one entity pivot: many events, one identifier (#305).
 
         Two typed filters, not one. In LogQL an absent structured-metadata key
@@ -759,7 +761,7 @@ class Builder:
         parts = [
             '{service_name="graph2otel"}',
             f"| event_name=~`^({alternation})$`",
-            f'| tenant_id=~"$tenant"',
+            '| tenant_id=~"$tenant"',
         ]
         parts.extend(f"| {rendered}" for rendered in logquery.render_filters(filters))
         return " ".join(parts)
@@ -817,7 +819,7 @@ class Builder:
         self,
         event: str,
         title: str,
-        filters: list = None,
+        filters: list | None = None,
         desc: str = "",
         w: int = 24,
         h: int = 10,
@@ -877,8 +879,8 @@ class Builder:
         self,
         event: str,
         title: str,
-        by: list = None,
-        filters: list = None,
+        by: list | None = None,
+        filters: list | None = None,
         desc: str = "",
         w: int = 12,
         h: int = 8,
@@ -899,7 +901,7 @@ class Builder:
         event: str,
         title: str,
         by: list,
-        filters: list = None,
+        filters: list | None = None,
         topk: int = 20,
         desc: str = "",
         w: int = 12,
@@ -1025,7 +1027,7 @@ class Builder:
         self._sentinels[name] = query
         return name
 
-    def annotation(self, name: str, event: str, *, color: str, filters: list = None):
+    def annotation(self, name: str, event: str, *, color: str, filters: list | None = None):
         """Mark every occurrence of a log event on every time axis (#310).
 
         The query goes through :meth:`_selector`, so the event name and every

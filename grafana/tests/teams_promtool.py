@@ -6,13 +6,13 @@ pending/firing, not Grafana's datasource, expression engine or routing.
 """
 
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import build_rules as rules  # noqa: E402
+import build_rules as rules
 
 
 def test_cases():
@@ -250,7 +250,7 @@ def stale_scenarios(uid, doc_rule):
 def project(generated, uid):
     doc = rules.to_app_platform(generated[uid], rules.ALERT_GROUP, rules.GROUP_INTERVAL, 0)["spec"]
     source = doc["expressions"]
-    a, b, c = (source[ref]["model"] for ref in "ABC")
+    a, _b, c = (source[ref]["model"] for ref in "ABC")
     assert a["instant"] and not a["range"], uid
     evaluator = c["conditions"][0]["evaluator"]
     comparison = {"lt": "<", "gt": ">"}[evaluator["type"]]

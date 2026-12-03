@@ -35,7 +35,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import build_rules  # noqa: E402
+import build_rules
 
 # The rule-definition kind. NOT `alertrules` — that short form resolves to
 # `alerting.ext.grafana.app`, which is the FIRING-INSTANCE view (it returns

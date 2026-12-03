@@ -51,7 +51,7 @@ import catalog as catalog_mod
 import logquery
 import v2
 from boards import teams_quality
-from logquery import f  # noqa: E402
+from logquery import f
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -151,7 +151,7 @@ def _known_collectors() -> set:
     """Collector names from the generated docs/collectors.md table."""
     path = os.path.join(REPO, "docs", "collectors.md")
     with open(path, encoding="utf-8") as fh:
-        return set(re.findall(r"^\| `([a-z0-9_.]+)` \|", fh.read(), re.M))
+        return set(re.findall(r"^\| `([a-z0-9_.]+)` \|", fh.read(), re.MULTILINE))
 
 
 def _degraded_rule_exclusions() -> str:
@@ -186,7 +186,7 @@ def _scalar(v) -> str:
     if isinstance(v, (int, float)):
         return repr(v) if isinstance(v, float) else str(v)
     s = str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
-    return '"%s"' % s
+    return f'"{s}"'
 
 
 def yamlify(obj, indent: int = 0) -> str:
@@ -194,18 +194,15 @@ def yamlify(obj, indent: int = 0) -> str:
     if isinstance(obj, dict):
         lines = []
         for k, v in obj.items():
-            if isinstance(v, dict) and v:
-                lines.append("%s%s:" % (pad, k))
-                lines.append(yamlify(v, indent + 1))
-            elif isinstance(v, list) and v:
-                lines.append("%s%s:" % (pad, k))
+            if isinstance(v, dict) and v or isinstance(v, list) and v:
+                lines.append(f"{pad}{k!s}:")
                 lines.append(yamlify(v, indent + 1))
             elif isinstance(v, dict):
-                lines.append("%s%s: {}" % (pad, k))
+                lines.append(f"{pad}{k!s}: {{}}")
             elif isinstance(v, list):
-                lines.append("%s%s: []" % (pad, k))
+                lines.append(f"{pad}{k!s}: []")
             else:
-                lines.append("%s%s: %s" % (pad, k, _scalar(v)))
+                lines.append(f"{pad}{k!s}: {_scalar(v)}")
         return "\n".join(lines)
     if isinstance(obj, list):
         lines = []
@@ -213,12 +210,12 @@ def yamlify(obj, indent: int = 0) -> str:
             if isinstance(item, (dict, list)) and item:
                 block = yamlify(item, indent + 1).split("\n")
                 stripped = block[0][(indent + 1) * 2 :]
-                block = ["%s- %s" % (pad, stripped)] + block[1:]
+                block = [f"{pad}- {stripped}"] + block[1:]
                 lines.extend(block)
             else:
-                lines.append("%s- %s" % (pad, _scalar(item)))
+                lines.append(f"{pad}- {_scalar(item)}")
         return "\n".join(lines)
-    return "%s%s" % (pad, _scalar(obj))
+    return f"{pad}{_scalar(obj)}"
 
 
 # ---------------------------------------------------------------------------
@@ -2529,30 +2526,30 @@ def panel_index(man: dict) -> dict:
     """
     elements = {name: el["spec"] for name, el in man["spec"]["elements"].items()}
     index: dict = {}
+
+    def walk(spec: dict, top: str) -> None:
+        layout = spec.get("layout", {})
+        if layout.get("kind") == "TabsLayout":
+            for nested in layout["spec"]["tabs"]:
+                walk(nested["spec"], top)
+            return
+        for row in _rows_of(spec):
+            grid = row["spec"].get("layout", {})
+            if grid.get("kind") != "GridLayout":
+                continue
+            for item in grid["spec"]["items"]:
+                panel = elements[item["spec"]["element"]["name"]]
+                key = (top, panel.get("title", ""))
+                if key in index and index[key] != panel["id"]:
+                    raise ValueError(
+                        f"panel title {key[1]!r} appears twice under tab "
+                        f"{top!r}: a link to it would be ambiguous"
+                    )
+                index[key] = panel["id"]
+
     for tab in man["spec"]["layout"]["spec"]["tabs"]:
-        top = tab["spec"]["title"]
-
-        def walk(spec: dict) -> None:
-            layout = spec.get("layout", {})
-            if layout.get("kind") == "TabsLayout":
-                for nested in layout["spec"]["tabs"]:
-                    walk(nested["spec"])
-                return
-            for row in _rows_of(spec):
-                grid = row["spec"].get("layout", {})
-                if grid.get("kind") != "GridLayout":
-                    continue
-                for item in grid["spec"]["items"]:
-                    panel = elements[item["spec"]["element"]["name"]]
-                    key = (top, panel.get("title", ""))
-                    if key in index and index[key] != panel["id"]:
-                        raise ValueError(
-                            f"panel title {key[1]!r} appears twice under tab "
-                            f"{top!r}: a link to it would be ambiguous"
-                        )
-                    index[key] = panel["id"]
-
-        walk(tab["spec"])
+        spec = tab["spec"]
+        walk(spec, spec["title"])
     return index
 
 

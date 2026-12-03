@@ -10,17 +10,19 @@ from __future__ import annotations
 import io
 import json
 import os
-from contextlib import redirect_stderr, redirect_stdout
 import sys
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import build_rules  # noqa: E402
-import rules_deploy  # noqa: E402
+import build_rules
+import rules_deploy
 
 
 def projected(uid="g2o-collector-staleness", group=None, index=6):
@@ -458,7 +460,7 @@ class TestAnUnreadableResultIsNotAZero(unittest.TestCase):
         def fake_gcx(args, context, parse=True):
             path = args[args.index("-p") + 1]
             grouped = any(
-                "grafana.com/group:" in open(os.path.join(path, n), encoding="utf-8").read()
+                "grafana.com/group:" in (Path(path) / n).read_text(encoding="utf-8")
                 for n in sorted(os.listdir(path))
             )
             if grouped:  # what the m7kni stack actually returned, 2026-08-04
@@ -521,7 +523,7 @@ class TestAgentModeBannerIsToleratedOnReads(unittest.TestCase):
     strips it; the deployer must too, or `just rules-push` succeeds or fails
     depending on which terminal it was typed into."""
 
-    PAYLOAD = {"items": [{"metadata": {"name": "u"}, "spec": {"title": "t"}}]}
+    PAYLOAD: ClassVar[dict] = {"items": [{"metadata": {"name": "u"}, "spec": {"title": "t"}}]}
 
     def _run(self, stdout):
         done = mock.Mock(returncode=0, stdout=stdout, stderr="")

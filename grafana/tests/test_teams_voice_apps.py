@@ -2,8 +2,8 @@
 
 import unittest
 
-import v2
 import build_dashboard
+import v2
 
 
 class TeamsVoiceAppsTests(unittest.TestCase):

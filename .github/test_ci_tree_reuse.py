@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from ci_tree_reuse import Fallback, main_proof, pr_witness
@@ -45,7 +46,8 @@ class TreeReuse(unittest.TestCase):
         self.commit("squash merge")
         self.after = self.git("rev-parse", "HEAD")
         self.repo = {"id": 42}
-        self.pull = {
+        # These wire fixtures deliberately change shape in the negative cases.
+        self.pull: dict[str, Any] = {
             "number": 7,
             "state": "closed",
             "merged_at": "2026-01-01T01:03:00Z",
@@ -73,7 +75,7 @@ class TreeReuse(unittest.TestCase):
             "ImageOS": "ubuntu24",
             "ImageVersion": "20260101.1",
         }
-        self.routes = {
+        self.routes: dict[str, Any] = {
             f"/git/commits/{self.head}": {"sha": self.head, "tree": {"sha": self.tree}},
         }
 
@@ -146,7 +148,7 @@ class TreeReuse(unittest.TestCase):
             "zizmor / Run zizmor",
             "ci-success",
         )
-        jobs = [
+        jobs: list[dict[str, Any]] = [
             green
             | {"name": name, "run_attempt": 2, "run_id": 17, "head_sha": self.head, "id": index}
             for index, name in enumerate(job_names, start=80)

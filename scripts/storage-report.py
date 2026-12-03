@@ -103,9 +103,17 @@ Depends only on: python3 stdlib + the Azure CLI (`az`) on PATH.
 """
 
 from __future__ import annotations
-import argparse, json, os, subprocess, sys, time
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+
+UTC = timezone.utc  # noqa: UP017 - direct CLI also uses Python before datetime.UTC
 
 DEFAULT_ACCOUNT = os.environ.get("G2O_STORAGE_ACCOUNT", "graph2otelm7kni")
 DEFAULT_HISTORY = os.environ.get(
@@ -158,7 +166,7 @@ RED = lambda s: c("31", s)
 
 
 def az(args: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(["az", *args], capture_output=True, text=True)
+    return subprocess.run(["az", *args], capture_output=True, text=True, check=False)
 
 
 def require_az() -> None:
@@ -277,7 +285,7 @@ def metric_window(days: int, now_epoch: float | None = None) -> tuple[str, str]:
     the most recent UTC midnight. Today is excluded on purpose — a part-day is
     reported as a full bucket by `az monitor metrics list` and would drag the
     averaged op rate down in proportion to how early in the day you run this."""
-    now = datetime.fromtimestamp(now_epoch if now_epoch is not None else time.time(), timezone.utc)
+    now = datetime.fromtimestamp(now_epoch if now_epoch is not None else time.time(), UTC)
     end = now.replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - timedelta(days=days)
     fmt = "%Y-%m-%dT%H:%M:%SZ"
@@ -549,10 +557,11 @@ def age(iso: str | None) -> str:
     if not iso:
         return "-"
     try:
-        t = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        # Keep rejecting a Z used as the date/time separator, not just parsing UTC suffixes.
+        t = datetime.fromisoformat(iso.replace("Z", "+00:00"))  # noqa: FURB162 - same accepted input
     except ValueError:
         return "-"
-    secs = (datetime.now(timezone.utc) - t).total_seconds()
+    secs = (datetime.now(UTC) - t).total_seconds()
     if secs < 3600:
         return f"{secs / 60:.0f}m"
     if secs < 86400:
@@ -564,13 +573,14 @@ def load_history(path: str) -> list[dict]:
     if not os.path.exists(path):
         return []
     out = []
-    for line in open(path):
-        line = line.strip()
-        if line:
-            try:
-                out.append(json.loads(line))
-            except json.JSONDecodeError:
-                pass
+    with open(path) as history:
+        for line in history:
+            line = line.strip()
+            if line:
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
     return out
 
 
@@ -884,7 +894,8 @@ def render_html(
 <p class=sub>{"Modeled" if (p["model_retention"] != p["actual_retention"] or p["volume_scale"] != 1.0 or p["per_container"]) else "Est."} monthly cost ≈ <b>{gbp(tot_cost)}</b> — appends {gbp(tot_write)} + storage {gbp(tot_store)} + other ops {gbp(other)} (Hot LRS uksouth, actual retention {p["actual_retention"]:g}d, model retention {p["model_retention"]:g}d, volume ×{p["volume_scale"]:g}, write-ops dominated). HV = high-volume (&ge;20&nbsp;MB). Δ/day from the oldest snapshot.</p>
 <p class=sub>{provenance}</p>
 """
-    open(path, "w").write(html)
+    with open(path, "w") as report:
+        report.write(html)
 
 
 def main() -> None:
@@ -1031,7 +1042,7 @@ def main() -> None:
 
     snap = {
         "epoch": time.time(),
-        "iso": datetime.now(timezone.utc).isoformat(),
+        "iso": datetime.now(UTC).isoformat(),
         "account": args.account,
         "totals": {"bytes": sum(r["bytes"] for r in rows), "blobs": sum(r["blobs"] for r in rows)},
         "containers": {r["name"]: {"bytes": r["bytes"], "blobs": r["blobs"]} for r in rows},

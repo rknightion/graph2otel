@@ -36,8 +36,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import build_rules  # noqa: E402
-import v2  # noqa: E402
+import build_rules
+import v2
 
 ALL_RULES = build_rules.RULES + build_rules.DETECTIONS
 MANIFEST = build_rules.load_manifest()

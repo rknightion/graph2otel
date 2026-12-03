@@ -31,16 +31,16 @@ class Metric:
     """One cataloged metric: what it is called, and what may be done with it."""
 
     __slots__ = (
-        "name",
-        "prom",
-        "unit",
-        "kind",
-        "description",
         "additive",
+        "description",
         "domain",
         "keys",
+        "kind",
+        "name",
         "packages",
+        "prom",
         "scope",
+        "unit",
     )
 
     def __init__(self, raw: dict):
@@ -70,7 +70,7 @@ class Metric:
 class LogEvent:
     """One cataloged log event name and the union of its attribute keys."""
 
-    __slots__ = ("event", "domain", "keys", "packages")
+    __slots__ = ("domain", "event", "keys", "packages")
 
     def __init__(self, raw: dict):
         self.event = raw["event_name"]

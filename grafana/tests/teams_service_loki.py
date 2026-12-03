@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from urllib.error import HTTPError
@@ -25,7 +26,7 @@ def _docker(*args):
 
 
 @contextmanager
-def _loki(*limits):
+def _loki(*limits) -> Generator[Callable[..., bytes]]:
     container = _docker(
         "create",
         "--pull=never",
@@ -51,7 +52,7 @@ def _loki(*limits):
             try:
                 opener = build_opener(ProxyHandler({}))  # no workstation proxy
 
-                def request(path, data=None):
+                def request(path, data=None) -> bytes:
                     payload = json.dumps(data).encode() if data is not None else None
                     req = Request(
                         address + path, data=payload, headers={"Content-Type": "application/json"}

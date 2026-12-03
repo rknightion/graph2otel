@@ -11,9 +11,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import build_rules  # noqa: E402
-import semantic_canary  # noqa: E402
-
+import build_rules
+import semantic_canary
 
 PROM_UID = "test-prom"
 LOKI_UID = "test-loki"
