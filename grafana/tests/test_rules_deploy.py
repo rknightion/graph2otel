@@ -26,15 +26,15 @@ import rules_deploy  # noqa: E402
 def projected(uid="g2o-collector-staleness", group=None, index=6):
     rule = next(r for r in build_rules.RULES if r["uid"] == uid)
     return build_rules.to_app_platform(
-        rule, group or build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL,
-        index)
+        rule, group or build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, index
+    )
 
 
 def as_live(manifest, **spec_overrides):
     """A live read-back of a manifest, with the server's own normalizations."""
     live = json.loads(json.dumps(manifest))
     if live["spec"].get("paused") is False:
-        del live["spec"]["paused"]          # measured: server omits paused=false
+        del live["spec"]["paused"]  # measured: server omits paused=false
     live["spec"].update(spec_overrides)
     return live
 
@@ -45,8 +45,7 @@ class TestReadsTheRuleDefinitionKindNotTheFiringInstances(unittest.TestCase):
         which is the FIRING-INSTANCE view — it returns spec.alerts[] with live
         alert state and no rule definition. Comparing source against that would
         report nonsense rather than an error."""
-        self.assertEqual(rules_deploy.RULE_KIND,
-                         "alertrules.v0alpha1.rules.alerting.grafana.app")
+        self.assertEqual(rules_deploy.RULE_KIND, "alertrules.v0alpha1.rules.alerting.grafana.app")
         self.assertIn("rules.alerting.grafana.app", rules_deploy.RULE_KIND)
         self.assertNotIn("ext.grafana.app", rules_deploy.RULE_KIND)
 
@@ -71,7 +70,8 @@ class TestComparison(unittest.TestCase):
         IS returned by the server, so an un-paused detection is a difference."""
         paused = next(r for r in build_rules.DETECTIONS)
         m = build_rules.to_app_platform(
-            paused, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL, 0)
+            paused, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL, 0
+        )
         self.assertTrue(m["spec"]["paused"])
         live = as_live(m)
         del live["spec"]["paused"]
@@ -103,8 +103,7 @@ class TestComparison(unittest.TestCase):
         """#307 added runbook_url and dashboard links to all 19 rules and none of
         them reached production."""
         m = projected()
-        thin = {k: v for k, v in m["spec"]["annotations"].items()
-                if k != "runbook_url"}
+        thin = {k: v for k, v in m["spec"]["annotations"].items() if k != "runbook_url"}
         diffs = rules_deploy.compare(m, as_live(m, annotations=thin))
         self.assertTrue(any("annotations" in d for d in diffs), diffs)
 
@@ -125,9 +124,11 @@ class TestComparison(unittest.TestCase):
         def fake_fetch(context, names):
             out = {}
             for index, rule in enumerate(build_rules.RULES):
-                live = as_live(build_rules.to_app_platform(
-                    rule, build_rules.ALERT_GROUP,
-                    build_rules.GROUP_INTERVAL, index))
+                live = as_live(
+                    build_rules.to_app_platform(
+                        rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, index
+                    )
+                )
                 if rule["uid"] == "g2o-record-integrity-loss":
                     del live["metadata"]["labels"]["grafana.com/group"]
                 out[rule["uid"]] = live
@@ -153,13 +154,17 @@ class TestReadbackReceipt(unittest.TestCase):
             for index, rule in enumerate(build_rules.RULES):
                 if rule["uid"] in missing:
                     continue
-                out[rule["uid"]] = as_live(build_rules.to_app_platform(
-                    rule, build_rules.ALERT_GROUP,
-                    build_rules.GROUP_INTERVAL, index))
+                out[rule["uid"]] = as_live(
+                    build_rules.to_app_platform(
+                        rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, index
+                    )
+                )
             for index, rule in enumerate(build_rules.DETECTIONS):
-                out[rule["uid"]] = as_live(build_rules.to_app_platform(
-                    rule, build_rules.DETECTION_GROUP,
-                    build_rules.GROUP_INTERVAL, index))
+                out[rule["uid"]] = as_live(
+                    build_rules.to_app_platform(
+                        rule, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL, index
+                    )
+                )
             return out
 
         with mock.patch.object(rules_deploy, "fetch_live", fake_fetch):
@@ -167,36 +172,41 @@ class TestReadbackReceipt(unittest.TestCase):
         self.assertEqual(receipt["status"], "drifted")
         self.assertEqual(set(receipt["absent"]), missing)
         self.assertEqual(receipt["divergent"], {})
-        self.assertEqual(receipt["compared"],
-                         len(build_rules.RULES) + len(build_rules.DETECTIONS))
+        self.assertEqual(receipt["compared"], len(build_rules.RULES) + len(build_rules.DETECTIONS))
 
     def test_a_fully_matching_stack_is_reported_matched(self):
         def fake_fetch(context, names):
             out = {}
             for index, rule in enumerate(build_rules.RULES):
-                out[rule["uid"]] = as_live(build_rules.to_app_platform(
-                    rule, build_rules.ALERT_GROUP,
-                    build_rules.GROUP_INTERVAL, index))
+                out[rule["uid"]] = as_live(
+                    build_rules.to_app_platform(
+                        rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, index
+                    )
+                )
             for index, rule in enumerate(build_rules.DETECTIONS):
-                out[rule["uid"]] = as_live(build_rules.to_app_platform(
-                    rule, build_rules.DETECTION_GROUP,
-                    build_rules.GROUP_INTERVAL, index))
+                out[rule["uid"]] = as_live(
+                    build_rules.to_app_platform(
+                        rule, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL, index
+                    )
+                )
             return out
 
         with mock.patch.object(rules_deploy, "fetch_live", fake_fetch):
             receipt = rules_deploy.readback("ctx")
         self.assertEqual(receipt["status"], "matched")
         self.assertEqual(receipt["absent"], [])
-        self.assertEqual(len(receipt["matching"]),
-                         len(build_rules.RULES) + len(build_rules.DETECTIONS))
+        self.assertEqual(
+            len(receipt["matching"]), len(build_rules.RULES) + len(build_rules.DETECTIONS)
+        )
 
 
 class TestFolderResolution(unittest.TestCase):
     def test_a_title_resolves_to_its_uid(self):
-        folders = [{"metadata": {"name": "abc123"}, "spec": {"title": "graph2otel"}},
-                   {"metadata": {"name": "zzz"}, "spec": {"title": "other"}}]
-        self.assertEqual(
-            rules_deploy.resolve_folder_uid(folders, "graph2otel"), "abc123")
+        folders = [
+            {"metadata": {"name": "abc123"}, "spec": {"title": "graph2otel"}},
+            {"metadata": {"name": "zzz"}, "spec": {"title": "other"}},
+        ]
+        self.assertEqual(rules_deploy.resolve_folder_uid(folders, "graph2otel"), "abc123")
 
     def test_a_missing_folder_is_an_error_naming_what_exists(self):
         folders = [{"metadata": {"name": "zzz"}, "spec": {"title": "other"}}]
@@ -207,16 +217,17 @@ class TestFolderResolution(unittest.TestCase):
     def test_an_ambiguous_title_refuses_to_guess(self):
         """Filing 19 rules into the wrong one of two identically-titled folders
         is worse than not deploying."""
-        folders = [{"metadata": {"name": "a"}, "spec": {"title": "graph2otel"}},
-                   {"metadata": {"name": "b"}, "spec": {"title": "graph2otel"}}]
+        folders = [
+            {"metadata": {"name": "a"}, "spec": {"title": "graph2otel"}},
+            {"metadata": {"name": "b"}, "spec": {"title": "graph2otel"}},
+        ]
         with self.assertRaises(rules_deploy.DeployError):
             rules_deploy.resolve_folder_uid(folders, "graph2otel")
 
 
 class TestFolderSubstitution(unittest.TestCase):
     def test_the_token_is_replaced(self):
-        manifest = build_rules.render_app_platform()[
-            "g2o-collector-staleness.yaml"]
+        manifest = build_rules.render_app_platform()["g2o-collector-staleness.yaml"]
         self.assertIn(build_rules.FOLDER_TOKEN.encode(), manifest)
         out = rules_deploy.substitute_folder(manifest, "efs83nfy641s0c")
         self.assertIn(b"efs83nfy641s0c", out)
@@ -237,14 +248,15 @@ class TestPushRequiresTheMeasuredFlags(unittest.TestCase):
 
         def fake_gcx(args, context, parse=True):
             seen["args"] = args
-            return json.dumps({"type": "gcx.mutation_batch",
-                               "summary": {"succeeded": 19}, "failures": []})
+            return json.dumps(
+                {"type": "gcx.mutation_batch", "summary": {"succeeded": 19}, "failures": []}
+            )
 
-        folders = {build_rules.ALERT_GROUP: "uid",
-                   build_rules.DETECTION_GROUP: "uid2"}
+        folders = {build_rules.ALERT_GROUP: "uid", build_rules.DETECTION_GROUP: "uid2"}
         with mock.patch.object(rules_deploy, "gcx", fake_gcx):
             result = rules_deploy.push(
-                "ctx", folders, build_rules.render_app_platform(), absent=set())
+                "ctx", folders, build_rules.render_app_platform(), absent=set()
+            )
         self.assertIn("--omit-manager-fields", seen["args"])
         self.assertEqual(result["pushed"], 19)  # whatever the fake reported
 
@@ -259,18 +271,24 @@ class TestPushRequiresTheMeasuredFlags(unittest.TestCase):
 
         def fake_gcx(args, context, parse=True):
             seen["args"] = args
-            return json.dumps({"type": "gcx.mutation_batch",
-                               "summary": {"succeeded": 1}, "failures": []})
+            return json.dumps(
+                {"type": "gcx.mutation_batch", "summary": {"succeeded": 1}, "failures": []}
+            )
 
         with mock.patch.object(rules_deploy, "gcx", fake_gcx):
             rules_deploy.push(
-                "ctx", {build_rules.ALERT_GROUP: "uid"},
-                {"g2o-collector-staleness.yaml": build_rules.render_app_platform()[
-                    "g2o-collector-staleness.yaml"]}, absent=set())
+                "ctx",
+                {build_rules.ALERT_GROUP: "uid"},
+                {
+                    "g2o-collector-staleness.yaml": build_rules.render_app_platform()[
+                        "g2o-collector-staleness.yaml"
+                    ]
+                },
+                absent=set(),
+            )
         args = seen["args"]
         self.assertIn("-o", args)
         self.assertEqual(args[args.index("-o") + 1], "json")
-
 
     def test_a_new_rule_is_created_without_its_group_label(self):
         """Measured: `403 cannot set group when creating a new rule`. The create
@@ -284,34 +302,49 @@ class TestPushRequiresTheMeasuredFlags(unittest.TestCase):
             for name in os.listdir(path):
                 with open(os.path.join(path, name), encoding="utf-8") as f:
                     pushes.append((name, "grafana.com/group:" in f.read()))
-            return json.dumps({"type": "gcx.mutation_batch",
-                               "summary": {"succeeded": 1}, "failures": []})
+            return json.dumps(
+                {"type": "gcx.mutation_batch", "summary": {"succeeded": 1}, "failures": []}
+            )
 
-        manifests = {"g2o-collector-staleness.yaml":
-                     build_rules.render_app_platform()[
-                         "g2o-collector-staleness.yaml"]}
+        manifests = {
+            "g2o-collector-staleness.yaml": build_rules.render_app_platform()[
+                "g2o-collector-staleness.yaml"
+            ]
+        }
         folders = {build_rules.ALERT_GROUP: "uid"}
         with mock.patch.object(rules_deploy, "gcx", fake_gcx):
-            rules_deploy.push("ctx", folders, manifests,
-                              absent={"g2o-collector-staleness"})
+            rules_deploy.push("ctx", folders, manifests, absent={"g2o-collector-staleness"})
         grouped = [p[1] for p in pushes if isinstance(p, tuple)]
-        self.assertEqual(grouped, [False, True],
-                         "create phase must be group-less, group phase must not")
+        self.assertEqual(
+            grouped, [False, True], "create phase must be group-less, group phase must not"
+        )
 
     def test_ungroupable_failures_are_not_counted_as_push_failures(self):
         def fake_gcx(args, context, parse=True):
-            return json.dumps({
-                "type": "gcx.mutation_batch",
-                "summary": {"succeeded": 12},
-                "failures": [{"target": {"name": "g2o-record-integrity-loss"},
-                              "error": f"403 Forbidden: {rules_deploy.UNGROUPABLE}"}],
-            })
+            return json.dumps(
+                {
+                    "type": "gcx.mutation_batch",
+                    "summary": {"succeeded": 12},
+                    "failures": [
+                        {
+                            "target": {"name": "g2o-record-integrity-loss"},
+                            "error": f"403 Forbidden: {rules_deploy.UNGROUPABLE}",
+                        }
+                    ],
+                }
+            )
 
         with mock.patch.object(rules_deploy, "gcx", fake_gcx):
             result = rules_deploy.push(
-                "ctx", {build_rules.ALERT_GROUP: "uid"},
-                {"g2o-collector-staleness.yaml": build_rules.render_app_platform()[
-                    "g2o-collector-staleness.yaml"]}, absent=set())
+                "ctx",
+                {build_rules.ALERT_GROUP: "uid"},
+                {
+                    "g2o-collector-staleness.yaml": build_rules.render_app_platform()[
+                        "g2o-collector-staleness.yaml"
+                    ]
+                },
+                absent=set(),
+            )
         self.assertEqual(result["failures"], [])
         self.assertEqual(result["ungrouped"], ["g2o-record-integrity-loss"])
 
@@ -337,39 +370,54 @@ class TestPushRequiresTheMeasuredFlags(unittest.TestCase):
                         grouped = True
             pushes.append(grouped)
             if grouped:
-                return json.dumps({
-                    "type": "gcx.mutation_batch", "summary": {"succeeded": 0},
-                    "failures": [{"target": {"name": "g2o-record-integrity-loss"},
-                                  "error": f"403 Forbidden: {rules_deploy.UNGROUPABLE}"}],
-                })
-            return json.dumps({"type": "gcx.mutation_batch",
-                               "summary": {"succeeded": 1}, "failures": []})
+                return json.dumps(
+                    {
+                        "type": "gcx.mutation_batch",
+                        "summary": {"succeeded": 0},
+                        "failures": [
+                            {
+                                "target": {"name": "g2o-record-integrity-loss"},
+                                "error": f"403 Forbidden: {rules_deploy.UNGROUPABLE}",
+                            }
+                        ],
+                    }
+                )
+            return json.dumps(
+                {"type": "gcx.mutation_batch", "summary": {"succeeded": 1}, "failures": []}
+            )
 
-        manifests = {"g2o-record-integrity-loss.yaml":
-                     build_rules.render_app_platform()[
-                         "g2o-record-integrity-loss.yaml"]}
+        manifests = {
+            "g2o-record-integrity-loss.yaml": build_rules.render_app_platform()[
+                "g2o-record-integrity-loss.yaml"
+            ]
+        }
         with mock.patch.object(rules_deploy, "gcx", fake_gcx):
             result = rules_deploy.push(
-                "ctx", {build_rules.ALERT_GROUP: "uid"}, manifests, absent=set())
+                "ctx", {build_rules.ALERT_GROUP: "uid"}, manifests, absent=set()
+            )
 
         self.assertEqual(result["failures"], [])
         self.assertEqual(result["ungrouped"], ["g2o-record-integrity-loss"])
         self.assertIn(
-            "regroup", result["phases"],
-            "an UNGROUPABLE rule must be retried group-less or its content never updates")
+            "regroup",
+            result["phases"],
+            "an UNGROUPABLE rule must be retried group-less or its content never updates",
+        )
         self.assertEqual(result["phases"]["regroup"]["failures"], [])
-        self.assertEqual(pushes, [True, False],
-                         "the retry must push the SAME rule without its group label")
+        self.assertEqual(
+            pushes, [True, False], "the retry must push the SAME rule without its group label"
+        )
 
     def test_every_manifest_declares_api_provenance(self):
         """The other half of the same 409: without this annotation the update is
         refused with `provided provenance '', needs 'api'`."""
         for rule in build_rules.RULES + build_rules.DETECTIONS:
             m = build_rules.to_app_platform(
-                rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, 0)
+                rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, 0
+            )
             self.assertEqual(
-                m["metadata"]["annotations"]["grafana.com/provenance"], "api",
-                rule["uid"])
+                m["metadata"]["annotations"]["grafana.com/provenance"], "api", rule["uid"]
+            )
 
 
 class TestAnUnreadableResultIsNotAZero(unittest.TestCase):
@@ -387,12 +435,18 @@ class TestAnUnreadableResultIsNotAZero(unittest.TestCase):
     the bug and could never have caught it."""
 
     def _push(self, stdout=None):
-        fake = (lambda args, context, parse=True: stdout)
+        fake = lambda args, context, parse=True: stdout
         with mock.patch.object(rules_deploy, "gcx", fake):
             return rules_deploy.push(
-                "ctx", {build_rules.ALERT_GROUP: "uid"},
-                {"g2o-collector-staleness.yaml": build_rules.render_app_platform()[
-                    "g2o-collector-staleness.yaml"]}, absent=set())
+                "ctx",
+                {build_rules.ALERT_GROUP: "uid"},
+                {
+                    "g2o-collector-staleness.yaml": build_rules.render_app_platform()[
+                        "g2o-collector-staleness.yaml"
+                    ]
+                },
+                absent=set(),
+            )
 
     def test_a_pretty_printed_document_is_read(self):
         """`-o json` PRETTY-PRINTS one document; agent mode emits compact
@@ -400,29 +454,43 @@ class TestAnUnreadableResultIsNotAZero(unittest.TestCase):
         line-at-a-time parser against real CI output: the first line of a
         pretty-printed document is a bare `{`, which parses as nothing. Both
         shapes are real, so both are pinned."""
+
         def fake_gcx(args, context, parse=True):
             path = args[args.index("-p") + 1]
             grouped = any(
                 "grafana.com/group:" in open(os.path.join(path, n), encoding="utf-8").read()
-                for n in sorted(os.listdir(path)))
-            if grouped:      # what the m7kni stack actually returned, 2026-08-04
+                for n in sorted(os.listdir(path))
+            )
+            if grouped:  # what the m7kni stack actually returned, 2026-08-04
                 return json.dumps(
-                    {"type": "gcx.mutation_batch",
-                     "summary": {"succeeded": 0, "failed": 1},
-                     "failures": [
-                         {"target": {"kind": "AlertRule",
-                                     "name": "g2o-collector-staleness"},
-                          "error": f"403 Forbidden: {rules_deploy.UNGROUPABLE}"}]},
-                    indent=2)
-            return json.dumps({"type": "gcx.mutation_batch",
-                               "summary": {"succeeded": 1}, "failures": []},
-                              indent=2)
+                    {
+                        "type": "gcx.mutation_batch",
+                        "summary": {"succeeded": 0, "failed": 1},
+                        "failures": [
+                            {
+                                "target": {"kind": "AlertRule", "name": "g2o-collector-staleness"},
+                                "error": f"403 Forbidden: {rules_deploy.UNGROUPABLE}",
+                            }
+                        ],
+                    },
+                    indent=2,
+                )
+            return json.dumps(
+                {"type": "gcx.mutation_batch", "summary": {"succeeded": 1}, "failures": []},
+                indent=2,
+            )
 
         with mock.patch.object(rules_deploy, "gcx", fake_gcx):
             result = rules_deploy.push(
-                "ctx", {build_rules.ALERT_GROUP: "uid"},
-                {"g2o-collector-staleness.yaml": build_rules.render_app_platform()[
-                    "g2o-collector-staleness.yaml"]}, absent=set())
+                "ctx",
+                {build_rules.ALERT_GROUP: "uid"},
+                {
+                    "g2o-collector-staleness.yaml": build_rules.render_app_platform()[
+                        "g2o-collector-staleness.yaml"
+                    ]
+                },
+                absent=set(),
+            )
         # Reading the document is only useful if its failures survive the read
         # and reach the retry — that is the whole causal chain #413 broke.
         self.assertEqual(result["ungrouped"], ["g2o-collector-staleness"])
@@ -458,13 +526,11 @@ class TestAgentModeBannerIsToleratedOnReads(unittest.TestCase):
     def _run(self, stdout):
         done = mock.Mock(returncode=0, stdout=stdout, stderr="")
         with mock.patch.object(rules_deploy.subprocess, "run", return_value=done):
-            return rules_deploy.gcx(["resources", "get", "folders", "-o", "json"],
-                                    "ctx")
+            return rules_deploy.gcx(["resources", "get", "folders", "-o", "json"], "ctx")
 
     def test_a_leading_hint_banner_is_stripped(self):
         banner = json.dumps({"class": "hint", "summary": "use --json list …"})
-        self.assertEqual(
-            self._run(banner + "\n" + json.dumps(self.PAYLOAD)), self.PAYLOAD)
+        self.assertEqual(self._run(banner + "\n" + json.dumps(self.PAYLOAD)), self.PAYLOAD)
 
     def test_plain_json_still_parses(self):
         self.assertEqual(self._run(json.dumps(self.PAYLOAD)), self.PAYLOAD)
@@ -504,26 +570,35 @@ class TestOperatorPausedRules(unittest.TestCase):
     rule as drift."""
 
     TARGET = "g2o-intune-compliance-ratio-low"
-    TEAMS = frozenset({
-        "g2o-teams-call-records-stale", "g2o-teams-healthy-call-share-low",
-        "g2o-teams-service-incident-open", "g2o-teams-site-network-noncompliant",
-        "g2o-teams-site-poor-stream-share-high", "g2o-teams-trunk-effectiveness-low",
-        "g2o-teams-trunk-sip-5xx-high",
-    })
+    TEAMS = frozenset(
+        {
+            "g2o-teams-call-records-stale",
+            "g2o-teams-healthy-call-share-low",
+            "g2o-teams-service-incident-open",
+            "g2o-teams-site-network-noncompliant",
+            "g2o-teams-site-poor-stream-share-high",
+            "g2o-teams-trunk-effectiveness-low",
+            "g2o-teams-trunk-sip-5xx-high",
+        }
+    )
 
     def _live_stack(self, paused_live=()):
         out = {}
         for index, rule in enumerate(build_rules.RULES):
-            m = as_live(build_rules.to_app_platform(
-                rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL,
-                index))
+            m = as_live(
+                build_rules.to_app_platform(
+                    rule, build_rules.ALERT_GROUP, build_rules.GROUP_INTERVAL, index
+                )
+            )
             if rule["uid"] in paused_live:
                 m["spec"]["paused"] = True
             out[rule["uid"]] = m
         for index, rule in enumerate(build_rules.DETECTIONS):
-            out[rule["uid"]] = as_live(build_rules.to_app_platform(
-                rule, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL,
-                index))
+            out[rule["uid"]] = as_live(
+                build_rules.to_app_platform(
+                    rule, build_rules.DETECTION_GROUP, build_rules.GROUP_INTERVAL, index
+                )
+            )
         return out
 
     def test_the_list_accepts_commas_spaces_and_empty(self):
@@ -550,15 +625,13 @@ class TestOperatorPausedRules(unittest.TestCase):
 
     def test_readback_expects_the_operator_paused_rule_paused(self):
         live = self._live_stack(paused_live={self.TARGET})
-        with mock.patch.object(rules_deploy, "fetch_live",
-                               lambda context, names: live):
+        with mock.patch.object(rules_deploy, "fetch_live", lambda context, names: live):
             receipt = rules_deploy.readback("ctx", paused={self.TARGET})
         self.assertEqual(receipt["status"], "matched")
 
     def test_readback_still_catches_a_paused_rule_that_came_back(self):
         live = self._live_stack()
-        with mock.patch.object(rules_deploy, "fetch_live",
-                               lambda context, names: live):
+        with mock.patch.object(rules_deploy, "fetch_live", lambda context, names: live):
             receipt = rules_deploy.readback("ctx", paused={self.TARGET})
         self.assertEqual(receipt["status"], "drifted")
         self.assertIn(self.TARGET, receipt["divergent"])
@@ -567,17 +640,32 @@ class TestOperatorPausedRules(unittest.TestCase):
         manifests = build_rules.render_app_platform()
         before = rules_deploy.pause_manifests(manifests, {self.TARGET})
         after = rules_deploy.pause_manifests(manifests, {self.TARGET}, resumed=self.TEAMS)
-        self.assertEqual({name for name in before if before[name] != after[name]},
-                         {f"{uid}.yaml" for uid in self.TEAMS})
+        self.assertEqual(
+            {name for name in before if before[name] != after[name]},
+            {f"{uid}.yaml" for uid in self.TEAMS},
+        )
         for uid in self.TEAMS:
             name = f"{uid}.yaml"
-            self.assertEqual(after[name], before[name].replace(b"\n  paused: true\n", b"\n  paused: false\n", 1))
+            self.assertEqual(
+                after[name], before[name].replace(b"\n  paused: true\n", b"\n  paused: false\n", 1)
+            )
 
         live = self._live_stack(paused_live={self.TARGET})
-        args = ["rules_deploy.py", "--context", "synthetic", "--pause", self.TARGET,
-                "--activate-teams", "--readback-only", "--include-detections"]
-        with mock.patch.object(rules_deploy, "fetch_live", lambda context, names: live), \
-                mock.patch.object(sys, "argv", args), redirect_stderr(io.StringIO()):
+        args = [
+            "rules_deploy.py",
+            "--context",
+            "synthetic",
+            "--pause",
+            self.TARGET,
+            "--activate-teams",
+            "--readback-only",
+            "--include-detections",
+        ]
+        with (
+            mock.patch.object(rules_deploy, "fetch_live", lambda context, names: live),
+            mock.patch.object(sys, "argv", args),
+            redirect_stderr(io.StringIO()),
+        ):
             with redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(rules_deploy.main(), 1)
             self.assertEqual(set(json.loads(out.getvalue())["divergent"]), self.TEAMS)
@@ -586,7 +674,9 @@ class TestOperatorPausedRules(unittest.TestCase):
             with redirect_stdout(io.StringIO()) as out:
                 self.assertEqual(rules_deploy.main(), 0)
             self.assertEqual(json.loads(out.getvalue())["status"], "matched")
-            self.assertEqual(set(rules_deploy.readback("ctx", paused={self.TARGET})["divergent"]), self.TEAMS)
+            self.assertEqual(
+                set(rules_deploy.readback("ctx", paused={self.TARGET})["divergent"]), self.TEAMS
+            )
 
     def test_conflicting_pause_and_activation_choices_fail(self):
         manifests = build_rules.render_app_platform()
@@ -601,19 +691,30 @@ class TestOperatorPausedRules(unittest.TestCase):
                 if active:
                     for uid in self.TEAMS:
                         live[uid]["spec"].pop("paused")
-                args = ["rules_deploy.py", "--context", "synthetic", "--folder-uid", "folder",
-                        "--pause", self.TARGET, "--teams-transition"]
+                args = [
+                    "rules_deploy.py",
+                    "--context",
+                    "synthetic",
+                    "--folder-uid",
+                    "folder",
+                    "--pause",
+                    self.TARGET,
+                    "--teams-transition",
+                ]
                 if active:
                     args.append("--activate-teams")
 
                 def fetch(context, names, fixture=live):
                     return {uid: fixture[uid] for uid in names if uid in fixture}
 
-                with mock.patch.object(sys, "argv", args), \
-                        mock.patch.object(rules_deploy, "gcx", return_value=[]), \
-                        mock.patch.object(rules_deploy, "fetch_live", side_effect=fetch), \
-                        mock.patch.object(rules_deploy, "push", return_value={"failures": []}) as push, \
-                        redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                with (
+                    mock.patch.object(sys, "argv", args),
+                    mock.patch.object(rules_deploy, "gcx", return_value=[]),
+                    mock.patch.object(rules_deploy, "fetch_live", side_effect=fetch),
+                    mock.patch.object(rules_deploy, "push", return_value={"failures": []}) as push,
+                    redirect_stdout(io.StringIO()),
+                    redirect_stderr(io.StringIO()),
+                ):
                     self.assertEqual(rules_deploy.main(), 0)
                     push.assert_called_once()
                     _, _, manifests, absent = push.call_args.args

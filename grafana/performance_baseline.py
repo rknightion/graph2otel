@@ -129,10 +129,7 @@ def _analyze_dashboard(doc: dict, source: str) -> tuple:
             query_panels.append(panel)
 
     counts = Counter(expressions)
-    repeated = {
-        expr: count for expr, count in sorted(counts.items())
-        if count > 1
-    }
+    repeated = {expr: count for expr, count in sorted(counts.items()) if count > 1}
     time_settings = spec.get("timeSettings", {})
     result = {
         "source": source,
@@ -182,10 +179,7 @@ def static_receipt(paths: list) -> dict:
     if not dashboards:
         raise OperationalError("no dashboards selected")
 
-    totals = {
-        field: sum(item[field] for item in dashboards)
-        for field in COUNT_FIELDS
-    }
+    totals = {field: sum(item[field] for item in dashboards) for field in COUNT_FIELDS}
     totals["dashboards"] = len(dashboards)
     expression_counts = Counter(all_expressions)
     totals["unique_expressions"] = len(expression_counts)
@@ -195,17 +189,13 @@ def static_receipt(paths: list) -> dict:
         "dashboards": dashboards,
         "totals": totals,
         "repeated_expressions": {
-            expr: count for expr, count in sorted(expression_counts.items())
-            if count > 1
+            expr: count for expr, count in sorted(expression_counts.items()) if count > 1
         },
     }
 
 
 def _redact(text: str, values) -> str:
-    for value in sorted(
-            (str(value) for value in values if value),
-            key=len,
-            reverse=True):
+    for value in sorted((str(value) for value in values if value), key=len, reverse=True):
         text = text.replace(value, "<redacted>")
     return text
 
@@ -227,11 +217,9 @@ def dashboard_exists(dashboard_name: str, context: str) -> bool:
     operational error, not evidence of absence, and is raised rather than
     silently treated as "not present".
     """
-    args = ["gcx", "dashboards", "get", dashboard_name, "--context", context,
-            "-o", "json"]
+    args = ["gcx", "dashboards", "get", dashboard_name, "--context", context, "-o", "json"]
     try:
-        completed = subprocess.run(args, check=False, capture_output=True,
-                                    text=True)
+        completed = subprocess.run(args, check=False, capture_output=True, text=True)
     except OSError as exc:
         raise OperationalError(f"cannot execute gcx: {exc}") from exc
     if completed.returncode == 0:
@@ -245,29 +233,47 @@ def dashboard_exists(dashboard_name: str, context: str) -> bool:
     if "404" in summary or "not found" in detail.lower():
         return False
     raise OperationalError(
-        f"cannot verify whether dashboard {dashboard_name!r} exists: "
-        f"{detail or 'no diagnostic'}"
+        f"cannot verify whether dashboard {dashboard_name!r} exists: {detail or 'no diagnostic'}"
     )
 
 
-def snapshot_once(dashboard_name: str, context: str, variables: dict,
-                  *, since: str = "6h", width: int = 1920,
-                  height: int = 1080, theme: str = "dark",
-                  timezone: str = "UTC") -> dict:
+def snapshot_once(
+    dashboard_name: str,
+    context: str,
+    variables: dict,
+    *,
+    since: str = "6h",
+    width: int = 1920,
+    height: int = 1080,
+    theme: str = "dark",
+    timezone: str = "UTC",
+) -> dict:
     # gcx addresses a dashboard by its v2 metadata.name; there is no v1 uid
     # any more (#399).
     with tempfile.TemporaryDirectory(prefix="graph2otel-render-") as output_dir:
         args = [
-            "gcx", "dashboards", "snapshot", dashboard_name,
-            "--context", context,
-            "--output-dir", output_dir,
-            "--since", since,
-            "--width", str(width),
-            "--height", str(height),
-            "--theme", theme,
-            "--tz", timezone,
-            "--concurrency", "1",
-            "-o", "json",
+            "gcx",
+            "dashboards",
+            "snapshot",
+            dashboard_name,
+            "--context",
+            context,
+            "--output-dir",
+            output_dir,
+            "--since",
+            since,
+            "--width",
+            str(width),
+            "--height",
+            str(height),
+            "--theme",
+            theme,
+            "--tz",
+            timezone,
+            "--concurrency",
+            "1",
+            "-o",
+            "json",
         ]
         for name in sorted(variables):
             args.extend(["--var", f"{name}={variables[name]}"])
@@ -314,9 +320,18 @@ def snapshot_once(dashboard_name: str, context: str, variables: dict,
         }
 
 
-def add_live_baseline(receipt: dict, context: str, variables: dict,
-                      *, repeat: int, since: str, width: int, height: int,
-                      theme: str, timezone: str) -> dict:
+def add_live_baseline(
+    receipt: dict,
+    context: str,
+    variables: dict,
+    *,
+    repeat: int,
+    since: str,
+    width: int,
+    height: int,
+    theme: str,
+    timezone: str,
+) -> dict:
     if repeat < 1:
         raise OperationalError("repeat must be at least 1")
     receipt["live"] = {
@@ -338,15 +353,17 @@ def add_live_baseline(receipt: dict, context: str, variables: dict,
         # no v1 "uid" any more (#399).
         name = dashboard["name"]
         if not dashboard_exists(name, context):
-            receipt["live"]["dashboards"].append({
-                "name": name,
-                "status": "skipped_absent",
-                "message": (
-                    f"dashboard {name!r} is not present on this Grafana "
-                    "stack — skipping render measurement. This is a clean "
-                    "skip, not a performance failure."
-                ),
-            })
+            receipt["live"]["dashboards"].append(
+                {
+                    "name": name,
+                    "status": "skipped_absent",
+                    "message": (
+                        f"dashboard {name!r} is not present on this Grafana "
+                        "stack — skipping render measurement. This is a clean "
+                        "skip, not a performance failure."
+                    ),
+                }
+            )
             continue
         attempts = [
             snapshot_once(
@@ -361,11 +378,13 @@ def add_live_baseline(receipt: dict, context: str, variables: dict,
             )
             for _ in range(repeat)
         ]
-        receipt["live"]["dashboards"].append({
-            "name": name,
-            "status": "measured",
-            "attempts": attempts,
-        })
+        receipt["live"]["dashboards"].append(
+            {
+                "name": name,
+                "status": "measured",
+                "attempts": attempts,
+            }
+        )
     return receipt
 
 
@@ -446,7 +465,9 @@ def main() -> int:
     parser.add_argument("--theme", choices=("dark", "light"), default="dark")
     parser.add_argument("--timezone", default="UTC")
     parser.add_argument(
-        "--budget-seconds", type=float, default=None,
+        "--budget-seconds",
+        type=float,
+        default=None,
         help=(
             "Optional render-latency budget in seconds, compared against "
             "each measured live attempt. Deliberately UNSET by default — "
@@ -457,11 +478,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    raw_variable_values = [
-        value.split("=", 1)[1]
-        for value in args.var
-        if "=" in value
-    ]
+    raw_variable_values = [value.split("=", 1)[1] for value in args.var if "=" in value]
     try:
         receipt = static_receipt(args.dashboard or _default_dashboards())
         variables = _parse_variables(args.var)
@@ -480,11 +497,17 @@ def main() -> int:
             )
             budget = evaluate_budget(receipt, args.budget_seconds)
     except OperationalError as exc:
-        print(json.dumps({
-            "schema": 1,
-            "status": "operational_error",
-            "error": _redact(str(exc), raw_variable_values),
-        }, indent=2, sort_keys=True))
+        print(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "status": "operational_error",
+                    "error": _redact(str(exc), raw_variable_values),
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
         return 2
 
     print(json.dumps(receipt, indent=2, sort_keys=True))

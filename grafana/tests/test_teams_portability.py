@@ -29,8 +29,10 @@ class TeamsPortabilityTests(unittest.TestCase):
 
     def test_datasource_variables_default_to_grafana_cloud(self):
         variables = {v["spec"]["name"]: v for v in self.manifest["spec"]["variables"]}
-        for name, plugin, default in (("datasource", "prometheus", "grafanacloud-prom"),
-                                      ("loki_datasource", "loki", "grafanacloud-logs")):
+        for name, plugin, default in (
+            ("datasource", "prometheus", "grafanacloud-prom"),
+            ("loki_datasource", "loki", "grafanacloud-logs"),
+        ):
             with self.subTest(variable=name):
                 variable = variables[name]
                 self.assertEqual(variable["kind"], "DatasourceVariable")

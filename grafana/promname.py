@@ -24,13 +24,31 @@ _TOKEN_SPLIT = re.compile(r"[^A-Za-z0-9:]+")
 # Same table as internal/signalcatalog.unitSuffixes. A unit that is absent
 # contributes NO suffix.
 UNIT_SUFFIXES = {
-    "d": "days", "h": "hours", "min": "minutes", "s": "seconds",
-    "ms": "milliseconds", "us": "microseconds", "ns": "nanoseconds",
-    "By": "bytes", "KiBy": "kibibytes", "MiBy": "mebibytes",
-    "GiBy": "gibibytes", "TiBy": "tebibytes",
-    "KBy": "kilobytes", "MBy": "megabytes", "GBy": "gigabytes", "TBy": "terabytes",
-    "m": "meters", "V": "volts", "A": "amperes", "J": "joules", "W": "watts",
-    "g": "grams", "Cel": "celsius", "Hz": "hertz", "%": "percent",
+    "d": "days",
+    "h": "hours",
+    "min": "minutes",
+    "s": "seconds",
+    "ms": "milliseconds",
+    "us": "microseconds",
+    "ns": "nanoseconds",
+    "By": "bytes",
+    "KiBy": "kibibytes",
+    "MiBy": "mebibytes",
+    "GiBy": "gibibytes",
+    "TiBy": "tebibytes",
+    "KBy": "kilobytes",
+    "MBy": "megabytes",
+    "GBy": "gigabytes",
+    "TBy": "terabytes",
+    "m": "meters",
+    "V": "volts",
+    "A": "amperes",
+    "J": "joules",
+    "W": "watts",
+    "g": "grams",
+    "Cel": "celsius",
+    "Hz": "hertz",
+    "%": "percent",
 }
 
 

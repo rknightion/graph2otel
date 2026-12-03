@@ -9,18 +9,20 @@ hardcoded 7300 B/append, which came out 4.9x low once the Defender advanced-hunt
 tables started streaming. The measured path must dominate, the modelled path must
 survive as an honest fallback, and the two must agree when fed consistent inputs.
 """
+
 from __future__ import annotations
 import importlib.util
 import os
 import unittest
 
 _SPEC = importlib.util.spec_from_file_location(
-    "storage_report", os.path.join(os.path.dirname(os.path.abspath(__file__)), "storage-report.py"))
+    "storage_report", os.path.join(os.path.dirname(os.path.abspath(__file__)), "storage-report.py")
+)
 assert _SPEC and _SPEC.loader
 sr = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(sr)
 
-GIB = 1024 ** 3
+GIB = 1024**3
 
 
 def pricing(**over) -> dict:
@@ -95,8 +97,13 @@ class TestCostRow(unittest.TestCase):
     def test_measured_steady_state_reproduces_resident_bytes(self):
         """rate x avg_append x retention must round-trip back to what's on disk."""
         resident = 3 * GIB
-        p = pricing(measured={"append_ops_per_day": 84139.0}, total_bytes=resident,
-                    avg_append=resident / 84139.0, actual_retention=1.0, model_retention=1.0)
+        p = pricing(
+            measured={"append_ops_per_day": 84139.0},
+            total_bytes=resident,
+            avg_append=resident / 84139.0,
+            actual_retention=1.0,
+            model_retention=1.0,
+        )
         _, _, _, modeled = sr.cost_row(resident, 1.0, p)
         self.assertAlmostEqual(modeled, resident, delta=resident * 1e-9)
 
@@ -115,10 +122,18 @@ class TestCostRow(unittest.TestCase):
 
     def test_model_retention_moves_storage_but_not_writes(self):
         """The headline lesson: retention is nearly free, volume is the bill."""
-        base = pricing(measured={"append_ops_per_day": 1000.0}, total_bytes=1000,
-                       actual_retention=1.0, model_retention=1.0)
-        long = pricing(measured={"append_ops_per_day": 1000.0}, total_bytes=1000,
-                       actual_retention=1.0, model_retention=7.0)
+        base = pricing(
+            measured={"append_ops_per_day": 1000.0},
+            total_bytes=1000,
+            actual_retention=1.0,
+            model_retention=1.0,
+        )
+        long = pricing(
+            measured={"append_ops_per_day": 1000.0},
+            total_bytes=1000,
+            actual_retention=1.0,
+            model_retention=7.0,
+        )
         s1, w1, _, _ = sr.cost_row(1000, 1.0, base)
         s7, w7, _, _ = sr.cost_row(1000, 1.0, long)
         self.assertAlmostEqual(w7, w1)
@@ -147,17 +162,27 @@ class TestMetricParsing(unittest.TestCase):
     """Parse the `az monitor metrics list` envelope without an Azure round-trip."""
 
     ENVELOPE = {
-        "value": [{
-            "name": {"value": "Transactions"},
-            "timeseries": [
-                {"metadatavalues": [{"name": {"value": "apiname"}, "value": "AppendBlock"}],
-                 "data": [{"timeStamp": "2026-07-20T00:00:00Z", "total": 75822.0},
-                          {"timeStamp": "2026-07-21T00:00:00Z", "total": 84139.0}]},
-                {"metadatavalues": [{"name": {"value": "apiname"}, "value": "ListBlobs"}],
-                 "data": [{"timeStamp": "2026-07-20T00:00:00Z", "total": 9066.0},
-                          {"timeStamp": "2026-07-21T00:00:00Z", "total": 9381.0}]},
-            ],
-        }]
+        "value": [
+            {
+                "name": {"value": "Transactions"},
+                "timeseries": [
+                    {
+                        "metadatavalues": [{"name": {"value": "apiname"}, "value": "AppendBlock"}],
+                        "data": [
+                            {"timeStamp": "2026-07-20T00:00:00Z", "total": 75822.0},
+                            {"timeStamp": "2026-07-21T00:00:00Z", "total": 84139.0},
+                        ],
+                    },
+                    {
+                        "metadatavalues": [{"name": {"value": "apiname"}, "value": "ListBlobs"}],
+                        "data": [
+                            {"timeStamp": "2026-07-20T00:00:00Z", "total": 9066.0},
+                            {"timeStamp": "2026-07-21T00:00:00Z", "total": 9381.0},
+                        ],
+                    },
+                ],
+            }
+        ]
     }
 
     def test_sums_by_api_name(self):
@@ -166,10 +191,23 @@ class TestMetricParsing(unittest.TestCase):
         self.assertAlmostEqual(got["ListBlobs"], 9066.0 + 9381.0)
 
     def test_missing_totals_are_skipped_not_zeroed(self):
-        env = {"value": [{"timeseries": [
-            {"metadatavalues": [{"name": {"value": "apiname"}, "value": "AppendBlock"}],
-             "data": [{"timeStamp": "2026-07-20T00:00:00Z"},
-                      {"timeStamp": "2026-07-21T00:00:00Z", "total": 5.0}]}]}]}
+        env = {
+            "value": [
+                {
+                    "timeseries": [
+                        {
+                            "metadatavalues": [
+                                {"name": {"value": "apiname"}, "value": "AppendBlock"}
+                            ],
+                            "data": [
+                                {"timeStamp": "2026-07-20T00:00:00Z"},
+                                {"timeStamp": "2026-07-21T00:00:00Z", "total": 5.0},
+                            ],
+                        }
+                    ]
+                }
+            ]
+        }
         self.assertAlmostEqual(sr.parse_transactions(env)["AppendBlock"], 5.0)
 
     def test_last_bucket_picks_the_most_recent_whole_day(self):
@@ -180,19 +218,44 @@ class TestMetricParsing(unittest.TestCase):
         self.assertIsNone(sr.last_bucket(self.ENVELOPE, "DeleteBlob"))
 
     def test_last_bucket_ignores_ordering_in_the_payload(self):
-        env = {"value": [{"timeseries": [
-            {"metadatavalues": [{"name": {"value": "apiname"}, "value": "AppendBlock"}],
-             "data": [{"timeStamp": "2026-07-21T00:00:00Z", "total": 84139.0},
-                      {"timeStamp": "2026-07-19T00:00:00Z", "total": 61317.0}]}]}]}
+        env = {
+            "value": [
+                {
+                    "timeseries": [
+                        {
+                            "metadatavalues": [
+                                {"name": {"value": "apiname"}, "value": "AppendBlock"}
+                            ],
+                            "data": [
+                                {"timeStamp": "2026-07-21T00:00:00Z", "total": 84139.0},
+                                {"timeStamp": "2026-07-19T00:00:00Z", "total": 61317.0},
+                            ],
+                        }
+                    ]
+                }
+            ]
+        }
         self.assertAlmostEqual(sr.last_bucket(env, "AppendBlock"), 84139.0)
 
     def test_empty_envelope_is_empty_dict(self):
         self.assertEqual(sr.parse_transactions({"value": []}), {})
 
     def test_scalar_totals_series_sums(self):
-        env = {"value": [{"timeseries": [{"metadatavalues": [], "data": [
-            {"timeStamp": "2026-07-20T00:00:00Z", "total": 1823.4e6},
-            {"timeStamp": "2026-07-21T00:00:00Z", "total": 2994.5e6}]}]}]}
+        env = {
+            "value": [
+                {
+                    "timeseries": [
+                        {
+                            "metadatavalues": [],
+                            "data": [
+                                {"timeStamp": "2026-07-20T00:00:00Z", "total": 1823.4e6},
+                                {"timeStamp": "2026-07-21T00:00:00Z", "total": 2994.5e6},
+                            ],
+                        }
+                    ]
+                }
+            ]
+        }
         self.assertAlmostEqual(sr.parse_scalar_total(env), 1823.4e6 + 2994.5e6)
 
     def test_scalar_total_of_empty_is_zero(self):

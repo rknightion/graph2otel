@@ -57,26 +57,28 @@ class TestRunbookReachability(unittest.TestCase):
         # Derived from the generator, not a literal: the count moves whenever a
         # rule or detection lands (14 + 5 at #300, 14 + 11 at #313), and a
         # literal fails on arithmetic rather than on the property under test.
-        self.assertEqual(len(ALL_RULES),
-                         len(build_rules.RULES) + len(build_rules.DETECTIONS))
+        self.assertEqual(len(ALL_RULES), len(build_rules.RULES) + len(build_rules.DETECTIONS))
         for rule in ALL_RULES:
             with self.subTest(uid=rule["uid"]):
                 url = rule["annotations"].get("runbook_url", "")
                 self.assertTrue(
                     url.startswith(build_rules.RUNBOOK_URL_BASE + "#"),
-                    f"{rule['uid']}: runbook_url is {url!r}")
+                    f"{rule['uid']}: runbook_url is {url!r}",
+                )
 
     def test_the_runbook_url_is_derived_from_the_uid_not_hand_typed(self):
         for rule in ALL_RULES:
             with self.subTest(uid=rule["uid"]):
                 self.assertEqual(
                     rule["annotations"]["runbook_url"],
-                    build_rules.RUNBOOK_URL_BASE + "#" + rule["uid"])
+                    build_rules.RUNBOOK_URL_BASE + "#" + rule["uid"],
+                )
 
     def test_every_runbook_anchor_exists_in_the_runbook_source(self):
         anchors = build_rules.runbook_sections()
-        self.assertGreaterEqual(len(anchors), len(ALL_RULES),
-                                "the runbook page has a section per rule")
+        self.assertGreaterEqual(
+            len(anchors), len(ALL_RULES), "the runbook page has a section per rule"
+        )
         checked = 0
         for rule in ALL_RULES:
             anchor = rule["annotations"]["runbook_url"].split("#", 1)[1]
@@ -103,8 +105,7 @@ class TestRunbookReachability(unittest.TestCase):
     def test_a_dangling_anchor_is_reported_by_the_gate(self):
         rules = [_stub("nope", runbook_url=build_rules.RUNBOOK_URL_BASE + "#nope")]
         violations = build_rules.navigation_violations(rules, MANIFEST)
-        self.assertTrue(any("nope" in v and "runbook" in v for v in violations),
-                        violations)
+        self.assertTrue(any("nope" in v and "runbook" in v for v in violations), violations)
 
     def test_a_missing_runbook_url_is_reported_by_the_gate(self):
         violations = build_rules.navigation_violations([_stub("bare")], MANIFEST)
@@ -115,8 +116,9 @@ class TestDashboardPanelContext(unittest.TestCase):
     """Criterion 2: Grafana shows dashboard/panel links for mapped rules."""
 
     def test_every_rule_is_mapped_to_a_dashboard_panel(self):
-        self.assertEqual(sorted(build_rules.DASHBOARD_TARGETS),
-                         sorted(rule["uid"] for rule in ALL_RULES))
+        self.assertEqual(
+            sorted(build_rules.DASHBOARD_TARGETS), sorted(rule["uid"] for rule in ALL_RULES)
+        )
 
     def test_every_rule_carries_the_grafana_panel_link_annotations_together(self):
         """``__dashboardUid__`` and ``__panelId__`` must be set together — one
@@ -125,8 +127,7 @@ class TestDashboardPanelContext(unittest.TestCase):
         for rule in ALL_RULES:
             with self.subTest(uid=rule["uid"]):
                 ann = rule["annotations"]
-                self.assertEqual(ann.get("__dashboardUid__"),
-                                 build_rules.DASHBOARD_UID)
+                self.assertEqual(ann.get("__dashboardUid__"), build_rules.DASHBOARD_UID)
                 self.assertRegex(ann.get("__panelId__", ""), r"^\d+$")
                 checked += 1
         self.assertEqual(checked, len(ALL_RULES))
@@ -139,13 +140,13 @@ class TestDashboardPanelContext(unittest.TestCase):
                 self.assertIn(int(rule["annotations"]["__panelId__"]), ids)
 
     def test_the_dashboard_uid_is_the_generated_manifests_own_name(self):
-        self.assertEqual(build_rules.DASHBOARD_UID,
-                         MANIFEST["metadata"]["name"])
+        self.assertEqual(build_rules.DASHBOARD_UID, MANIFEST["metadata"]["name"])
 
     def test_every_dashboard_path_names_a_real_top_level_tab_slug(self):
         """A wrong ``dtab`` is silently ignored, so it is gated here."""
-        slugs = {v2.slug(tab["spec"]["title"])
-                 for tab in MANIFEST["spec"]["layout"]["spec"]["tabs"]}
+        slugs = {
+            v2.slug(tab["spec"]["title"]) for tab in MANIFEST["spec"]["layout"]["spec"]["tabs"]
+        }
         self.assertGreaterEqual(len(slugs), 7)
         checked = 0
         for rule in ALL_RULES:
@@ -176,8 +177,7 @@ class TestDashboardPanelContext(unittest.TestCase):
             with self.subTest(uid=rule["uid"]):
                 path = rule["annotations"]["dashboard_path"]
                 slug = re.search(r"[?&]dtab=([^&]+)", path).group(1)
-                owners = {v2.slug(t)
-                          for t in by_id[int(rule["annotations"]["__panelId__"])]}
+                owners = {v2.slug(t) for t in by_id[int(rule["annotations"]["__panelId__"])]}
                 self.assertIn(slug, owners)
 
     def test_panel_index_refuses_an_unknown_panel_title(self):
@@ -189,33 +189,39 @@ class TestDashboardPanelContext(unittest.TestCase):
             build_rules.resolve_target(MANIFEST, "Nonexistent", "Compliance devices")
 
     def test_a_bad_tab_slug_is_reported_by_the_gate(self):
-        rules = [_stub(
-            "g2o-collector-staleness",
-            runbook_url=build_rules.RUNBOOK_URL_BASE + "#g2o-collector-staleness",
-            __dashboardUid__=build_rules.DASHBOARD_UID,
-            __panelId__="351",
-            dashboard_path="/d/graph2otel?dtab=Self-observability&viewPanel=351",
-        )]
+        rules = [
+            _stub(
+                "g2o-collector-staleness",
+                runbook_url=build_rules.RUNBOOK_URL_BASE + "#g2o-collector-staleness",
+                __dashboardUid__=build_rules.DASHBOARD_UID,
+                __panelId__="351",
+                dashboard_path="/d/graph2otel?dtab=Self-observability&viewPanel=351",
+            )
+        ]
         violations = build_rules.navigation_violations(rules, MANIFEST)
         self.assertTrue(any("dtab" in v for v in violations), violations)
 
     def test_a_nonexistent_panel_id_is_reported_by_the_gate(self):
-        rules = [_stub(
-            "g2o-collector-staleness",
-            runbook_url=build_rules.RUNBOOK_URL_BASE + "#g2o-collector-staleness",
-            __dashboardUid__=build_rules.DASHBOARD_UID,
-            __panelId__="99999",
-            dashboard_path="/d/graph2otel?dtab=Self-obs&viewPanel=99999",
-        )]
+        rules = [
+            _stub(
+                "g2o-collector-staleness",
+                runbook_url=build_rules.RUNBOOK_URL_BASE + "#g2o-collector-staleness",
+                __dashboardUid__=build_rules.DASHBOARD_UID,
+                __panelId__="99999",
+                dashboard_path="/d/graph2otel?dtab=Self-obs&viewPanel=99999",
+            )
+        ]
         violations = build_rules.navigation_violations(rules, MANIFEST)
         self.assertTrue(any("99999" in v for v in violations), violations)
 
     def test_a_lone_dashboard_uid_without_a_panel_id_is_reported(self):
-        rules = [_stub(
-            "g2o-collector-staleness",
-            runbook_url=build_rules.RUNBOOK_URL_BASE + "#g2o-collector-staleness",
-            __dashboardUid__=build_rules.DASHBOARD_UID,
-        )]
+        rules = [
+            _stub(
+                "g2o-collector-staleness",
+                runbook_url=build_rules.RUNBOOK_URL_BASE + "#g2o-collector-staleness",
+                __dashboardUid__=build_rules.DASHBOARD_UID,
+            )
+        ]
         violations = build_rules.navigation_violations(rules, MANIFEST)
         self.assertTrue(any("__panelId__" in v for v in violations), violations)
 
@@ -242,7 +248,8 @@ class TestTheLinkedPanelIsAboutTheRulesOwnSignal(unittest.TestCase):
                 text = queries[int(rule["annotations"]["__panelId__"])]
                 self.assertTrue(
                     any(t in text or t.replace(".", "_") in text for t in wanted),
-                    f"{rule['uid']}: panel plots none of {sorted(wanted)}")
+                    f"{rule['uid']}: panel plots none of {sorted(wanted)}",
+                )
         self.assertEqual(checked, len(ALL_RULES))
 
     def test_a_panel_about_another_signal_is_reported(self):
@@ -251,14 +258,17 @@ class TestTheLinkedPanelIsAboutTheRulesOwnSignal(unittest.TestCase):
         rule = dict(build_rules.RULES[0])
         rule["annotations"] = dict(rule["annotations"])
         index = build_rules.panel_index(MANIFEST)
-        unrelated = index[("Entra", "Teams total")] \
-            if ("Entra", "Teams total") in index else index[("Entra", "Groups total")]
+        unrelated = (
+            index[("Entra", "Teams total")]
+            if ("Entra", "Teams total") in index
+            else index[("Entra", "Groups total")]
+        )
         rule["annotations"]["__panelId__"] = str(unrelated)
-        rule["annotations"]["dashboard_path"] = \
-            build_rules.dashboard_path("Entra", unrelated)
+        rule["annotations"]["dashboard_path"] = build_rules.dashboard_path("Entra", unrelated)
         violations = build_rules.navigation_violations([rule], MANIFEST)
-        self.assertTrue(any("queries none of the rule's own signals" in v
-                            for v in violations), violations)
+        self.assertTrue(
+            any("queries none of the rule's own signals" in v for v in violations), violations
+        )
 
     def test_every_signal_match_waiver_carries_a_reason(self):
         self.assertTrue(build_rules.SIGNAL_MATCH_WAIVERS)
@@ -268,8 +278,9 @@ class TestTheLinkedPanelIsAboutTheRulesOwnSignal(unittest.TestCase):
                 self.assertIn(uid, {r["uid"] for r in ALL_RULES})
 
     def test_an_unused_waiver_is_reported(self):
-        with mock.patch.dict(build_rules.SIGNAL_MATCH_WAIVERS,
-                             {"g2o-throttle-saturation": "no longer true"}):
+        with mock.patch.dict(
+            build_rules.SIGNAL_MATCH_WAIVERS, {"g2o-throttle-saturation": "no longer true"}
+        ):
             violations = build_rules.navigation_violations(ALL_RULES, MANIFEST)
         self.assertTrue(any("unused" in v for v in violations), violations)
 
@@ -305,14 +316,12 @@ class TestAnnotationLint(unittest.TestCase):
     def test_the_mangled_rule_field_clause_is_reported(self):
         """The exact shipped defect: `Even one increment is worth knowing about
         — for is 0m.` A rule field used as a bare English subject."""
-        rules = [_stub("x", description=(
-            "Even one increment is worth knowing about — for is 0m."))]
+        rules = [_stub("x", description=("Even one increment is worth knowing about — for is 0m."))]
         violations = build_rules.annotation_violations(rules)
         self.assertTrue(any("for" in v for v in violations), violations)
 
     def test_a_backticked_rule_field_is_accepted(self):
-        rules = [_stub("x", description=(
-            "It fires immediately because `for` is 0m."))]
+        rules = [_stub("x", description=("It fires immediately because `for` is 0m."))]
         self.assertEqual(build_rules.annotation_violations(rules), [])
 
     def test_an_unbackticked_no_data_state_subject_is_reported(self):
@@ -346,6 +355,7 @@ class TestGateWiring(unittest.TestCase):
 
     def test_main_runs_the_navigation_and_annotation_gates(self):
         import inspect
+
         src = inspect.getsource(build_rules.main)
         self.assertIn("navigation_violations", src)
         self.assertIn("annotation_violations", src)

@@ -72,8 +72,9 @@ PIVOT_TAB = "Overview"
 # ``from``/``to`` and ``${__all_variables}`` keep the tenant selection and the
 # time range the analyst was already looking at. A pivot that resets either is
 # wrong: it answers a different question from the one that was asked.
-PIVOT_URL = (f"/d/graph2otel?dtab={v2.slug(PIVOT_TAB)}"
-             "&from=${__from}&to=${__to}&${__all_variables}")
+PIVOT_URL = (
+    f"/d/graph2otel?dtab={v2.slug(PIVOT_TAB)}&from=${{__from}}&to=${{__to}}&${{__all_variables}}"
+)
 
 # Panel-title prefixes, so a gate can find the generated pivot panels in the
 # shipped manifest without a second declaration to drift.
@@ -113,14 +114,34 @@ for the five you are not investigating.
 class Entity:
     """One pivotable entity kind: what identifies it, and where that reaches."""
 
-    __slots__ = ("kind", "title", "variable", "input_label", "meaning",
-                 "direction", "keys", "anchors", "also_named_by", "caveat",
-                 "linked_from")
+    __slots__ = (
+        "kind",
+        "title",
+        "variable",
+        "input_label",
+        "meaning",
+        "direction",
+        "keys",
+        "anchors",
+        "also_named_by",
+        "caveat",
+        "linked_from",
+    )
 
-    def __init__(self, kind: str, title: str, variable: str, input_label: str,
-                 meaning: str, direction: str, keys: tuple, anchors: tuple,
-                 also_named_by: tuple = (), caveat: str = "",
-                 linked_from: tuple = ()):
+    def __init__(
+        self,
+        kind: str,
+        title: str,
+        variable: str,
+        input_label: str,
+        meaning: str,
+        direction: str,
+        keys: tuple,
+        anchors: tuple,
+        also_named_by: tuple = (),
+        caveat: str = "",
+        linked_from: tuple = (),
+    ):
         self.kind = kind
         self.title = title
         self.variable = variable
@@ -154,10 +175,7 @@ class Entity:
 
     def description(self, cat, panel: str) -> str:
         """The panel description: what the identifier means, and what it reaches."""
-        reach = ", ".join(
-            f"`{key}` ({len(events_for(cat, key))} log events)"
-            for key in self.keys
-        )
+        reach = ", ".join(f"`{key}` ({len(events_for(cat, key))} log events)" for key in self.keys)
         parts = [
             f"**{panel}** {self.direction.capitalize()}.",
             f"**Identifier:** {self.meaning}",
@@ -267,8 +285,7 @@ ENTITIES = [
             ("defender.identity_logon", "account_upn"),
             ("defender.behavior", "account_upn"),
         ),
-        also_named_by=("user_id", "account_object_id", "account_name",
-                       "user_display_name"),
+        also_named_by=("user_id", "account_object_id", "account_name", "user_display_name"),
         caveat=(
             "Object-id keys are a different value shape from a UPN, so they are "
             "not folded into this input: pasting a UPN into an object-id filter "
@@ -314,8 +331,7 @@ ENTITIES = [
             "Graph security alert."
         ),
         direction=(
-            "this alert's evidence rows and the Graph security-alert record that "
-            "reports it"
+            "this alert's evidence rows and the Graph security-alert record that reports it"
         ),
         keys=("alert_id", "provider_alert_id"),
         anchors=(
@@ -336,9 +352,7 @@ ENTITIES = [
         ),
         direction="every alert graph2otel has recorded under this incident",
         keys=("incident_id",),
-        anchors=(
-            ("entra.security_alert", "incident_id"),
-        ),
+        anchors=(("entra.security_alert", "incident_id"),),
         caveat=(
             "Exactly one cataloged log signal carries `incident_id` today "
             "(`entra.security_alert`), so this pivot lists the alerts in the "
@@ -364,8 +378,7 @@ def events_for(cat, key: str) -> list:
 
 def keyed_events(cat, entity: Entity) -> list:
     """``[(key, [event, ...]), ...]`` for one entity — one query target per key."""
-    return [(key, events_for(cat, key)) for key in entity.keys
-            if events_for(cat, key)]
+    return [(key, events_for(cat, key)) for key in entity.keys if events_for(cat, key)]
 
 
 def violations(cat) -> list:
@@ -455,8 +468,7 @@ def link_violations(cat, man: dict) -> list:
     """
     found = []
     by_title = {entity.link_title(): entity for entity in ENTITIES}
-    slugs = {v2.slug(tab["spec"]["title"])
-             for tab in man["spec"]["layout"]["spec"]["tabs"]}
+    slugs = {v2.slug(tab["spec"]["title"]) for tab in man["spec"]["layout"]["spec"]["tabs"]}
     reached = set()
     for name, element in sorted(man["spec"]["elements"].items()):
         for link in element["spec"].get("links") or []:
@@ -475,9 +487,11 @@ def link_violations(cat, man: dict) -> list:
             events = set()
             for expr in _element_exprs(element):
                 events |= _events_in(expr)
-            carried = {event for event in events
-                       if event in cat.logs
-                       and set(entity.keys) & set(cat.log(event).keys)}
+            carried = {
+                event
+                for event in events
+                if event in cat.logs and set(entity.keys) & set(cat.log(event).keys)
+            }
             if not carried:
                 found.append(
                     f"{name}: pivot link claims {entity.kind!r} but none of the "
@@ -503,40 +517,47 @@ def rows(b) -> list:
     """
     out = []
     for entity in ENTITIES:
-        b.text_variable(entity.variable, entity.input_label,
-                        description=entity.meaning)
+        b.text_variable(entity.variable, entity.input_label, description=entity.meaning)
         pairs = keyed_events(b.cat, entity)
         counts = b.pivot_table(
-            pairs, entity.variable,
+            pairs,
+            entity.variable,
             title=f"{COUNT_PREFIX}{entity.title}",
-            desc=entity.description(b.cat, "Which of graph2otel's log signals "
-                                           "name it, and how often."),
+            desc=entity.description(
+                b.cat, "Which of graph2otel's log signals name it, and how often."
+            ),
             no_value=_no_value(entity),
             # One series per (tenant, event), and the device pivot alone spans 41
             # events: the default top-20 would truncate the tail of the answer to
             # "which signals name this" without saying so.
             topk=80,
-            w=8, h=10,
+            w=8,
+            h=10,
         )
         records = b.pivot_logs(
-            pairs, entity.variable,
+            pairs,
+            entity.variable,
             title=f"{ROWS_PREFIX}{entity.title}",
-            desc=entity.description(b.cat, "Every record that names it, newest "
-                                           "first."),
+            desc=entity.description(b.cat, "Every record that names it, newest first."),
             no_value=_no_value(entity),
-            w=16, h=10,
+            w=16,
+            h=10,
         )
         onward = [
             {"title": other.link_title(), "url": PIVOT_URL, "targetBlank": False}
-            for other in ENTITIES if entity.kind in other.linked_from
+            for other in ENTITIES
+            if entity.kind in other.linked_from
         ]
         if onward:
             counts["links"] = list(onward)
             records["links"] = list(onward)
-        out.append(v2.rowspec(entity.row_title(),
-                              [{"w": 8, "h": 10, "spec": counts},
-                               {"w": 16, "h": 10, "spec": records}],
-                              collapse=True))
+        out.append(
+            v2.rowspec(
+                entity.row_title(),
+                [{"w": 8, "h": 10, "spec": counts}, {"w": 16, "h": 10, "spec": records}],
+                collapse=True,
+            )
+        )
     return out
 
 

@@ -111,8 +111,7 @@ class TestStaticAnalysis(unittest.TestCase):
         # range + instant + unknown must account for every counted target —
         # no target silently falls outside all three buckets.
         self.assertEqual(
-            result["range_targets"] + result["instant_targets"]
-            + result["unknown_mode_targets"],
+            result["range_targets"] + result["instant_targets"] + result["unknown_mode_targets"],
             result["targets"],
         )
         self.assertIn("from", result["default_time"])
@@ -125,10 +124,12 @@ class TestStaticAnalysis(unittest.TestCase):
                 doc = _minimal_v2_manifest(dashboard_name, expr="shared")
                 with open(os.path.join(tmp, name), "w") as f:
                     json.dump(doc, f)
-            receipt = performance_baseline.static_receipt([
-                os.path.join(tmp, "z.json"),
-                os.path.join(tmp, "a.json"),
-            ])
+            receipt = performance_baseline.static_receipt(
+                [
+                    os.path.join(tmp, "z.json"),
+                    os.path.join(tmp, "a.json"),
+                ]
+            )
         self.assertEqual(
             [item["name"] for item in receipt["dashboards"]],
             ["a", "z"],
@@ -145,15 +146,18 @@ def _minimal_v2_manifest(name: str, *, expr: str) -> dict:
             "id": 1,
             "type": "timeseries",
             "title": name,
-            "targets": [{
-                "refId": "A",
-                "expr": expr,
-                "instant": True,
-                "range": False,
-                "datasource": {"type": "prometheus", "uid": "${datasource}"},
-            }],
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": expr,
+                    "instant": True,
+                    "range": False,
+                    "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                }
+            ],
         },
-        12, 8,
+        12,
+        8,
     )
     row = v2.rowspec("", [{"w": 12, "h": 8, "spec": {"id": 1}}])
     leaf = v2.leaf("Overview", [row])
@@ -187,11 +191,10 @@ class TestLiveSnapshot(unittest.TestCase):
             return mock.Mock(returncode=0, stdout="[]", stderr="")
 
         with (
+            mock.patch.object(performance_baseline.subprocess, "run", side_effect=fake_run),
             mock.patch.object(
-                performance_baseline.subprocess, "run", side_effect=fake_run
-            ),
-            mock.patch.object(
-                performance_baseline.time, "perf_counter",
+                performance_baseline.time,
+                "perf_counter",
                 side_effect=[10.0, 12.5],
             ),
         ):
@@ -208,9 +211,7 @@ class TestLiveSnapshot(unittest.TestCase):
 
         self.assertEqual(result["elapsed_seconds"], 2.5)
         self.assertEqual(result["png_bytes"], 9)
-        self.assertEqual(
-            result["variable_names"], ["datasource", "tenant"]
-        )
+        self.assertEqual(result["variable_names"], ["datasource", "tenant"])
         self.assertNotIn("private-prom", json.dumps(result))
         self.assertNotIn("private-tenant", json.dumps(result))
         args = calls[0]
@@ -227,9 +228,7 @@ class TestLiveSnapshot(unittest.TestCase):
             stdout="",
             stderr="tenant private-tenant failed",
         )
-        with mock.patch.object(
-            performance_baseline.subprocess, "run", return_value=completed
-        ):
+        with mock.patch.object(performance_baseline.subprocess, "run", return_value=completed):
             with self.assertRaisesRegex(
                 performance_baseline.OperationalError, r"<redacted>"
             ) as caught:
@@ -259,24 +258,17 @@ class TestDashboardExists(unittest.TestCase):
         with mock.patch.object(
             performance_baseline.subprocess, "run", return_value=completed
         ) as run:
-            self.assertTrue(
-                performance_baseline.dashboard_exists("graph2otel", "m7kni")
-            )
+            self.assertTrue(performance_baseline.dashboard_exists("graph2otel", "m7kni"))
         args = run.call_args.args[0]
         self.assertEqual(
             args,
-            ["gcx", "dashboards", "get", "graph2otel", "--context", "m7kni",
-             "-o", "json"],
+            ["gcx", "dashboards", "get", "graph2otel", "--context", "m7kni", "-o", "json"],
         )
 
     def test_absent_dashboard_returns_false_not_a_failure(self):
         completed = mock.Mock(returncode=1, stdout=GCX_404_STDOUT, stderr="")
-        with mock.patch.object(
-            performance_baseline.subprocess, "run", return_value=completed
-        ):
-            self.assertFalse(
-                performance_baseline.dashboard_exists("graph2otel", "m7kni")
-            )
+        with mock.patch.object(performance_baseline.subprocess, "run", return_value=completed):
+            self.assertFalse(performance_baseline.dashboard_exists("graph2otel", "m7kni"))
 
     def test_non_404_failure_raises_operational_error(self):
         completed = mock.Mock(
@@ -287,15 +279,14 @@ class TestDashboardExists(unittest.TestCase):
             ),
             stderr="",
         )
-        with mock.patch.object(
-            performance_baseline.subprocess, "run", return_value=completed
-        ):
+        with mock.patch.object(performance_baseline.subprocess, "run", return_value=completed):
             with self.assertRaises(performance_baseline.OperationalError):
                 performance_baseline.dashboard_exists("graph2otel", "m7kni")
 
     def test_cannot_execute_gcx_raises_operational_error(self):
         with mock.patch.object(
-            performance_baseline.subprocess, "run",
+            performance_baseline.subprocess,
+            "run",
             side_effect=OSError("no such file"),
         ):
             with self.assertRaises(performance_baseline.OperationalError):
@@ -310,16 +301,19 @@ class TestLiveBaselineSkipsAbsentDashboard(unittest.TestCase):
 
     def test_absent_dashboard_is_skipped_cleanly_not_measured_as_a_failure(self):
         with (
-            mock.patch.object(
-                performance_baseline, "dashboard_exists", return_value=False
-            ),
-            mock.patch.object(
-                performance_baseline, "snapshot_once"
-            ) as snapshot_once,
+            mock.patch.object(performance_baseline, "dashboard_exists", return_value=False),
+            mock.patch.object(performance_baseline, "snapshot_once") as snapshot_once,
         ):
             receipt = performance_baseline.add_live_baseline(
-                self._receipt(), "m7kni", {}, repeat=1, since="6h",
-                width=1920, height=1080, theme="dark", timezone="UTC",
+                self._receipt(),
+                "m7kni",
+                {},
+                repeat=1,
+                since="6h",
+                width=1920,
+                height=1080,
+                theme="dark",
+                timezone="UTC",
             )
         snapshot_once.assert_not_called()
         entry = receipt["live"]["dashboards"][0]
@@ -329,19 +323,28 @@ class TestLiveBaselineSkipsAbsentDashboard(unittest.TestCase):
         self.assertNotIn("attempts", entry)
 
     def test_present_dashboard_is_measured_normally(self):
-        attempt = {"status": "measured", "elapsed_seconds": 1.0, "png_bytes": 10,
-                   "variable_names": []}
+        attempt = {
+            "status": "measured",
+            "elapsed_seconds": 1.0,
+            "png_bytes": 10,
+            "variable_names": [],
+        }
         with (
-            mock.patch.object(
-                performance_baseline, "dashboard_exists", return_value=True
-            ),
+            mock.patch.object(performance_baseline, "dashboard_exists", return_value=True),
             mock.patch.object(
                 performance_baseline, "snapshot_once", return_value=attempt
             ) as snapshot_once,
         ):
             receipt = performance_baseline.add_live_baseline(
-                self._receipt(), "m7kni", {}, repeat=2, since="6h",
-                width=1920, height=1080, theme="dark", timezone="UTC",
+                self._receipt(),
+                "m7kni",
+                {},
+                repeat=2,
+                since="6h",
+                width=1920,
+                height=1080,
+                theme="dark",
+                timezone="UTC",
             )
         self.assertEqual(snapshot_once.call_count, 2)
         entry = receipt["live"]["dashboards"][0]
@@ -353,24 +356,26 @@ class TestEvaluateBudget(unittest.TestCase):
     def _measured_receipt(self, elapsed_values):
         return {
             "live": {
-                "dashboards": [{
-                    "name": "graph2otel",
-                    "status": "measured",
-                    "attempts": [
-                        {"elapsed_seconds": v} for v in elapsed_values
-                    ],
-                }],
+                "dashboards": [
+                    {
+                        "name": "graph2otel",
+                        "status": "measured",
+                        "attempts": [{"elapsed_seconds": v} for v in elapsed_values],
+                    }
+                ],
             },
         }
 
     def _absent_receipt(self):
         return {
             "live": {
-                "dashboards": [{
-                    "name": "graph2otel",
-                    "status": "skipped_absent",
-                    "message": "dashboard 'graph2otel' is not present",
-                }],
+                "dashboards": [
+                    {
+                        "name": "graph2otel",
+                        "status": "skipped_absent",
+                        "message": "dashboard 'graph2otel' is not present",
+                    }
+                ],
             },
         }
 

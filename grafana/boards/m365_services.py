@@ -14,199 +14,391 @@ DESCRIPTION = (
 AVAILABILITY_PATTERN = r"(?:m365|teams)\..+"
 
 SECTIONS = [
-    ("Exchange Online", [
-        "m365.exchange.mailboxes",
-        "m365.exchange.mailboxes.setting_enabled",
-        ("Exchange audit configuration", ["m365.exchange.audit_config.enabled"],
-         {"viz": "table", "w": 12, "h": 8}),
-        ("Exchange org configuration", ["m365.exchange.org_config.setting_enabled"],
-         {"viz": "table", "w": 12, "h": 8}),
-        ("Mail-flow connectors",
-         ["m365.exchange.connectors", "m365.exchange.connectors.without_tls"],
-         {"viz": "timeseries"}),
-        ("Transport rules",
-         ["m365.exchange.transport_rules", "m365.exchange.transport_rules.redirecting"],
-         {"viz": "timeseries"}),
-        "m365.exchange.accepted_domains",
-        "m365.exchange.remote_domains",
-        "m365.exchange.dkim.signing",
-        ("Outbound spam policy population",
-         ["m365.exchange.outbound_spam.policies"], {"viz": "timeseries"}),
-        ("Outbound recipient limits (default policy)",
-         ["m365.exchange.outbound_spam.recipient_limit"], {"viz": "timeseries"}),
-        ("Connection filter policies",
-         ["m365.exchange.connection_filter.policies"], {"viz": "timeseries"}),
-        ("Connection filter IP lists (non-empty allow list is the finding)",
-         ["m365.exchange.connection_filter.ip_allow_list_length",
-          "m365.exchange.connection_filter.ip_block_list_length"],
-         {"viz": "timeseries"}),
-        ("Mailbox audit bypass (audit-blinding: healthy is zero)",
-         ["m365.exchange.audit_bypass.enabled_count",
-          "m365.exchange.audit_bypass.examined"],
-         {"viz": "timeseries"}),
-        ("Mailbox quota status", ["m365.mailbox_usage.quota_status.mailboxes"],
-         {"viz": "timeseries"}),
-        "m365.mailbox_usage.storage_used_bytes",
-        # Per-mailbox fan-out collectors (#355, #363). Coverage sits next to the
-        # finding on purpose: both are capped by exo_per_mailbox, so a reader
-        # who sees a delegation or rule count must be able to see in the same
-        # glance whether it was measured over the whole tenant or a slice of it.
-        ("Mailbox delegation (FullAccess / SendAs)",
-         ["m365.mailbox.delegation.assignments"], {"viz": "timeseries"}),
-        ("Delegation scan coverage (covered < total means a PARTIAL view)",
-         ["m365.mailbox.delegation.mailboxes_covered",
-          "m365.mailbox.delegation.mailboxes_total"],
-         {"viz": "timeseries"}),
-        ("Inbox rules (forwarding rules are a persistence mechanism)",
-         ["m365.inbox_rules.rules"], {"viz": "timeseries"}),
-        ("Inbox-rule scan coverage (covered < total means a PARTIAL view)",
-         ["m365.inbox_rules.mailboxes_covered",
-          "m365.inbox_rules.mailboxes_total"],
-         {"viz": "timeseries"}),
-    ]),
-    ("SharePoint and OneDrive", [
-        ("SharePoint tenant sharing posture", ["m365.sharepoint.sharing"],
-         {"viz": "table", "w": 12, "h": 8}),
-        ("Sharing domain allow/block lists",
-         ["m365.sharepoint.sharing_allowed_domains",
-          "m365.sharepoint.sharing_blocked_domains"],
-         {"viz": "timeseries"}),
-        ("SharePoint tenant switches",
-         ["m365.sharepoint.external_resharing_enabled",
-          "m365.sharepoint.legacy_auth_enabled",
-          "m365.sharepoint.idle_session_signout_enabled",
-          "m365.sharepoint.unmanaged_sync_restricted"],
-         {"viz": "timeseries", "w": 24}),
-        ("Storage limits",
-         ["m365.sharepoint.site_storage_limit_mb",
-          "m365.sharepoint.personal_site_storage_limit_mb"],
-         {"viz": "timeseries"}),
-        "m365.sharepoint.deleted_user_retention_days",
-        "m365.storage.drives.total",
-        ("Drive storage used vs total",
-         ["m365.storage.used_bytes", "m365.storage.total_bytes"],
-         {"viz": "timeseries"}),
-    ]),
-    ("Teams", [
-        "m365.teams.total",
-        "m365.teams.channels.total",
-        "m365.teams.membership.total",
-        "m365.teams.installed_apps.total",
-        ("Teams governance gaps",
-         ["m365.teams.ownerless.total", "m365.teams.with_guests.total"],
-         {"viz": "timeseries"}),
-        ("Teams client users by platform (D7)", ["teams.device_usage.users"],
-         {"viz": "table", "by": ["platform"]}),
-        ("Teams report name concealment (0 = off, 1 = on)",
-         ["m365.teams_usage.names_concealed"], {"viz": "table"}),
-        ("Teams daily users by activity (D30)", ["m365.teams_usage.activity.users"],
-         {"viz": "table", "w": 24, "by": ["activity", "days_ago"],
-          "desc": "Days ago is relative to the latest report date, not today. "
-                  "Activity groups overlap; do not sum them into a unique-user count."}),
-        ("PSTN call rate by call and connectivity type", ["teams.pstn.calls"]),
-        ("PSTN connected minutes per second", ["teams.pstn.minutes"], {"viz": "timeseries"}),
-        ("Direct Routing attempt rate by trunk, outcome and SIP class",
-         ["teams.direct_routing.calls"]),
-        ("Direct Routing network effectiveness by trunk (0 to 1)",
-         ["teams.direct_routing.network_effectiveness_ratio"]),
-        ("Teams Phone numbers by capability and assignment state",
-         ["m365.teams.phone_numbers.total"],
-         {"viz": "table", "w": 24, "h": 8,
-          "desc": "A number can appear under several capabilities. Do not sum across capabilities to count unique numbers."}),
-        ("Unassigned Teams Phone numbers", ["m365.teams.phone_numbers.unassigned"]),
-        ("Teams users by account type and enterprise voice state",
-         ["m365.teams.user_configuration.users"], {"viz": "table"}),
-        ("Teams effective voice policy assignments by type",
-         ["m365.teams.user_configuration.effective_policy_assignments"], {"viz": "table", "panel_id": 1010,
-          "desc": "Returned assignments by policy type, not distinct users or defined policies."}),
-        ("Call queue share gauges by queue (export diagnostics)",
-         ["teams.call_queue.answer_rate", "teams.call_queue.abandon_rate"],
-         {"viz": "timeseries", "desc": "Independent gauges can be stale or clipped. Use saved-batch logs "
-          "for shares with their matching denominator."}),
-        ("Call queue wait time by queue", ["teams.call_queue.wait_time"]),
-        ("Auto attendant call rate by attendant and outcome", ["teams.auto_attendant.calls"]),
-        ("Configured call queues by routing method (teams.admin_api)", ["teams.call_queue.count"]),
-        ("Teams subnets by sites CSV coverage (teams.admin_api)", ["teams.network_subnet.csv_coverage"]),
-        ("Direct Routing gateways by enabled (teams.admin_api)", ["teams.pstn_gateway.count"]),
-    ]),
-    ("Service health", [
-        "m365.service_health.issues.total",
-        "m365.service_health.services.total",
-        ("Service health status ladder", ["m365.service_health.status"],
-         {"viz": "table", "w": 24, "h": 8}),
-        "m365.service_messages.total",
-    ]),
-    ("Collaboration activity (daily usage reports)", [
-        # #362. Adoption and staleness, not events — the audit feeds cover
-        # events. never_active is the interesting bucket: a licensed user who
-        # has never touched the workload is a licence question.
-        ("Users by workload and activity state",
-         ["m365.collaboration_activity.users"], {"viz": "table", "w": 12, "h": 8}),
-        ("Activity totals by workload and action",
-         ["m365.collaboration_activity.actions"], {"viz": "table", "w": 12, "h": 8}),
-        # External sharing gets its own panel rather than living inside the
-        # actions table: it is the alertable one, and an operator should not
-        # have to filter a table to find it.
-        ("Files shared EXTERNALLY by workload",
-         ["m365.collaboration_activity.shared_externally"], {"viz": "timeseries"}),
-        "m365.collaboration_activity.users.deleted",
-    ]),
-    ("Mail flow (message trace — HIGH VOLUME, opt-in)", [
-        "m365.message_trace.messages",
-        "m365.message_trace.bytes",
-    ]),
+    (
+        "Exchange Online",
+        [
+            "m365.exchange.mailboxes",
+            "m365.exchange.mailboxes.setting_enabled",
+            (
+                "Exchange audit configuration",
+                ["m365.exchange.audit_config.enabled"],
+                {"viz": "table", "w": 12, "h": 8},
+            ),
+            (
+                "Exchange org configuration",
+                ["m365.exchange.org_config.setting_enabled"],
+                {"viz": "table", "w": 12, "h": 8},
+            ),
+            (
+                "Mail-flow connectors",
+                ["m365.exchange.connectors", "m365.exchange.connectors.without_tls"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Transport rules",
+                ["m365.exchange.transport_rules", "m365.exchange.transport_rules.redirecting"],
+                {"viz": "timeseries"},
+            ),
+            "m365.exchange.accepted_domains",
+            "m365.exchange.remote_domains",
+            "m365.exchange.dkim.signing",
+            (
+                "Outbound spam policy population",
+                ["m365.exchange.outbound_spam.policies"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Outbound recipient limits (default policy)",
+                ["m365.exchange.outbound_spam.recipient_limit"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Connection filter policies",
+                ["m365.exchange.connection_filter.policies"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Connection filter IP lists (non-empty allow list is the finding)",
+                [
+                    "m365.exchange.connection_filter.ip_allow_list_length",
+                    "m365.exchange.connection_filter.ip_block_list_length",
+                ],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Mailbox audit bypass (audit-blinding: healthy is zero)",
+                ["m365.exchange.audit_bypass.enabled_count", "m365.exchange.audit_bypass.examined"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Mailbox quota status",
+                ["m365.mailbox_usage.quota_status.mailboxes"],
+                {"viz": "timeseries"},
+            ),
+            "m365.mailbox_usage.storage_used_bytes",
+            # Per-mailbox fan-out collectors (#355, #363). Coverage sits next to the
+            # finding on purpose: both are capped by exo_per_mailbox, so a reader
+            # who sees a delegation or rule count must be able to see in the same
+            # glance whether it was measured over the whole tenant or a slice of it.
+            (
+                "Mailbox delegation (FullAccess / SendAs)",
+                ["m365.mailbox.delegation.assignments"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Delegation scan coverage (covered < total means a PARTIAL view)",
+                [
+                    "m365.mailbox.delegation.mailboxes_covered",
+                    "m365.mailbox.delegation.mailboxes_total",
+                ],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Inbox rules (forwarding rules are a persistence mechanism)",
+                ["m365.inbox_rules.rules"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Inbox-rule scan coverage (covered < total means a PARTIAL view)",
+                ["m365.inbox_rules.mailboxes_covered", "m365.inbox_rules.mailboxes_total"],
+                {"viz": "timeseries"},
+            ),
+        ],
+    ),
+    (
+        "SharePoint and OneDrive",
+        [
+            (
+                "SharePoint tenant sharing posture",
+                ["m365.sharepoint.sharing"],
+                {"viz": "table", "w": 12, "h": 8},
+            ),
+            (
+                "Sharing domain allow/block lists",
+                [
+                    "m365.sharepoint.sharing_allowed_domains",
+                    "m365.sharepoint.sharing_blocked_domains",
+                ],
+                {"viz": "timeseries"},
+            ),
+            (
+                "SharePoint tenant switches",
+                [
+                    "m365.sharepoint.external_resharing_enabled",
+                    "m365.sharepoint.legacy_auth_enabled",
+                    "m365.sharepoint.idle_session_signout_enabled",
+                    "m365.sharepoint.unmanaged_sync_restricted",
+                ],
+                {"viz": "timeseries", "w": 24},
+            ),
+            (
+                "Storage limits",
+                [
+                    "m365.sharepoint.site_storage_limit_mb",
+                    "m365.sharepoint.personal_site_storage_limit_mb",
+                ],
+                {"viz": "timeseries"},
+            ),
+            "m365.sharepoint.deleted_user_retention_days",
+            "m365.storage.drives.total",
+            (
+                "Drive storage used vs total",
+                ["m365.storage.used_bytes", "m365.storage.total_bytes"],
+                {"viz": "timeseries"},
+            ),
+        ],
+    ),
+    (
+        "Teams",
+        [
+            "m365.teams.total",
+            "m365.teams.channels.total",
+            "m365.teams.membership.total",
+            "m365.teams.installed_apps.total",
+            (
+                "Teams governance gaps",
+                ["m365.teams.ownerless.total", "m365.teams.with_guests.total"],
+                {"viz": "timeseries"},
+            ),
+            (
+                "Teams client users by platform (D7)",
+                ["teams.device_usage.users"],
+                {"viz": "table", "by": ["platform"]},
+            ),
+            (
+                "Teams report name concealment (0 = off, 1 = on)",
+                ["m365.teams_usage.names_concealed"],
+                {"viz": "table"},
+            ),
+            (
+                "Teams daily users by activity (D30)",
+                ["m365.teams_usage.activity.users"],
+                {
+                    "viz": "table",
+                    "w": 24,
+                    "by": ["activity", "days_ago"],
+                    "desc": "Days ago is relative to the latest report date, not today. "
+                    "Activity groups overlap; do not sum them into a unique-user count.",
+                },
+            ),
+            ("PSTN call rate by call and connectivity type", ["teams.pstn.calls"]),
+            ("PSTN connected minutes per second", ["teams.pstn.minutes"], {"viz": "timeseries"}),
+            (
+                "Direct Routing attempt rate by trunk, outcome and SIP class",
+                ["teams.direct_routing.calls"],
+            ),
+            (
+                "Direct Routing network effectiveness by trunk (0 to 1)",
+                ["teams.direct_routing.network_effectiveness_ratio"],
+            ),
+            (
+                "Teams Phone numbers by capability and assignment state",
+                ["m365.teams.phone_numbers.total"],
+                {
+                    "viz": "table",
+                    "w": 24,
+                    "h": 8,
+                    "desc": "A number can appear under several capabilities. Do not sum across capabilities to count unique numbers.",
+                },
+            ),
+            ("Unassigned Teams Phone numbers", ["m365.teams.phone_numbers.unassigned"]),
+            (
+                "Teams users by account type and enterprise voice state",
+                ["m365.teams.user_configuration.users"],
+                {"viz": "table"},
+            ),
+            (
+                "Teams effective voice policy assignments by type",
+                ["m365.teams.user_configuration.effective_policy_assignments"],
+                {
+                    "viz": "table",
+                    "panel_id": 1010,
+                    "desc": "Returned assignments by policy type, not distinct users or defined policies.",
+                },
+            ),
+            (
+                "Call queue share gauges by queue (export diagnostics)",
+                ["teams.call_queue.answer_rate", "teams.call_queue.abandon_rate"],
+                {
+                    "viz": "timeseries",
+                    "desc": "Independent gauges can be stale or clipped. Use saved-batch logs "
+                    "for shares with their matching denominator.",
+                },
+            ),
+            ("Call queue wait time by queue", ["teams.call_queue.wait_time"]),
+            ("Auto attendant call rate by attendant and outcome", ["teams.auto_attendant.calls"]),
+            (
+                "Configured call queues by routing method (teams.admin_api)",
+                ["teams.call_queue.count"],
+            ),
+            (
+                "Teams subnets by sites CSV coverage (teams.admin_api)",
+                ["teams.network_subnet.csv_coverage"],
+            ),
+            ("Direct Routing gateways by enabled (teams.admin_api)", ["teams.pstn_gateway.count"]),
+        ],
+    ),
+    (
+        "Service health",
+        [
+            "m365.service_health.issues.total",
+            "m365.service_health.services.total",
+            (
+                "Service health status ladder",
+                ["m365.service_health.status"],
+                {"viz": "table", "w": 24, "h": 8},
+            ),
+            "m365.service_messages.total",
+        ],
+    ),
+    (
+        "Collaboration activity (daily usage reports)",
+        [
+            # #362. Adoption and staleness, not events — the audit feeds cover
+            # events. never_active is the interesting bucket: a licensed user who
+            # has never touched the workload is a licence question.
+            (
+                "Users by workload and activity state",
+                ["m365.collaboration_activity.users"],
+                {"viz": "table", "w": 12, "h": 8},
+            ),
+            (
+                "Activity totals by workload and action",
+                ["m365.collaboration_activity.actions"],
+                {"viz": "table", "w": 12, "h": 8},
+            ),
+            # External sharing gets its own panel rather than living inside the
+            # actions table: it is the alertable one, and an operator should not
+            # have to filter a table to find it.
+            (
+                "Files shared EXTERNALLY by workload",
+                ["m365.collaboration_activity.shared_externally"],
+                {"viz": "timeseries"},
+            ),
+            "m365.collaboration_activity.users.deleted",
+        ],
+    ),
+    (
+        "Mail flow (message trace — HIGH VOLUME, opt-in)",
+        [
+            "m365.message_trace.messages",
+            "m365.message_trace.bytes",
+        ],
+    ),
 ]
+
 
 def extra(b):
     teams_quality.add(b)
     b.row("Teams report freshness")
     refresh = b.cat.metric("m365.teams_usage.report_refresh_timestamp").prom
-    panel = b.raw("Age of the Teams source report", [
-        f"time() - max by (tenant_id, report_period) ({refresh}{{{TENANT_SEL}}})",
-    ], viz="table", unit="s", panel_id=1020, legends=["{{tenant_id}} · D{{report_period}}"],
-        desc="Time since source refresh midnight UTC for each submitted D7/D30 report, not the last poll.")
+    panel = b.raw(
+        "Age of the Teams source report",
+        [
+            f"time() - max by (tenant_id, report_period) ({refresh}{{{TENANT_SEL}}})",
+        ],
+        viz="table",
+        unit="s",
+        panel_id=1020,
+        legends=["{{tenant_id}} · D{{report_period}}"],
+        desc="Time since source refresh midnight UTC for each submitted D7/D30 report, not the last poll.",
+    )
     for target in panel["targets"]:
         target.update(instant=True, range=False)
 
+
 LOGS = [
-    {"kind": "logs", "event": "m365.audit",
-     "title": "Unified audit — which user, which operation",
-     "desc": "user_key is the opaque classic UserKey; user_id is usually the UPN but "
-             "carries sentinels too. Correlate the two M365 audit transports on user_id.",
-     "w": 24, "h": 12},
-    {"kind": "table", "event": "m365.audit",
-     "title": "Top audited operations by workload",
-     "by": ["workload", "operation"]},
-    {"kind": "rate", "event": "m365.audit",
-     "title": "Audit record rate by result status",
-     "by": ["result_status"]},
-    {"kind": "table", "event": "m365.message_trace",
-     "title": "Message trace: top senders (HIGH VOLUME, opt-in)",
-     "by": ["sender_address", "status"],
-     "desc": "One record per message per recipient — the rate scales with traffic, not "
-             "tenant size. Empty unless the collector is explicitly enabled."},
-    {"kind": "logs", "event": "teams.call", "title": "Teams calls by detail version",
-     "desc": "One log per call version. Use call_id to match call and stream records; "
-             "a new version is not a new call."},
-    {"kind": "logs", "event": "teams.call_stream", "title": "Teams media stream evidence",
-     "desc": "Directional media, network and site evidence. Caller and callee identify "
-             "segment sides; direction identifies the sender and receiver when available."},
-    {"kind": "logs", "event": "teams.pstn_call", "title": "Teams PSTN call records",
-     "desc": "Per-call detail, including caller and callee numbers. Requires the Teams Phone feed."},
-    {"kind": "logs", "event": "teams.direct_routing_call", "title": "Teams Direct Routing call records",
-     "desc": "Per-attempt detail, including the original trunk name and final SIP code."},
-    {"kind": "logs", "event": "m365.teams.phone_number", "title": "Teams Phone number inventory records",
-     "desc": "Current number and assignment details, not a history of assignment changes."},
-    {"kind": "logs", "event": "m365.teams.user_configuration", "title": "Teams user voice configuration records",
-     "desc": "Current per-user voice configuration. Creation and modification dates are attributes, not event times."},
-    {"kind": "logs", "event": "teams.auto_attendant_call", "title": "Teams auto attendant calls",
-     "desc": "Call flow and outcome per attendant leg. Requires the VAAC opt-in."},
-    {"kind": "logs", "event": "teams.call_queue_call", "title": "Teams call queue calls",
-     "desc": "Queue outcome, wait and participant details per leg. Requires the VAAC opt-in."},
-    {"kind": "logs", "event": "teams.call_queue_batch", "title": "Teams call queue outcomes by saved batch",
-     "desc": "Expand structured metadata for the denominator and both shares from the same saved batch. "
-             "Zero known results means no shares. Processing time, not call time."},
-    {"kind": "logs", "event": "m365.teams_device_usage", "title": "Teams client usage by user (D7)",
-     "desc": "One snapshot per dated report row, not one record per action. Widen the time range "
-             "to include the report refresh date. Concealed identifiers may not match directory users."},
+    {
+        "kind": "logs",
+        "event": "m365.audit",
+        "title": "Unified audit — which user, which operation",
+        "desc": "user_key is the opaque classic UserKey; user_id is usually the UPN but "
+        "carries sentinels too. Correlate the two M365 audit transports on user_id.",
+        "w": 24,
+        "h": 12,
+    },
+    {
+        "kind": "table",
+        "event": "m365.audit",
+        "title": "Top audited operations by workload",
+        "by": ["workload", "operation"],
+    },
+    {
+        "kind": "rate",
+        "event": "m365.audit",
+        "title": "Audit record rate by result status",
+        "by": ["result_status"],
+    },
+    {
+        "kind": "table",
+        "event": "m365.message_trace",
+        "title": "Message trace: top senders (HIGH VOLUME, opt-in)",
+        "by": ["sender_address", "status"],
+        "desc": "One record per message per recipient — the rate scales with traffic, not "
+        "tenant size. Empty unless the collector is explicitly enabled.",
+    },
+    {
+        "kind": "logs",
+        "event": "teams.call",
+        "title": "Teams calls by detail version",
+        "desc": "One log per call version. Use call_id to match call and stream records; "
+        "a new version is not a new call.",
+    },
+    {
+        "kind": "logs",
+        "event": "teams.call_stream",
+        "title": "Teams media stream evidence",
+        "desc": "Directional media, network and site evidence. Caller and callee identify "
+        "segment sides; direction identifies the sender and receiver when available.",
+    },
+    {
+        "kind": "logs",
+        "event": "teams.pstn_call",
+        "title": "Teams PSTN call records",
+        "desc": "Per-call detail, including caller and callee numbers. Requires the Teams Phone feed.",
+    },
+    {
+        "kind": "logs",
+        "event": "teams.direct_routing_call",
+        "title": "Teams Direct Routing call records",
+        "desc": "Per-attempt detail, including the original trunk name and final SIP code.",
+    },
+    {
+        "kind": "logs",
+        "event": "m365.teams.phone_number",
+        "title": "Teams Phone number inventory records",
+        "desc": "Current number and assignment details, not a history of assignment changes.",
+    },
+    {
+        "kind": "logs",
+        "event": "m365.teams.user_configuration",
+        "title": "Teams user voice configuration records",
+        "desc": "Current per-user voice configuration. Creation and modification dates are attributes, not event times.",
+    },
+    {
+        "kind": "logs",
+        "event": "teams.auto_attendant_call",
+        "title": "Teams auto attendant calls",
+        "desc": "Call flow and outcome per attendant leg. Requires the VAAC opt-in.",
+    },
+    {
+        "kind": "logs",
+        "event": "teams.call_queue_call",
+        "title": "Teams call queue calls",
+        "desc": "Queue outcome, wait and participant details per leg. Requires the VAAC opt-in.",
+    },
+    {
+        "kind": "logs",
+        "event": "teams.call_queue_batch",
+        "title": "Teams call queue outcomes by saved batch",
+        "desc": "Expand structured metadata for the denominator and both shares from the same saved batch. "
+        "Zero known results means no shares. Processing time, not call time.",
+    },
+    {
+        "kind": "logs",
+        "event": "m365.teams_device_usage",
+        "title": "Teams client usage by user (D7)",
+        "desc": "One snapshot per dated report row, not one record per action. Widen the time range "
+        "to include the report refresh date. Concealed identifiers may not match directory users.",
+    },
 ]
