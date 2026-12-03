@@ -56,7 +56,7 @@ separate informational receiver. An open Teams service incident is upstream
 context, not a page about your trunks, sites or exporter. A confirmed resolution
 cancels only the matching issue; missing lifecycle data is not a resolution.
 
-Offline synthetic PromQL firing proof: `python3 grafana/tests/teams_promtool.py`
+Offline synthetic PromQL firing proof: `uv run --locked python grafana/tests/teams_promtool.py`
 with `promtool` on `PATH`. This does not test Loki, Grafana's expression engine
 or notification delivery.
 

@@ -1,7 +1,6 @@
 """Grafana dashboard builder for graph2otel (#218).
 
-Pure standard library — no grafonnet, no pip install, so CI needs no
-``setup-python`` step and a contributor needs nothing but python3.
+Uses the standard library only. The project selects Python through uv.
 
 # The two rules this file exists to enforce mechanically
 

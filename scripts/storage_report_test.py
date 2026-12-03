@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 """Tests for storage-report.py's cost model.
 
-Run:  python3 scripts/storage_report_test.py
+Run:  uv run --locked python -B scripts/storage_report_test.py
 
 Covers the pure functions only — everything that talks to `az` is out of scope. The
 point of these is #228: the append-rate model used to be a pure guess anchored on a

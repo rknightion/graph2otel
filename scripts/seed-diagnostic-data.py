@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """seed-diagnostic-data — generate representative telemetry into the *thin* diagnostic
 containers so graph2otel collectors can be built and tested against real wire data.
 
@@ -28,14 +27,14 @@ AUTH  (same principle as storage-report.py — your creds, never the poller's)
     credential supplied via env (never hardcoded — see below).
 
 USAGE
-    scripts/seed-diagnostic-data.py --all              # every safe seeder + winsrv if creds present
-    scripts/seed-diagnostic-data.py --emails           # just the email tables
-    scripts/seed-diagnostic-data.py --risk             # just an ID-Protection risk event
-    scripts/seed-diagnostic-data.py --eicar-local      # just EICAR on this Mac (needs mdatp)
-    scripts/seed-diagnostic-data.py --winsrv           # EICAR + registry + EDR test on winsrv
-    scripts/seed-diagnostic-data.py --intune           # Intune compliance-policy CRUD
-    scripts/seed-diagnostic-data.py --dry-run --all    # print what it would do, touch nothing
-    scripts/seed-diagnostic-data.py --cleanup          # delete any leftover g2o-seed-* apps/users
+    uv run --locked python scripts/seed-diagnostic-data.py --all
+    uv run --locked python scripts/seed-diagnostic-data.py --emails
+    uv run --locked python scripts/seed-diagnostic-data.py --risk
+    uv run --locked python scripts/seed-diagnostic-data.py --eicar-local
+    uv run --locked --extra winrm python scripts/seed-diagnostic-data.py --winsrv
+    uv run --locked python scripts/seed-diagnostic-data.py --intune
+    uv run --locked python scripts/seed-diagnostic-data.py --dry-run --all
+    uv run --locked python scripts/seed-diagnostic-data.py --cleanup
 
     Email target defaults to --to rob@decanha-knight.com from --from rob@m7kni.io (override both).
     winsrv creds come from env: G2O_WINSRV_HOST (default winsrv), G2O_WINSRV_USER (default

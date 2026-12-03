@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
 """storage-report — size every blob container in the graph2otel diagnostic-settings
 storage account, rank them largest-first, and track growth over time.
 
@@ -99,7 +103,7 @@ ACCURACY (what is measured vs what is allocated) — #228
     (default ~/.local/state/graph2otel/storage-history.jsonl). Run it on a cron/launchd
     timer (say hourly or daily) to build a real growth curve.
 
-Depends only on: python3 stdlib + the Azure CLI (`az`) on PATH.
+Requires uv to select Python 3.15 or later, and the Azure CLI (`az`) on PATH.
 """
 
 from __future__ import annotations
@@ -274,7 +278,7 @@ def detect_retention_days(account: str, rg: str | None) -> int | None:
         return None
     try:
         days = [int(d) for d in json.loads(r.stdout) if d is not None]
-    except (json.JSONDecodeError, ValueError, TypeError):
+    except json.JSONDecodeError, ValueError, TypeError:
         return None
     return min(days) if days else None
 

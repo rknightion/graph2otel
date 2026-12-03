@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
 """Deploy graph2otel's generated alert rules and prove the stack matches (#294).
 
-    python3 rules_deploy.py --context <gcx-context> --folder-title graph2otel
-    python3 rules_deploy.py --context <gcx-context> --readback-only
+    uv run --locked python grafana/rules_deploy.py --context <gcx-context> --folder-title graph2otel
+    uv run --locked python grafana/rules_deploy.py --context <gcx-context> --readback-only
 
 Why this exists rather than a documented `gcx resources push`:
 

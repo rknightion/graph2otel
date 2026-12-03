@@ -3,7 +3,7 @@
 Standard-library ``unittest`` only, matching the repo's no-third-party-assertion
 rule on the Go side. Run from grafana/:
 
-    python3 -m unittest discover -s tests -t .
+    uv run --locked python -m unittest discover -s tests -t .
 
 ``just grafana-check`` runs them, so CI does too.
 
@@ -1227,7 +1227,7 @@ class TestStructure(unittest.TestCase):
             self.assertEqual(
                 f.read(),
                 dumps(MANIFEST),
-                f"{build_dashboard.OUT_FILE} is stale — run `python3 build_dashboard.py`",
+                f"{build_dashboard.OUT_FILE} is stale — run `just dashboard`",
             )
 
     def test_the_generated_file_is_valid_v2_dashboard_json(self):

@@ -1,4 +1,4 @@
-"""Offline app inventory check: python3 grafana/tests/teams_apps_loki.py.
+"""Offline app inventory check: uv run --locked python grafana/tests/teams_apps_loki.py.
 
 Uses the cached grafana/loki:3.6.7 image and synthetic structured metadata.
 """

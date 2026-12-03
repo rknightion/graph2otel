@@ -27,8 +27,10 @@ stay visible. Each tab states why its panels can be legitimately empty, and that
 replaces the generic no-rows text, because a lab with no calls yet is the common case. Use structured
 metadata, not metric labels, for individual call or stream IDs.
 
-Pure standard-library `python3`. Nothing to install, which is why the CI job has no
-`setup-python` step.
+The builders use the standard library. Install uv and let it select the project's
+Python 3.15 and locked dependencies for the recipes above. Run `uv sync --locked`
+before installing the optional `just install-hooks` pre-commit hook; the hook
+uses the existing `.venv/bin/ruff` and does not run uv.
 
 ## The pieces
 
@@ -284,7 +286,7 @@ Entity(
   and gated, because a documented synonym the catalog no longer has makes that note a lie.
 
 Sabotage a copy rather than the real catalog:
-`python3 build_dashboard.py --check --catalog /tmp/mutated.json`. A non-default catalog
+`uv run --locked python build_dashboard.py --check --catalog /tmp/mutated.json`. A non-default catalog
 never writes, so a sabotage run cannot ship its own mutation.
 
 ### The empty-input trap

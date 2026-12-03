@@ -1,4 +1,4 @@
-"""Offline query check: python3 grafana/tests/teams_service_loki.py.
+"""Offline query check: uv run --locked python grafana/tests/teams_service_loki.py.
 
 Requires the cached grafana/loki:3.6.7 image. Uses a disposable localhost Loki
 and synthetic structured metadata, never a configured datasource.

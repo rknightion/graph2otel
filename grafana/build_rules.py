@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
 """Build graph2otel's alert + recording rules, and gate their metric naming (#219).
 
-    python3 build_rules.py            # write alerts/*.yaml + recording-rules/*.json
-    python3 build_rules.py --check    # gate only, write nothing (CI)
+    uv run --locked python build_rules.py            # write alerts/*.yaml and docs/hunting.md
+    uv run --locked python build_rules.py --check    # gate only, write nothing (CI)
 
 Run from grafana/ (``just rules`` / ``just grafana-check`` do). Sibling of
 ``build_dashboard.py`` (#218) — same sys.path setup, same pure-stdlib

@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
 """Build graph2otel's Grafana dashboards, and gate their metric coverage (#218).
 
-    python3 build_dashboard.py            # write dashboards/*.json, then gate
-    python3 build_dashboard.py --check    # gate only, write nothing (CI)
+    uv run --locked python build_dashboard.py            # write dashboards/*.json, then gate
+    uv run --locked python build_dashboard.py --check    # gate only, write nothing (CI)
 
 Run from grafana/ (``just dashboard`` / ``just grafana-check`` do).
 

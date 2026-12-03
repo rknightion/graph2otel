@@ -1,7 +1,7 @@
 """Runbook links, dashboard/panel context, and annotation linting (#307).
 
 Standard-library ``unittest`` only, same convention as ``test_build_rules.py``.
-Auto-discovered by ``python3 -m unittest discover -s tests -t .``, so
+Auto-discovered by ``uv run --locked python -m unittest discover -s tests -t .``, so
 ``just grafana-check`` and CI run these.
 
 # What these gates exist to prevent

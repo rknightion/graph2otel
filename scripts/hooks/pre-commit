@@ -4,4 +4,11 @@
 # the race test suite + govulncheck + build and is too slow for every commit). CI
 # runs the full gate; this is the local fast lane. Install via `just install-hooks`.
 set -e
-just lint
+# Git runs this from the checkout root. Use the already synchronised Ruff binary;
+# a hook must not run uv or select another environment from PATH.
+if [ ! -x .venv/bin/ruff ]; then
+  echo 'Missing .venv/bin/ruff. Run uv sync --locked before committing.' >&2
+  exit 1
+fi
+.venv/bin/ruff check
+just go-lint
