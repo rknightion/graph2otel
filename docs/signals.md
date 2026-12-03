@@ -2,7 +2,7 @@
 
 graph2otel exports every domain signal under a bounded OTLP dot-notation
 namespace. A new collector emitting outside its domain's namespace is a bug, not a
-style choice. See [the namespace rules](../reference/telemetry-model.md#namespaces-and-opt-in-gates).
+style choice. See [the namespace rules](https://github.com/rknightion/graph2otel/blob/main/reference/telemetry-model.md#namespaces-and-opt-in-gates).
 
 - **`entra.*`** — Entra ID directory, sign-in, and audit signals.
 - **`intune.*`** — Intune device management and compliance signals.
