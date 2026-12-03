@@ -125,6 +125,18 @@ jobs:
         with:
           just-version: '1.59.0'
 
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          enable-cache: 'false'
+          github-token: ''
+          download-from-astral-mirror: 'false'
+
+      - name: Sync locked Python environment
+        env:
+          UV_NO_DEFAULT_GROUPS: '1'
+        run: uv sync --locked
+
       # Non-interactive login, reusing #308's read-only service account
       # secrets verbatim. Never echo the secrets and never `set -x` in this
       # or any later step — GitHub masks secrets.* values in logs, but this
@@ -147,6 +159,8 @@ jobs:
       # receipt is always uploaded before the outcome is evaluated below.
       - name: Run render baseline
         id: baseline
+        env:
+          UV_NO_DEFAULT_GROUPS: '1'
         run: |
           set +e
           just grafana-performance-render "$GCX_CONTEXT" 30 \

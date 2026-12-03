@@ -44,15 +44,15 @@ class TestOperatorObservabilityInventory(unittest.TestCase):
             text=True,
         )
         self.assertIn(
-            "python3 build_dashboard.py --check",
+            "uv run --locked python build_dashboard.py --check",
             result.stdout,
         )
         self.assertIn(
-            "python3 build_rules.py --check",
+            "uv run --locked python build_rules.py --check",
             result.stdout,
         )
         self.assertIn(
-            "python3 -m unittest discover -s tests -t . -q",
+            "uv run --locked python -m unittest discover -s tests -t . -q",
             result.stdout,
         )
 

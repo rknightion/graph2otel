@@ -351,7 +351,7 @@ An optional live lane renders each stable dashboard UID serially through the
 configured `gcx` context:
 
 ```bash
-python3 grafana/performance_baseline.py \
+uv run --locked python grafana/performance_baseline.py \
   --live-context <gcx-context> \
   --since 6h \
   --width 1920 \

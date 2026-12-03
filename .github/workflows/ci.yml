@@ -47,11 +47,25 @@ jobs:
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      UV_NO_DEFAULT_GROUPS: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: ${{ github.event_name == 'push' && 2 || 1 }}
           persist-credentials: false
+
+      # Prepare the stdlib-only environment before the timed proof steps and before
+      # the witness receives its read token. Do not restore a dependency cache here.
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          enable-cache: 'false'
+          github-token: ''
+          download-from-astral-mirror: 'false'
+
+      - name: Sync locked Python environment
+        run: uv sync --locked
 
       # Keep the decision on this runner. A failed optional job would fail the whole
       # workflow and block the normal RC producer even after a successful full fallback.
@@ -60,7 +74,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         timeout-minutes: 1
-        run: python3 -I .github/ci_tree_reuse.py main
+        run: uv run --locked python -I .github/ci_tree_reuse.py main
       - name: Inspect the actual PR checkout before running test code
         id: witness
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id
@@ -68,7 +82,7 @@ jobs:
         timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -I .github/ci_tree_reuse.py witness
+        run: uv run --locked python -I .github/ci_tree_reuse.py witness
       # GitHub exposes the name and conclusion of the step on this exact job attempt.
       - name: Witness PR ${{ github.event.pull_request.number }} ${{ steps.witness.outputs.key }}
         if: steps.witness.outcome == 'success' && steps.witness.outputs.key != ''
@@ -106,7 +120,7 @@ jobs:
         run: just tools-check
 
       - name: Verify tree proof and fallback behavior
-        run: python3 -B -m unittest discover -s .github -p test_ci_tree_reuse.py
+        run: uv run --locked python -B -m unittest discover -s .github -p test_ci_tree_reuse.py
 
   lint:
     name: golangci-lint

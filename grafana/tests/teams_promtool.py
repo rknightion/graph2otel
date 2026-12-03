@@ -1,4 +1,6 @@
-"""Offline rule firing check: python3 grafana/tests/teams_promtool.py (needs promtool).
+"""Offline rule firing check (needs promtool).
+
+From the repository root: uv run --locked python grafana/tests/teams_promtool.py.
 
 Project the generated instant query, final numeric comparator, hold time and
 routable labels into real Prometheus alert rules. This exercises PromQL and

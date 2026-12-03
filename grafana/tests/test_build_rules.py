@@ -4,7 +4,7 @@ Standard-library ``unittest`` only, matching the repo's no-third-party-
 assertion rule on the Go side (and ``test_build_dashboard.py``'s own
 convention). Auto-discovered by:
 
-    python3 -m unittest discover -s tests -t .
+    uv run --locked python -m unittest discover -s tests -t .
 
 ``just grafana-check`` runs them, so CI does too.
 """

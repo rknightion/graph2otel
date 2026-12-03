@@ -114,9 +114,9 @@ typecheck:
     uv run --locked ty check
 
 [group('check')]
-python-test: (grafana-check "1")
-    uv run --locked python3 -B -m unittest discover -s .github -p test_ci_tree_reuse.py
-    uv run --locked python3 -B scripts/storage_report_test.py
+python-test: grafana-check
+    uv run --locked python -B -m unittest discover -s .github -p test_ci_tree_reuse.py
+    uv run --locked python -B scripts/storage_report_test.py
 
 # Python leg of just check, shared with hosted CI
 [group('check')]
@@ -167,10 +167,10 @@ forks-check:
 [group('check')]
 [no-exit-message]
 [working-directory('grafana')]
-grafana-check locked="0":
-    {{ if locked == "1" { "uv run --locked " } else { "" } }}python3 build_dashboard.py --check
-    {{ if locked == "1" { "uv run --locked " } else { "" } }}python3 build_rules.py --check
-    {{ if locked == "1" { "uv run --locked " } else { "" } }}python3 -m unittest discover -s tests -t . -q
+grafana-check:
+    uv run --locked python build_dashboard.py --check
+    uv run --locked python build_rules.py --check
+    uv run --locked python -m unittest discover -s tests -t . -q
 
 # fail if charts/graph2otel/README.md has drifted from values.yaml
 [group('check')]
@@ -192,11 +192,11 @@ helm-check:
 
 # fail if any committed generated artifact has drifted from its source
 [group('check')]
-gen-check locked="0": (grafana-check locked) helm-docs-check
+gen-check: grafana-check helm-docs-check
 
 # THE GATE — everything a PR must pass, and exactly what ci.yml enforces
 [group('check')]
-check: fmt-check lint typecheck tidy-check tools-check forks-check test python-test audit (gen-check "1") helm-check build
+check: fmt-check lint typecheck tidy-check tools-check forks-check test python-test audit gen-check helm-check build
 
 # CI superset: smoke needs a Docker daemon and builds the local image when needed.
 [group('check')]
@@ -231,13 +231,13 @@ regen target="all":
 [group('gen')]
 [working-directory('grafana')]
 dashboard:
-    python3 build_dashboard.py
+    uv run --locked python build_dashboard.py
 
 # regenerate alerts/rules/*.yaml and docs/hunting.md from grafana/build_rules.py
 [group('gen')]
 [working-directory('grafana')]
 rules:
-    python3 build_rules.py
+    uv run --locked python build_rules.py
 
 # regenerate charts/graph2otel/README.md from values.yaml annotations
 [group('gen')]
@@ -272,38 +272,38 @@ sbom target="bin/graph2otel" name="graph2otel" out="dist/sbom": _tools-sbom
 [confirm('This writes alert rules to a live Grafana stack. Continue?')]
 [group('infra')]
 rules-push context folder="graph2otel" include_detections="0" pause="" activate_teams="0" teams_transition="0":
-    @python3 grafana/rules_deploy.py --context '{{ context }}' --folder-title '{{ folder }}' --pause {{ quote(pause) }} {{ if include_detections == "1" { "--include-detections" } else { "" } }} {{ if activate_teams == "1" { "--activate-teams" } else { "" } }} {{ if teams_transition == "1" { "--teams-transition" } else { "" } }}
+    @uv run --locked python grafana/rules_deploy.py --context '{{ context }}' --folder-title '{{ folder }}' --pause {{ quote(pause) }} {{ if include_detections == "1" { "--include-detections" } else { "" } }} {{ if activate_teams == "1" { "--activate-teams" } else { "" } }} {{ if teams_transition == "1" { "--teams-transition" } else { "" } }}
 
 # prove a Grafana stack still matches the repository's rules; read-only
 [group('infra')]
 [no-exit-message]
 rules-readback context include_detections="0" pause="" activate_teams="0":
-    @python3 grafana/rules_deploy.py --context '{{ context }}' --readback-only --pause {{ quote(pause) }} {{ if include_detections == "1" { "--include-detections" } else { "" } }} {{ if activate_teams == "1" { "--activate-teams" } else { "" } }}
+    @uv run --locked python grafana/rules_deploy.py --context '{{ context }}' --readback-only --pause {{ quote(pause) }} {{ if include_detections == "1" { "--include-detections" } else { "" } }} {{ if activate_teams == "1" { "--activate-teams" } else { "" } }}
 
 # validate alert pause choices before any stack writes; no network calls
 [group('infra')]
 rules-validate context include_detections="0" pause="" activate_teams="0":
-    @python3 grafana/rules_deploy.py --context '{{ context }}' --validate-only --pause {{ quote(pause) }} {{ if include_detections == "1" { "--include-detections" } else { "" } }} {{ if activate_teams == "1" { "--activate-teams" } else { "" } }}
+    @uv run --locked python grafana/rules_deploy.py --context '{{ context }}' --validate-only --pause {{ quote(pause) }} {{ if include_detections == "1" { "--include-detections" } else { "" } }} {{ if activate_teams == "1" { "--activate-teams" } else { "" } }}
 
 # run the read-only Grafana semantic canary against a live stack (JSON receipt on stdout)
 [group('infra')]
 [no-exit-message]
 grafana-canary context prometheus="grafanacloud-prom" loki="grafanacloud-logs":
-    @python3 grafana/semantic_canary.py --context '{{ context }}' --prometheus-datasource '{{ prometheus }}' --loki-datasource '{{ loki }}'
+    @uv run --locked python grafana/semantic_canary.py --context '{{ context }}' --prometheus-datasource '{{ prometheus }}' --loki-datasource '{{ loki }}'
 
 # static, policy-free dashboard performance baseline (offline, JSON on stdout)
 [group('infra')]
 [no-exit-message]
 grafana-performance-baseline:
-    @python3 grafana/performance_baseline.py
+    @uv run --locked python grafana/performance_baseline.py
 
 # read-only live render measurement against a Grafana stack (JSON receipt on stdout)
 [group('infra')]
 [no-exit-message]
 grafana-performance-render context budget="":
-    @python3 grafana/performance_baseline.py --live-context '{{ context }}' --since 6h --width 1920 --height 1080 --theme dark --timezone UTC --repeat 1 --var datasource=grafanacloud-prom --var loki_datasource=grafanacloud-logs --var 'tenant=$__all' {{ if budget == "" { "" } else { "--budget-seconds " + budget } }}
+    @uv run --locked python grafana/performance_baseline.py --live-context '{{ context }}' --since 6h --width 1920 --height 1080 --theme dark --timezone UTC --repeat 1 --var datasource=grafanacloud-prom --var loki_datasource=grafanacloud-logs --var 'tenant=$__all' {{ if budget == "" { "" } else { "--budget-seconds " + budget } }}
 
-# install the fast pre-commit gate into .git/hooks (runs `just lint`)
+# install the fast pre-commit gate after `uv sync --locked`
 [group('dev')]
 install-hooks:
     cp scripts/hooks/pre-commit .git/hooks/pre-commit

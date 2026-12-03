@@ -22,10 +22,6 @@ extend-exclude = [".github/privacy/sweep"]
 # Keep the Python gate out of prose and documentation examples.
 exclude = ["*.md"]
 
-[tool.ruff.per-file-target-version]
-# The direct storage CLI uses system python3, including Ubuntu 24.04's Python 3.12.
-"scripts/storage-report.py" = "py312"
-
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "pytest".msg = "Use the standard-library unittest and unittest.mock APIs instead."
 "yaml".msg = "Keep helpers on the standard library; emit Grafana YAML with yamlify() in grafana/build_rules.py."

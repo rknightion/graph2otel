@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Run graph2otel's read-only Grafana semantic canary through gcx (#308)."""
 
 from __future__ import annotations

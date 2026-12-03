@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Measure graph2otel dashboard shape and optional live render latency (#309)."""
 
 from __future__ import annotations
