@@ -9,11 +9,10 @@ import unittest
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
+import build_dashboard
 import catalog
 import v2
-import build_dashboard
 from boards.teams_quality import counter_increase
-
 
 DASHBOARDS = Path(__file__).resolve().parents[2] / "dashboards"
 
@@ -86,7 +85,9 @@ class TeamsDashboardTests(unittest.TestCase):
                                 "loki_datasource:queryparam": "var-loki_datasource=example-logs",
                             }
                             url = re.sub(
-                                r"\$\{([^}]+)\}", lambda m: replacements[m[1]], link["url"]
+                                r"\$\{([^}]+)\}",
+                                lambda m, replacements=replacements: replacements[m[1]],
+                                link["url"],
                             )
                             parts = urlsplit(url)
                             self.assertEqual(parts.path, "/d/graph2otel-teams")
@@ -567,7 +568,10 @@ class TeamsDashboardTests(unittest.TestCase):
             path = Path(tmp) / "counter_test.yaml"
             path.write_text(json.dumps(test))  # JSON is valid YAML
             run = subprocess.run(
-                ["promtool", "test", "rules", str(path)], capture_output=True, text=True
+                ["promtool", "test", "rules", str(path)],
+                capture_output=True,
+                text=True,
+                check=False,
             )
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 

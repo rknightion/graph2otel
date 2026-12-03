@@ -12,8 +12,8 @@ GRAFANA = os.path.dirname(HERE)
 REPO = os.path.dirname(GRAFANA)
 sys.path.insert(0, GRAFANA)
 
-import build_rules  # noqa: E402
-import v2  # noqa: E402
+import build_rules
+import v2
 
 
 class TestOperatorObservabilityInventory(unittest.TestCase):

@@ -36,31 +36,32 @@ import re
 import sys
 import unittest
 from types import SimpleNamespace
+from typing import ClassVar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import build_dashboard  # noqa: E402
-import build_rules  # noqa: E402
-import builder as builder_mod  # noqa: E402
-import catalog as catalog_mod  # noqa: E402
-import v2  # noqa: E402
-from boards import common  # noqa: E402
-from builder import (  # noqa: E402
+import build_dashboard
+import build_rules
+import builder as builder_mod
+import catalog as catalog_mod
+import v2
+from boards import common
+from builder import (
     AVAILABILITY_REASONS,
     AVAILABILITY_STATES,
-    Builder,
     DASHBOARD_NAME,
     LOKI_DATASOURCE_DEFAULT,
     LOKI_DATASOURCE_EXCLUDE_REGEX,
     PROM_DATASOURCE_DEFAULT,
     PROM_DATASOURCE_EXCLUDE_REGEX,
     TENANT_SEL,
+    Builder,
     dumps,
     group_keys,
 )
-from promname import prom_name  # noqa: E402
+from promname import prom_name
 
 CAT = catalog_mod.load()
 SELF_OBS = {
@@ -514,7 +515,7 @@ class TestOutcomeAccountingPanels(unittest.TestCase):
 
 
 class TestOTLPDeliveryPanels(unittest.TestCase):
-    METRICS = {
+    METRICS: ClassVar[set[str]] = {
         "graph2otel.otlp.delivery.degraded",
         "graph2otel.otlp.delivery.export_attempts",
         "graph2otel.otlp.delivery.export_successes",
@@ -761,7 +762,7 @@ class TestCollectorAvailabilityPanels(unittest.TestCase):
 
 
 class TestExecutiveHealthSummary(unittest.TestCase):
-    EXPECTED_DRILLDOWNS = {
+    EXPECTED_DRILLDOWNS: ClassVar[dict[str, str]] = {
         "Current source collection failures": "Collector availability failures",
         "Known source-to-emitter record loss": "Dropped / errored source-record rate",
         "Current exporter callback degradation": "Current exporter degradation by signal",
@@ -894,7 +895,7 @@ class TestExecutiveHealthSummary(unittest.TestCase):
 
 
 class TestDomainAvailabilityPresentation(unittest.TestCase):
-    DOMAIN_PATTERNS = {
+    DOMAIN_PATTERNS: ClassVar[dict[str, str]] = {
         "Intune": r"intune\..+",
         "Entra": r"entra\..+",
         "M365": r"(?:m365|teams)\..+",
@@ -1192,7 +1193,7 @@ class TestStructure(unittest.TestCase):
         )
         self.assertIsNotNone(process_metric, "catalog has no process-scoped metric")
         original = builder_mod.TENANT_SOURCE_METRIC
-        builder_mod.TENANT_SOURCE_METRIC = process_metric
+        builder_mod.TENANT_SOURCE_METRIC = process_metric  # ty: ignore[invalid-assignment] - deliberately replace the inferred literal to test the guard
         try:
             with self.assertRaises(ValueError):
                 Builder(name="x", title="t", description="d", tags=[], catalog=CAT)

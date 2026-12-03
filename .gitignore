@@ -34,7 +34,8 @@ config.smoke.yaml
 # Zensical docs-site build output (once the docs site exists)
 site/
 
-# Python bytecode from scripts/
+# Local Python environment and bytecode.
+/.venv/
 __pycache__/
 *.pyc
 

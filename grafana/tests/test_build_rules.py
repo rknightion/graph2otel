@@ -11,8 +11,6 @@ convention). Auto-discovered by:
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import re
@@ -21,14 +19,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import ClassVar
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import build_rules  # noqa: E402
-import catalog as catalog_mod  # noqa: E402
+import build_rules
+import catalog as catalog_mod
 
 CAT = catalog_mod.load()
 
@@ -362,11 +361,14 @@ class TestReverseValidation(unittest.TestCase):
 
     def test_degraded_rule_exclusion_of_an_unknown_collector_is_refused(self):
         """A typo in the exclusion list would exclude nothing; it must fail the build."""
-        with mock.patch.dict(
-            build_rules.DEGRADED_RULE_UNSUPPORTED_COLLECTORS, {"purview.retention_labelz": "typo"}
+        with (
+            mock.patch.dict(
+                build_rules.DEGRADED_RULE_UNSUPPORTED_COLLECTORS,
+                {"purview.retention_labelz": "typo"},
+            ),
+            self.assertRaises(KeyError),
         ):
-            with self.assertRaises(KeyError):
-                build_rules._degraded_rule_exclusions()
+            build_rules._degraded_rule_exclusions()
 
     def test_throttle_limit_percentage_bug_is_fixed(self):
         """#219: the shipped rule queried a metric name that cannot exist —
@@ -393,16 +395,17 @@ class TestStaleness(unittest.TestCase):
 
 class TestYamlRoundTrips(unittest.TestCase):
     def test_every_manifest_round_trips_through_pyyaml(self):
-        """Best-effort: PyYAML is NOT a build/CI dependency (pure-stdlib
-        generator, no setup-python step — see the justfile / ci.yml), so this skips
-        rather than fails when it is unavailable. It still matters, because the
+        """PyYAML is a test dependency only. When run outside the locked test
+        environment, skip rather than fail if it is unavailable. The check matters because the
         generator emits YAML with its own yamlify() and a real parser is the only
         thing that proves the output is valid YAML rather than merely
         plausible-looking text."""
         try:
-            import yaml
+            import yaml  # noqa: TID251 - independent parser for the generator's emitted bytes
         except ImportError:
-            self.skipTest("PyYAML not installed — not a dependency of this repo")
+            self.skipTest(
+                "PyYAML not installed - run just grafana-check for the locked test environment"
+            )
         rendered = build_rules.render_app_platform()
         # Derived, not a literal: the count moves whenever a rule or detection
         # lands (14 + 5 at #300, 14 + 11 at #313), and a literal here fails on
@@ -628,7 +631,9 @@ class TestDetectionExamples(unittest.TestCase):
         not ported. This asserts none of that shape leaked into the ones that
         were: a GUID, a dotted IPv4 literal, or an IPv6 prefix.
         """
-        guid = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+        guid = re.compile(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE
+        )
         ipv4 = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
         ipv6 = re.compile(r"\b[0-9a-f]{1,4}:[0-9a-f:]{2,}::?/\d{1,3}")
         for rule in build_rules.DETECTIONS:
@@ -674,7 +679,7 @@ class TestSecondDetectionWave(unittest.TestCase):
     measurement it produces.
     """
 
-    WAVE_TWO = {
+    WAVE_TWO: ClassVar[set[str]] = {
         "g2o-detect-exchange-inbox-rule-change",
         "g2o-detect-mailbox-permission-grant",
         "g2o-detect-identity-risk-detection",
@@ -911,7 +916,7 @@ class TestExportThrottleExhaustedFiresOnFirstEvent(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump(test, fh)  # JSON is valid YAML
             run = subprocess.run(
-                ["promtool", "test", "rules", path], capture_output=True, text=True
+                ["promtool", "test", "rules", path], capture_output=True, text=True, check=False
             )
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
@@ -945,7 +950,7 @@ class TestExportThrottleExhaustedFiresOnFirstEvent(unittest.TestCase):
                 with open(path, "w", encoding="utf-8") as fh:
                     json.dump(test, fh)
                 run = subprocess.run(
-                    ["promtool", "test", "rules", path], capture_output=True, text=True
+                    ["promtool", "test", "rules", path], capture_output=True, text=True, check=False
                 )
             out[at] = (run.returncode, run.stdout + run.stderr)
         return out

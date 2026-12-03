@@ -20,7 +20,6 @@ the mutation tests at the bottom prove each one fails CI independently:
 from __future__ import annotations
 
 import os
-import re
 import sys
 import unittest
 
@@ -28,9 +27,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import build_dashboard  # noqa: E402
-import catalog as catalog_mod  # noqa: E402
-import presentation  # noqa: E402
+import build_dashboard
+import catalog as catalog_mod
+import presentation
 
 CAT = catalog_mod.load()
 
@@ -267,7 +266,7 @@ class TestMutation(unittest.TestCase):
         self.assertTrue(any("per second" in v for v in found), found)
 
     def test_a_RATE_PANEL_TITLED_AS_A_COUNT_fails_the_manifest_gate(self):
-        for name, element in self.man["spec"]["elements"].items():
+        for element in self.man["spec"]["elements"].values():
             queries = element["spec"].get("data", {}).get("spec", {}).get("queries", [])
             exprs = [q["spec"]["query"]["spec"].get("expr", "") for q in queries]
             if any(presentation.plots_a_rate(e) for e in exprs):
@@ -339,15 +338,15 @@ class TestDeployAnnotations(unittest.TestCase):
         self.assertFalse(spec["hide"])
 
     def test_a_misspelled_annotation_event_fails_the_build(self):
-        from builder import Builder  # noqa: PLC0415
+        from builder import Builder
 
         b = Builder(name="g", title="t", description="d", tags=[], catalog=CAT)
         with self.assertRaises(KeyError):
             b.annotation("bad", "graph2otel.startupp", color="red")
 
     def test_a_misspelled_annotation_filter_key_fails_the_build(self):
-        from builder import Builder  # noqa: PLC0415
-        from logquery import f  # noqa: PLC0415
+        from builder import Builder
+        from logquery import f
 
         b = Builder(name="g", title="t", description="d", tags=[], catalog=CAT)
         b.annotation(

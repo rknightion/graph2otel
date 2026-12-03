@@ -7,8 +7,9 @@ gate as domain collectors. Presentation remains hand-authored; signal authority
 does not.
 """
 
-from builder import DASHBOARD_NAME, RATE, TENANT_SEL
 import catalog as catalog_mod
+from builder import DASHBOARD_NAME, RATE, TENANT_SEL
+
 from boards.teams_quality import counter_increase
 
 CAT = catalog_mod.load()
@@ -183,13 +184,15 @@ def extra(b):
         b.raw(
             "Current source collection failures",
             [
-                "max by (tenant_id, collector, collector_transport, state, reason) ("
-                f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
-                'state=~"degraded|failed|startup_failed"}'
-                " or "
-                f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
-                'state="blocked",reason="permission_denied"}'
-                ")"
+                (
+                    "max by (tenant_id, collector, collector_transport, state, reason) ("
+                    f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
+                    'state=~"degraded|failed|startup_failed"}'
+                    " or "
+                    f'{COLLECTOR_AVAILABILITY}{{{TENANT_SEL},collector=~"$collector",'
+                    'state="blocked",reason="permission_denied"}'
+                    ")"
+                )
             ],
             viz="table",
             w=6,
@@ -203,9 +206,11 @@ def extra(b):
         b.raw(
             "Known source-to-emitter record loss",
             [
-                "sum by (tenant_id) (increase("
-                f'{RECORD_OUTCOMES}{{{TENANT_SEL},collector=~"$collector",'
-                'outcome=~"dropped|errored"}[$__range]))'
+                (
+                    "sum by (tenant_id) (increase("
+                    f'{RECORD_OUTCOMES}{{{TENANT_SEL},collector=~"$collector",'
+                    'outcome=~"dropped|errored"}[$__range]))'
+                )
             ],
             viz="table",
             w=6,
@@ -231,8 +236,10 @@ def extra(b):
         b.raw(
             "Checkpoint persistence failures",
             [
-                "sum by (tenant_id) (increase("
-                f'{CHECKPOINT_ERRORS}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
+                (
+                    "sum by (tenant_id) (increase("
+                    f'{CHECKPOINT_ERRORS}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
+                )
             ],
             viz="table",
             w=6,
@@ -245,9 +252,11 @@ def extra(b):
         b.raw(
             "Source-event emission lag",
             [
-                "histogram_quantile(0.95, sum by "
-                "(le, tenant_id, collector, ingest_transport) "
-                f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))"
+                (
+                    "histogram_quantile(0.95, sum by "
+                    "(le, tenant_id, collector, ingest_transport) "
+                    f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))"
+                )
             ],
             viz="table",
             unit="s",
@@ -272,8 +281,10 @@ def extra(b):
         b.raw(
             "Microsoft API assumption violations",
             [
-                "sum by (tenant_id) (increase("
-                f'{API_UNEXPECTED}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
+                (
+                    "sum by (tenant_id) (increase("
+                    f'{API_UNEXPECTED}{{{TENANT_SEL},collector=~"$collector"}}[$__range]))'
+                )
             ],
             viz="table",
             w=6,
@@ -387,8 +398,10 @@ def extra(b):
     b.raw(
         "Intentional collector absence",
         [
-            f"max by (tenant_id, collector, collector_transport, state, reason) "
-            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", state=~"disabled|covered"}})'
+            (
+                f"max by (tenant_id, collector, collector_transport, state, reason) "
+                f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", state=~"disabled|covered"}})'
+            )
         ],
         viz="table",
         w=12,
@@ -399,12 +412,16 @@ def extra(b):
     availability_failure_detail = b.raw(
         "Collector availability failures",
         [
-            f"max by (tenant_id, collector, collector_transport, state, reason) "
-            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-            f'state=~"degraded|failed|startup_failed"}})',
-            f"max by (tenant_id, collector, collector_transport, state, reason) "
-            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-            f'state="blocked", reason="permission_denied"}})',
+            (
+                f"max by (tenant_id, collector, collector_transport, state, reason) "
+                f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+                f'state=~"degraded|failed|startup_failed"}})'
+            ),
+            (
+                f"max by (tenant_id, collector, collector_transport, state, reason) "
+                f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+                f'state="blocked", reason="permission_denied"}})'
+            ),
         ],
         viz="table",
         w=12,
@@ -415,12 +432,16 @@ def extra(b):
     b.raw(
         "Subscription and capability limitations",
         [
-            f"max by (tenant_id, collector, collector_transport, state, reason) "
-            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-            f'state="limited", reason="partial_license"}})',
-            f"max by (tenant_id, collector, collector_transport, state, reason) "
-            f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
-            f'state="blocked", reason="license_unavailable"}})',
+            (
+                f"max by (tenant_id, collector, collector_transport, state, reason) "
+                f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+                f'state="limited", reason="partial_license"}})'
+            ),
+            (
+                f"max by (tenant_id, collector, collector_transport, state, reason) "
+                f'({COLLECTOR_AVAILABILITY}{{{TENANT_SEL}, collector=~"$collector", '
+                f'state="blocked", reason="license_unavailable"}})'
+            ),
         ],
         viz="table",
         w=12,
@@ -516,8 +537,10 @@ def extra(b):
     b.raw(
         "Collector run rate by reconciled result",
         [
-            f"sum by (tenant_id, collector, ingest_transport, result) "
-            f"(rate({SCRAPE_OUTCOMES}{_SEL}[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport, result) "
+                f"(rate({SCRAPE_OUTCOMES}{_SEL}[{RATE}]))"
+            )
         ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{result}}"],
         desc="Separates healthy-empty polls from successful data-bearing polls and "
@@ -526,8 +549,10 @@ def extra(b):
     b.raw(
         "Source-record rate by outcome",
         [
-            f"sum by (tenant_id, collector, ingest_transport, outcome) "
-            f"(rate({RECORD_OUTCOMES}{_SEL}[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport, outcome) "
+                f"(rate({RECORD_OUTCOMES}{_SEL}[{RATE}]))"
+            )
         ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{outcome}}"],
         desc="One source row counts once at each lifecycle boundary; fetched, mapped, "
@@ -537,10 +562,12 @@ def extra(b):
     record_loss_detail = b.raw(
         "Dropped / errored source-record rate",
         [
-            f"sum by (tenant_id, collector, ingest_transport, outcome) "
-            f"(rate({RECORD_OUTCOMES}"
-            f'{{{TENANT_SEL}, collector=~"$collector", outcome=~"dropped|errored"}}'
-            f"[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport, outcome) "
+                f"(rate({RECORD_OUTCOMES}"
+                f'{{{TENANT_SEL}, collector=~"$collector", outcome=~"dropped|errored"}}'
+                f"[{RATE}]))"
+            )
         ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{outcome}}"],
         desc="Any nonzero value is record loss. `dropped` is a deliberate rejection "
@@ -549,12 +576,16 @@ def extra(b):
     event_lag_detail = b.raw(
         "Source-event lag at emission",
         [
-            f"histogram_quantile(0.50, sum by "
-            f"(le, tenant_id, collector, ingest_transport) "
-            f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))",
-            f"histogram_quantile(0.95, sum by "
-            f"(le, tenant_id, collector, ingest_transport) "
-            f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))",
+            (
+                f"histogram_quantile(0.50, sum by "
+                f"(le, tenant_id, collector, ingest_transport) "
+                f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))"
+            ),
+            (
+                f"histogram_quantile(0.95, sum by "
+                f"(le, tenant_id, collector, ingest_transport) "
+                f"(rate({EVENT_LAG}_bucket{_SEL}[{RATE}])))"
+            ),
         ],
         unit="s",
         legends=[
@@ -567,9 +598,11 @@ def extra(b):
     b.raw(
         "Payload type-mismatch rate",
         [
-            f"sum by (tenant_id, collector, ingest_transport, field, expected_type, "
-            f"actual_type) "
-            f"(rate({TYPE_MISMATCHES}{_SEL}[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport, field, expected_type, "
+                f"actual_type) "
+                f"(rate({TYPE_MISMATCHES}{_SEL}[{RATE}]))"
+            )
         ],
         viz="table",
         desc="Report-only payload drift. Labels contain only source-controlled field "
@@ -580,8 +613,10 @@ def extra(b):
     b.raw(
         "Exact source-record rate by collector and traffic class",
         [
-            f"sum by (tenant_id, collector, ingest_transport, traffic_class) "
-            f"(rate({INGEST_SOURCE_RECORDS}{_SEL}[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport, traffic_class) "
+                f"(rate({INGEST_SOURCE_RECORDS}{_SEL}[{RATE}]))"
+            )
         ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{traffic_class}}"],
         w=12,
@@ -594,8 +629,10 @@ def extra(b):
     b.raw(
         "Exact emitted-point rate by collector, signal and traffic class",
         [
-            f"sum by (tenant_id, collector, ingest_transport, signal, traffic_class) "
-            f"(rate({INGEST_EMITTED_POINTS}{_SEL}[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport, signal, traffic_class) "
+                f"(rate({INGEST_EMITTED_POINTS}{_SEL}[{RATE}]))"
+            )
         ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}} {{signal}} {{traffic_class}}"],
         w=12,
@@ -606,13 +643,17 @@ def extra(b):
     b.raw(
         "Estimated projected collector cost (configured period)",
         [
-            f"max by (tenant_id, collector, ingest_transport, currency, price_version, "
-            f"attribution) ({INGEST_COST_PROJECTED}"
-            f'{{{TENANT_SEL}, collector=~"$collector", attribution="estimated"}})'
+            (
+                f"max by (tenant_id, collector, ingest_transport, currency, price_version, "
+                f"attribution) ({INGEST_COST_PROJECTED}"
+                f'{{{TENANT_SEL}, collector=~"$collector", attribution="estimated"}})'
+            )
         ],
         legends=[
-            "{{tenant_id}} {{collector}} {{ingest_transport}} {{currency}} "
-            "{{price_version}} {{attribution}}"
+            (
+                "{{tenant_id}} {{collector}} {{ingest_transport}} {{currency}} "
+                "{{price_version}} {{attribution}}"
+            )
         ],
         viz="table",
         w=24,
@@ -670,8 +711,10 @@ def extra(b):
     b.raw(
         "Exports ended by exhausted throttle budget",
         [
-            f"sum by (tenant_id, report_name) "
-            f"({counter_increase(EXPORT_THROTTLE_EXHAUSTED + _T, RATE)})"
+            (
+                f"sum by (tenant_id, report_name) "
+                f"({counter_increase(EXPORT_THROTTLE_EXHAUSTED + _T, RATE)})"
+            )
         ],
         legends=["{{tenant_id}} {{report_name}}"],
         w=12,
@@ -749,8 +792,10 @@ def extra(b):
     b.raw(
         "Outbound Graph request latency (p95)",
         [
-            f"histogram_quantile(0.95, sum by (le, tenant_id) "
-            f"(rate({HTTP_DURATION}_bucket{_T}[{RATE}])))"
+            (
+                f"histogram_quantile(0.95, sum by (le, tenant_id) "
+                f"(rate({HTTP_DURATION}_bucket{_T}[{RATE}])))"
+            )
         ],
         legends=["{{tenant_id}}"],
         unit="s",
@@ -787,8 +832,10 @@ def extra(b):
         b.raw(
             f"{title} request latency (p95)",
             [
-                f"histogram_quantile(0.95, sum by (le, tenant_id) "
-                f"(rate({duration}_bucket{_T}[{RATE}])))"
+                (
+                    f"histogram_quantile(0.95, sum by (le, tenant_id) "
+                    f"(rate({duration}_bucket{_T}[{RATE}])))"
+                )
             ],
             legends=["{{tenant_id}}"],
             unit="s",
@@ -825,8 +872,10 @@ def extra(b):
     b.raw(
         "Records dropped as older than the backend accept window",
         [
-            f"sum by (tenant_id, collector, ingest_transport) "
-            f"(increase({OVER_HORIZON}{_SEL}[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport) "
+                f"(increase({OVER_HORIZON}{_SEL}[{RATE}]))"
+            )
         ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}}"],
         desc="Any nonzero value is data loss, and it is EXPECTED on a blob-derived "
@@ -844,8 +893,10 @@ def extra(b):
     b.raw(
         "Records whose attributes were clipped to fit the backend size limit",
         [
-            f"sum by (tenant_id, collector, ingest_transport) "
-            f"(increase({ATTRS_TRUNCATED}{_SEL}[{RATE}]))"
+            (
+                f"sum by (tenant_id, collector, ingest_transport) "
+                f"(increase({ATTRS_TRUNCATED}{_SEL}[{RATE}]))"
+            )
         ],
         legends=["{{tenant_id}} {{collector}} {{ingest_transport}}"],
         desc="A nonzero value is CONTENT loss, not record loss: the record landed, "

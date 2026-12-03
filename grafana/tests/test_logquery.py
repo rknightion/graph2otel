@@ -18,10 +18,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import build_dashboard  # noqa: E402
-import catalog as catalog_mod  # noqa: E402
-import logquery  # noqa: E402
-from logquery import Raw, f  # noqa: E402
+import build_dashboard
+import catalog as catalog_mod
+import logquery
+from logquery import Raw, f
 
 CAT = catalog_mod.load()
 EVENT = "entra.signin"
@@ -149,7 +149,7 @@ class TestTheEstateUsesOnlyValidatedQueries(unittest.TestCase):
     def test_the_gate_saw_a_realistic_number_of_log_panels(self):
         """A gate that cannot see its subject reports coverage it does not have
         (#139/#100). The estate ships 23 log panels."""
-        import importlib  # noqa: PLC0415
+        import importlib
 
         seen = 0
         for mod_name in build_dashboard.BOARDS:
@@ -167,10 +167,10 @@ class TestMutation(unittest.TestCase):
     """
 
     def _build_with_logs(self, logs):
-        from types import SimpleNamespace  # noqa: PLC0415
+        from types import SimpleNamespace
 
-        from boards import common  # noqa: PLC0415
-        from builder import Builder  # noqa: PLC0415
+        from boards import common
+        from builder import Builder
 
         module = SimpleNamespace(
             __name__="boards.mutant",

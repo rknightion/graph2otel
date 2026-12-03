@@ -22,10 +22,10 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import performance_baseline  # noqa: E402
-import catalog as catalog_mod  # noqa: E402
-import v2  # noqa: E402
-from build_dashboard import build_all, overview  # noqa: E402
+import catalog as catalog_mod
+import performance_baseline
+import v2
+from build_dashboard import build_all, overview
 
 # Floors measured against the real generated estate (#309): 348 panels, 7
 # top-level tabs, 60 leaves. Kept comfortably below the live count so the
@@ -228,13 +228,11 @@ class TestLiveSnapshot(unittest.TestCase):
             stdout="",
             stderr="tenant private-tenant failed",
         )
-        with mock.patch.object(performance_baseline.subprocess, "run", return_value=completed):
-            with self.assertRaisesRegex(
-                performance_baseline.OperationalError, r"<redacted>"
-            ) as caught:
-                performance_baseline.snapshot_once(
-                    "graph2otel", "m7kni", {"tenant": "private-tenant"}
-                )
+        with (
+            mock.patch.object(performance_baseline.subprocess, "run", return_value=completed),
+            self.assertRaisesRegex(performance_baseline.OperationalError, r"<redacted>") as caught,
+        ):
+            performance_baseline.snapshot_once("graph2otel", "m7kni", {"tenant": "private-tenant"})
         self.assertNotIn("private-tenant", str(caught.exception))
 
 
@@ -279,18 +277,22 @@ class TestDashboardExists(unittest.TestCase):
             ),
             stderr="",
         )
-        with mock.patch.object(performance_baseline.subprocess, "run", return_value=completed):
-            with self.assertRaises(performance_baseline.OperationalError):
-                performance_baseline.dashboard_exists("graph2otel", "m7kni")
+        with (
+            mock.patch.object(performance_baseline.subprocess, "run", return_value=completed),
+            self.assertRaises(performance_baseline.OperationalError),
+        ):
+            performance_baseline.dashboard_exists("graph2otel", "m7kni")
 
     def test_cannot_execute_gcx_raises_operational_error(self):
-        with mock.patch.object(
-            performance_baseline.subprocess,
-            "run",
-            side_effect=OSError("no such file"),
+        with (
+            mock.patch.object(
+                performance_baseline.subprocess,
+                "run",
+                side_effect=OSError("no such file"),
+            ),
+            self.assertRaises(performance_baseline.OperationalError),
         ):
-            with self.assertRaises(performance_baseline.OperationalError):
-                performance_baseline.dashboard_exists("graph2otel", "m7kni")
+            performance_baseline.dashboard_exists("graph2otel", "m7kni")
 
 
 class TestLiveBaselineSkipsAbsentDashboard(unittest.TestCase):

@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import build_dashboard
 import catalog
 import v2
-import build_dashboard
 
 
 def inventory_panels(cat):

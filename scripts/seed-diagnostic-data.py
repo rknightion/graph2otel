@@ -80,7 +80,7 @@ def die(msg):
 
 # ---------------------------------------------------------------- az / graph helpers
 def az(*args, check=True):
-    r = subprocess.run(["az", *args], capture_output=True, text=True)
+    r = subprocess.run(["az", *args], capture_output=True, text=True, check=False)
     if check and r.returncode != 0:
         die(f"az {' '.join(args[:3])}...: {r.stderr.strip()[:300]}")
     return r
@@ -104,7 +104,7 @@ def mgmt_token():
     return r.stdout.strip()
 
 
-def gcall(method, path, token, body=None) -> "tuple[int, dict]":
+def gcall(method, path, token, body=None) -> "tuple[int, dict]":  # noqa: UP037 - direct CLI can use Python before 3.9
     hdr = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(GRAPH + path, data=data, headers=hdr, method=method)
@@ -274,7 +274,8 @@ def seed_emails(tok, sender, rcpt, dry):
 
 def seed_risk(tok, mgmt, tenant, dry):
     log("=== risk (adminConfirmedUserCompromised) ===")
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    utc = timezone.utc  # noqa: UP017 - direct CLI also uses Python before datetime.UTC
+    ts = datetime.now(utc).strftime("%Y%m%d%H%M%S")
     upn = f"g2o-seed-risk-{ts}-DELETE-ME@{onmicrosoft_domain(tenant)}"
     if dry:
         log(f"  DRY: would create {upn}, confirmCompromised, leave for streaming\n")
@@ -329,7 +330,7 @@ def seed_intune(tok, dry):
     # freshly-consented app 403s here for a minute or two — retry through the propagation window.
     pid = None
     for attempt in range(8):
-        st, resp = gcall("POST", "/deviceManagement/deviceCompliancePolicies", tok, pol)
+        _st, resp = gcall("POST", "/deviceManagement/deviceCompliancePolicies", tok, pol)
         pid = resp.get("id")
         if pid:
             break
@@ -387,13 +388,16 @@ def seed_eicar_local(dry):
             "https://secure.eicar.org/eicar.com.txt",
         ],
         capture_output=True,
+        check=False,
     )
     time.sleep(3)
     # macOS RTP scans asynchronously, so file-still-present != not-detected — report what mdatp saw.
     import shutil as _sh
 
     tl = (
-        subprocess.run(["mdatp", "threat", "list"], capture_output=True, text=True).stdout
+        subprocess.run(
+            ["mdatp", "threat", "list"], capture_output=True, text=True, check=False
+        ).stdout
         if _sh.which("mdatp")
         else ""
     )
@@ -416,9 +420,9 @@ def seed_winsrv(dry):
         log(f"  DRY: would WinRM to {user}@{host}: EICAR x3 + Run-key CRUD + MDE detection test\n")
         return
     try:
-        import winrm  # type: ignore
+        import winrm  # ty: ignore[import-not-found] - only installed with the optional winrm extra
     except ImportError:
-        log("  skip: pywinrm not installed (pip install pywinrm)\n")
+        log("  skip: pywinrm not installed in this interpreter (optional uv extra: winrm)\n")
         return
     s = winrm.Session(f"http://{host}:5985/wsman", auth=(user, pw), transport="ntlm")
     script = r"""

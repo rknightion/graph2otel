@@ -495,7 +495,7 @@ def manifest(
     variables: list,
     elements: dict,
     tabs: list,
-    annotations: list = None,
+    annotations: list | None = None,
 ) -> dict:
     """Assemble the v2 dashboard resource.
 

@@ -39,12 +39,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import catalog as catalog_mod  # noqa: E402
-import pivots  # noqa: E402
-import presentation  # noqa: E402
-import v2  # noqa: E402
-from boards import common  # noqa: E402
-from builder import (  # noqa: E402
+import catalog as catalog_mod
+import pivots
+import presentation
+import v2
+from boards import common
+from builder import (
     CENSUS_SENTINEL,
     DASHBOARD_NAME,
     Builder,

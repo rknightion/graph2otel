@@ -29,10 +29,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GRAFANA = os.path.dirname(HERE)
 sys.path.insert(0, GRAFANA)
 
-import build_dashboard  # noqa: E402
-import catalog as catalog_mod  # noqa: E402
-import pivots  # noqa: E402
-import v2  # noqa: E402
+import build_dashboard
+import catalog as catalog_mod
+import pivots
+import v2
 
 CAT = catalog_mod.load()
 BUILDER, MANIFEST, _ = build_dashboard.build(CAT)
@@ -306,7 +306,7 @@ class TestTheLinksIntoTheSurface(unittest.TestCase):
         self.assertEqual(reached, set(REQUIRED_KINDS))
 
     def test_every_pivot_link_states_the_direction_not_just_the_noun(self):
-        for _, links in self._pivot_links().items():
+        for links in self._pivot_links().values():
             for entity, link in links:
                 self.assertIn(entity.direction, link["title"])
 
@@ -317,7 +317,7 @@ class TestTheLinksIntoTheSurface(unittest.TestCase):
             v2.slug(tab["spec"]["title"]) for tab in MANIFEST["spec"]["layout"]["spec"]["tabs"]
         }
         checked = 0
-        for _, links in self._pivot_links().items():
+        for links in self._pivot_links().values():
             for _, link in links:
                 found = re.search(r"[?&]dtab=([^&]+)", link["url"])
                 self.assertIsNotNone(found, link["url"])
@@ -327,7 +327,7 @@ class TestTheLinksIntoTheSurface(unittest.TestCase):
 
     def test_every_pivot_link_preserves_tenant_and_time(self):
         """#305: a pivot that loses tenant scope or resets the range is wrong."""
-        for _, links in self._pivot_links().items():
+        for links in self._pivot_links().values():
             for _, link in links:
                 self.assertIn("from=${__from}", link["url"])
                 self.assertIn("to=${__to}", link["url"])

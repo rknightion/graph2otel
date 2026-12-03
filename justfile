@@ -71,22 +71,27 @@ cloud-bootstrap: setup _tools-helm-docs
       go -C "$fork" test -race -c -o /dev/null ./...
     done
 
-# format Go sources and this justfile in place
+# format Go and Python sources and this justfile in place
 [group('check')]
 fmt: _tools
     {{ tools }}/golangci-lint fmt
+    uv run --locked ruff format
     just --fmt
 
-# verify formatting; never mutates
+# verify formatting; never rewrites source
 [group('check')]
 [no-exit-message]
-fmt-check:
+fmt-check: python-fmt-check
     just --fmt --check
+
+# lint Go and Python without rewriting either
+[group('check')]
+lint: go-lint python-lint
 
 # vet + golangci-lint the root module (gofmt/goimports ride the formatters block)
 [group('check')]
 [no-exit-message]
-lint: _tools
+go-lint: _tools
     go vet ./...
     {{ tools }}/golangci-lint run
 
@@ -95,6 +100,27 @@ lint: _tools
 [no-exit-message]
 test filter=".":
     go test -race -run '{{ filter }}' ./...
+
+[group('check')]
+python-fmt-check:
+    uv run --locked ruff format --check
+
+[group('check')]
+python-lint:
+    uv run --locked ruff check
+
+[group('check')]
+typecheck:
+    uv run --locked ty check
+
+[group('check')]
+python-test: (grafana-check "1")
+    uv run --locked python3 -B -m unittest discover -s .github -p test_ci_tree_reuse.py
+    uv run --locked python3 -B scripts/storage_report_test.py
+
+# Python leg of just check, shared with hosted CI
+[group('check')]
+python-check: python-fmt-check python-lint typecheck python-test
 
 # read-only live Graph contract suite (#562); needs AZURE_* credentials, skips with a message without them
 [group('check')]
@@ -141,10 +167,10 @@ forks-check:
 [group('check')]
 [no-exit-message]
 [working-directory('grafana')]
-grafana-check:
-    python3 build_dashboard.py --check
-    python3 build_rules.py --check
-    python3 -m unittest discover -s tests -t . -q
+grafana-check locked="0":
+    {{ if locked == "1" { "uv run --locked " } else { "" } }}python3 build_dashboard.py --check
+    {{ if locked == "1" { "uv run --locked " } else { "" } }}python3 build_rules.py --check
+    {{ if locked == "1" { "uv run --locked " } else { "" } }}python3 -m unittest discover -s tests -t . -q
 
 # fail if charts/graph2otel/README.md has drifted from values.yaml
 [group('check')]
@@ -166,11 +192,11 @@ helm-check:
 
 # fail if any committed generated artifact has drifted from its source
 [group('check')]
-gen-check: grafana-check helm-docs-check
+gen-check locked="0": (grafana-check locked) helm-docs-check
 
 # THE GATE — everything a PR must pass, and exactly what ci.yml enforces
 [group('check')]
-check: fmt-check lint tidy-check tools-check forks-check test audit gen-check helm-check build
+check: fmt-check lint typecheck tidy-check tools-check forks-check test python-test audit (gen-check "1") helm-check build
 
 # CI superset: smoke needs a Docker daemon and builds the local image when needed.
 [group('check')]

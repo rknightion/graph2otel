@@ -109,7 +109,7 @@ class Raw:
     unvalidated string with extra steps.
     """
 
-    __slots__ = ("text", "_keys", "reason")
+    __slots__ = ("_keys", "reason", "text")
 
     def __init__(self, text: str, *, keys, reason: str):
         if not text.strip():

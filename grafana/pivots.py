@@ -115,17 +115,17 @@ class Entity:
     """One pivotable entity kind: what identifies it, and where that reaches."""
 
     __slots__ = (
+        "also_named_by",
+        "anchors",
+        "caveat",
+        "direction",
+        "input_label",
+        "keys",
         "kind",
+        "linked_from",
+        "meaning",
         "title",
         "variable",
-        "input_label",
-        "meaning",
-        "direction",
-        "keys",
-        "anchors",
-        "also_named_by",
-        "caveat",
-        "linked_from",
     )
 
     def __init__(
@@ -179,8 +179,10 @@ class Entity:
         parts = [
             f"**{panel}** {self.direction.capitalize()}.",
             f"**Identifier:** {self.meaning}",
-            f"**Queried keys:** {reach}. An input matching any one of them "
-            "matches; an empty input matches nothing.",
+            (
+                f"**Queried keys:** {reach}. An input matching any one of them "
+                "matches; an empty input matches nothing."
+            ),
         ]
         if self.also_named_by:
             parts.append(

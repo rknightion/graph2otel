@@ -124,7 +124,7 @@ class Thresholds:
     caller declares only the meaningful boundaries.
     """
 
-    __slots__ = ("steps", "evidence")
+    __slots__ = ("evidence", "steps")
 
     def __init__(self, steps, *, evidence: str):
         pairs = list(steps or [])
@@ -136,7 +136,7 @@ class Thresholds:
             if color not in COLORS:
                 raise ValueError(f"unknown threshold colour {color!r}; use one of {sorted(COLORS)}")
             if not isinstance(value, (int, float)):
-                raise ValueError(
+                raise ValueError(  # noqa: TRY004 - invalid threshold config raises ValueError
                     f"threshold step {color!r} needs a numeric boundary, got {value!r}"
                 )
         if not (evidence or "").strip():
@@ -161,7 +161,7 @@ class Thresholds:
 class Mappings:
     """Numeric value -> display text, plus the evidence for the encoding."""
 
-    __slots__ = ("values", "evidence")
+    __slots__ = ("evidence", "values")
 
     def __init__(self, values: dict, *, evidence: str):
         if not values:
@@ -189,9 +189,14 @@ class Mappings:
 class Presentation:
     """How one cataloged metric is displayed."""
 
-    __slots__ = ("unit", "mappings", "thresholds")
+    __slots__ = ("mappings", "thresholds", "unit")
 
-    def __init__(self, unit: str = None, mappings: Mappings = None, thresholds: Thresholds = None):
+    def __init__(
+        self,
+        unit: str | None = None,
+        mappings: Mappings | None = None,
+        thresholds: Thresholds | None = None,
+    ):
         self.unit = unit
         self.mappings = mappings
         self.thresholds = thresholds
@@ -480,7 +485,7 @@ def cite(desc: str, entry: Presentation | None) -> str:
 # --- gates ------------------------------------------------------------------
 
 
-def violations(cat, covered: set, entries: dict = None) -> list:
+def violations(cat, covered: set, entries: dict | None = None) -> list:
     """Registry entries that describe nothing.
 
     An entry for a metric the catalog no longer has, or for a metric on no
