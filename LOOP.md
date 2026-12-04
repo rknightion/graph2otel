@@ -2,6 +2,7 @@
 tier: guarded
 gate: just check
 ci-required: ci-success
+ci-budget: 18m
 grafana-stack: none
 tracker: github
 landing: pr
@@ -79,8 +80,15 @@ Before pushing, run changed-file formatting and light lint only (`gofmt -s -w <f
 `uv run --locked ruff format <files>`, `uv run --locked ruff check <files>`, plus `just --fmt` if
 `justfile` changed), with no tests, no compiles, no `go vet` or typecheck, no full-repo lint, and no
 local-load or concurrency caps; leave full `just check`, `-race` tests and Docker gates to hosted CI
-(`ci-success`). Do not wait on draft pull requests for red proof (run red proof in parallel), do not
-wait for `main` runs between landings (verify `ci-required` once on final `main` after all merges),
-and do not re-sync branches on unrelated `main` moves unless there is a conflict or changed files
-overlap. A file outside your ownership stops you: return the question, never invent an answer the
+(`ci-success`).
+Arm auto-merge once the head is clear and move on; wait for CI only when the next step needs the
+result (a red proof, an open stacked base, a repair log, a deploy proof). Red proof: push the red
+commit as a scratch draft PR on `<lane branch>-red-never-merge` titled `[never merge]`, open the
+real PR ready with `--no-auto`, arm it once the red run fails for the right reason, then close the
+scratch PR and delete its branch; a local test run is not a red proof. Before each landing read
+`main`'s latest `ci-success` state once, without waiting, and land only a fix while it is red; never
+wait for `main`'s merge run. Re-sync per run.md, plus when a merged PR changed a registry under
+Mutexes, `go.mod`, `go.sum` or a generated artifact. Committed generated files (`just regen`) may be
+produced locally in bounded batches even though generation compiles and this section otherwise
+forbids compiles; `gen-check` stays in hosted CI. At stop, check `ci-required` once on final `main`. A file outside your ownership stops you: return the question, never invent an answer the
 brief does not cover. Do not weaken a drift gate to make it pass.
