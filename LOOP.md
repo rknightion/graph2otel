@@ -61,7 +61,8 @@ generated-asset drift gates; `just ci` adds the container smoke leg. Run `just` 
   root actions.
 - `golangci-lint` holds a global lock across repositories: a commit firing the pre-commit hook collides
   with `parallel golangci-lint is running`, including with another session in a different repo. Retry
-  rather than concluding the tree is broken. Lint and tests run in hosted CI, not in a lane.
+  rather than concluding the tree is broken. Full tests, `-race` suites, `gen-check`, `helm-check`
+  and Docker smoke (`just ci` / `just smoke`) run in hosted CI, not in a lane.
 - Append-only registries, each lane owning its own entry only: the seven registration paths in
   `internal/collectors` (`Deps`/`All`, `WindowDeps`/`WindowAll`, `BlobDeps`/`RegisterBlob`,
   `O365Deps`/`O365All`, `MDCADeps`/`RegisterMDCA`, `EXODeps`/`RegisterEXO`,
@@ -74,5 +75,11 @@ generated-asset drift gates; `just ci` adds the container smoke leg. Run `just` 
 
 ## Lane brief
 
-A file outside your ownership stops you: return the question, never invent an answer the brief
-does not cover. Do not weaken a drift gate to make it pass.
+Before pushing, run cheap, Docker-free local formatting, light lint and typecheck (`just fmt` /
+`just fmt-check`, `just python-fmt-check`, `just python-lint`, `just typecheck`, or `just go-lint` on
+changed packages, with stdin from `/dev/null`) while leaving full `just check`, `-race` tests and
+Docker gates to hosted CI (`ci-success`). Do not wait on draft pull requests for red proof, do not
+wait for `main` runs between landings (verify `ci-required` once on final `main` after all merges),
+and do not re-sync branches on unrelated `main` moves unless there is a conflict or changed files
+overlap. A file outside your ownership stops you: return the question, never invent an answer the
+brief does not cover. Do not weaken a drift gate to make it pass.
