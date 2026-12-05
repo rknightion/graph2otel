@@ -25,7 +25,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/changes.yml@19e19a3020965abc8c033b2f9a045e3f520b264c # v1.42.4
+    uses: rknightion/.github/.github/workflows/changes.yml@ded092eb0d69fd0f1a7581c8d8f1f74919b56abc # v1.42.5
     with:
       version-files: |
         charts/graph2otel/Chart.yaml:$.version
@@ -358,7 +358,7 @@ jobs:
       || contains(needs.changes.outputs.hub_workflows, '"helm-validate.yml"')
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/helm-validate.yml@19e19a3020965abc8c033b2f9a045e3f520b264c # v1.42.4
+    uses: rknightion/.github/.github/workflows/helm-validate.yml@ded092eb0d69fd0f1a7581c8d8f1f74919b56abc # v1.42.5
     with:
       chart-path: charts/graph2otel
       kubernetes-versions: "1.29.0"
@@ -372,7 +372,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@19e19a3020965abc8c033b2f9a045e3f520b264c # v1.42.4
+    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@ded092eb0d69fd0f1a7581c8d8f1f74919b56abc # v1.42.5
 
   # Single required status check for this workflow. Branch protection on `main`
   # requires this, so CI legs can be added or renamed without re-touching
@@ -384,7 +384,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@19e19a3020965abc8c033b2f9a045e3f520b264c # v1.42.4
+    uses: rknightion/.github/.github/workflows/zizmor.yml@ded092eb0d69fd0f1a7581c8d8f1f74919b56abc # v1.42.5
     with:
       enforce: true
 
