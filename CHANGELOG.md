@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.1](https://github.com/rknightion/graph2otel/compare/v2.3.0...v2.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/azure/azure-sdk-for-go/sdk/storage/azblob to v1.8.4 ([#805](https://github.com/rknightion/graph2otel/issues/805)) ([afaab92](https://github.com/rknightion/graph2otel/commit/afaab92ecf86bd479cf839737d421774aad9304c))
+* **deps:** update module github.com/microsoftgraph/msgraph-sdk-go to v1.108.0 ([#827](https://github.com/rknightion/graph2otel/issues/827)) ([0372e1a](https://github.com/rknightion/graph2otel/commit/0372e1a92015371cb574705b8d1052b5d8b2488c))
+
 ## [2.3.0](https://github.com/rknightion/graph2otel/compare/v2.2.0...v2.3.0) (2026-11-26)
 
 
