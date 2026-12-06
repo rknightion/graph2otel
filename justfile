@@ -99,6 +99,7 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
+    for sample in 1 2 3; do GOGC=100 GOMEMLIMIT=off go test ./internal/collectors -run '^$' -bench '^BenchmarkInventoryPeakHeapStreamed$' -benchtime=1x -count=1 -timeout 2m; done
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]
