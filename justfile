@@ -99,6 +99,7 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
+    go test -count=1 -timeout=35s -v -run '^TestLogDeliveryThroughSlowExporter$' ./internal/telemetry
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]
