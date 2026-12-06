@@ -92,7 +92,7 @@ const (
 	defaultBaseURL = "https://graph.microsoft.com/beta"
 	// listPath is the whole per-device encryption-state collection. No $select
 	// (the row is small and every field it carries is mapped) and no $top —
-	// GetAllValues already asks for Graph's largest page via the Prefer header,
+	// WalkValues already asks for Graph's largest page via the Prefer header,
 	// and an unverified $top is how a paged collector earns a 400 (page-size
 	// ceilings, docs/graph-api-gotchas.md).
 	listPath = "/deviceManagement/managedDeviceEncryptionStates"
@@ -164,7 +164,33 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	local := *c
 	local.outcomes = outcomes
 	c = &local
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+listPath, nil, c.outcomes)
+	deviceCounts := map[[3]string]int64{}
+	policyCounts := map[string]int64{}
+	err = collectors.WalkValues(ctx, c.g, c.baseURL+listPath, nil, c.outcomes, func(page []json.RawMessage) error {
+		for i, raw := range page {
+			var st encryptionState
+			if err := json.Unmarshal(raw, &st); err != nil {
+				outcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+				return fmt.Errorf("decode encryption state: %w", err)
+			}
+			outcome.Emitted(outcomes, 1)
+			// The four State fields are metric labels passed raw — watch each against
+			// its CSDL set so a new Microsoft member surfaces rather than folding into
+			// a series nobody inspects (#234).
+			c.watch.Value(e, semconv.AttrEncryptionState, st.EncryptionState, knownEncryptionStates)
+			c.watch.Value(e, semconv.AttrEncryptionReadinessState, st.EncryptionReadinessState, knownReadinessStates)
+			c.watch.Value(e, semconv.AttrDeviceType, st.DeviceType, knownDeviceTypes)
+			c.watch.Value(e, semconv.AttrEncryptionPolicySettingState, st.EncryptionPolicySettingState, knownPolicySettingStates)
+			deviceCounts[[3]string{
+				orUnknown(st.EncryptionState),
+				orUnknown(st.EncryptionReadinessState),
+				orUnknown(st.DeviceType),
+			}]++
+			policyCounts[orUnknown(st.EncryptionPolicySettingState)]++
+			e.LogEvent(twin(st))
+		}
+		return nil
+	})
 	if err != nil {
 		if isForbidden(err) {
 			outcome.RecordError(c.outcomes, err)
@@ -173,32 +199,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			return nil
 		}
-		return fmt.Errorf("%s: list encryption states: %w", collectorName, err)
-	}
-
-	deviceCounts := map[[3]string]int64{}
-	policyCounts := map[string]int64{}
-	for _, raw := range raws {
-		var st encryptionState
-		if err := json.Unmarshal(raw, &st); err != nil {
-			outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			return fmt.Errorf("%s: decode encryption state: %w", collectorName, err)
-		}
-		outcome.Emitted(outcomes, 1)
-		// The four State fields are metric labels passed raw — watch each against
-		// its CSDL set so a new Microsoft member surfaces rather than folding into
-		// a series nobody inspects (#234).
-		c.watch.Value(e, semconv.AttrEncryptionState, st.EncryptionState, knownEncryptionStates)
-		c.watch.Value(e, semconv.AttrEncryptionReadinessState, st.EncryptionReadinessState, knownReadinessStates)
-		c.watch.Value(e, semconv.AttrDeviceType, st.DeviceType, knownDeviceTypes)
-		c.watch.Value(e, semconv.AttrEncryptionPolicySettingState, st.EncryptionPolicySettingState, knownPolicySettingStates)
-		deviceCounts[[3]string{
-			orUnknown(st.EncryptionState),
-			orUnknown(st.EncryptionReadinessState),
-			orUnknown(st.DeviceType),
-		}]++
-		policyCounts[orUnknown(st.EncryptionPolicySettingState)]++
-		e.LogEvent(twin(st))
+		return fmt.Errorf("%s: walk encryption states: %w", collectorName, err)
 	}
 
 	devicePoints := make([]telemetry.GaugePoint, 0, len(deviceCounts))

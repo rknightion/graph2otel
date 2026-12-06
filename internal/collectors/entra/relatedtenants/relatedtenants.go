@@ -171,8 +171,9 @@ const (
 	directionOutbound = "outbound"
 )
 
-// maxPages caps the nextLink walk. The live collection returns all 16 rows in
-// one page with no nextLink, so this is a runaway-loop backstop.
+// maxPages allows 1,000 pages of cross-tenant partners per tenant, e.g.
+// 100,000 partners at 100/page. Graph chooses the page length. The live
+// sample held 16 partners in one page; capacity is unrelated to seats.
 const maxPages = 1000
 
 // governanceSettings is the single-object settings response.

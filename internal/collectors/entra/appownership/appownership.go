@@ -156,119 +156,125 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 }
 
 func (c *Collector) collectAppOwnership(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+appsOwnersPath, nil, outcomes)
+	counts := map[[2]string]int64{}
+	err := collectors.WalkValues(ctx, c.g, c.baseURL+appsOwnersPath, nil, outcomes, func(page []json.RawMessage) error {
+		for i, raw := range page {
+			var a application
+			if err := json.Unmarshal(raw, &a); err != nil {
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+				return fmt.Errorf("decode application: %w", err)
+			}
+			hasOwner := len(a.Owners) > 0
+			counts[[2]string{boolStr(hasOwner), a.SignInAudience}]++
+
+			attrs := telemetry.Attrs{}
+			telemetry.SetStr(attrs, semconv.AttrAppId, a.AppID)
+			telemetry.SetStr(attrs, semconv.AttrDisplayName, a.DisplayName)
+			telemetry.SetStr(attrs, semconv.AttrSignInAudience, a.SignInAudience)
+			telemetry.SetStr(attrs, semconv.AttrCreatedDateTime, a.CreatedDateTime)
+			attrs[semconv.AttrOwnerCount] = int64(len(a.Owners))
+			telemetry.SetStrs(attrs, semconv.AttrOwnerPrincipalNames, ownerUPNs(a.Owners))
+
+			sev := telemetry.SeverityInfo
+			if !hasOwner {
+				sev = telemetry.SeverityWarn
+			}
+			e.LogEvent(telemetry.Event{
+				Name:     eventApplication,
+				Body:     fmt.Sprintf("application %s: owners=%d audience=%s", displayOr(a.DisplayName, a.AppID), len(a.Owners), a.SignInAudience),
+				Severity: sev,
+				Attrs:    attrs,
+			})
+			entraoutcome.Emitted(outcomes, 1)
+		}
+		return nil
+	})
 	if err != nil {
 		return err
-	}
-	counts := map[[2]string]int64{}
-	for i, raw := range raws {
-		var a application
-		if err := json.Unmarshal(raw, &a); err != nil {
-			entraoutcome.Errored(outcomes, uint64(len(raws))-uint64(i), recordoutcome.CauseDecodeError)
-			return fmt.Errorf("decode application: %w", err)
-		}
-		hasOwner := len(a.Owners) > 0
-		counts[[2]string{boolStr(hasOwner), a.SignInAudience}]++
-
-		attrs := telemetry.Attrs{}
-		telemetry.SetStr(attrs, semconv.AttrAppId, a.AppID)
-		telemetry.SetStr(attrs, semconv.AttrDisplayName, a.DisplayName)
-		telemetry.SetStr(attrs, semconv.AttrSignInAudience, a.SignInAudience)
-		telemetry.SetStr(attrs, semconv.AttrCreatedDateTime, a.CreatedDateTime)
-		attrs[semconv.AttrOwnerCount] = int64(len(a.Owners))
-		telemetry.SetStrs(attrs, semconv.AttrOwnerPrincipalNames, ownerUPNs(a.Owners))
-
-		sev := telemetry.SeverityInfo
-		if !hasOwner {
-			sev = telemetry.SeverityWarn
-		}
-		e.LogEvent(telemetry.Event{
-			Name:     eventApplication,
-			Body:     fmt.Sprintf("application %s: owners=%d audience=%s", displayOr(a.DisplayName, a.AppID), len(a.Owners), a.SignInAudience),
-			Severity: sev,
-			Attrs:    attrs,
-		})
-		entraoutcome.Emitted(outcomes, 1)
 	}
 	e.GaugeSnapshot(metricAppOwnership, "{application}", "Applications by whether they have an owner and by sign-in audience.", ownershipPoints(counts, semconv.AttrSignInAudience))
 	return nil
 }
 
 func (c *Collector) collectSPOwnership(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+spsOwnersPath, nil, outcomes)
+	counts := map[[2]string]int64{}
+	err := collectors.WalkValues(ctx, c.g, c.baseURL+spsOwnersPath, nil, outcomes, func(page []json.RawMessage) error {
+		for i, raw := range page {
+			var s servicePrincipal
+			if err := json.Unmarshal(raw, &s); err != nil {
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+				return fmt.Errorf("decode service principal: %w", err)
+			}
+			hasOwner := len(s.Owners) > 0
+			counts[[2]string{boolStr(hasOwner), s.ServicePrincipalType}]++
+
+			attrs := telemetry.Attrs{}
+			telemetry.SetStr(attrs, semconv.AttrServicePrincipalObjectId, s.ID)
+			telemetry.SetStr(attrs, semconv.AttrAppId, s.AppID)
+			telemetry.SetStr(attrs, semconv.AttrDisplayName, s.DisplayName)
+			telemetry.SetStr(attrs, semconv.AttrServicePrincipalType, s.ServicePrincipalType)
+			attrs[semconv.AttrOwnerCount] = int64(len(s.Owners))
+			telemetry.SetStrs(attrs, semconv.AttrOwnerPrincipalNames, ownerUPNs(s.Owners))
+
+			sev := telemetry.SeverityInfo
+			if !hasOwner {
+				sev = telemetry.SeverityWarn
+			}
+			e.LogEvent(telemetry.Event{
+				Name:     eventSP,
+				Body:     fmt.Sprintf("service principal %s: owners=%d type=%s", displayOr(s.DisplayName, s.AppID), len(s.Owners), s.ServicePrincipalType),
+				Severity: sev,
+				Attrs:    attrs,
+			})
+			entraoutcome.Emitted(outcomes, 1)
+		}
+		return nil
+	})
 	if err != nil {
 		return err
-	}
-	counts := map[[2]string]int64{}
-	for i, raw := range raws {
-		var s servicePrincipal
-		if err := json.Unmarshal(raw, &s); err != nil {
-			entraoutcome.Errored(outcomes, uint64(len(raws))-uint64(i), recordoutcome.CauseDecodeError)
-			return fmt.Errorf("decode service principal: %w", err)
-		}
-		hasOwner := len(s.Owners) > 0
-		counts[[2]string{boolStr(hasOwner), s.ServicePrincipalType}]++
-
-		attrs := telemetry.Attrs{}
-		telemetry.SetStr(attrs, semconv.AttrServicePrincipalObjectId, s.ID)
-		telemetry.SetStr(attrs, semconv.AttrAppId, s.AppID)
-		telemetry.SetStr(attrs, semconv.AttrDisplayName, s.DisplayName)
-		telemetry.SetStr(attrs, semconv.AttrServicePrincipalType, s.ServicePrincipalType)
-		attrs[semconv.AttrOwnerCount] = int64(len(s.Owners))
-		telemetry.SetStrs(attrs, semconv.AttrOwnerPrincipalNames, ownerUPNs(s.Owners))
-
-		sev := telemetry.SeverityInfo
-		if !hasOwner {
-			sev = telemetry.SeverityWarn
-		}
-		e.LogEvent(telemetry.Event{
-			Name:     eventSP,
-			Body:     fmt.Sprintf("service principal %s: owners=%d type=%s", displayOr(s.DisplayName, s.AppID), len(s.Owners), s.ServicePrincipalType),
-			Severity: sev,
-			Attrs:    attrs,
-		})
-		entraoutcome.Emitted(outcomes, 1)
 	}
 	e.GaugeSnapshot(metricSPOwnership, "{service_principal}", "Service principals by whether they have an owner and by type.", ownershipPoints(counts, semconv.AttrServicePrincipalType))
 	return nil
 }
 
 func (c *Collector) collectFICs(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.betaURL+appsFICPath, nil, outcomes)
+	byHost := map[string]int64{}
+	err := collectors.WalkValues(ctx, c.g, c.betaURL+appsFICPath, nil, outcomes, func(page []json.RawMessage) error {
+		for i, raw := range page {
+			var a application
+			if err := json.Unmarshal(raw, &a); err != nil {
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+				return fmt.Errorf("decode application FICs: %w", err)
+			}
+			if len(a.FICs) == 0 {
+				entraoutcome.Filtered(outcomes, 1)
+				continue
+			}
+			for _, fic := range a.FICs {
+				byHost[issuerHost(fic.Issuer)]++
+				attrs := telemetry.Attrs{}
+				telemetry.SetStr(attrs, semconv.AttrAppId, a.AppID)
+				telemetry.SetStr(attrs, semconv.AttrDisplayName, a.DisplayName)
+				telemetry.SetStr(attrs, semconv.AttrCredentialName, fic.Name)
+				telemetry.SetStr(attrs, semconv.AttrIssuer, fic.Issuer)
+				telemetry.SetStr(attrs, semconv.AttrSubject, fic.Subject)
+				telemetry.SetStrs(attrs, semconv.AttrAudiences, fic.Audiences)
+				// A federated credential has no expiry; its existence on an app is the
+				// trust edge credential_expiry cannot represent, so it is always worth a
+				// Warn for review.
+				e.LogEvent(telemetry.Event{
+					Name:     eventFIC,
+					Body:     fmt.Sprintf("federated identity credential %s on %s: issuer=%s subject=%s", fic.Name, displayOr(a.DisplayName, a.AppID), fic.Issuer, fic.Subject),
+					Severity: telemetry.SeverityWarn,
+					Attrs:    attrs,
+				})
+			}
+			entraoutcome.Emitted(outcomes, 1)
+		}
+		return nil
+	})
 	if err != nil {
 		return err
-	}
-	byHost := map[string]int64{}
-	for i, raw := range raws {
-		var a application
-		if err := json.Unmarshal(raw, &a); err != nil {
-			entraoutcome.Errored(outcomes, uint64(len(raws))-uint64(i), recordoutcome.CauseDecodeError)
-			return fmt.Errorf("decode application FICs: %w", err)
-		}
-		if len(a.FICs) == 0 {
-			entraoutcome.Filtered(outcomes, 1)
-			continue
-		}
-		for _, fic := range a.FICs {
-			byHost[issuerHost(fic.Issuer)]++
-			attrs := telemetry.Attrs{}
-			telemetry.SetStr(attrs, semconv.AttrAppId, a.AppID)
-			telemetry.SetStr(attrs, semconv.AttrDisplayName, a.DisplayName)
-			telemetry.SetStr(attrs, semconv.AttrCredentialName, fic.Name)
-			telemetry.SetStr(attrs, semconv.AttrIssuer, fic.Issuer)
-			telemetry.SetStr(attrs, semconv.AttrSubject, fic.Subject)
-			telemetry.SetStrs(attrs, semconv.AttrAudiences, fic.Audiences)
-			// A federated credential has no expiry; its existence on an app is the
-			// trust edge credential_expiry cannot represent, so it is always worth a
-			// Warn for review.
-			e.LogEvent(telemetry.Event{
-				Name:     eventFIC,
-				Body:     fmt.Sprintf("federated identity credential %s on %s: issuer=%s subject=%s", fic.Name, displayOr(a.DisplayName, a.AppID), fic.Issuer, fic.Subject),
-				Severity: telemetry.SeverityWarn,
-				Attrs:    attrs,
-			})
-		}
-		entraoutcome.Emitted(outcomes, 1)
 	}
 	points := make([]telemetry.GaugePoint, 0, len(byHost))
 	for host, n := range byHost {

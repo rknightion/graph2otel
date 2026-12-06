@@ -35,8 +35,11 @@ const (
 	// start clamped to exactly now-7d is already stale by the time the request
 	// lands, which the service rejects.
 	lookbackMargin = 5 * time.Minute
-	// maxContentPages bounds NextPageUri following, so a service bug that
-	// returned a self-referential page cannot spin forever.
+	// maxContentPages allows 1,000 pages of blob descriptors per tenant,
+	// content type and listing window. The server chooses the page length,
+	// so there is no fixed blob or seat capacity (100/page would allow
+	// 100,000 blobs). Hitting the cap fails the listing instead of silently
+	// truncating it.
 	maxContentPages = 1000
 	// apiTimeFormat is the documented YYYY-MM-DDTHH:MM:SS form. Times are UTC.
 	apiTimeFormat = "2006-01-02T15:04:05"

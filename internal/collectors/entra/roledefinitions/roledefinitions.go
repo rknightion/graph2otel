@@ -148,7 +148,8 @@ type roleDefinitionsPage struct {
 	NextLink string           `json:"@odata.nextLink"`
 }
 
-// maxPages caps the hand-rolled nextLink loop below. The live capture returns
+// maxPages allows 1,000 pages of role definitions per tenant (e.g. 100,000
+// at 100/page), not role assignments or seats. The live capture returns
 // all 145 rows in one page (no nextLink at all), so this is a defensive
 // backstop against a runaway pagination loop, not a limit expected to bite —
 // the same role internal/collectors.maxPages plays for the shared helper this

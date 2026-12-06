@@ -99,10 +99,9 @@ const (
 	// accepted rather than rejected, so do not raise this without measuring on a
 	// tenant that can actually fill a page. [unmeasured ceiling]
 	pageSize = 1000
-	// maxPages bounds the paging loop so a server that never returns a short
-	// page cannot spin forever. At pageSize rows each this is a million held
-	// messages — far past the point where the tenant has a bigger problem than
-	// telemetry.
+	// maxPages allows 100,000 held messages per tenant at 1,000/page. A full
+	// final page cannot prove exhaustion, so the result is reported as a
+	// floor, with a cap warning. This is a request budget, not a seat limit.
 	maxPages = 100
 	// interval: quarantine state changes on the timescale of mail delivery and
 	// admin action, not seconds, and each tick costs a full re-list. The EXO

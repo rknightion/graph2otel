@@ -234,8 +234,10 @@ func (h *Receiver) install(t *tenant, expected string, next subscription) {
 func (t *tenant) find(ctx context.Context, now time.Time, removed string) (subscription, error) {
 	address := subscriptionsURL
 	var found subscription
-	// A complete list is required before creating. Do not follow an arbitrary
-	// next link, and bound pagination even if Graph keeps sending more links.
+	// A complete list is required before creating. Allow 20 pages of
+	// subscriptions per app and tenant (2,000 at 100/page if Graph serves
+	// full pages of that size). This process needs one matching subscription,
+	// independent of seats. Reject foreign links and fail closed at the cap.
 	for range 20 {
 		body, err := t.graph.RawSubscription(ctx, http.MethodGet, address, nil)
 		if err != nil {

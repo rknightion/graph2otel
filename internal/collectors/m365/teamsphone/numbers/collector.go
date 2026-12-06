@@ -22,6 +22,8 @@ const (
 	numbersScope    = "TeamsTelephoneNumber.Read.All"
 	numbersEndpoint = inventory.GraphV1 + "/admin/teams/telephoneNumberManagement/numberAssignments"
 	numbersPageSize = 1000
+	// Allows 1,000,000 number assignments per tenant at the requested
+	// 1,000/page. Short pages lower the capacity. Incomplete walks fail.
 	numbersMaxPages = 1000
 	unassigned      = "unassigned"
 )

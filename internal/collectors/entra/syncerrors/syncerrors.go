@@ -143,31 +143,32 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+usersSelectPath, nil, outcomes)
-	if err != nil {
-		return fmt.Errorf("syncerrors: page users: %w", err)
-	}
-
 	// Object-count semantics: one bucket increment and one log per errored
 	// OBJECT (not per error), keyed by the object's PRIMARY (first) error. A
 	// single object almost always carries exactly one provisioning error (a UPN
 	// or proxy-address conflict); the rare multi-error object surfaces its first
 	// error and is counted once — matching "N users are not syncing".
 	counts := map[[3]string]int64{}
-	for i, raw := range raws {
-		var u userRecord
-		if err := json.Unmarshal(raw, &u); err != nil {
-			entraoutcome.Errored(outcomes, uint64(len(raws))-uint64(i), recordoutcome.CauseDecodeError)
-			return fmt.Errorf("syncerrors: decode user: %w", err)
-		}
-		if len(u.OnPremisesProvisioningErrors) == 0 {
+	err = collectors.WalkValues(ctx, c.g, c.baseURL+usersSelectPath, nil, outcomes, func(page []json.RawMessage) error {
+		for i, raw := range page {
+			var u userRecord
+			if err := json.Unmarshal(raw, &u); err != nil {
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+				return fmt.Errorf("syncerrors: decode user: %w", err)
+			}
+			if len(u.OnPremisesProvisioningErrors) == 0 {
+				entraoutcome.Emitted(outcomes, 1)
+				continue
+			}
+			pe := u.OnPremisesProvisioningErrors[0]
+			counts[[3]string{"user", pe.Category, pe.PropertyCausingError}]++
+			e.LogEvent(logTwin(u, pe))
 			entraoutcome.Emitted(outcomes, 1)
-			continue
 		}
-		pe := u.OnPremisesProvisioningErrors[0]
-		counts[[3]string{"user", pe.Category, pe.PropertyCausingError}]++
-		e.LogEvent(logTwin(u, pe))
-		entraoutcome.Emitted(outcomes, 1)
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("syncerrors: walk users: %w", err)
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(counts)+1)

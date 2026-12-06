@@ -37,25 +37,10 @@
 // available, aggregate it into bounded counts and do not emit per-user
 // series").
 //
-// # A known scaling limitation of this fallback
-//
-// collectors.GetAllValues's own doc comment says it must never be used to
-// page a full users/devices collection, specifically because tenant-size
-// pagination can exceed its 1000-page defensive cap. userRegistrationDetails
-// is inherently one row per (non-disabled) user, so it has exactly that
-// shape. There is no alternative Graph v1.0 endpoint that both aggregates
-// server-side AND supports application permissions, so this collector
-// deliberately accepts that tradeoff rather than leaving the whole signal
-// unimplemented — flagged here for the coordinating thread/maintainer:
-// extremely large tenants (roughly above the 1000-page x page-size ceiling)
-// could see this collector's fetch fail with GetAllValues' pagination-exceeded
-// error. Revisit if Microsoft ships an application-permission-compatible
-// aggregate for this report.
-//
-// The log twin below (per-user identity) does not change this: it decodes
-// and emits from the SAME fetch, adding zero Graph calls and zero additional
-// pages — the pagination-exceeded risk is a function of user count alone,
-// unaffected by what this collector does with each row once fetched.
+// The report requires a full user walk. Processing one page at a time
+// avoids holding the directory in memory, but requests and log volume still
+// scale with user count. Registration logs are sent as pages arrive; gauges
+// need a completed walk.
 //
 // # Log twin: per-user identity, and its volume cost
 //
@@ -88,10 +73,8 @@
 // and #115. Lowering it in config multiplies both the log volume and the
 // Graph paging load.
 //
-// This is orthogonal to the pagination-exceeded risk noted above (both scale
-// with user count, but the log twin adds no extra fetches), and is a
-// materially higher volume than the entra.risk log twin (which only emits
-// for the, typically small, currently-risky population).
+// The log twin adds no extra Graph fetches, but its volume is higher than
+// the entra.risk log twin, which covers only the currently risky population.
 //
 // Identity is never a metric label here (see reference/telemetry-model.md):
 // the three status/method/admin-split gauges above stay bounded by their
@@ -277,12 +260,6 @@ func (c *Collector) RequiredCapability() license.Capability { return license.Cap
 // never carry — see the package doc's "Log twin" section. Every row is
 // twinned, not just posture failures (the #114 maintainer decision).
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+requestPath, nil, outcomes)
-	if err != nil {
-		entraoutcome.SourceError(outcomes)
-		return fmt.Errorf("mfa registration: fetch userRegistrationDetails: %w", err)
-	}
-
 	statusCounts := make(map[string]map[string]int64, len(registrationStatuses))
 	for _, rs := range registrationStatuses {
 		statusCounts[rs.attr] = map[string]int64{}
@@ -291,37 +268,44 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	methodCounts := map[string]int64{}
 	var adminMfaCapable, nonAdminMfaCapable int64
 
-	for _, r := range raw {
-		var u userRegistrationDetail
-		if err := json.Unmarshal(r, &u); err != nil {
-			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			c.logger.Warn("mfa registration: skipping unparseable user registration record", "collector", collectorName, "error", err)
-			continue
-		}
-
-		userType := strings.ToLower(u.UserType)
-		userTypesSeen[userType] = true
-
-		for _, rs := range registrationStatuses {
-			if rs.get(u) {
-				statusCounts[rs.attr][userType]++
+	err := collectors.WalkValues(ctx, c.g, c.baseURL+requestPath, nil, outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var u userRegistrationDetail
+			if err := json.Unmarshal(r, &u); err != nil {
+				entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+				c.logger.Warn("mfa registration: skipping unparseable user registration record", "collector", collectorName, "error", err)
+				continue
 			}
-		}
 
-		for _, m := range u.MethodsRegistered {
-			methodCounts[m]++
-		}
+			userType := strings.ToLower(u.UserType)
+			userTypesSeen[userType] = true
 
-		if u.IsMfaCapable {
-			if u.IsAdmin {
-				adminMfaCapable++
-			} else {
-				nonAdminMfaCapable++
+			for _, rs := range registrationStatuses {
+				if rs.get(u) {
+					statusCounts[rs.attr][userType]++
+				}
 			}
-		}
 
-		e.LogEvent(logTwin(u))
-		entraoutcome.Emitted(outcomes, 1)
+			for _, m := range u.MethodsRegistered {
+				methodCounts[m]++
+			}
+
+			if u.IsMfaCapable {
+				if u.IsAdmin {
+					adminMfaCapable++
+				} else {
+					nonAdminMfaCapable++
+				}
+			}
+
+			e.LogEvent(logTwin(u))
+			entraoutcome.Emitted(outcomes, 1)
+		}
+		return nil
+	})
+	if err != nil {
+		entraoutcome.SourceError(outcomes)
+		return fmt.Errorf("mfa registration: fetch userRegistrationDetails: %w", err)
 	}
 
 	// user_type (#173) zero-fills per status for every distinct userType
