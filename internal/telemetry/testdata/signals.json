@@ -115,6 +115,13 @@
       ]
     },
     {
+      "Name": "graph2otel.otlp.logs.dropped_records",
+      "Unit": "{record}",
+      "Kind": "sum",
+      "Description": "Log records dropped locally, rejected by the receiver, or unconfirmed after a failed export.",
+      "AttrKeys": []
+    },
+    {
       "Name": "graph2otel.otlp.retry_attempts",
       "Unit": "{retry}",
       "Kind": "sum",

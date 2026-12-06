@@ -7,6 +7,7 @@ import (
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	collogpb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/stats"
 )
@@ -77,6 +78,20 @@ func snapshotOTLPTransportCounters(c *otlpTransportCounters) OTLPTransportSignal
 type otlpExportTransportState struct {
 	counters *otlpTransportCounters
 	attempts atomic.Uint64
+	// Written synchronously by the response callback, read after Export.
+	partial *logPartialRejection
+}
+
+// logPartialRejection carries a receiver's exact rejected record count to the
+// queue. Its message cannot carry the receiver's free-form response text.
+type logPartialRejection struct{ rejected int64 }
+
+func (*logPartialRejection) Error() string { return "OTLP log partial success" }
+
+func recordLogPartialSuccess(ctx context.Context, n int64) {
+	if state, ok := otlpTransportStateFromContext(ctx); ok {
+		state.partial = &logPartialRejection{rejected: n}
+	}
 }
 
 func (s *otlpExportTransportState) recordAttempt() {
@@ -124,6 +139,10 @@ func (otlpHTTPRequestObserver) PayloadBytes(ctx context.Context, n int) {
 	}
 }
 
+func (otlpHTTPRequestObserver) PartialSuccess(ctx context.Context, rejected int64) {
+	recordLogPartialSuccess(ctx, rejected)
+}
+
 const (
 	otlpMetricsExportMethod = "/opentelemetry.proto.collector.metrics.v1.MetricsService/Export"
 	otlpLogsExportMethod    = "/opentelemetry.proto.collector.logs.v1.LogsService/Export"
@@ -158,7 +177,15 @@ func otlpGRPCExportAttemptInterceptor(signal otlpSignal) grpc.UnaryClientInterce
 				state.recordAttempt()
 			}
 		}
-		return invoker(ctx, fullMethod, req, reply, cc, opts...)
+		err := invoker(ctx, fullMethod, req, reply, cc, opts...)
+		if err == nil && fullMethod == otlpLogsExportMethod {
+			if response, ok := reply.(*collogpb.ExportLogsServiceResponse); ok {
+				if ps := response.GetPartialSuccess(); ps != nil && (ps.GetRejectedLogRecords() != 0 || ps.GetErrorMessage() != "") {
+					recordLogPartialSuccess(ctx, ps.GetRejectedLogRecords())
+				}
+			}
+		}
+		return err
 	}
 }
 
@@ -256,7 +283,11 @@ func wrapOTLPLogTransportExporter(
 
 func (e *otlpLogTransportExporter) Export(ctx context.Context, records []sdklog.Record) error {
 	state := e.tracker.newExportState(otlpSignalLogs)
-	return e.exporter.Export(withOTLPTransportState(ctx, state), records)
+	err := e.exporter.Export(withOTLPTransportState(ctx, state), records)
+	if state.partial != nil {
+		return state.partial
+	}
+	return err
 }
 
 func (e *otlpLogTransportExporter) ForceFlush(ctx context.Context) error {

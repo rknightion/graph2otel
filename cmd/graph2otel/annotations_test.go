@@ -136,7 +136,12 @@ func TestAnnotationWriterStartsAfterTheCheckpointProbeAndBeforeTenants(t *testin
 	source := string(raw)
 	probe := strings.Index(source, "checkpoint.NewStore(cfg.CheckpointDir).Verify()")
 	start := strings.Index(source, "startAnnotator(ctx, cfg, provider, logger)")
-	tenants := strings.Index(source, "startTenants(tenantCtx, cfg, provider, logger, geoIPReaders)")
+	// Follow the production alias as well as its invocation. Finding a call
+	// to the test seam alone would not prove that it starts the real tenants.
+	if !strings.Contains(source, "\nvar launchTenants = startTenants\n") {
+		t.Fatal("launchTenants must default to the real startTenants")
+	}
+	tenants := strings.Index(source, "launchTenants(tenantCtx, cfg, provider, logger, geoIPReaders)")
 	if probe < 0 || start < 0 || tenants < 0 {
 		t.Fatalf("could not locate the three call sites (probe=%d start=%d tenants=%d)", probe, start, tenants)
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -29,6 +30,11 @@ type otelEmitter struct {
 	// per record in the OTEL Go SDK — see eventdomain.go. Nil means "no
 	// routing", which is the single-logger behavior above.
 	loggers map[string]log.Logger
+
+	// Only the production Provider has a log queue. When its admission context
+	// ends, waiting producers return and admitted records drain separately.
+	logQueue     *logQueue
+	logAdmission context.Context
 
 	// card counts distinct attribute combinations per source metric for the
 	// graph2otel.series.active self-metric. Nil disables tracking; Observe is
@@ -292,6 +298,10 @@ func (e *otelEmitter) HistogramCtx(ctx context.Context, name, unit, desc string,
 }
 
 func (e *otelEmitter) LogEvent(ev Event) {
+	e.logEvent(e.logAdmission, ev)
+}
+
+func (e *otelEmitter) logEvent(admission context.Context, ev Event) {
 	var r log.Record
 	if !ev.Timestamp.IsZero() {
 		r.SetTimestamp(ev.Timestamp)
@@ -304,8 +314,15 @@ func (e *otelEmitter) LogEvent(ev Event) {
 	if ev.Name != "" {
 		r.SetEventName(ev.Name)
 	}
-	r.AddAttributes(toLogKV(ev.Attrs)...)
-	e.loggerFor(ev.Name).Emit(context.Background(), r)
+	kvs := toLogKV(ev.Attrs)
+	logger := e.loggerFor(ev.Name)
+	if e.logQueue != nil {
+		r.SetObservedTimestamp(time.Now())
+		e.logQueue.emit(admission, logger, r, kvs)
+	} else {
+		r.AddAttributes(kvs...)
+		logger.Emit(context.Background(), r)
+	}
 	e.logRecords.Add(1)
 }
 

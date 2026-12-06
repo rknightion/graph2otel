@@ -37262,7 +37262,7 @@
                   "links": [
                     {
                       "title": "Open Collector availability failures",
-                      "url": "/d/graph2otel?viewPanel=473&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=474&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37361,7 +37361,7 @@
                   "links": [
                     {
                       "title": "Open Dropped / errored source-record rate",
-                      "url": "/d/graph2otel?viewPanel=488&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=489&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37578,7 +37578,7 @@
                   "links": [
                     {
                       "title": "Open Checkpoint persist error rate",
-                      "url": "/d/graph2otel?viewPanel=484&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=485&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37677,7 +37677,7 @@
                   "links": [
                     {
                       "title": "Open Source-event lag at emission",
-                      "url": "/d/graph2otel?viewPanel=489&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=490&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37776,7 +37776,7 @@
                   "links": [
                     {
                       "title": "Open Series clipped, by mode (process-wide)",
-                      "url": "/d/graph2otel?viewPanel=506&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=507&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37875,7 +37875,7 @@
                   "links": [
                     {
                       "title": "Open Microsoft API drift rate \u2014 a response no longer matches what a collector expects",
-                      "url": "/d/graph2otel?viewPanel=527&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=528&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37974,7 +37974,7 @@
                   "links": [
                     {
                       "title": "Open Graph-reported throttle budget consumed",
-                      "url": "/d/graph2otel?viewPanel=512&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=513&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -38600,10 +38600,99 @@
           }
         }
       },
-      "panel-470": {
+      "panel-469": {
         "kind": "Panel",
         "spec": {
-          "id": 470,
+          "id": 469,
+          "title": "Dropped or unconfirmed OTLP log records",
+          "description": "Records lost locally, rejected by the sink or not confirmed after a failed export. Counts records, not requests. The process log gives the reason without printing event contents. Tenant selection does not apply.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "${datasource}"
+                    },
+                    "query": {
+                      "kind": "DataQuery",
+                      "version": "v0",
+                      "group": "prometheus",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "refId": "A",
+                        "expr": "sum(increase(graph2otel_otlp_logs_dropped_records_total[$__rate_interval]))",
+                        "editorMode": "code",
+                        "range": true,
+                        "instant": false
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "v11.5.0",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "short",
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "text",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-471": {
+        "kind": "Panel",
+        "spec": {
+          "id": 471,
           "title": "Current collector availability",
           "description": "One current value-1 row per tenant and logical collector. collector_transport is the resolved collector transport, not the log-record ingest_transport.",
           "links": [],
@@ -38692,10 +38781,10 @@
           }
         }
       },
-      "panel-471": {
+      "panel-472": {
         "kind": "Panel",
         "spec": {
-          "id": 471,
+          "id": 472,
           "title": "Collector availability by state",
           "description": "Current logical-collector counts by bounded availability state. This is a snapshot, not a scrape-success or record-throughput count.",
           "links": [],
@@ -38773,10 +38862,10 @@
           }
         }
       },
-      "panel-472": {
+      "panel-473": {
         "kind": "Panel",
         "spec": {
-          "id": 472,
+          "id": 473,
           "title": "Intentional collector absence",
           "description": "Disabled and covered collectors are intentional absence, shown separately from runtime or startup failures.",
           "links": [],
@@ -38865,10 +38954,10 @@
           }
         }
       },
-      "panel-473": {
+      "panel-474": {
         "kind": "Panel",
         "spec": {
-          "id": 473,
+          "id": 474,
           "title": "Collector availability failures",
           "description": "Current permission-denied blocks, degraded runs, failed runs, and startup failures. This is deliberately separate from configured absence and subscription limitations.",
           "links": [],
@@ -38984,10 +39073,10 @@
           }
         }
       },
-      "panel-474": {
+      "panel-475": {
         "kind": "Panel",
         "spec": {
-          "id": 474,
+          "id": 475,
           "title": "Subscription and capability limitations",
           "description": "This non-failure view shows subscription and capability limitations: a partial license can keep a collector running with a reduced capability set, while an unavailable license blocks it. Exact omitted capabilities are available from the admin status, not labels.",
           "links": [],
@@ -39103,10 +39192,10 @@
           }
         }
       },
-      "panel-476": {
+      "panel-477": {
         "kind": "Panel",
         "spec": {
-          "id": 476,
+          "id": 477,
           "title": "Scrape success by collector",
           "description": "1 when the last reconciled run was empty or successful; 0 when it was partial or failed (including a recovered panic). A green tick is not evidence of data: several collectors succeed on an empty collection by design.\n\nColour meaning: the emitter's description states 1 if the last scrape result was empty or success, 0 for partial or failure. 0 is a partial or failed scrape, which is a completed runtime failure the emitter defines. Green starts at 1 so the failing state is the uncoloured one and cannot be mistaken for a threshold this repository invented.",
           "links": [],
@@ -39212,10 +39301,10 @@
           }
         }
       },
-      "panel-477": {
+      "panel-478": {
         "kind": "Panel",
         "spec": {
-          "id": 477,
+          "id": 478,
           "title": "Scrape duration by collector",
           "description": "",
           "links": [],
@@ -39302,10 +39391,10 @@
           }
         }
       },
-      "panel-478": {
+      "panel-479": {
         "kind": "Panel",
         "spec": {
-          "id": 478,
+          "id": 479,
           "title": "Scrape staleness (seconds since last healthy result)",
           "description": "Counts up from process start until the first empty or successful result, so a collector that has never been healthy shows a growing value rather than no series.",
           "links": [],
@@ -39394,10 +39483,10 @@
           }
         }
       },
-      "panel-479": {
+      "panel-480": {
         "kind": "Panel",
         "spec": {
-          "id": 479,
+          "id": 480,
           "title": "Age of the latest completed scrape",
           "description": "Wall-clock age of the latest completed run, whether it succeeded or failed.",
           "links": [],
@@ -39484,10 +39573,10 @@
           }
         }
       },
-      "panel-480": {
+      "panel-481": {
         "kind": "Panel",
         "spec": {
-          "id": 480,
+          "id": 481,
           "title": "Scrape budget (duration / interval)",
           "description": "At or above 1 a scrape takes as long as its own poll interval \u2014 no headroom, risk of overrun.\n\nColour meaning: 1.0 is a scrape consuming its entire poll interval, so it cannot finish before the next one is due. The boundary is the configured poll interval itself, not a chosen number.",
           "links": [],
@@ -39578,10 +39667,10 @@
           }
         }
       },
-      "panel-481": {
+      "panel-482": {
         "kind": "Panel",
         "spec": {
-          "id": 481,
+          "id": 482,
           "title": "Effective expected poll interval per collector",
           "description": "The scheduler's EFFECTIVE interval per collector (#299) \u2014 a clamped or defaulted value, never the raw config override. This is exactly what the collector-staleness alert's staleness/expected-interval ratio compares against, so a collector with a short or long interval gets its own correct multiple instead of one placeholder threshold.",
           "links": [],
@@ -39670,10 +39759,10 @@
           }
         }
       },
-      "panel-482": {
+      "panel-483": {
         "kind": "Panel",
         "spec": {
-          "id": 482,
+          "id": 483,
           "title": "Window watermark age (seconds behind now)",
           "description": "How far behind the clock each window collector's durable cursor sits (#422). This is the direct read of the #417 fault, which every success/staleness signal missed for 11 days: a livelocked collector re-polls one frozen window, dedupes everything it fetches, and reports a healthy scrape forever while this value climbs without bound. A QUIET tenant does NOT climb \u2014 logpipeline advances the watermark to (window end - safety lag) even when the window drained zero records \u2014 so a rising value here means the window itself stopped moving, not that nothing happened. Only window cursors appear: blob consumers track a byte offset with no timestamp, and a collector that has not yet drained a window is absent rather than shown as infinitely stale.",
           "links": [],
@@ -39762,10 +39851,10 @@
           }
         }
       },
-      "panel-483": {
+      "panel-484": {
         "kind": "Panel",
         "spec": {
-          "id": 483,
+          "id": 484,
           "title": "Scrape error rate by error type",
           "description": "",
           "links": [],
@@ -39852,10 +39941,10 @@
           }
         }
       },
-      "panel-484": {
+      "panel-485": {
         "kind": "Panel",
         "spec": {
-          "id": 484,
+          "id": 485,
           "title": "Checkpoint persist error rate",
           "description": "The window succeeded but its high-water mark did not reach disk. The next tick still advances; the window is only re-polled after a restart.",
           "links": [],
@@ -39942,10 +40031,10 @@
           }
         }
       },
-      "panel-486": {
+      "panel-487": {
         "kind": "Panel",
         "spec": {
-          "id": 486,
+          "id": 487,
           "title": "Collector run rate by reconciled result",
           "description": "Separates healthy-empty polls from successful data-bearing polls and from partial or failed runs.",
           "links": [],
@@ -40032,10 +40121,10 @@
           }
         }
       },
-      "panel-487": {
+      "panel-488": {
         "kind": "Panel",
         "spec": {
-          "id": 487,
+          "id": 488,
           "title": "Source-record rate by outcome",
           "description": "One source row counts once at each lifecycle boundary; fetched, mapped, and terminal outcomes overlap and are deliberately unstacked. This is not the number of OTEL metric points or log records.",
           "links": [],
@@ -40122,10 +40211,10 @@
           }
         }
       },
-      "panel-488": {
+      "panel-489": {
         "kind": "Panel",
         "spec": {
-          "id": 488,
+          "id": 489,
           "title": "Dropped / errored source-record rate",
           "description": "Any nonzero value is record loss. `dropped` is a deliberate rejection such as a missing event timestamp; `errored` is decode or processing failure.",
           "links": [],
@@ -40212,10 +40301,10 @@
           }
         }
       },
-      "panel-489": {
+      "panel-490": {
         "kind": "Panel",
         "spec": {
-          "id": 489,
+          "id": 490,
           "title": "Source-event lag at emission",
           "description": "Source timestamp to graph2otel emission. It does not measure backend acceptance or OTLP delivery latency.",
           "links": [],
@@ -40329,10 +40418,10 @@
           }
         }
       },
-      "panel-490": {
+      "panel-491": {
         "kind": "Panel",
         "spec": {
-          "id": 490,
+          "id": 491,
           "title": "Payload type-mismatch rate",
           "description": "Report-only payload drift. Labels contain only source-controlled field names and closed JSON types, never field values.",
           "links": [],
@@ -40421,10 +40510,10 @@
           }
         }
       },
-      "panel-492": {
+      "panel-493": {
         "kind": "Panel",
         "spec": {
-          "id": 492,
+          "id": 493,
           "title": "Exact source-record rate by collector and traffic class",
           "description": "Exact logical source records fetched by completed collector runs. This traffic-class view comes from the same immutable snapshot as record.outcomes{outcome=\"fetched\"}. Normal runtime emits steady_state and cold_start_backfill; manual_replay is reserved and not emitted here.",
           "links": [],
@@ -40511,10 +40600,10 @@
           }
         }
       },
-      "panel-493": {
+      "panel-494": {
         "kind": "Panel",
         "spec": {
-          "id": 493,
+          "id": 494,
           "title": "Exact emitted-point rate by collector, signal and traffic class",
           "description": "Exact metric and log points after the central limiter and handed to the OpenTelemetry SDK. This is not backend acceptance or retention.",
           "links": [],
@@ -40601,10 +40690,10 @@
           }
         }
       },
-      "panel-494": {
+      "panel-495": {
         "kind": "Panel",
         "spec": {
-          "id": 494,
+          "id": 495,
           "title": "Estimated projected collector cost (configured period)",
           "description": "Estimate, not invoice. Present only when cost.enabled is true, using the operator-supplied rates and configured projection period. This projects recurring steady_state rows from cumulative process-lifetime observations; exceptional interval cost remains in the admin view. Logical record and point components are exact; the collector payload-byte allocation is estimated. A configured budget is display-only and never changes collector behavior.",
           "links": [],
@@ -40694,10 +40783,10 @@
           }
         }
       },
-      "panel-496": {
+      "panel-497": {
         "kind": "Panel",
         "spec": {
-          "id": 496,
+          "id": 497,
           "title": "Build info (process-wide)",
           "description": "One series for the graph2otel process. Tenant selection does not apply: duplicating build identity per tenant would create misleading copies of the same process fact.",
           "links": [],
@@ -40786,10 +40875,10 @@
           }
         }
       },
-      "panel-497": {
+      "panel-498": {
         "kind": "Panel",
         "spec": {
-          "id": 497,
+          "id": 498,
           "title": "Detected license tier by tenant",
           "description": "",
           "links": [],
@@ -40878,10 +40967,10 @@
           }
         }
       },
-      "panel-499": {
+      "panel-500": {
         "kind": "Panel",
         "spec": {
-          "id": 499,
+          "id": 500,
           "title": "Export job rate by result",
           "description": "",
           "links": [],
@@ -40968,10 +41057,10 @@
           }
         }
       },
-      "panel-500": {
+      "panel-501": {
         "kind": "Panel",
         "spec": {
-          "id": 500,
+          "id": 501,
           "title": "Export job duration",
           "description": "",
           "links": [],
@@ -41058,10 +41147,10 @@
           }
         }
       },
-      "panel-501": {
+      "panel-502": {
         "kind": "Panel",
         "spec": {
-          "id": 501,
+          "id": 502,
           "title": "Export polls to terminal state",
           "description": "",
           "links": [],
@@ -41148,10 +41237,10 @@
           }
         }
       },
-      "panel-502": {
+      "panel-503": {
         "kind": "Panel",
         "spec": {
-          "id": 502,
+          "id": 503,
           "title": "Downloaded export size",
           "description": "",
           "links": [],
@@ -41238,10 +41327,10 @@
           }
         }
       },
-      "panel-503": {
+      "panel-504": {
         "kind": "Panel",
         "spec": {
-          "id": 503,
+          "id": 504,
           "title": "Exports ended by exhausted throttle budget",
           "description": "Export calls that ended on a 429 because the in-tick retry budget ran out, so that tick's data was not fetched. Absorbed 429s do not count here; they are in the Throttle (429) rate panel. The g2o-export-throttle-exhausted alert fires on this.",
           "links": [],
@@ -41328,10 +41417,10 @@
           }
         }
       },
-      "panel-505": {
+      "panel-506": {
         "kind": "Panel",
         "spec": {
-          "id": 505,
+          "id": 506,
           "title": "Active series by source metric (process-wide)",
           "description": "Distinct series emitted per source metric across the shared process AFTER limiting \u2014 the series actually billed. Tenant selection does not apply.",
           "links": [],
@@ -41420,10 +41509,10 @@
           }
         }
       },
-      "panel-506": {
+      "panel-507": {
         "kind": "Panel",
         "spec": {
-          "id": 506,
+          "id": 507,
           "title": "Series clipped, by mode (process-wide)",
           "description": "mode=folded were summed into the `other` bucket; mode=dropped were discarded because the metric is not additive and a synthetic aggregate would be worse than the loss. Counts cover the shared process; tenant selection does not apply.",
           "links": [],
@@ -41509,10 +41598,10 @@
           }
         }
       },
-      "panel-507": {
+      "panel-508": {
         "kind": "Panel",
         "spec": {
-          "id": 507,
+          "id": 508,
           "title": "Total active series (process-wide)",
           "description": "Total distinct active series across the shared process during the last export interval. Tenant selection does not apply.",
           "links": [],
@@ -41591,10 +41680,10 @@
           }
         }
       },
-      "panel-508": {
+      "panel-509": {
         "kind": "Panel",
         "spec": {
-          "id": 508,
+          "id": 509,
           "title": "Configured per-metric series limit (process-wide)",
           "description": "One process-wide cardinality policy. Tenant selection does not apply.",
           "links": [],
@@ -41673,10 +41762,10 @@
           }
         }
       },
-      "panel-510": {
+      "panel-511": {
         "kind": "Panel",
         "spec": {
-          "id": 510,
+          "id": 511,
           "title": "Throttle (429) rate by workload",
           "description": "",
           "links": [],
@@ -41763,10 +41852,10 @@
           }
         }
       },
-      "panel-511": {
+      "panel-512": {
         "kind": "Panel",
         "spec": {
-          "id": 511,
+          "id": 512,
           "title": "Adaptive limiter effective rate (requests per minute)",
           "description": "Current client-side request rate of an adaptive workload limiter (intune-export only). It halves on a 429 down to a floor, and recovers in steps after a quiet period.",
           "links": [],
@@ -41853,10 +41942,10 @@
           }
         }
       },
-      "panel-512": {
+      "panel-513": {
         "kind": "Panel",
         "spec": {
-          "id": 512,
+          "id": 513,
           "title": "Graph-reported throttle budget consumed",
           "description": "From the x-ms-throttle-limit-percentage response header, which is not sent on every 429 or every workload \u2014 an absent series does NOT mean the budget is healthy.",
           "links": [],
@@ -41943,10 +42032,10 @@
           }
         }
       },
-      "panel-513": {
+      "panel-514": {
         "kind": "Panel",
         "spec": {
-          "id": 513,
+          "id": 514,
           "title": "Outbound Graph request latency (p95)",
           "description": "",
           "links": [],
@@ -42033,10 +42122,10 @@
           }
         }
       },
-      "panel-514": {
+      "panel-515": {
         "kind": "Panel",
         "spec": {
-          "id": 514,
+          "id": 515,
           "title": "Outbound Graph 4xx / 5xx rate by workload",
           "description": "",
           "links": [],
@@ -42150,10 +42239,10 @@
           }
         }
       },
-      "panel-516": {
+      "panel-517": {
         "kind": "Panel",
         "spec": {
-          "id": 516,
+          "id": 517,
           "title": "Exchange Online request latency (p95)",
           "description": "",
           "links": [],
@@ -42240,10 +42329,10 @@
           }
         }
       },
-      "panel-517": {
+      "panel-518": {
         "kind": "Panel",
         "spec": {
-          "id": 517,
+          "id": 518,
           "title": "Exchange Online error and throttle rate",
           "description": "",
           "links": [],
@@ -42384,10 +42473,10 @@
           }
         }
       },
-      "panel-518": {
+      "panel-519": {
         "kind": "Panel",
         "spec": {
-          "id": 518,
+          "id": 519,
           "title": "Teams admin API request latency (p95)",
           "description": "",
           "links": [],
@@ -42474,10 +42563,10 @@
           }
         }
       },
-      "panel-519": {
+      "panel-520": {
         "kind": "Panel",
         "spec": {
-          "id": 519,
+          "id": 520,
           "title": "Teams admin API error and throttle rate",
           "description": "",
           "links": [],
@@ -42618,10 +42707,10 @@
           }
         }
       },
-      "panel-520": {
+      "panel-521": {
         "kind": "Panel",
         "spec": {
-          "id": 520,
+          "id": 521,
           "title": "Advanced hunting request latency (p95)",
           "description": "",
           "links": [],
@@ -42708,10 +42797,10 @@
           }
         }
       },
-      "panel-521": {
+      "panel-522": {
         "kind": "Panel",
         "spec": {
-          "id": 521,
+          "id": 522,
           "title": "Advanced hunting error and throttle rate",
           "description": "",
           "links": [],
@@ -42852,10 +42941,10 @@
           }
         }
       },
-      "panel-522": {
+      "panel-523": {
         "kind": "Panel",
         "spec": {
-          "id": 522,
+          "id": 523,
           "title": "MDCA request latency (p95)",
           "description": "",
           "links": [],
@@ -42942,10 +43031,10 @@
           }
         }
       },
-      "panel-523": {
+      "panel-524": {
         "kind": "Panel",
         "spec": {
-          "id": 523,
+          "id": 524,
           "title": "MDCA error and throttle rate",
           "description": "",
           "links": [],
@@ -43086,10 +43175,10 @@
           }
         }
       },
-      "panel-524": {
+      "panel-525": {
         "kind": "Panel",
         "spec": {
-          "id": 524,
+          "id": 525,
           "title": "O365 Activity request latency (p95)",
           "description": "",
           "links": [],
@@ -43176,10 +43265,10 @@
           }
         }
       },
-      "panel-525": {
+      "panel-526": {
         "kind": "Panel",
         "spec": {
-          "id": 525,
+          "id": 526,
           "title": "O365 Activity error and throttle rate",
           "description": "",
           "links": [],
@@ -43320,10 +43409,10 @@
           }
         }
       },
-      "panel-527": {
+      "panel-528": {
         "kind": "Panel",
         "spec": {
-          "id": 527,
+          "id": 528,
           "title": "Microsoft API drift rate \u2014 a response no longer matches what a collector expects",
           "description": "Report-only wire values outside a collector's mapped assumptions. Unexpected values do not drop records.",
           "links": [],
@@ -43410,10 +43499,10 @@
           }
         }
       },
-      "panel-529": {
+      "panel-530": {
         "kind": "Panel",
         "spec": {
-          "id": 529,
+          "id": 530,
           "title": "Records dropped as older than the backend accept window",
           "description": "Any nonzero value is data loss, and it is EXPECTED on a blob-derived stream: those replay historical records, so a record can age past the backend's 7-day accept window before it is ever read (#401). graph2otel drops it rather than sending a record the gateway rejects per-entry, because the loss is identical either way and only this way is it countable. Pair with 'Source-event lag at emission' above: a rising p95 there is the leading indicator of this counter starting to move. Note that record_outcomes counts these as emitted, so this counter \u2014 not that one \u2014 is the authoritative statement that they did not land.",
           "links": [],
@@ -43500,10 +43589,10 @@
           }
         }
       },
-      "panel-531": {
+      "panel-532": {
         "kind": "Panel",
         "spec": {
-          "id": 531,
+          "id": 532,
           "title": "Records whose attributes were clipped to fit the backend size limit",
           "description": "A nonzero value is CONTENT loss, not record loss: the record landed, but one or more attribute values were shortened to keep the entry under Loki's 64 KiB structured-metadata limit, which refuses an oversized entry per-entry and loses it outright (#419). The record itself carries attrs_truncated=\"true\", attrs_truncated_bytes, and attrs_truncated_keys naming the fields that were shortened \u2014 query '{service_name=\"graph2otel\"} | attrs_truncated = \"true\"' to see which shape is oversized. A collector appearing here consistently is one whose source field genuinely does not fit and may want a cap at the mapper instead.",
           "links": [],
@@ -43590,10 +43679,10 @@
           }
         }
       },
-      "panel-533": {
+      "panel-534": {
         "kind": "Panel",
         "spec": {
-          "id": 533,
+          "id": 534,
           "title": "Blob categories",
           "description": "Azure diagnostic-settings categories on the aadiam provider, by census state: consumed / enabled_unread (billed but read by no collector) / mapped_but_disabled (a collector polls a container that is never written) / disabled.",
           "links": [],
@@ -43680,10 +43769,10 @@
           }
         }
       },
-      "panel-534": {
+      "panel-535": {
         "kind": "Panel",
         "spec": {
-          "id": 534,
+          "id": 535,
           "title": "Blob endpoint paths",
           "description": "Distinct normalized Graph endpoint paths seen by this collector \u2014 headroom against the path cap (#185).",
           "links": [],
@@ -43770,10 +43859,10 @@
           }
         }
       },
-      "panel-535": {
+      "panel-536": {
         "kind": "Panel",
         "spec": {
-          "id": 535,
+          "id": 536,
           "title": "Blob event age",
           "description": "Freshest blob event age this tick \u2014 the metric propagation floor (#128).",
           "links": [],
@@ -43860,10 +43949,10 @@
           }
         }
       },
-      "panel-536": {
+      "panel-537": {
         "kind": "Panel",
         "spec": {
-          "id": 536,
+          "id": 537,
           "title": "Blob records dropped rate",
           "description": "Blob records dropped because they had no parseable event time (#275).",
           "links": [],
@@ -43950,10 +44039,10 @@
           }
         }
       },
-      "panel-537": {
+      "panel-538": {
         "kind": "Panel",
         "spec": {
-          "id": 537,
+          "id": 538,
           "title": "Blob self excluded rate",
           "description": "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
           "links": [],
@@ -44040,10 +44129,10 @@
           }
         }
       },
-      "panel-538": {
+      "panel-539": {
         "kind": "Panel",
         "spec": {
-          "id": 538,
+          "id": 539,
           "title": "Blob record rate: emitted as metrics vs gated",
           "description": "",
           "links": [],
@@ -44157,10 +44246,10 @@
           }
         }
       },
-      "panel-539": {
+      "panel-540": {
         "kind": "Panel",
         "spec": {
-          "id": 539,
+          "id": 540,
           "title": "Logpipeline self excluded rate",
           "description": "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).",
           "links": [],
@@ -44247,10 +44336,10 @@
           }
         }
       },
-      "panel-541": {
+      "panel-542": {
         "kind": "Panel",
         "spec": {
-          "id": 541,
+          "id": 542,
           "title": "Eventhub records dropped rate",
           "description": "Event Hub records dropped because they had no parseable event time.",
           "links": [],
@@ -44337,10 +44426,10 @@
           }
         }
       },
-      "panel-542": {
+      "panel-543": {
         "kind": "Panel",
         "spec": {
-          "id": 542,
+          "id": 543,
           "title": "Eventhub self excluded rate",
           "description": "Event Hub records dropped by exclude_self.",
           "links": [],
@@ -44427,10 +44516,10 @@
           }
         }
       },
-      "panel-543": {
+      "panel-544": {
         "kind": "Panel",
         "spec": {
-          "id": 543,
+          "id": 544,
           "title": "Eventhub unrouted rate",
           "description": "Event Hub diagnostic objects not attributable to a selected collector.",
           "links": [],
@@ -44517,10 +44606,10 @@
           }
         }
       },
-      "panel-545": {
+      "panel-546": {
         "kind": "Panel",
         "spec": {
-          "id": 545,
+          "id": 546,
           "title": "Annotation degraded",
           "description": "Whether the most recent Grafana annotation write failed and has not been recovered by a later success.",
           "links": [],
@@ -44599,10 +44688,10 @@
           }
         }
       },
-      "panel-546": {
+      "panel-547": {
         "kind": "Panel",
         "spec": {
-          "id": 546,
+          "id": 547,
           "title": "Annotation outcome rate: published vs dropped",
           "description": "",
           "links": [],
@@ -44716,10 +44805,10 @@
           }
         }
       },
-      "panel-548": {
+      "panel-549": {
         "kind": "Panel",
         "spec": {
-          "id": 548,
+          "id": 549,
           "title": "Blob diagnostic categories \u2014 which container, mapped or not",
           "description": "One record per diagnostic category found in the storage account, saying whether graph2otel has a mapper for it. An unmapped category is data arriving that nothing reads.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -44789,10 +44878,10 @@
           }
         }
       },
-      "panel-549": {
+      "panel-550": {
         "kind": "Panel",
         "spec": {
-          "id": 549,
+          "id": 550,
           "title": "Starts, versions and configuration fingerprints",
           "description": "One record per configured tenant on every process start, carrying the version, the Go runtime version and a one-way configuration fingerprint. This is the detail behind the deploy annotations on every time axis. A configuration change is two consecutive records whose config.fingerprint differs \u2014 the fingerprint is a hash, so it says THAT the configuration changed and never what it changed to. It is deliberately over-sensitive: it covers the whole configuration, so a change that does not alter behaviour can still move it. A rotated credential does not, because credentials are redacted by type before hashing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -44862,10 +44951,10 @@
           }
         }
       },
-      "panel-551": {
+      "panel-552": {
         "kind": "Panel",
         "spec": {
-          "id": 551,
+          "id": 552,
           "title": "Signal availability",
           "description": "Current collector state from graph2otel.collector.availability. Intentional absence is disabled (transport_not_configured, experimental_not_enabled, high_volume_not_enabled, disabled_by_config, profile_not_selected) or covered (covered_by_alternative). healthy_empty/empty is a successful zero-row source response. limited/partial_license is non-failure; blocked/license_unavailable identifies a missing entitlement, while blocked/permission_denied requires access. degraded and failed (including source_error) describe completed runtime outcomes; startup_failed describes initialization failure. An empty table is unknown, never evidence of disabled.",
           "links": [],
@@ -45096,10 +45185,10 @@
           }
         }
       },
-      "panel-552": {
+      "panel-553": {
         "kind": "Panel",
         "spec": {
-          "id": 552,
+          "id": 553,
           "title": "Read this before writing your own query",
           "description": "",
           "links": [
@@ -45129,10 +45218,10 @@
           }
         }
       },
-      "panel-553": {
+      "panel-554": {
         "kind": "Panel",
         "spec": {
-          "id": 553,
+          "id": 554,
           "title": "Investigate one entity",
           "description": "",
           "links": [],
@@ -45157,10 +45246,10 @@
           }
         }
       },
-      "panel-554": {
+      "panel-555": {
         "kind": "Panel",
         "spec": {
-          "id": 554,
+          "id": 555,
           "title": "Which signals name this device",
           "description": "**Which of graph2otel's log signals name it, and how often.** This device's compliance, configuration, certificate, encryption, startup, logon and vulnerability records.\n\n**Identifier:** the device the record is ABOUT \u2014 the managed or onboarded device the source system names, never the device that observed the event.\n\n**Queried keys:** `device_id` (44 log events), `device_name` (38 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `aad_device_id`, `serial_number`, `device_serial_number`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** `device_id` is source-scoped. On `intune.*` it is Intune's managed-device id; on `defender.*` it is Defender's machine id. They are different id namespaces for the same physical machine and graph2otel does not map between them, so pivoting on an Intune id will not reach Defender rows. `device_name` is usually what bridges the two, and is usually what an alert quotes.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45275,10 +45364,10 @@
           }
         }
       },
-      "panel-555": {
+      "panel-556": {
         "kind": "Panel",
         "spec": {
-          "id": 555,
+          "id": 556,
           "title": "Every record naming this device",
           "description": "**Every record that names it, newest first.** This device's compliance, configuration, certificate, encryption, startup, logon and vulnerability records.\n\n**Identifier:** the device the record is ABOUT \u2014 the managed or onboarded device the source system names, never the device that observed the event.\n\n**Queried keys:** `device_id` (44 log events), `device_name` (38 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `aad_device_id`, `serial_number`, `device_serial_number`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** `device_id` is source-scoped. On `intune.*` it is Intune's managed-device id; on `defender.*` it is Defender's machine id. They are different id namespaces for the same physical machine and graph2otel does not map between them, so pivoting on an Intune id will not reach Defender rows. `device_name` is usually what bridges the two, and is usually what an alert quotes.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45373,10 +45462,10 @@
           }
         }
       },
-      "panel-556": {
+      "panel-557": {
         "kind": "Panel",
         "spec": {
-          "id": 556,
+          "id": 557,
           "title": "Which signals name this application or service principal",
           "description": "**Which of graph2otel's log signals name it, and how often.** This app's sign-ins, credential and federated-credential state, consent and permission grants, risk detections and graph activity.\n\n**Identifier:** the application the record is about. `app_id` is the Entra application (client) id, `service_principal_id` the directory object id of its service principal, and `application_id` the same app as other products name it. One app registration has all three and they are different values.\n\n**Queried keys:** `app_id` (15 log events), `service_principal_id` (5 log events), `application_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `app_display_name`, `app_object_id`, `oauth_app_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45517,10 +45606,10 @@
           }
         }
       },
-      "panel-557": {
+      "panel-558": {
         "kind": "Panel",
         "spec": {
-          "id": 557,
+          "id": 558,
           "title": "Every record naming this application or service principal",
           "description": "**Every record that names it, newest first.** This app's sign-ins, credential and federated-credential state, consent and permission grants, risk detections and graph activity.\n\n**Identifier:** the application the record is about. `app_id` is the Entra application (client) id, `service_principal_id` the directory object id of its service principal, and `application_id` the same app as other products name it. One app registration has all three and they are different values.\n\n**Queried keys:** `app_id` (15 log events), `service_principal_id` (5 log events), `application_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `app_display_name`, `app_object_id`, `oauth_app_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45640,10 +45729,10 @@
           }
         }
       },
-      "panel-558": {
+      "panel-559": {
         "kind": "Panel",
         "spec": {
-          "id": 558,
+          "id": 559,
           "title": "Which signals name this account",
           "description": "**Which of graph2otel's log signals name it, and how often.** This account's sign-ins, risk detections, registration state, privilege elevations, certificates and mailbox records.\n\n**Identifier:** the account named on the record, as a user principal name. Three attribute names carry the same UPN value \u2014 Entra writes `user_principal_name`, Intune writes `upn`, Defender writes `account_upn` \u2014 so all three are queried and one input covers them.\n\n**Queried keys:** `user_principal_name` (21 log events), `upn` (13 log events), `account_upn` (6 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `user_id`, `account_object_id`, `account_name`, `user_display_name`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** Object-id keys are a different value shape from a UPN, so they are not folded into this input: pasting a UPN into an object-id filter would match nothing and the empty result would look like a verdict.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45784,10 +45873,10 @@
           }
         }
       },
-      "panel-559": {
+      "panel-560": {
         "kind": "Panel",
         "spec": {
-          "id": 559,
+          "id": 560,
           "title": "Every record naming this account",
           "description": "**Every record that names it, newest first.** This account's sign-ins, risk detections, registration state, privilege elevations, certificates and mailbox records.\n\n**Identifier:** the account named on the record, as a user principal name. Three attribute names carry the same UPN value \u2014 Entra writes `user_principal_name`, Intune writes `upn`, Defender writes `account_upn` \u2014 so all three are queried and one input covers them.\n\n**Queried keys:** `user_principal_name` (21 log events), `upn` (13 log events), `account_upn` (6 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `user_id`, `account_object_id`, `account_name`, `user_display_name`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** Object-id keys are a different value shape from a UPN, so they are not folded into this input: pasting a UPN into an object-id filter would match nothing and the empty result would look like a verdict.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45907,10 +45996,10 @@
           }
         }
       },
-      "panel-560": {
+      "panel-561": {
         "kind": "Panel",
         "spec": {
-          "id": 560,
+          "id": 561,
           "title": "Which signals name this email message",
           "description": "**Which of graph2otel's log signals name it, and how often.** This message's delivery verdict, attachments, urls and clicks, quarantine state and transport trace.\n\n**Identifier:** the message the record is about. `network_message_id` is Microsoft's per-tenant id used across the Defender for Office 365 tables; `internet_message_id` is the RFC 5322 Message-ID from the header \u2014 the one an end user or an external system can quote.\n\n**Queried keys:** `network_message_id` (7 log events), `internet_message_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `message_trace_id`, `email_cluster_id`, `message_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46025,10 +46114,10 @@
           }
         }
       },
-      "panel-561": {
+      "panel-562": {
         "kind": "Panel",
         "spec": {
-          "id": 561,
+          "id": 562,
           "title": "Every record naming this email message",
           "description": "**Every record that names it, newest first.** This message's delivery verdict, attachments, urls and clicks, quarantine state and transport trace.\n\n**Identifier:** the message the record is about. `network_message_id` is Microsoft's per-tenant id used across the Defender for Office 365 tables; `internet_message_id` is the RFC 5322 Message-ID from the header \u2014 the one an end user or an external system can quote.\n\n**Queried keys:** `network_message_id` (7 log events), `internet_message_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `message_trace_id`, `email_cluster_id`, `message_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46123,10 +46212,10 @@
           }
         }
       },
-      "panel-562": {
+      "panel-563": {
         "kind": "Panel",
         "spec": {
-          "id": 562,
+          "id": 563,
           "title": "Which signals name this security alert",
           "description": "**Which of graph2otel's log signals name it, and how often.** This alert's evidence rows and the graph security-alert record that reports it.\n\n**Identifier:** the alert the record is about. `alert_id` is the source product's own alert id \u2014 Defender XDR's on the advanced-hunting alert tables, PIM's on its own alerts, which are different namespaces \u2014 and `provider_alert_id` is the originating provider's id carried on the Graph security alert.\n\n**Queried keys:** `alert_id` (3 log events), `provider_alert_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [
@@ -46247,10 +46336,10 @@
           }
         }
       },
-      "panel-563": {
+      "panel-564": {
         "kind": "Panel",
         "spec": {
-          "id": 563,
+          "id": 564,
           "title": "Every record naming this security alert",
           "description": "**Every record that names it, newest first.** This alert's evidence rows and the graph security-alert record that reports it.\n\n**Identifier:** the alert the record is about. `alert_id` is the source product's own alert id \u2014 Defender XDR's on the advanced-hunting alert tables, PIM's on its own alerts, which are different namespaces \u2014 and `provider_alert_id` is the originating provider's id carried on the Graph security alert.\n\n**Queried keys:** `alert_id` (3 log events), `provider_alert_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [
@@ -46351,10 +46440,10 @@
           }
         }
       },
-      "panel-564": {
+      "panel-565": {
         "kind": "Panel",
         "spec": {
-          "id": 564,
+          "id": 565,
           "title": "Which signals name this security incident",
           "description": "**Which of graph2otel's log signals name it, and how often.** Every alert graph2otel has recorded under this incident.\n\n**Identifier:** the incident that groups one or more alerts, as Microsoft's Graph security API reports it on each alert it contains.\n\n**Queried keys:** `incident_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Read this first:** Exactly one cataloged log signal carries `incident_id` today (`entra.security_alert`), so this pivot lists the alerts in the incident and nothing else. Pivot from each alert id for its evidence.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46443,10 +46532,10 @@
           }
         }
       },
-      "panel-565": {
+      "panel-566": {
         "kind": "Panel",
         "spec": {
-          "id": 565,
+          "id": 566,
           "title": "Every record naming this security incident",
           "description": "**Every record that names it, newest first.** Every alert graph2otel has recorded under this incident.\n\n**Identifier:** the incident that groups one or more alerts, as Microsoft's Graph security API reports it on each alert it contains.\n\n**Queried keys:** `incident_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Read this first:** Exactly one cataloged log signal carries `incident_id` today (`entra.security_alert`), so this pivot lists the alerts in the incident and nothing else. Pivot from each alert id for its evidence.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46547,7 +46636,7 @@
                                   "height": 8,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-551"
+                                    "name": "panel-552"
                                   }
                                 }
                               },
@@ -46560,7 +46649,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-552"
+                                    "name": "panel-553"
                                   }
                                 }
                               },
@@ -46573,7 +46662,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-553"
+                                    "name": "panel-554"
                                   }
                                 }
                               }
@@ -46601,7 +46690,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-554"
+                                    "name": "panel-555"
                                   }
                                 }
                               },
@@ -46614,7 +46703,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-555"
+                                    "name": "panel-556"
                                   }
                                 }
                               }
@@ -46641,7 +46730,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-556"
+                                    "name": "panel-557"
                                   }
                                 }
                               },
@@ -46654,7 +46743,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-557"
+                                    "name": "panel-558"
                                   }
                                 }
                               }
@@ -46681,7 +46770,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-558"
+                                    "name": "panel-559"
                                   }
                                 }
                               },
@@ -46694,7 +46783,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-559"
+                                    "name": "panel-560"
                                   }
                                 }
                               }
@@ -46721,7 +46810,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-560"
+                                    "name": "panel-561"
                                   }
                                 }
                               },
@@ -46734,7 +46823,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-561"
+                                    "name": "panel-562"
                                   }
                                 }
                               }
@@ -46761,7 +46850,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-562"
+                                    "name": "panel-563"
                                   }
                                 }
                               },
@@ -46774,7 +46863,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-563"
+                                    "name": "panel-564"
                                   }
                                 }
                               }
@@ -46801,7 +46890,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-564"
+                                    "name": "panel-565"
                                   }
                                 }
                               },
@@ -46814,7 +46903,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-565"
+                                    "name": "panel-566"
                                   }
                                 }
                               }
@@ -54009,6 +54098,19 @@
                                               "name": "panel-468"
                                             }
                                           }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
+                                            "x": 0,
+                                            "y": 26,
+                                            "width": 24,
+                                            "height": 6,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-469"
+                                            }
+                                          }
                                         }
                                       ]
                                     }
@@ -54047,19 +54149,6 @@
                                             "height": 12,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-470"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 12,
-                                            "width": 12,
-                                            "height": 7,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-471"
                                             }
                                           }
@@ -54067,7 +54156,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 12,
                                             "width": 12,
                                             "height": 7,
@@ -54080,13 +54169,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 12,
+                                            "width": 12,
+                                            "height": 7,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-473"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 19,
                                             "width": 12,
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-473"
+                                              "name": "panel-474"
                                             }
                                           }
                                         },
@@ -54099,7 +54201,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-474"
+                                              "name": "panel-475"
                                             }
                                           }
                                         }
@@ -54140,7 +54242,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-476"
+                                              "name": "panel-477"
                                             }
                                           }
                                         },
@@ -54153,19 +54255,6 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-477"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 8,
-                                            "width": 12,
-                                            "height": 8,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-478"
                                             }
                                           }
@@ -54173,7 +54262,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 8,
                                             "width": 12,
                                             "height": 8,
@@ -54186,8 +54275,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 16,
+                                            "x": 12,
+                                            "y": 8,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
@@ -54199,7 +54288,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 16,
                                             "width": 12,
                                             "height": 8,
@@ -54212,8 +54301,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 24,
+                                            "x": 12,
+                                            "y": 16,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
@@ -54225,7 +54314,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 24,
                                             "width": 12,
                                             "height": 8,
@@ -54238,13 +54327,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 24,
+                                            "width": 12,
+                                            "height": 8,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-484"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 32,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-484"
+                                              "name": "panel-485"
                                             }
                                           }
                                         }
@@ -54285,7 +54387,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-486"
+                                              "name": "panel-487"
                                             }
                                           }
                                         },
@@ -54298,19 +54400,6 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-487"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 8,
-                                            "width": 12,
-                                            "height": 8,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-488"
                                             }
                                           }
@@ -54318,7 +54407,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 8,
                                             "width": 12,
                                             "height": 8,
@@ -54331,13 +54420,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 8,
+                                            "width": 12,
+                                            "height": 8,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-490"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 16,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-490"
+                                              "name": "panel-491"
                                             }
                                           }
                                         }
@@ -54378,7 +54480,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-492"
+                                              "name": "panel-493"
                                             }
                                           }
                                         },
@@ -54391,7 +54493,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-493"
+                                              "name": "panel-494"
                                             }
                                           }
                                         },
@@ -54404,7 +54506,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-494"
+                                              "name": "panel-495"
                                             }
                                           }
                                         }
@@ -54445,7 +54547,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-496"
+                                              "name": "panel-497"
                                             }
                                           }
                                         },
@@ -54458,7 +54560,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-497"
+                                              "name": "panel-498"
                                             }
                                           }
                                         }
@@ -54499,7 +54601,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-499"
+                                              "name": "panel-500"
                                             }
                                           }
                                         },
@@ -54512,7 +54614,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-500"
+                                              "name": "panel-501"
                                             }
                                           }
                                         },
@@ -54525,7 +54627,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-501"
+                                              "name": "panel-502"
                                             }
                                           }
                                         },
@@ -54538,7 +54640,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-502"
+                                              "name": "panel-503"
                                             }
                                           }
                                         },
@@ -54551,7 +54653,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-503"
+                                              "name": "panel-504"
                                             }
                                           }
                                         }
@@ -54592,7 +54694,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-505"
+                                              "name": "panel-506"
                                             }
                                           }
                                         },
@@ -54605,7 +54707,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-506"
+                                              "name": "panel-507"
                                             }
                                           }
                                         },
@@ -54618,7 +54720,7 @@
                                             "height": 4,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-507"
+                                              "name": "panel-508"
                                             }
                                           }
                                         },
@@ -54631,7 +54733,7 @@
                                             "height": 4,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-508"
+                                              "name": "panel-509"
                                             }
                                           }
                                         }
@@ -54672,7 +54774,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-510"
+                                              "name": "panel-511"
                                             }
                                           }
                                         },
@@ -54685,7 +54787,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-511"
+                                              "name": "panel-512"
                                             }
                                           }
                                         },
@@ -54698,7 +54800,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-512"
+                                              "name": "panel-513"
                                             }
                                           }
                                         },
@@ -54711,7 +54813,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-513"
+                                              "name": "panel-514"
                                             }
                                           }
                                         },
@@ -54724,7 +54826,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-514"
+                                              "name": "panel-515"
                                             }
                                           }
                                         }
@@ -54765,7 +54867,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-516"
+                                              "name": "panel-517"
                                             }
                                           }
                                         },
@@ -54778,19 +54880,6 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-517"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 7,
-                                            "width": 12,
-                                            "height": 7,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-518"
                                             }
                                           }
@@ -54798,7 +54887,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 7,
                                             "width": 12,
                                             "height": 7,
@@ -54811,8 +54900,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 14,
+                                            "x": 12,
+                                            "y": 7,
                                             "width": 12,
                                             "height": 7,
                                             "element": {
@@ -54824,7 +54913,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 14,
                                             "width": 12,
                                             "height": 7,
@@ -54837,8 +54926,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 21,
+                                            "x": 12,
+                                            "y": 14,
                                             "width": 12,
                                             "height": 7,
                                             "element": {
@@ -54850,7 +54939,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 21,
                                             "width": 12,
                                             "height": 7,
@@ -54863,13 +54952,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 21,
+                                            "width": 12,
+                                            "height": 7,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-524"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 28,
                                             "width": 12,
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-524"
+                                              "name": "panel-525"
                                             }
                                           }
                                         },
@@ -54882,7 +54984,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-525"
+                                              "name": "panel-526"
                                             }
                                           }
                                         }
@@ -54923,7 +55025,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-527"
+                                              "name": "panel-528"
                                             }
                                           }
                                         }
@@ -54964,7 +55066,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-529"
+                                              "name": "panel-530"
                                             }
                                           }
                                         }
@@ -55005,7 +55107,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-531"
+                                              "name": "panel-532"
                                             }
                                           }
                                         }
@@ -55046,7 +55148,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-533"
+                                              "name": "panel-534"
                                             }
                                           }
                                         },
@@ -55059,19 +55161,6 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-534"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 8,
-                                            "width": 12,
-                                            "height": 8,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-535"
                                             }
                                           }
@@ -55079,7 +55168,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 8,
                                             "width": 12,
                                             "height": 8,
@@ -55092,8 +55181,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 16,
+                                            "x": 12,
+                                            "y": 8,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
@@ -55105,7 +55194,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 16,
                                             "width": 12,
                                             "height": 8,
@@ -55118,13 +55207,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 16,
+                                            "width": 12,
+                                            "height": 8,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-539"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 24,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-539"
+                                              "name": "panel-540"
                                             }
                                           }
                                         }
@@ -55165,7 +55267,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-541"
+                                              "name": "panel-542"
                                             }
                                           }
                                         },
@@ -55178,7 +55280,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-542"
+                                              "name": "panel-543"
                                             }
                                           }
                                         },
@@ -55191,7 +55293,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-543"
+                                              "name": "panel-544"
                                             }
                                           }
                                         }
@@ -55232,7 +55334,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-545"
+                                              "name": "panel-546"
                                             }
                                           }
                                         },
@@ -55245,7 +55347,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-546"
+                                              "name": "panel-547"
                                             }
                                           }
                                         }
@@ -55286,7 +55388,7 @@
                                             "height": 10,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-548"
+                                              "name": "panel-549"
                                             }
                                           }
                                         },
@@ -55299,7 +55401,7 @@
                                             "height": 10,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-549"
+                                              "name": "panel-550"
                                             }
                                           }
                                         }

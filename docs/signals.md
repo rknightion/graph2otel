@@ -1162,9 +1162,18 @@ does not change dependency-free liveness or the lifetime first-success readiness
 
 These delivery metrics themselves travel through the metrics exporter. They may therefore
 be unobservable in the backend precisely while metrics delivery is failing. The **admin
-status** is the process-local source of truth in that case, and the existing **structured
-logs** retain the raw exporter error for diagnosis. Error text, endpoints, credentials,
-failure codes, tenants, collectors, and transports never become delivery metric labels.
+status** is the process-local source for callback state. Error text, endpoints,
+credentials, failure codes, tenants, collectors, and transports never become delivery
+metric labels.
+
+The log queue has one shared memory budget across all event domains. When it fills, log
+producers wait for capacity instead of overwriting older records. One process-wide
+counter, `graph2otel.otlp.logs.dropped_records`, counts records lost locally, explicitly
+rejected in a partial success, or left unconfirmed after a failed request. The process's
+structured logs give the count and a fixed reason without the event or the receiver's response
+text. Check them during an outage that also stops metrics, or when shutdown ends before
+metrics can be flushed. Queue admission is not a sink acknowledgement and does not
+change collector checkpoints. A crash can still lose buffered records.
 
 ## End-to-end record outcome accounting
 

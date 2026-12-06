@@ -3026,6 +3026,19 @@
       ]
     },
     {
+      "name": "graph2otel.otlp.logs.dropped_records",
+      "prometheus_name": "graph2otel_otlp_logs_dropped_records_total",
+      "unit": "{record}",
+      "kind": "sum",
+      "description": "Log records dropped locally, rejected by the receiver, or unconfirmed after a failed export.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [],
+      "packages": [
+        "internal/telemetry"
+      ]
+    },
+    {
       "name": "graph2otel.otlp.retry_attempts",
       "prometheus_name": "graph2otel_otlp_retry_attempts_total",
       "unit": "{retry}",
