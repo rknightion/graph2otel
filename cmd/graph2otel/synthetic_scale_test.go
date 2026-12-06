@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,7 +62,8 @@ func TestSyntheticScaleApp(t *testing.T) {
 	defer samplePeak()
 	ctx, cancel := context.WithTimeout(context.Background(), in.Scenario.Duration)
 	defer cancel()
-	provider, err := telemetry.NewProvider(ctx, telemetry.Options{
+	// Collection may hit its deadline while the exporter still needs to drain.
+	provider, err := telemetry.NewProvider(t.Context(), telemetry.Options{
 		ServiceName: "graph2otel-synthetic", Protocol: "http", Endpoint: in.OTLPEndpoint,
 		// The single final metrics export measures the visible gauge points,
 		// without repeatedly counting the same observable snapshot.
@@ -97,9 +99,12 @@ func TestSyntheticScaleApp(t *testing.T) {
 		workers.Wait()
 	}()
 	const tenant = "synthetic-scale"
+	var fleetCap atomic.Pointer[scalegraph.FleetCap]
+	logger := slog.New(scaleFleetCapHandler{
+		Handler: slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}), cap: &fleetCap,
+	})
 	source, err := tenantGeoIPReaders(nil).setupTenantWithGraphAndLicenseBuilders(
-		ctx, startupTenantAuth(tenant), cfg, provider,
-		slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError})),
+		ctx, startupTenantAuth(tenant), cfg, provider, logger,
 		graphclient.NewWorkloadLimiter(), map[admin.SkipKey]string{}, &workers, graphclient.NewClient,
 		func(context.Context, *graphclient.Client) (license.Capabilities, error) {
 			return license.Capabilities{license.CapEntraP1: true, license.CapIntune: true, license.CapWorkloadIdentitiesPremium: true}, nil
@@ -121,7 +126,7 @@ func TestSyntheticScaleApp(t *testing.T) {
 		}
 	}
 
-	awaitScaleRuns(ctx, source.Status, selected, in.Scenario.WindowRuns)
+	deadlineReached := !awaitScaleRuns(ctx, source.Status, selected, in.Scenario.WindowRuns)
 	cancel()
 	workers.Wait()
 	drainErr := shutdown()
@@ -130,6 +135,8 @@ func TestSyntheticScaleApp(t *testing.T) {
 	out := scalegraph.AppResult{
 		PeakHeapBytes: peak, PeakRSSBytes: scalePeakRSS(),
 		LogExportFailures: delivery.ExportFailures + delivery.ForceFlushFailures + delivery.ShutdownFailures,
+		DeadlineReached:   deadlineReached,
+		HardwareFleetCap:  fleetCap.Load(),
 		Collectors:        make(map[string]scalegraph.Collection, len(selected)),
 		CheckpointFiles:   make(map[string]int64),
 	}
@@ -173,7 +180,7 @@ func scaleWindow(name string) bool {
 	return strings.HasPrefix(name, "entra.signins.") || name == "entra.directory_audits"
 }
 
-func awaitScaleRuns(ctx context.Context, status *collector.StatusTracker, names []string, windowRuns int64) {
+func awaitScaleRuns(ctx context.Context, status *collector.StatusTracker, names []string, windowRuns int64) bool {
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -190,14 +197,64 @@ func awaitScaleRuns(ctx context.Context, status *collector.StatusTracker, names 
 			}
 		}
 		if all {
-			return
+			return true
 		}
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-tick.C:
 		}
 	}
+}
+
+// Observe the production warning rather than predicting the cap from the
+// scenario. Older apps emit no such warning and must prove a real sweep.
+type scaleFleetCapHandler struct {
+	slog.Handler
+	cap *atomic.Pointer[scalegraph.FleetCap]
+}
+
+func (h scaleFleetCapHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	h.Handler = h.Handler.WithAttrs(attrs)
+	return h
+}
+
+func (h scaleFleetCapHandler) WithGroup(name string) slog.Handler {
+	h.Handler = h.Handler.WithGroup(name)
+	return h
+}
+
+func (h scaleFleetCapHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	return level == slog.LevelWarn || h.Handler.Enabled(ctx, level)
+}
+
+func (h scaleFleetCapHandler) Handle(ctx context.Context, record slog.Record) error {
+	if record.Level == slog.LevelWarn && record.Message == "hardwareinventory: fleet exceeds sweep threshold; skipping hardware inventory" {
+		var cap scalegraph.FleetCap
+		var collectorName string
+		record.Attrs(func(a slog.Attr) bool {
+			switch a.Key {
+			case "collector":
+				collectorName = a.Value.String()
+			case "fleet_size":
+				if a.Value.Kind() == slog.KindInt64 {
+					cap.FleetSize = a.Value.Int64()
+				}
+			case "threshold":
+				if a.Value.Kind() == slog.KindInt64 {
+					cap.Threshold = a.Value.Int64()
+				}
+			}
+			return true
+		})
+		if collectorName == "intune.hardware_inventory" {
+			h.cap.Store(&cap)
+		}
+	}
+	if h.Handler.Enabled(ctx, record.Level) {
+		return h.Handler.Handle(ctx, record)
+	}
+	return nil
 }
 
 func scaleProgress(c collector.WindowCollector, cadence time.Duration, run collector.CollectorRun) *scalegraph.Progress {

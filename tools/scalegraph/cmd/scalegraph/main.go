@@ -52,7 +52,7 @@ func run() error {
 	flag.IntVar(&s.AuditsPerDay, "audits-per-day", 100_000, "directory audit events per 24 hours")
 	flag.DurationVar(&s.PageLatency, "page-latency", 10*time.Millisecond, "delay per successful Graph page or batch")
 	flag.DurationVar(&s.SinkLatency, "sink-latency", 20*time.Millisecond, "delay before acknowledging each OTLP log export")
-	flag.IntVar(&s.Batch429Every, "batch-429-every", 997, "throttle every Nth device subrequest; 0 disables")
+	flag.IntVar(&s.Batch429Every, "batch-429-every", 997, "throttle the first hardware subrequest for every Nth device; 0 disables")
 	flag.DurationVar(&s.Lookback, "lookback", 5*time.Minute, "initial window lookback")
 	flag.DurationVar(&s.Duration, "duration", 12*time.Minute, "bounded collection time (excludes up to 1 minute to drain)")
 	flag.Int64Var(&s.WindowRuns, "window-runs", 1, "how many completed ticks each window collector should have")
@@ -155,6 +155,16 @@ func (out *report) check(expect string) {
 			out.Errors = append(out.Errors, "unexpected Graph requests: "+name)
 		}
 	}
+	managed := out.Scenario.ManagedDevices
+	if managed < 1 {
+		out.Errors = append(out.Errors, "invalid managed device population")
+		return
+	}
+	devices := uint64(managed)
+	var expectedBatch429 uint64
+	if every := out.Scenario.Batch429Every; every > 0 {
+		expectedBatch429 = devices / uint64(every)
+	}
 	for _, name := range out.Scenario.Collectors() {
 		app := out.App.Collectors[name]
 		sink := out.OTLP.Collectors[name]
@@ -163,13 +173,19 @@ func (out *report) check(expect string) {
 		if app.Window != nil {
 			want = out.Scenario.WindowRuns
 		}
-		injectedBatchFailure := name == "intune.hardware_inventory" && app.Failures == 1 &&
-			app.LastError == "source_error" && wire.Batch429 > 0 && app.EmittedLogs == wire.BatchRows
-		if app.Runs < want || (app.Failures != 0 && !injectedBatchFailure) {
-			out.Errors = append(out.Errors, "collector did not complete the requested runs successfully: "+name)
+		if app.Runs < want || app.Failures != 0 {
+			out.Errors = append(out.Errors, fmt.Sprintf("collector did not complete the requested runs successfully: %s (completed=%d failed=%d wanted=%d)", name, app.Runs, app.Failures, want))
 		}
-		if app.Window != nil && (app.Window.Watermark == nil || app.FetchedRows == 0 || app.EmittedLogs == 0 || sink.Logs == 0) {
-			out.Errors = append(out.Errors, "window did not prove source, emit, receipt and durable progress: "+name)
+		if sink.Logs > app.EmittedLogs {
+			out.Errors = append(out.Errors, "OTLP received more records than the app emitted: "+name)
+		}
+		if app.Window != nil {
+			if app.Window.Watermark == nil || wire.TerminalPages == 0 || app.FetchedRows == 0 || app.EmittedLogs == 0 || sink.Logs == 0 {
+				out.Errors = append(out.Errors, "window did not prove source, emit, receipt and durable progress: "+name)
+			}
+			if app.Window.KeptUp != nil && !*app.Window.KeptUp {
+				out.Errors = append(out.Errors, "window did not keep up with cadence: "+name)
+			}
 		}
 		switch name {
 		case "entra.users", "entra.devices":
@@ -177,14 +193,13 @@ func (out *report) check(expect string) {
 				out.Errors = append(out.Errors, "directory counts did not reach OTLP: "+name)
 			}
 		case "intune.devices":
-			if app.EmittedLogs != uint64(out.Scenario.ManagedDevices) || sink.Logs == 0 {
+			// This collector also fetches the one overview singleton.
+			if wire.TerminalPages != 1 || wire.RowsServed != devices+1 || app.FetchedRows != devices+1 ||
+				app.EmittedLogs != devices || sink.Logs == 0 || sink.Logs != sink.DistinctLogIDs || sink.MetricPoints == 0 {
 				out.Errors = append(out.Errors, "managed device sweep was incomplete at source or absent at OTLP")
 			}
 		case "intune.hardware_inventory":
-			if wire.BatchRows+wire.Batch429 != uint64(out.Scenario.ManagedDevices) ||
-				app.EmittedLogs != wire.BatchRows || sink.Logs == 0 {
-				out.Errors = append(out.Errors, "hardware batch sweep was incomplete at source or absent at OTLP")
-			}
+			out.checkHardware(devices, expectedBatch429, app, wire, sink)
 		}
 	}
 	if expect == "observe" {
@@ -194,12 +209,36 @@ func (out *report) check(expect string) {
 	app, wire, sink := out.App.Collectors[name], out.Graph[name], out.OTLP.Collectors[name]
 	// This is one initial, terminal window of valid distinct records. A network
 	// failure, partial scan or missing sink cannot masquerade as SDK queue loss.
-	if wire.Pages < 2 || wire.TerminalPages != 1 || app.FetchedRows < 5_000 || wire.RowsServed != app.FetchedRows ||
+	if app.Window == nil || app.Window.Watermark == nil || wire.Pages < 2 || wire.TerminalPages != 1 ||
+		app.FetchedRows < 5_000 || wire.RowsServed != app.FetchedRows ||
 		app.EmittedLogs != app.FetchedRows || sink.Logs == 0 || sink.Logs != sink.DistinctLogIDs {
 		out.Errors = append(out.Errors, "invalid loss experiment: need >=5000 fetched and emitted rows over multiple pages, with distinct OTLP receipts")
 		return
 	}
 	if (expect == "loss" && sink.Logs >= app.EmittedLogs) || (expect == "lossless" && sink.Logs != app.EmittedLogs) {
 		out.Errors = append(out.Errors, fmt.Sprintf("OTLP gap did not match %s: emitted=%d received=%d", expect, app.EmittedLogs, sink.Logs))
+	}
+}
+
+func (out *report) checkHardware(devices, expectedBatch429 uint64, app scalegraph.Collection, wire scalegraph.GraphCounters, sink scalegraph.Receipt) {
+	if wire.TerminalPages != 1 || wire.RowsServed != devices {
+		out.Errors = append(out.Errors, "hardware device ID list did not complete")
+		return
+	}
+	if cap := out.App.HardwareFleetCap; cap != nil {
+		if cap.FleetSize != int64(out.Scenario.ManagedDevices) || cap.Threshold <= 0 || cap.FleetSize <= cap.Threshold ||
+			wire.BatchRequests != 0 || wire.BatchRows != 0 || wire.Batch429 != 0 || app.FetchedRows != devices ||
+			app.EmittedLogs != 0 || app.EmittedMetricPoints != 0 || sink != (scalegraph.Receipt{}) {
+			out.Errors = append(out.Errors, "hardware fleet cap warning disagreed with source or OTLP activity")
+		}
+		return
+	}
+	// Each injected inner 429 is transient. The retry must recover the device
+	// without replaying its successful siblings. Logical app records count
+	// each list row and successful detail row, not the retry attempts.
+	if wire.BatchRequests == 0 || wire.Batch429 != expectedBatch429 || wire.BatchRows != devices ||
+		app.FetchedRows != 2*devices || app.EmittedLogs != devices || sink.Logs == 0 ||
+		sink.Logs != sink.DistinctLogIDs || sink.MetricPoints == 0 {
+		out.Errors = append(out.Errors, "hardware batch sweep was incomplete at source or absent at OTLP")
 	}
 }

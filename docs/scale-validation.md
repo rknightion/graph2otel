@@ -22,25 +22,42 @@ sample tests, not their values. The real Entra user and device collectors use
 filtered counts rather than paging the directory; the fake also serves their
 paged collections, exercised by its wire tests. It simulates the 5 requests
 per 10 seconds reporting budget and returns 429 without `Retry-After`. A
-managed-device batch can return one device's 429 alongside successful
-siblings. These are controlled inputs, not new measurements of Microsoft's
-limits or a claim that the exact load fits within them.
+managed-device batch can return an inner 429 on a device's first attempt
+alongside successful siblings. A later retry of that device succeeds. These
+are controlled inputs, not new measurements of Microsoft's limits or a claim
+that the exact load fits within them.
 
-From a Linux checkout, save the JSON report without losing the command's exit
-status:
-
-```sh
-timeout 16m just scale-graph > scale-initial.json </dev/null
-```
-
-The default waits for at least one window per stream. To assess catch-up after
-the first poll, request at least two windows. Give this run a separate hosted budget:
-the two-hour overlap can dominate the reporting page budget even though the
-cold-start lookback is short.
+From a Linux checkout, run these in separate hosted jobs. The outer bounds
+leave time for setup and for the final report in a 30-minute job. Save the
+JSON even if the command exits non-zero.
 
 ```sh
-timeout 60m just scale-graph -window-runs 2 -duration 55m > scale-progress.json </dev/null
+timeout 19m just scale-graph > scale-initial.json </dev/null
+timeout 26m just scale-graph -window-runs 2 -duration 20m > scale-progress.json </dev/null
 ```
+
+The first command waits for one window per stream; the second asks for at
+least two at production cadence. The two-hour overlap can dominate the page
+budget even though the cold-start lookback is short. The second command is
+bounded evidence, not a promise that every stream can finish twice in 20
+minutes. `collection_deadline_reached` distinguishes a timed-out collection
+from normal completion. Retain the exit code, completed and failed run counts,
+watermarks and terminal page counts. Do not count an unfinished run as a pass.
+
+For the hardware retry path, run a small fleet that can exercise the detail
+sweep independently of the full-scale cap:
+
+```sh
+timeout 8m just scale-graph -users 250 -entra-devices 250 -managed-devices 113 \
+  -sign-ins-per-day 144000 -audits-per-day 14400 -lookback 5m -duration 90s \
+  -batch-429-every 37 -page-latency 1ms > scale-smoke.json </dev/null
+```
+
+In that report require three inner 429s, 113 successful detail rows and no
+`hardware_fleet_cap_skip`. On a capped large run, `hardware_fleet_cap_skip`
+comes from the app's warning, with its reported fleet size and threshold.
+The harness requires the complete ID list and no hardware detail requests or
+signals. Zero activity without that warning does not prove a skip.
 
 The report identifies the app source revision, environment, workload and wall
 clock duration. `app` holds Linux peak RSS, sampled peak Go heap (20 ms), final
@@ -55,12 +72,13 @@ hand-offs; the pipeline can aggregate or replace a series.
 Window rows include the last run duration, cadence, persisted watermark and its
 gap from the latest normally reachable watermark. The latter accounts for both
 the scheduler lag and the selected log collectors' additional safety lag.
-`kept_up` is unknown with fewer than two
-completed runs or no readable watermark. Otherwise it means the latest tick
-finished within its cadence, the durable watermark reached within one cadence
-of that tick's target, and there were no failed ticks. This is a finite-run
-indicator, not a soak test. A progress report can be useful even if the command
-returns non-zero because a window did not finish by the deadline.
+`kept_up` is unknown with fewer than two completed runs or no readable
+watermark. Otherwise it means the latest tick finished within its cadence,
+the durable watermark reached within one cadence of that tick's target, and
+there were no failed ticks. This is a finite-run indicator, not a soak test.
+A measured cadence miss is reported as `false` and gives a non-zero exit.
+The observation run compares emits and receipts but does not assert equality;
+the explicit lossless probe below does.
 
 ### OTLP queue-loss comparison
 

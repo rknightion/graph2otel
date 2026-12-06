@@ -63,7 +63,16 @@ type AppResult struct {
 	CheckpointFiles   map[string]int64      `json:"checkpoint_file_bytes"`
 	Collectors        map[string]Collection `json:"collectors"`
 	LogExportFailures uint64                `json:"app_log_export_failures"`
+	DeadlineReached   bool                  `json:"collection_deadline_reached"`
+	HardwareFleetCap  *FleetCap             `json:"hardware_fleet_cap_skip,omitempty"`
 	DrainError        string                `json:"drain_error,omitempty"`
+}
+
+// FleetCap records the app's explicit reason for leaving hardware detail untouched.
+// Absence never implies that the app skipped the sweep.
+type FleetCap struct {
+	FleetSize int64 `json:"fleet_size"`
+	Threshold int64 `json:"threshold"`
 }
 
 // Collection separates logical Graph rows, emit hand-offs and window progress.

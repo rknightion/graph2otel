@@ -133,6 +133,20 @@ func TestGraphBatchThrottlesOnlyMatchingDevice(t *testing.T) {
 			t.Fatalf("successful sibling %d: %+v", i, row)
 		}
 	}
+	retry, err := json.Marshal(map[string][]subrequest{"requests": items[1:2]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = httptest.NewRecorder()
+	g.ServeHTTP(r, httptest.NewRequest(http.MethodPost, graphOrigin+"/beta/$batch", bytes.NewReader(retry)))
+	out.Responses = nil
+	if err := json.Unmarshal(r.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != http.StatusOK || len(out.Responses) != 1 || out.Responses[0].Status != http.StatusOK ||
+		out.Responses[0].ID != items[1].ID || out.Responses[0].Body.ID != uid(3, 1) {
+		t.Fatalf("retry of the throttled device did not recover: %d %s", r.Code, r.Body)
+	}
 }
 
 func decodePage(t *testing.T, r *httptest.ResponseRecorder) pageForTest {
