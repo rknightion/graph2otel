@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rknightion/graph2otel/internal/telemetry/telemetrytest"
+	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
 
 func completedZIPClient(payload []byte) *Client {
