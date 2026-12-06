@@ -92,7 +92,8 @@ const (
 // Manifest is the representative read-only set. Every field below is one a mapper
 // reads today; the collector named in UsedBy is where to look when one drifts.
 func Manifest() []Endpoint {
-	eventual := map[string]string{"ConsistencyLevel": "eventual"}
+	// The same headers collectors.Count sends: a $count segment is text/plain.
+	count := map[string]string{"ConsistencyLevel": "eventual", "Accept": "text/plain"}
 	return []Endpoint{
 		{
 			ID: "organization", Path: "/organization", UsedBy: "entra.organization, entra.syncerrors",
@@ -175,7 +176,7 @@ func Manifest() []Endpoint {
 			},
 		},
 		{
-			ID: "usersCount", Path: "/users/$count", Headers: eventual, Count: true, UsedBy: "entra.directory_counts",
+			ID: "usersCount", Path: "/users/$count", Headers: count, Count: true, UsedBy: "entra.directory_counts",
 		},
 	}
 }

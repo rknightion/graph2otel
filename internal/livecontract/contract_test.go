@@ -95,6 +95,29 @@ func TestCheckShapeNeverEchoesValues(t *testing.T) {
 	}
 }
 
+// A $count segment answers 415 to the client's default Accept: application/json,
+// which the first scheduled live run hit. The collectors send text/plain for it
+// (collectors.Count), so every Count endpoint in the manifest must too, or the live
+// suite fails on a request the collectors never make.
+func TestCountEndpointsAskForPlainText(t *testing.T) {
+	seen := 0
+	for _, ep := range Manifest() {
+		if !ep.Count {
+			continue
+		}
+		seen++
+		if got := ep.Headers["Accept"]; got != "text/plain" {
+			t.Errorf("%s: Accept = %q, want text/plain (Graph returns 415 for application/json on $count)", ep.ID, got)
+		}
+		if got := ep.Headers["ConsistencyLevel"]; got != "eventual" {
+			t.Errorf("%s: ConsistencyLevel = %q, want eventual", ep.ID, got)
+		}
+	}
+	if seen == 0 {
+		t.Fatal("the manifest has no Count endpoint; this test proves nothing")
+	}
+}
+
 func TestCheckShapeCount(t *testing.T) {
 	ep := endpoint(t, "usersCount")
 	if oc, err := CheckShape(ep, []byte("42\n")); err != nil || oc != OutcomeChecked {
