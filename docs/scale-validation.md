@@ -5,7 +5,89 @@ catch — silent data loss around watermarks, and memory growth on large paginat
 walks — plus confirms the client-side throttle limiters actually pace requests
 rather than only modelling the budget. Tracks issue #32.
 
-## What was tested vs the theoretical envelope
+## Synthetic large-tenant run
+
+`just scale-graph` runs the real tenant collector registry, Graph client,
+scheduler, checkpoint store and OTLP exporter in a separate test process. The
+only network peers are a fake Graph server and a protobuf OTLP/HTTP receiver on
+loopback. The app sees ordinary Graph URLs, including opaque next links. A
+test-only transport routes them to loopback; production URLs and credentials
+are unchanged. The child inherits no Azure, OTLP or proxy environment.
+
+The default workload serves 500,000 directory users, 100,000 Entra devices and
+100,000 managed devices, with 10 million sign-ins per day across the four
+streams (eight non-interactive to one interactive), plus a separate directory
+audit rate. The generated records use field shapes from the repository's live
+sample tests, not their values. The real Entra user and device collectors use
+filtered counts rather than paging the directory; the fake also serves their
+paged collections, exercised by its wire tests. It simulates the 5 requests
+per 10 seconds reporting budget and returns 429 without `Retry-After`. A
+managed-device batch can return one device's 429 alongside successful
+siblings. These are controlled inputs, not new measurements of Microsoft's
+limits or a claim that the exact load fits within them.
+
+From a Linux checkout, save the JSON report without losing the command's exit
+status:
+
+```sh
+timeout 16m just scale-graph > scale-initial.json </dev/null
+```
+
+The default waits for at least one window per stream. To assess catch-up after
+the first poll, request at least two windows. Give this run a separate hosted budget:
+the two-hour overlap can dominate the reporting page budget even though the
+cold-start lookback is short.
+
+```sh
+timeout 60m just scale-graph -window-runs 2 -duration 55m > scale-progress.json </dev/null
+```
+
+The report identifies the app source revision, environment, workload and wall
+clock duration. `app` holds Linux peak RSS, sampled peak Go heap (20 ms), final
+checkpoint bytes per file, fetched rows from completed polls and emit hand-offs
+per collector. `graph` independently records pages, rows, count replies and
+throttles, including work on any tick interrupted at shutdown. `otlp` counts
+accepted wire log records, distinct log IDs and exported metric points per
+collector. Neither Graph responses nor emit hand-offs prove receipt. Metric
+points in the single final OTLP snapshot are not necessarily equal to metric
+hand-offs; the pipeline can aggregate or replace a series.
+
+Window rows include the last run duration, cadence, persisted watermark and its
+gap from the latest normally reachable watermark. The latter accounts for both
+the scheduler lag and the selected log collectors' additional safety lag.
+`kept_up` is unknown with fewer than two
+completed runs or no readable watermark. Otherwise it means the latest tick
+finished within its cadence, the durable watermark reached within one cadence
+of that tick's target, and there were no failed ticks. This is a finite-run
+indicator, not a soak test. A progress report can be useful even if the command
+returns non-zero because a window did not finish by the deadline.
+
+### OTLP queue-loss comparison
+
+To reproduce #829 (silent OTLP log loss), run the same test-only harness with the
+app source at `beeb356a0cc9c57a29d9c271c10b4f32675aa068`. Apply only the harness
+files on that checkout, not changes to the exporter. On a revision with the
+queue fix, run the same command with `-expect lossless`.
+
+```sh
+timeout 6m just scale-graph -loss-probe -expect loss -sign-ins-per-day 2000000 \
+  -lookback 10m -duration 2m -page-latency 0s -sink-latency 500ms \
+  > scale-loss.json </dev/null
+```
+
+The probe uses one interactive sign-in window so a competing collector cannot
+hide where records went. The check requires multiple pages including the terminal page, at least 5,000 fetched
+records, equality between Graph rows and app emit hand-offs, a durable
+watermark, distinct OTLP receipts and a clean exporter drain. The loss arm then
+requires fewer receipts than hand-offs; the lossless arm requires equality.
+
+### Measured baseline
+
+Pending hosted measurement. No synthetic RSS, heap, checkpoint-size, delivery
+or window-progress results are recorded here until the reports are captured.
+The component tests below do not fill in those values.
+
+## Component tests vs the theoretical envelope
 
 The log-export feasibility study sized graph2otel against ~50k users generating
 ~10M sign-in events/day on a single app registration and concluded it fits the

@@ -128,6 +128,17 @@ python-check: python-fmt-check python-lint typecheck python-test
 test-live:
     go test -tags live -count=1 -v -run TestLiveContract ./internal/livecontract
 
+# exercise graph2otel with synthetic Graph and OTLP loopback servers; prints JSON
+[group('dev')]
+[positional-arguments]
+[script('bash')]
+scale-graph *args:
+    set -euo pipefail
+    scratch="$(mktemp -d)"
+    trap 'rm -rf "$scratch"' EXIT
+    go test -c -o "$scratch/graph2otel.test" ./cmd/graph2otel
+    go run ./tools/scalegraph/cmd/scalegraph -app "$scratch/graph2otel.test" -source-revision "$(git rev-parse HEAD)" "$@"
+
 # scan the module graph for known vulnerabilities
 [group('check')]
 [no-exit-message]
