@@ -79,7 +79,7 @@ func (c *LogCollector) CheckpointState() *collector.CheckpointState {
 	st := &collector.CheckpointState{
 		Kind:      collector.CheckpointKindWindow,
 		Watermark: cp.Watermark,
-		SeenIDs:   len(cp.SeenIDs),
+		SeenIDs:   cp.SeenIDCount(),
 	}
 	if cp.InFlight != nil {
 		st.InFlightJob = cp.InFlight.ID
@@ -128,10 +128,10 @@ func (c *LogCollector) CollectWindow(
 	}
 
 	durableWatermark := cp.Watermark
-	seenBefore, deferredBefore, scanBefore := len(cp.SeenIDs), cp.DeferredRecords, cp.LogWindowScan
+	seenBefore, deferredBefore, scanBefore := cp.SeenIDCount(), cp.DeferredRecords, cp.LogWindowScan
 	hw, err := Poll(ctx, cfg, cp, resumeFrom, to, c.Fetcher, e, outcomes)
 	if err != nil {
-		if cp.LogWindowScan != scanBefore || len(cp.SeenIDs) > seenBefore || !slices.Equal(cp.DeferredRecords, deferredBefore) {
+		if cp.LogWindowScan != scanBefore || cp.SeenIDCount() > seenBefore || !slices.Equal(cp.DeferredRecords, deferredBefore) {
 			// Save split progress and/or already-delivered keys, but keep
 			// reporting the incomplete window to the scheduler.
 			if saveErr := commit(); saveErr != nil {

@@ -16,7 +16,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
 	"sort"
 	"strconv"
@@ -221,14 +220,8 @@ type PageFetcher interface {
 	FetchPage(ctx context.Context, pageURL string) (records []map[string]any, nextLink string, err error)
 }
 
-func cloneCheckpoint(cp *checkpoint.Checkpoint) checkpoint.Checkpoint {
-	next := *cp
-	next.SeenIDs = maps.Clone(cp.SeenIDs)
-	return next
-}
-
 // Poll drains [from, to], or one time slice when recovering from a page cap.
-// It dedupes against cp.SeenIDs and emits newly-seen records as OTLP logs.
+// It dedupes against both seen-ID sets and emits newly-seen records as OTLP logs.
 // The caller owns persistence. A page cap can stage a smaller slice and
 // delivered ordered keys without advancing Watermark. A complete prefix can
 // advance Watermark while returning a catch-up error until the whole pinned
@@ -253,7 +246,9 @@ func Poll(
 		}
 		from, to = scan.From, scan.To
 	}
-	working := cloneCheckpoint(cp)
+	// Leave prepared keys in the released format. Their delivery can have
+	// side effects that must not replay on a binary downgrade.
+	working := cp.CloneForPoll(cfg.Prepare == nil)
 
 	// Name the transport once per cycle rather than per record: every record
 	// drained below is a direct Graph poll by construction (#141).
@@ -311,13 +306,13 @@ func Poll(
 			sawAny = true
 			return
 		}
-		if working.SeenIDs.Has(d.id) {
+		if working.HasSeenID(d.id) {
 			outcomes.Add(recordoutcome.OutcomeDeduped, 1)
 			return
 		}
 		e.LogEvent(d.ev)
 		outcomes.Add(recordoutcome.OutcomeEmitted, 1)
-		working.SeenIDs.Add(d.id, d.t)
+		working.AddSeenID(d.id, d.t)
 		if !sawAny || d.t.After(newest) {
 			newest = d.t
 		}
@@ -393,7 +388,7 @@ func Poll(
 				outcomes.Cause(recordoutcome.CauseSourceError)
 				// These records were emitted, but even the last ordered
 				// timestamp may still have unseen siblings on later pages.
-				cp.SeenIDs = working.SeenIDs
+				*cp = working
 			} else {
 				failFetchedRecords(outcomes, fetched, recordoutcome.CauseSourceError)
 			}
@@ -519,7 +514,7 @@ func Poll(
 			// Keep its boundary replay keys even with a short overlap.
 			horizon = scan.From
 		}
-		working.SeenIDs.Evict(horizon)
+		working.EvictSeenIDsBefore(horizon)
 	}
 	*cp = working
 
