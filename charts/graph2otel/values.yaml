@@ -64,11 +64,9 @@ securityContext:
   capabilities:
     drop: ["ALL"]
 
-# -- Resource requests and limits. graph2otel caches per-tenant inventory
-# (users/devices/groups/etc.) between polls, so the working set scales with
-# tenant size and enabled-collector count more than tailscale2otel's — raise
-# limits for a large multi-tenant deployment or many opt-in Intune/beta
-# collectors.
+# -- Resource requests and limits. See the
+# [large-tenant deployment guide](https://m7kni.io/graph2otel/large-tenant-deployment/)
+# for measured memory use and how to size for your collector mix.
 resources:
   requests:
     cpu: 50m
