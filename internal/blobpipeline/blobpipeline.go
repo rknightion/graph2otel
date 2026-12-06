@@ -176,6 +176,10 @@ type ContainerConfig struct {
 	// emit. Returning false drops the record — the bytes are still consumed, so
 	// a record this collector does not want never stalls the cursor.
 	Map func(rec map[string]any) (telemetry.Event, bool)
+	// CheckWire optionally reports findings for a mapped record with a valid
+	// event time. It gets the current run's emitter and must be safe to call
+	// from concurrent Event Hub partitions. Findings do not reject the record.
+	CheckWire func(rec map[string]any, e telemetry.Emitter)
 
 	// Derive turns one record into zero or more bounded metric increments,
 	// called only for records within RecencyWindow (#128), AFTER Map, and given
@@ -514,7 +518,7 @@ func emitRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emitter, st
 		outcomes.Add(recordoutcome.OutcomeFiltered, 1)
 		return
 	}
-	ev, ok, panicked := mapRecord(cfg.Map, rec)
+	ev, ok, panicked := mapRecord(cfg, rec, e)
 	if panicked {
 		log.Warn("skipping record after mapper panic",
 			"container", cfg.Container, "blob", blob)
@@ -575,13 +579,10 @@ func emitRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emitter, st
 	}
 }
 
-// mapRecord contains a mapper panic to the source record that caused it. The
-// caller consumes that poison record, records a bounded mapping error, and
-// continues so one malformed row cannot wedge the blob cursor indefinitely.
-func mapRecord(
-	mapper func(map[string]any) (telemetry.Event, bool),
-	record map[string]any,
-) (ev telemetry.Event, ok, panicked bool) {
+// mapRecord contains a mapper or wire check panic to the source record that
+// caused it. The caller consumes the poison record, records a bounded mapping
+// error, and continues so one malformed row cannot wedge the cursor.
+func mapRecord(cfg ContainerConfig, record map[string]any, e telemetry.Emitter) (ev telemetry.Event, ok, panicked bool) {
 	defer func() {
 		if recover() != nil {
 			ev = telemetry.Event{}
@@ -589,6 +590,9 @@ func mapRecord(
 			panicked = true
 		}
 	}()
-	ev, ok = mapper(record)
+	ev, ok = cfg.Map(record)
+	if ok && !ev.Timestamp.IsZero() && cfg.CheckWire != nil {
+		cfg.CheckWire(record, e)
+	}
 	return ev, ok, false
 }

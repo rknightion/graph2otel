@@ -55,10 +55,13 @@ The reader consumes each partition once and dispatches to the existing
 captured-envelope mappers. Event names, attributes and event clocks match the
 blob path; the log stamp is `ingest_transport=eventhub`. An unparseable event
 clock is a drop, counted in `graph2otel.eventhub.records_dropped`, not a reason
-to use the enqueue time. `graph2otel.eventhub.unrouted` distinguishes malformed,
-missing-category and unselected objects without exporting the raw body or
-category as a metric label. The fastest effective `interval` among selected
-routes sets the shared poll cadence. `blob_ingest.interval` does not set it.
+to use the enqueue time. `graph2otel.eventhub.self_excluded` counts records
+filtered by the tenant's `exclude_self` setting. `graph2otel.eventhub.unrouted`
+distinguishes malformed messages or records, missing categories and unselected
+categories without exporting the raw body or category as a metric label. See
+**Event Hub ingest health** on the Self-obs dashboard tab. The fastest effective
+`interval` among selected routes sets the shared poll cadence.
+`blob_ingest.interval` does not set it.
 Existing metric derivations keep their event-time recency gate.
 
 ## Restart and retention

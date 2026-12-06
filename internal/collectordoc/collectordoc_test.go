@@ -348,14 +348,18 @@ func TestRenderGroupsBySectionInFixedOrder(t *testing.T) {
 func TestRenderBlobSectionUsesBlobColumns(t *testing.T) {
 	rows := []Row{{
 		Name: "entra.graph_activity", Domain: "Entra ID", Kind: KindBlob, Interval: 5 * time.Minute,
-		Container: "insights-logs-microsoftgraphactivitylogs", CursorKey: "insights-logs-microsoftgraphactivitylogs",
-		Ann: Annotation{Collects: "graph calls", Category: "MicrosoftGraphActivityLogs"},
+		Container: "insights-logs-microsoftgraphactivitylogs", CursorKey: "graph-activity-cursor",
+		EventHubCategory: "microsoftgraphactivitylogs",
+		Ann:              Annotation{Collects: "graph calls", Category: "MicrosoftGraphActivityLogs"},
 	}}
 	out, err := Render(rows)
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}
-	for _, want := range []string{"Container", "Cursor key", "Storage Blob Data Reader", "MicrosoftGraphActivityLogs"} {
+	for _, want := range []string{
+		"| Container (diagnostic category) | Blob cursor key | Blob role | Event Hub category (source: eventhub) |",
+		"| `insights-logs-microsoftgraphactivitylogs` (MicrosoftGraphActivityLogs) | `graph-activity-cursor` | `Storage Blob Data Reader` | `microsoftgraphactivitylogs` |",
+	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("blob section missing %q:\n%s", want, out)
 		}

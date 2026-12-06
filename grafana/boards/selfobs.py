@@ -49,6 +49,14 @@ SECTIONS = [
             "graph2otel.logpipeline.self_excluded",
         ],
     ),
+    (
+        "Event Hub ingest health",
+        [
+            "graph2otel.eventhub.records_dropped",
+            "graph2otel.eventhub.self_excluded",
+            "graph2otel.eventhub.unrouted",
+        ],
+    ),
     # Grafana annotation publishing (#310's writer, panelled here because every
     # graph2otel.* metric must reach a panel or carry a waiver and this is the
     # self-obs board). Presentation is deliberately neutral: "duplicate" is the

@@ -61,6 +61,26 @@
         "collector",
         "tenant_id"
       ]
+    },
+    {
+      "Name": "graph2otel.eventhub.records_dropped",
+      "Unit": "{record}",
+      "Kind": "sum",
+      "Description": "Event Hub records dropped because they had no parseable event time.",
+      "AttrKeys": [
+        "collector",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.eventhub.self_excluded",
+      "Unit": "{record}",
+      "Kind": "sum",
+      "Description": "Event Hub records dropped by exclude_self.",
+      "AttrKeys": [
+        "collector",
+        "tenant_id"
+      ]
     }
   ],
   "Logs": [

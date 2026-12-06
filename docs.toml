@@ -42,6 +42,7 @@ FAQ = "faq.md"
     { "Why This Exporter" = "comparison.md" },
     { "Data-plane Registration" = "data-plane-registration.md" },
     { "Blob Ingest" = "blob-ingest.md" },
+    { "Event Hub Ingest" = "eventhub-ingest.md" },
     { "O365 Management Activity API" = "o365-management-api.md" },
     { "Grafana Annotations" = "grafana-annotations.md" },
 ]

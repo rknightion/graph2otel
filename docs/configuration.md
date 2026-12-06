@@ -149,6 +149,10 @@ tenants:
   still emit logs but not counters, so backfill is not credited to the current interval.
   Azure diagnostic delivery is at-least-once, so blob log duplicates are preserved and
   deduplicated downstream by record ID.
+- `eventhub_ingest` configures a dedicated hub and consumer group for the tenant.
+  It does not enable any category on its own: select `source: eventhub` for each
+  collector that should read from it. See [Event Hub ingest](eventhub-ingest.md)
+  for the reader role, configuration and cutover rules.
 - `o365_activity.content_types` configures the default-on, stable-v1.0
   `m365.activity` collector. Empty means `Audit.Exchange` plus `Audit.SharePoint`.
   An explicit list replaces the defaults. Other supported types are
@@ -172,10 +176,10 @@ tenants:
   `ThreatHunting.Read.All` and consumes a per-tenant CPU budget shared with interactive
   Defender portal queries.
 
-These blocks do not map one-to-one to ingest engines. The 4 ingest engine shapes are
-Graph window polling, async export jobs, Azure diagnostic blobs, and the O365 Management
-Activity subscription/content-blob flow. Snapshot, MDCA, Exchange Online, and Hunt
-collectors retain their direct API shapes.
+These blocks do not map one-to-one to ingest engines. The 5 ingest engine shapes are
+Graph window polling, async export jobs, Azure diagnostic blobs, Azure Event Hubs,
+and the O365 Management Activity subscription/content-blob flow. Snapshot, MDCA,
+Exchange Online, and Hunt collectors retain their direct API shapes.
 
 #### Teams site mapping and internal domains
 

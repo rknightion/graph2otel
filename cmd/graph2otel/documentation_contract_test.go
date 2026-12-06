@@ -129,6 +129,7 @@ func TestArchitectureDocumentsCurrentTransportSeams(t *testing.T) {
 		"internal/logpipeline",
 		"internal/jobpipeline",
 		"internal/blobpipeline",
+		"internal/eventhubpipeline",
 		"internal/o365pipeline",
 		"Snapshot",
 		"Window",
@@ -155,6 +156,7 @@ func TestDocsSiteNavigationIncludesShippedIngestAndGeneratedReferences(t *testin
 		"collectors.md",
 		"env-vars.md",
 		"blob-ingest.md",
+		"eventhub-ingest.md",
 		"o365-management-api.md",
 		"deploying-observability.md",
 		// Every generated alert rule carries a runbook_url pointing at this page

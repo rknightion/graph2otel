@@ -28,7 +28,7 @@ func (r eventHubRoute) DefaultInterval() time.Duration       { return eventhubpi
 func (r eventHubRoute) IngestTransport() telemetry.Transport { return telemetry.TransportEventHub }
 func (r eventHubRoute) Profiles() collector.ProfileSet       { return r.availabilityCandidate.Profiles }
 func (r eventHubRoute) HighVolumeDefaultProfiles() collector.ProfileSet {
-	return r.availabilityCandidate.HighVolumeDefaults
+	return r.HighVolumeDefaults
 }
 func (r eventHubRoute) Experimental() bool { return r.availabilityCandidate.Experimental }
 func (r eventHubRoute) HighVolume() bool   { return r.availabilityCandidate.HighVolume }
