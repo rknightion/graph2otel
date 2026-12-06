@@ -138,6 +138,20 @@ The [full-rate repeat](https://github.com/rknightion/graph2otel/actions/runs/476
 
 Service principal sign-ins reached their last target but took more than two cadences. Seeing a near-current watermark alone would have missed that backlog risk.
 
+### Full-rate repeat on current main
+
+The pre-fix repeat above predates the bounded log queue. The same command on current main, [hosted run 47638575051](https://github.com/rknightion/graph2otel/actions/runs/47638575051/job/146048181374), used app build `3e800a6a2bf26edc9e05ff4d88f200710c8602cd`, which is main at `538ad915` plus a one-line scratch change that runs the harness inside the test job (Go 1.27.4, Linux amd64, four CPUs, five-minute cadence, `-window-runs 2 -duration 20m`). It exited 1 because three sign-in streams still did not keep up. Delivery was lossless: for every stream the receiver accepted as many distinct logs as the app handed off, with no invalid requests and no export failures. Peak RSS was 126,660,608 B, sampled peak Go heap 53,674,296 B and final checkpoints 7,601,648 B.
+
+| Window | Finished / failed ticks | Last tick duration | Gap from target watermark | Kept up |
+| --- | ---: | ---: | ---: | --- |
+| Directory audits | 4 / 0 | 84.9 s | 0.176 s | Yes |
+| Interactive sign-ins | 2 / 0 | 822.9 s | 0.077 s | No |
+| Non-interactive sign-ins | 3 / 2 | Last tick failed | 1,194.0 s | No |
+| Service principal sign-ins | 2 / 0 | 726.1 s | 0.040 s | No |
+| Managed identity sign-ins | 4 / 0 | 250.8 s | 0.301 s | Yes |
+
+The queue fix did not change the cadence result. Two ticks per stream is a small sample, and the cause is not established here. What the report shows is that a tick on each missing stream took more than two cadences, that the two failed non-interactive ticks ended with the client-side reporting limiter's wait exceeding the tick's deadline, and that the synthetic Graph server returned 15 to 23 simulated throttles to each sign-in stream. Treat the reporting limiter shared by the four sign-in streams as the first suspect, not as a finding.
+
 The [pinned loss probe](https://github.com/rknightion/graph2otel/actions/runs/47626450137/job/146008931043) used the unchanged queue from `beeb356a0cc9c57a29d9c271c10b4f32675aa068`, app build `d93eff6c6b1f3e954cfad174d5e998c443e81465`. It fetched 13,889 interactive sign-ins in 14 successful pages and handed off all 13,889. The receiver accepted 2,579 distinct logs and reported no invalids. The exporter reported no errors, but 11,310 records did not arrive.
 
 ## Component tests vs the theoretical envelope
