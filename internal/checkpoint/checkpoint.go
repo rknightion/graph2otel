@@ -22,9 +22,10 @@ import "time"
 // version an ADDITIVE, OPTIONAL field. Adding one is compatible in both
 // directions already: a new binary reading an old file sees the field absent and
 // falls back, and an old binary reading a new file ignores it (encoding/json
-// drops unknown fields) and degrades to its previous behavior. Bumping for an
-// additive field would signal an incompatible layout to a future reader that
-// gates on this number, which is a lie that costs a needless migration path.
+// drops unknown fields). For plain log polls, ignoring compact GUID keys on
+// downgrade keeps the watermark but can replay those keys in the overlap.
+// Bumping for an additive field would signal an incompatible layout to a
+// future reader that gates on this number.
 //
 // InFlight (#118) is exactly that additive/optional case, so it did NOT bump
 // this — see TestCheckpointSchemaBackwardTolerance and
@@ -53,9 +54,10 @@ type Checkpoint struct {
 	// catch events that arrived out of order. SeenIDs makes that re-query
 	// idempotent.
 	OverlapWindow time.Duration `json:"overlap_window"`
-	// SeenIDs is the bounded set of event ids observed within the current
-	// overlap window, used to dedupe the re-queried range on restart.
-	SeenIDs SeenIDs `json:"seen_ids"`
+	// SeenIDs is the string-keyed part of the bounded overlap dedupe set.
+	// Plain log polls also use seenGUIDs; use HasSeenID to consult both.
+	SeenIDs   SeenIDs `json:"seen_ids"`
+	seenGUIDs seenGUIDs
 	// InFlight is the server-side async job this poller created but had not
 	// finished consuming when the checkpoint was last written, so a restart can
 	// adopt it rather than orphan it and submit a second one (#118). Nil — and
@@ -78,12 +80,24 @@ type Checkpoint struct {
 	// complete but whose delivery needs retry. FIFO order is durable and the
 	// opting-in poller owns validation, expiry and the entry limit.
 	DeferredRecords []DeferredRecord `json:"deferred_records,omitempty"`
+	// LogWindowScan pins the next time slice of a capped Graph log window.
+	// It is saved with Watermark and the IDs already emitted.
+	LogWindowScan *LogWindowScan `json:"log_window_scan,omitempty"`
 	// VAACScan resumes an unfinished Teams voice analytics overlap sweep
 	// without advancing Watermark or evicting its dedupe entries.
 	VAACScan *VAACScan `json:"vaac_scan,omitempty"`
 	// TeamsCallMetrics is the call-quality admission state. It is saved with
 	// the delivered log keys, before releasing any metric observations.
 	TeamsCallMetrics *TeamsCallMetrics `json:"teams_call_metrics,omitempty"`
+}
+
+// LogWindowScan records the next query bounds and the original window end.
+// Bounds are whole seconds, matching the Graph time filter, not page tokens.
+// This state can make progress even when a slice only covers old overlap.
+type LogWindowScan struct {
+	From   time.Time `json:"from"`
+	To     time.Time `json:"to"`
+	Target time.Time `json:"target"`
 }
 
 // TeamsCallMetrics holds the monotone source floor, the per-call high versions
@@ -153,7 +167,13 @@ type StreamHealth struct {
 // keeping the set bounded to the current overlap window rather than growing
 // unboundedly on a busy tenant.
 func (cp *Checkpoint) EvictStale() {
-	cp.SeenIDs.Evict(cp.Watermark.Add(-cp.OverlapWindow))
+	cp.EvictSeenIDsBefore(cp.Watermark.Add(-cp.OverlapWindow))
+}
+
+// EvictSeenIDsBefore removes keys older than the supplied replay boundary.
+func (cp *Checkpoint) EvictSeenIDsBefore(horizon time.Time) {
+	cp.SeenIDs.Evict(horizon)
+	cp.seenGUIDs.evict(horizon)
 }
 
 // SeenIDs is a bounded set of event ids, each recorded with the event

@@ -22,12 +22,11 @@
 // The N+1 that implies is paid through `POST /beta/$batch`, live-verified
 // working here: the whole ten-device fleet in ONE call, every sub-response 200
 // and fully populated. Chunked at Graph's documented ceiling of 20 sub-requests
-// (see batchChunkSize for that one's evidence class), one cycle costs
-// 1 + ceil(N/20) requests — the most expensive fetch shape in this repo, and the
-// reason DefaultInterval is 24h rather than the 1h every other device-posture
-// snapshot collector uses. Intune itself refreshes device hardware inventory on a
-// multi-day cycle, so a shorter interval would spend $batch quota re-fetching
-// byte-identical data.
+// (see batchChunkSize for that one's evidence class), a cycle uses a paged list
+// plus ceil(N/20) batch calls before retries. Each sub-request still spends
+// Intune Devices quota. See fleetSweepThreshold for the hardware fan-out bound.
+// Intune refreshes hardware inventory on a multi-day cycle, so a shorter
+// interval would spend quota re-fetching byte-identical data.
 //
 // # Relationship to intune.devices — the division of data
 //
@@ -84,7 +83,7 @@
 // triple, the two Device Guard states, and total/free. Storage BYTES, TPM chip
 // version, wired IPs, IMEI/eSIM/phone number, product name and the device
 // identity are per-entity and ride the intune.device_hardware twin — one record
-// per device, every cycle, never dropped.
+// per readable device when the sweep runs.
 package hardwareinventory
 
 import (
@@ -147,12 +146,9 @@ const (
 	// defaultBaseURL is the Graph BETA root — hardwareInformation is not on the
 	// v1.0 managedDevice type at all. See the package doc.
 	defaultBaseURL = "https://graph.microsoft.com/beta"
-	// listPath enumerates the fleet's ids. deviceName rides along only so a
-	// dropped $batch sub-response can be logged against a human name; every
-	// emitted field comes from the per-device sub-response. No $top — GetAllValues
-	// already asks for Graph's largest page via the Prefer header, and an
-	// unverified $top is how a paged collector earns a 400
-	// (docs/graph-api-gotchas.md).
+	// listPath enumerates the fleet's IDs and fallback device names. No $top:
+	// the shared pager asks for a large page via Prefer without guessing at
+	// the endpoint's $top boundary.
 	listPath = "/deviceManagement/managedDevices?$select=id,deviceName"
 	// batchPath is the Graph JSON batching endpoint, POSTed to under the same beta
 	// root so its sub-requests resolve against beta.
@@ -168,6 +164,12 @@ const (
 	// tenant. It is the conservative direction (a smaller chunk only costs
 	// requests), so a wrong ceiling degrades cost, never correctness.
 	batchChunkSize = 20
+	// A 500-device fleet costs at most 1,500 detail sub-requests (75 batches)
+	// with retries, below the documented 2,000 reads per 20s per app per tenant.
+	// This leaves room for other reads but is not a shared rate limiter.
+	fleetSweepThreshold = 500
+	batchAttempts       = 3 // one initial request and at most two retries
+	maxBatchRetryDelay  = 10 * time.Second
 	// unknownValue keeps a bounded gauge dimension stable when a device omits one
 	// of its wire values, rather than emitting an empty label.
 	unknownValue = "unknown"
@@ -205,9 +207,10 @@ type batchResponse struct {
 // batchSubResponse is one sub-response. A non-200 Status carries an OData error
 // in Body instead of a device.
 type batchSubResponse struct {
-	ID     string          `json:"id"`
-	Status int             `json:"status"`
-	Body   json.RawMessage `json:"body"`
+	ID      string            `json:"id"`
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+	Body    json.RawMessage   `json:"body"`
 }
 
 // Collector polls the beta managedDevices fleet for per-device hardware inventory.
@@ -239,11 +242,8 @@ func (c *Collector) Name() string { return collectorName }
 // Profiles declares this collector's profile membership.
 func (*Collector) Profiles() collector.ProfileSet { return collector.ProfileGraph }
 
-// DefaultInterval is 24h, not the 1h the other device-posture snapshot collectors
-// use. Intune refreshes device hardware inventory on a multi-day cycle, so a
-// shorter interval spends this collector's 1 + ceil(N/20) requests per cycle —
-// the most expensive fetch shape in the repo — re-reading identical data. The
-// interval IS the mitigation for the fetch shape.
+// DefaultInterval is 24h because Intune refreshes device hardware inventory
+// on a multi-day cycle; a shorter interval would re-read identical data.
 func (c *Collector) DefaultInterval() time.Duration { return 24 * time.Hour }
 
 // Experimental reports true: hardwareInformation exists only on the beta
@@ -320,23 +320,18 @@ type listEntry struct {
 	DeviceName string `json:"deviceName"`
 }
 
-// Collect enumerates the fleet's device ids, fetches each device's
-// hardwareInformation through chunked $batch calls, then emits the four bounded
-// gauges and one twin per device.
-//
-// Failure model, deliberately asymmetric:
-//
-//   - A 403 on the fleet list is a graceful info-level skip (missing scope, or
-//     Intune not licensed on this tenant), like every other Intune collector.
-//   - A per-device sub-response failure (404 for a device deleted between the
-//     list and the batch, 403 for one scoped away) skips that device with a
-//     warning. It is individually rare and must not cost the other 19 in its chunk.
-//   - A whole-$batch POST failure fails the collection and emits NOTHING. The
-//     gauges are a fleet snapshot; publishing one that silently omits a chunk of
-//     twenty would read on a dashboard as twenty devices vanishing. Nothing is
-//     emitted until every chunk has been fetched.
+// Collect emits device hardware logs and, only for a complete fleet, gauges.
+// A fleet above the sweep threshold is skipped. A failed sub-request leaves
+// the other devices' logs usable, but clears the gauges. A whole-batch failure
+// aborts the run without emitting device logs.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) (err error) {
-	defer func() { outcome.RecordError(outcomes, err) }()
+	var snapshot []deviceRow
+	defer func() {
+		outcome.RecordError(outcomes, err)
+		// An empty snapshot withdraws prior fleet points; not calling the
+		// emitter would keep serving them as if this cycle had succeeded.
+		emitSnapshot(e, snapshot)
+	}()
 	local := *c
 	local.outcomes = outcomes
 	c = &local
@@ -344,7 +339,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return fmt.Errorf("%s: Graph client cannot POST, so the required $batch fetch is impossible", collectorName)
 	}
 
-	entries, err := c.listDevices(ctx)
+	entries, missingIDs, err := c.listDevices(ctx)
 	if err != nil {
 		if isForbidden(err) {
 			outcome.RecordError(c.outcomes, err)
@@ -354,112 +349,76 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}
 		return fmt.Errorf("%s: list managed devices: %w", collectorName, err)
 	}
-	if len(entries) == 0 {
+	if len(entries) > fleetSweepThreshold {
+		c.logger.Warn("hardwareinventory: fleet exceeds sweep threshold; skipping hardware inventory",
+			"collector", collectorName, "fleet_size", len(entries), "threshold", fleetSweepThreshold)
 		return nil
 	}
 
-	rows, err := c.fetchHardware(ctx, entries)
+	rows, failures, err := c.fetchHardware(ctx, entries)
+	if err == nil {
+		err = ctx.Err()
+	}
+	if n := failures.throttled + failures.source; n > 0 {
+		outcome.Errored(outcomes, n, recordoutcome.CauseSourceError)
+	}
+	if failures.decode > 0 {
+		outcome.Errored(outcomes, failures.decode, recordoutcome.CauseDecodeError)
+	}
+	if skipped := missingIDs + failures.throttled + failures.source + failures.decode; skipped > 0 {
+		c.logger.Warn("hardwareinventory: incomplete sweep; fleet gauges suppressed",
+			"collector", collectorName, "skipped", skipped, "throttled_skipped", failures.throttled,
+			"source_failed", failures.source, "decode_failed", failures.decode, "missing_id", missingIDs)
+	}
 	if err != nil {
+		outcome.Errored(outcomes, uint64(len(rows)), outcome.CauseForError(err))
 		return err
 	}
 
-	c.emit(e, rows)
+	for _, row := range rows {
+		// Watch the wire enums even if this run has no fleet gauges to emit.
+		c.watch.Value(e, semconv.AttrVbsState, row.Hardware.DeviceGuardVBSState, knownVBSStates)
+		c.watch.Value(e, semconv.AttrCredentialGuardState, row.Hardware.DeviceGuardCredentialGuardState, knownCredentialGuardState)
+		e.LogEvent(twin(row))
+	}
+	outcome.Emitted(outcomes, uint64(len(rows)))
+	if missingIDs == 0 && len(rows) == len(entries) {
+		snapshot = rows
+	}
 	return nil
 }
 
-// listDevices pages the fleet for ids (plus deviceName, for skip diagnostics).
-func (c *Collector) listDevices(ctx context.Context) ([]listEntry, error) {
+// listDevices pages the fleet and returns each known managed-device ID once.
+func (c *Collector) listDevices(ctx context.Context) ([]listEntry, uint64, error) {
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+listPath, nil, c.outcomes)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	out := make([]listEntry, 0, len(raws))
+	out := make([]listEntry, 0, min(len(raws), fleetSweepThreshold))
+	seen := make(map[string]struct{}, cap(out))
+	var missingIDs uint64
 	for _, raw := range raws {
 		var le listEntry
 		if err := json.Unmarshal(raw, &le); err != nil {
 			outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
-			return nil, fmt.Errorf("decode managedDevice list element: %w", err)
+			return nil, 0, fmt.Errorf("decode managedDevice list element: %w", err)
 		}
 		if le.ID == "" {
+			missingIDs++
 			outcome.Dropped(c.outcomes, 1, recordoutcome.CauseMappingError)
 			continue
 		}
 		outcome.Filtered(c.outcomes, 1)
-		out = append(out, le)
-	}
-	return out, nil
-}
-
-// fetchHardware runs the chunked $batch sweep and returns one deviceRow per
-// device whose sub-response came back 200. Any chunk-level failure aborts.
-func (c *Collector) fetchHardware(ctx context.Context, entries []listEntry) ([]deviceRow, error) {
-	rows := make([]deviceRow, 0, len(entries))
-	for start := 0; start < len(entries); start += batchChunkSize {
-		end := min(start+batchChunkSize, len(entries))
-		chunk := entries[start:end]
-
-		req := batchRequest{Requests: make([]batchSubRequest, 0, len(chunk))}
-		for i, entry := range chunk {
-			req.Requests = append(req.Requests, batchSubRequest{
-				ID:     fmt.Sprint(i),
-				Method: "GET",
-				URL:    fmt.Sprintf(devicePathFmt, entry.ID),
-			})
-		}
-		body, err := json.Marshal(req)
-		if err != nil {
-			return nil, fmt.Errorf("%s: encode $batch request: %w", collectorName, err)
-		}
-		respBody, err := c.poster.RawPost(ctx, c.baseURL+batchPath, body, nil)
-		if err != nil {
-			return nil, fmt.Errorf("%s: $batch devices %d-%d: %w", collectorName, start, end-1, err)
-		}
-		var resp batchResponse
-		if err := json.Unmarshal(respBody, &resp); err != nil {
-			return nil, fmt.Errorf("%s: decode $batch response: %w", collectorName, err)
-		}
-
-		byID := make(map[string]batchSubResponse, len(resp.Responses))
-		for _, sub := range resp.Responses {
-			byID[sub.ID] = sub
-		}
-		for i, entry := range chunk {
-			sub, ok := byID[fmt.Sprint(i)]
-			if !ok {
-				c.logger.Warn("hardwareinventory: no $batch sub-response for device; skipping",
-					"collector", collectorName, "device_id", entry.ID, "device_name", entry.DeviceName)
-				c.outcomes.Cause(recordoutcome.CauseSourceError)
-				continue
-			}
-			if sub.Status != 200 {
-				c.logger.Warn("hardwareinventory: device hardware sub-request failed; skipping device",
-					"collector", collectorName, "device_id", entry.ID, "device_name", entry.DeviceName,
-					"status", sub.Status, "body", string(sub.Body))
-				c.outcomes.Cause(recordoutcome.CauseSourceError)
-				continue
-			}
-			var row deviceRow
-			if err := json.Unmarshal(sub.Body, &row); err != nil {
-				c.logger.Warn("hardwareinventory: undecodable device hardware body; skipping device",
-					"collector", collectorName, "device_id", entry.ID, "device_name", entry.DeviceName, "error", err)
-				outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
-				continue
-			}
-			outcome.Emitted(c.outcomes, 1)
-			if row.ID == "" {
-				row.ID = entry.ID
-			}
-			if row.DeviceName == "" {
-				row.DeviceName = entry.DeviceName
-			}
-			rows = append(rows, row)
+		if _, ok := seen[le.ID]; !ok {
+			seen[le.ID] = struct{}{}
+			out = append(out, le)
 		}
 	}
-	return rows, nil
+	return out, missingIDs, nil
 }
 
-// emit aggregates the bounded gauges and emits one twin per device.
-func (c *Collector) emit(e telemetry.Emitter, rows []deviceRow) {
+// emitSnapshot replaces all four fleet gauges, or withdraws them for an incomplete sweep.
+func emitSnapshot(e telemetry.Emitter, rows []deviceRow) {
 	deviceCounts := map[[2]string]int64{}
 	tpmCounts := map[string]int64{}
 	guardCounts := map[[2]string]int64{}
@@ -468,11 +427,6 @@ func (c *Collector) emit(e telemetry.Emitter, rows []deviceRow) {
 	for _, row := range rows {
 		osBucket := osBucketFor(row.OperatingSystem)
 		hw := row.Hardware
-		// The two Device Guard states are metric labels passed raw — watch each
-		// against its CSDL set so a new Microsoft member surfaces (#234). The other
-		// three gauge labels are free text with no enum — see knownVBSStates.
-		c.watch.Value(e, semconv.AttrVbsState, hw.DeviceGuardVBSState, knownVBSStates)
-		c.watch.Value(e, semconv.AttrCredentialGuardState, hw.DeviceGuardCredentialGuardState, knownCredentialGuardState)
 		deviceCounts[[2]string{osBucket, orUnknown(hw.Manufacturer)}]++
 		tpmCounts[orUnknown(hw.TPMSpecificationVersion)]++
 		guardCounts[[2]string{
@@ -487,7 +441,6 @@ func (c *Collector) emit(e telemetry.Emitter, rows []deviceRow) {
 			storageTotals[[2]string{osBucket, semconv.StorageStateTotal}] += hw.TotalStorageSpace
 			storageTotals[[2]string{osBucket, semconv.StorageStateFree}] += hw.FreeStorageSpace
 		}
-		e.LogEvent(twin(row))
 	}
 
 	devicePoints := make([]telemetry.GaugePoint, 0, len(deviceCounts))

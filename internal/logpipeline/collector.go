@@ -79,7 +79,7 @@ func (c *LogCollector) CheckpointState() *collector.CheckpointState {
 	st := &collector.CheckpointState{
 		Kind:      collector.CheckpointKindWindow,
 		Watermark: cp.Watermark,
-		SeenIDs:   len(cp.SeenIDs),
+		SeenIDs:   cp.SeenIDCount(),
 	}
 	if cp.InFlight != nil {
 		st.InFlightJob = cp.InFlight.ID
@@ -94,7 +94,8 @@ func (c *LogCollector) Lag() time.Duration { return c.LagValue }
 // checkpoint for (c.TenantID, c.Config.Path) and resumes from
 // watermark-overlap rather than the scheduler's bare `from`, polls
 // [resumeFrom, to], persists the updated checkpoint, and returns the new
-// high-water mark.
+// high-water mark. During page-cap recovery, Poll uses the pinned slice
+// instead and reports an incomplete window until the original end drains.
 //
 // resumeFrom deliberately ignores `from` whenever a watermark already
 // exists, rather than taking max(from, watermark-overlap): in steady state
@@ -127,11 +128,17 @@ func (c *LogCollector) CollectWindow(
 	}
 
 	durableWatermark := cp.Watermark
-	seenBefore, deferredBefore := len(cp.SeenIDs), cp.DeferredRecords
+	seenBefore, deferredBefore, scanBefore := cp.SeenIDCount(), cp.DeferredRecords, cp.LogWindowScan
 	hw, err := Poll(ctx, cfg, cp, resumeFrom, to, c.Fetcher, e, outcomes)
 	if err != nil {
-		if cfg.Prepare != nil && (len(cp.SeenIDs) > seenBefore || !slices.Equal(cp.DeferredRecords, deferredBefore)) {
-			err = errors.Join(err, commit()) // delivery progress only, unchanged watermark
+		if cp.LogWindowScan != scanBefore || cp.SeenIDCount() > seenBefore || !slices.Equal(cp.DeferredRecords, deferredBefore) {
+			// Save split progress and/or already-delivered keys, but keep
+			// reporting the incomplete window to the scheduler.
+			if saveErr := commit(); saveErr != nil {
+				err = errors.Join(err, saveErr)
+			} else {
+				durableWatermark = cp.Watermark
+			}
 		}
 		return durableWatermark, fmt.Errorf("logpipeline: %s: poll: %w", c.NameField, err)
 	}

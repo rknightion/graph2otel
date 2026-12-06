@@ -105,7 +105,12 @@ func (s *Store) Load(tenantID, endpoint string) (*Checkpoint, error) {
 	}
 
 	var cp Checkpoint
-	if err := json.Unmarshal(data, &cp); err != nil {
+	file := checkpointFile{Checkpoint: &cp}
+	if err := json.Unmarshal(data, &file); err != nil {
+		return nil, fmt.Errorf("decode checkpoint %s: %w", path, err)
+	}
+	cp.seenGUIDs, err = unpackGUIDs(file.SeenGUIDsV1)
+	if err != nil {
 		return nil, fmt.Errorf("decode checkpoint %s: %w", path, err)
 	}
 	if cp.SeenIDs == nil {
@@ -137,7 +142,7 @@ func (s *Store) save(cp *Checkpoint, durable bool) error {
 	if cp.Schema == 0 {
 		cp.Schema = schemaVersion
 	}
-	data, err := json.MarshalIndent(cp, "", "  ")
+	data, err := json.Marshal(checkpointFile{Checkpoint: cp, SeenGUIDsV1: cp.seenGUIDs.pack()})
 	if err != nil {
 		return fmt.Errorf("encode checkpoint: %w", err)
 	}
