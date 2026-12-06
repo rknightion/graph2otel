@@ -59,6 +59,9 @@ func blobPrefix(tenantID string) string {
 
 // newCollector builds the MicrosoftGraphActivityLogs blob collector for a tenant.
 func newCollector(d collectors.BlobDeps) collector.SnapshotCollector {
+	if d.Source == nil {
+		return nil
+	}
 	cfg := blobpipeline.ContainerConfig{
 		Container:     container,
 		Prefix:        blobPrefix(d.TenantID),
