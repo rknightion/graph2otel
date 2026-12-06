@@ -726,15 +726,10 @@ type stdoutMetricPoint struct {
 // would over-count.
 func decodeExpectedIntervalPoints(t *testing.T, raw []byte) map[string]stdoutMetricPoint {
 	t.Helper()
-	type attr struct {
-		Key   string `json:"Key"`
-		Value struct {
-			Value string `json:"Value"`
-		} `json:"Value"`
-	}
 	type dataPoint struct {
-		Attributes []attr  `json:"Attributes"`
-		Value      float64 `json:"Value"`
+		// The stdout exporter writes attributes as a key to value object.
+		Attributes map[string]string `json:"Attributes"`
+		Value      float64           `json:"Value"`
 	}
 	type metric struct {
 		Name string `json:"Name"`
@@ -760,17 +755,8 @@ func decodeExpectedIntervalPoints(t *testing.T, raw []byte) map[string]stdoutMet
 					continue
 				}
 				for _, dp := range m.Data.DataPoints {
-					var collectorName string
-					point := stdoutMetricPoint{seconds: dp.Value}
-					for _, a := range dp.Attributes {
-						switch a.Key {
-						case "collector":
-							collectorName = a.Value.Value
-						case "tenant_id":
-							point.tenantID = a.Value.Value
-						}
-					}
-					out[collectorName] = point
+					point := stdoutMetricPoint{seconds: dp.Value, tenantID: dp.Attributes["tenant_id"]}
+					out[dp.Attributes["collector"]] = point
 				}
 			}
 		}
