@@ -26,6 +26,7 @@ var providerSelfObsScopes = map[string]selfObsScope{
 	deliveryForceFlushFailuresMetric: selfObsScopeProcess,
 	deliveryShutdownFailuresMetric:   selfObsScopeProcess,
 	deliveryDegradedMetric:           selfObsScopeProcess,
+	logDroppedRecordsMetric:          selfObsScopeProcess,
 
 	MetricOTLPTransmittedPayloadBytes: selfObsScopeProcess,
 	MetricOTLPRetryAttempts:           selfObsScopeProcess,

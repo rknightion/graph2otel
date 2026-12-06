@@ -215,6 +215,9 @@ func nonNegativeMicrounits(rate *int64) uint64 {
 
 var buildTelemetryProvider = newTelemetryProvider
 
+// Tests can supply a local producer without authenticating to Graph.
+var launchTenants = startTenants
+
 // run parses flags, loads and validates the config, and (barring -version or
 // an error) blocks until ctx is canceled — by a real SIGINT/SIGTERM in main,
 // or directly by a test. Splitting it out of main lets every exit path be
@@ -278,9 +281,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// event, so it is logged at ERROR.
 	otel.SetErrorHandler(otelErrorHandler(logger))
 
+	// Fatal startup and admin errors stop tenant workers without stopping ctx.
+	// Bind log admission to the same lifetime so a full queue cannot hold up
+	// the worker join. The telemetry worker drains separately in Shutdown.
+	tenantCtx, cancelTenants := context.WithCancel(ctx)
+	defer cancelTenants()
+
 	// Telemetry provider: the single OTLP metrics+logs pipeline everything emits
 	// through. Built here so the process fails fast on a bad exporter config.
-	provider, err := buildTelemetryProvider(ctx, cfg, stdout)
+	provider, err := buildTelemetryProvider(tenantCtx, cfg, stdout)
 	if err != nil {
 		fmt.Fprintf(stderr, "failed to build telemetry provider: %v\n", err)
 		return 1
@@ -305,7 +314,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// emitted (never emitted wrong), so it is logged loudly and is not fatal —
 	// the exporter's core job is unaffected and an operator losing a dashboard
 	// annotation is not a reason to refuse to collect telemetry.
-	if err := startupevent.Emit(provider.Emitter(), cfg, processStart); err != nil {
+	if err := emitStartupMarker(ctx, provider, cfg); err != nil {
 		logger.Error("startup marker not emitted", "error", err)
 	}
 
@@ -364,13 +373,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// bound to tenantCtx; startTenants returns the admin status sources and skip
 	// reasons. With zero tenants (stdout mode) this is a no-op.
 	//
-	// tenantCtx is a cancelable child of ctx purely so a fatal startup error can
-	// wind the schedulers back down: tenants are set up in order, so an error on
-	// the third has already launched the first two, and returning without
-	// canceling would leave them polling Graph while the process exits.
-	tenantCtx, cancelTenants := context.WithCancel(ctx)
-	defer cancelTenants()
-	sources, skips, limiter, waitTenants, err := startTenants(tenantCtx, cfg, provider, logger, geoIPReaders)
+	// Tenants are set up in order, so a fatal error may leave earlier tenants
+	// running. Stop and join them before releasing shared resources.
+	sources, skips, limiter, waitTenants, err := launchTenants(tenantCtx, cfg, provider, logger, geoIPReaders)
 	if err != nil {
 		// Refuse an invalid collector configuration or enabled HTTPS listener
 		// that could not start. Drain anything already running.
@@ -425,6 +430,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	logger.Info("graph2otel stopped")
 	return 0
+}
+
+// emitStartupMarker records process startup even on immediate shutdown. No
+// tenant workers have started yet, so give only these records their own
+// bounded chance to enter the queue.
+func emitStartupMarker(ctx context.Context, provider *telemetry.Provider, cfg *config.Config) error {
+	admission, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	defer cancel()
+	return startupevent.Emit(provider.StartupEmitter(admission), cfg, processStart)
 }
 
 // superviseAdmin runs an enabled admin server until it reports a result or the
