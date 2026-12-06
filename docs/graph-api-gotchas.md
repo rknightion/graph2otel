@@ -185,9 +185,21 @@ issue. Do not record correction narratives here — those live on the issues.
   GET** `[live-measured 2026-07-21, #199]`. `GET /beta/deviceManagement/managedDevices?$select=hardwareInformation`
   returns all 40 keys with 6-8 populated; `GET .../managedDevices/{id}?$select=hardwareInformation`
   returns 16-21. `$expand` is rejected ("Property 'hardwareInformation' … not expandable") and
-  `$filter=id eq '…'` on that collection 400s. **`$batch` is the escape hatch** — 20 sub-requests
-  per POST, every sub-response fully populated — which is what makes `intune.hardware_inventory`
-  affordable. The property does not exist on the v1.0 type at all.
+  `$filter=id eq '…'` on that collection 400s. **`$batch` is the escape hatch** - the probe
+  returned populated sub-responses for all ten devices. The property does not exist on the
+  v1.0 type at all.
+- **`intune.hardware_inventory` skips the detail sweep above 500 managed devices**
+  [#859 (hardware batch retries and fleet cap)](https://github.com/rknightion/graph2otel/issues/859).
+  Batching saves HTTP calls but not Intune Devices quota. After the paged ID list, the cap
+  allows at most 1,500 detail sub-requests per cycle (75 batches) with two retries per device,
+  before any outer HTTP transport retries. This is below Microsoft's
+  [documented limit](https://learn.microsoft.com/en-us/graph/throttling-limits) of 2,000 per
+  20 seconds per app per tenant. It is a budget, not a measured safe rate or a shared limiter.
+  The collector retains readable device logs when individual reads fail and warns once with
+  the skipped counts. It withdraws fleet gauges on incomplete cycles and warns with the
+  fleet size and limit when the sweep is skipped. It honours sub-response `Retry-After`
+  on 429 and 503, but skips that device if the hint is beyond the local retry budget,
+  rather than retrying earlier than the server asked.
 - **`$select=keyCredentials` on a collection GET is throttled ~150 req/min per tenant**
   `[live, M2]` — tighter than the general directory ceiling. Keep `$select` minimal when
   paging `/applications` + `/servicePrincipals`.

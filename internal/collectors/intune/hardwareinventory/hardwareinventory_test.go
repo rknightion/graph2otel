@@ -600,9 +600,8 @@ func TestBatchResponsesAreMatchedByIdNotOrder(t *testing.T) {
 	}
 }
 
-// A per-device sub-response failure (the device was deleted between the list and
-// the batch, or is scoped away) skips that device with a warning. It must not
-// fail the collection or drop the other 19 devices in the chunk.
+// A deleted or inaccessible device must not cost the other devices their
+// logs. A partial fleet must not be published as a fleet-wide gauge.
 func TestFailedSubResponseIsSkippedNotFatal(t *testing.T) {
 	g := &fakeGraph{
 		bodies: map[string]string{listURL(): `{"value":[{"id":"a","deviceName":"alpha"},{"id":"b","deviceName":"bravo"},{"id":"c","deviceName":"charlie"}]}`},
@@ -635,10 +634,7 @@ func TestFailedSubResponseIsSkippedNotFatal(t *testing.T) {
 	if got := twinFor(t, rec, "alpha").Attrs[semconv.AttrManufacturer]; got != "ACME" {
 		t.Errorf("surviving twin manufacturer = %q, want ACME", got)
 	}
-	points := seriesByKey(t, rec, devicesMetricName, semconv.AttrOperatingSystem, semconv.AttrManufacturer)
-	if len(points) != 1 || points["windows|ACME"] != 1 {
-		t.Errorf("devices gauge = %+v, want a single windows|ACME series of 1", points)
-	}
+	checkSweepGauges(t, rec, false)
 }
 
 // A device the list returned but the batch never answered for at all (Graph
@@ -657,9 +653,8 @@ func TestMissingSubResponseIsSkipped(t *testing.T) {
 	}
 }
 
-// A whole-batch POST failure is NOT partial-data territory: the gauges are a
-// fleet snapshot, and emitting one that silently omits a chunk would read as
-// devices disappearing. The collection fails and emits nothing.
+// A whole-batch POST failure fails the collection. It must not emit device
+// logs or publish a gauge snapshot from an incomplete sweep.
 func TestBatchPostFailureFailsTheCollection(t *testing.T) {
 	g := &fakeGraph{
 		bodies: map[string]string{listURL(): liveList},
