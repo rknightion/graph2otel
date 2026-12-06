@@ -99,6 +99,8 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
+    timeout 6m just scale-graph -loss-probe -expect lossless -sign-ins-per-day 2000000 -lookback 10m -duration 2m -page-latency 0s -sink-latency 500ms
+    timeout 16m just scale-graph
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]
