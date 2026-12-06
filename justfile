@@ -99,6 +99,7 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
+    timeout 3m go test -count=1 -v -run '^(TestSinkCountsRealExporterSignIns|TestSinkCountsDecodedLogsByCollectorAndDistinctID|TestGraphBatchThrottlesOnlyMatchingDevice)$' ./tools/scalegraph
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]
