@@ -32,12 +32,24 @@ type CollectorRun struct {
 	ConsecutiveFailures int64
 }
 
+// RunRecord is one completed (non-shutdown) collector run retained in the
+// bounded per-collector history ring.
+type RunRecord struct {
+	Started  time.Time
+	Finished time.Time
+	Duration time.Duration
+	Success  bool
+	Error    string
+	Outcome  recordoutcome.Summary
+}
+
 // history holds the bounded per-collector ring buffers behind the status page's
 // sparklines. It is kept separate from CollectorRun, which Snapshot copies by
 // value (a Ring is a pointer and must not be shared out of the tracker).
 type history struct {
-	durMs    *ringbuf.Ring[int64] // last historyLen run durations, in milliseconds
-	outcomes *ringbuf.Ring[bool]  // last historyLen run outcomes (true = success)
+	durMs    *ringbuf.Ring[int64]     // last historyLen run durations, in milliseconds
+	outcomes *ringbuf.Ring[bool]      // last historyLen run outcomes (true = success)
+	runs     *ringbuf.Ring[RunRecord] // last historyLen full run records
 }
 
 // CollectorHistory is a snapshot of one collector's recent-run history, oldest
@@ -105,11 +117,20 @@ func (t *StatusTracker) record(
 		h = &history{
 			durMs:    ringbuf.New[int64](historyLen),
 			outcomes: ringbuf.New[bool](historyLen),
+			runs:     ringbuf.New[RunRecord](historyLen),
 		}
 		t.hist[name] = h
 	}
 	h.durMs.Add(dur.Milliseconds())
 	h.outcomes.Add(r.LastSuccess)
+	h.runs.Add(RunRecord{
+		Started:  started,
+		Finished: finished,
+		Duration: dur,
+		Success:  r.LastSuccess,
+		Error:    errStr,
+		Outcome:  outcome,
+	})
 }
 
 // Snapshot returns a copy of the per-collector run records keyed by collector
@@ -144,6 +165,22 @@ func (t *StatusTracker) HistorySnapshot() map[string]CollectorHistory {
 			DurationMs: h.durMs.Values(),
 			Outcomes:   h.outcomes.Values(),
 		}
+	}
+	return out
+}
+
+// RunsSnapshot returns a copy of each collector's recent completed run records
+// (oldest first), keyed by collector name. On a nil receiver it returns an
+// empty, non-nil map.
+func (t *StatusTracker) RunsSnapshot() map[string][]RunRecord {
+	if t == nil {
+		return map[string][]RunRecord{}
+	}
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	out := make(map[string][]RunRecord, len(t.hist))
+	for name, h := range t.hist {
+		out[name] = h.runs.Values()
 	}
 	return out
 }

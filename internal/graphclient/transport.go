@@ -156,13 +156,14 @@ func newGraphHTTPClient(opts Options) *http.Client {
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	if opts.Limiter != nil {
+	if opts.Limiter != nil || opts.OnAttempt != nil {
 		base = &rateLimitTransport{
-			next:     base,
-			limiter:  opts.Limiter,
-			backoff:  NewBackoff(),
-			tenantID: opts.TenantID,
-			emitter:  opts.Emitter,
+			next:      base,
+			limiter:   opts.Limiter,
+			backoff:   NewBackoff(),
+			tenantID:  opts.TenantID,
+			emitter:   opts.Emitter,
+			onAttempt: opts.OnAttempt,
 		}
 	}
 	instrumented := &instrumentedTransport{next: base, emitter: opts.Emitter, tenantID: opts.TenantID}

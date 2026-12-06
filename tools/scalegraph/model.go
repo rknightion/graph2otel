@@ -90,10 +90,54 @@ type Collection struct {
 
 // Progress compares the persisted event watermark to the latest healthy target.
 type Progress struct {
-	Watermark   *time.Time `json:"durable_watermark"`
-	QueryTarget *time.Time `json:"scheduler_target_at_last_run"`
-	Target      *time.Time `json:"watermark_target_at_last_run"`
-	TargetGapNS *int64     `json:"target_gap_ns"`
-	SeenIDs     int        `json:"seen_ids"`
-	KeptUp      *bool      `json:"kept_up"`
+	Watermark       *time.Time             `json:"durable_watermark"`
+	QueryTarget     *time.Time             `json:"scheduler_target_at_last_run"`
+	Target          *time.Time             `json:"watermark_target_at_last_run"`
+	TargetGapNS     *int64                 `json:"target_gap_ns"`
+	SeenIDs         int                    `json:"seen_ids"`
+	KeptUp          *bool                  `json:"kept_up"`
+	Ticks           []TickReport           `json:"ticks,omitempty"`
+	InterruptedTick *InterruptedTickReport `json:"interrupted_tick,omitempty"`
+}
+
+// TickReport records per-tick page, row and transport timing measurements for
+// a completed window collector tick.
+type TickReport struct {
+	Tick               int        `json:"tick"`
+	StartedAt          time.Time  `json:"started_at"`
+	FinishedAt         time.Time  `json:"finished_at"`
+	DurationNS         int64      `json:"duration_ns"`
+	Success            bool       `json:"success"`
+	Error              string     `json:"error,omitempty"`
+	WindowFrom         *time.Time `json:"window_from,omitempty"`
+	WindowTo           *time.Time `json:"window_to,omitempty"`
+	PagesWalked        uint64     `json:"pages_walked"`
+	HTTPAttempts       uint64     `json:"http_attempts"`
+	HTTP429            uint64     `json:"http_429"`
+	RowsFetched        uint64     `json:"rows_fetched"`
+	RowsNew            uint64     `json:"rows_new"`
+	RowsDeduped        uint64     `json:"rows_deduped"`
+	LimiterWaitNS      int64      `json:"limiter_wait_ns"`
+	NetworkRoundTripNS int64      `json:"network_round_trip_ns"`
+	ThrottleBackoffNS  int64      `json:"throttle_backoff_ns"`
+	RetryWaitNS        int64      `json:"retry_wait_ns"`
+}
+
+// InterruptedTickReport records transport measurements for an in-flight window
+// tick cancelled at the collection deadline. Row outcomes are not committed on
+// shutdown cancellation; source-side totals appear in graph.<collector>.
+type InterruptedTickReport struct {
+	Tick               int        `json:"tick"`
+	StartedAt          time.Time  `json:"started_at"`
+	FinishedAt         time.Time  `json:"finished_at"`
+	DurationNS         int64      `json:"duration_ns"`
+	WindowFrom         *time.Time `json:"window_from,omitempty"`
+	WindowTo           *time.Time `json:"window_to,omitempty"`
+	PagesWalked        uint64     `json:"pages_walked"`
+	HTTPAttempts       uint64     `json:"http_attempts"`
+	HTTP429            uint64     `json:"http_429"`
+	LimiterWaitNS      int64      `json:"limiter_wait_ns"`
+	NetworkRoundTripNS int64      `json:"network_round_trip_ns"`
+	ThrottleBackoffNS  int64      `json:"throttle_backoff_ns"`
+	RetryWaitNS        int64      `json:"retry_wait_ns"`
 }

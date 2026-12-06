@@ -160,3 +160,44 @@ func decodePage(t *testing.T, r *httptest.ResponseRecorder) pageForTest {
 	}
 	return out
 }
+
+func TestParseEventRequest(t *testing.T) {
+	from := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 12, 6, 12, 20, 0, 0, time.UTC)
+
+	cases := []struct {
+		raw  string
+		want string
+		ok   bool
+	}{
+		{
+			raw:  fmt.Sprintf("%s/v1.0/auditLogs/signIns?%s", graphOrigin, url.Values{"$filter": {fmt.Sprintf("createdDateTime ge %s and createdDateTime le %s", from.Format(time.RFC3339), to.Format(time.RFC3339))}, "$orderby": {"createdDateTime asc"}}.Encode()),
+			want: "entra.signins.interactive",
+			ok:   true,
+		},
+		{
+			raw:  fmt.Sprintf("%s/beta/auditLogs/signIns?%s", graphOrigin, url.Values{"$filter": {fmt.Sprintf("createdDateTime ge %s and createdDateTime le %s and (signInEventTypes/any(t: t eq 'nonInteractiveUser'))", from.Format(time.RFC3339), to.Format(time.RFC3339))}, "$orderby": {"createdDateTime asc"}}.Encode()),
+			want: "entra.signins.non_interactive",
+			ok:   true,
+		},
+		{
+			raw:  fmt.Sprintf("%s/v1.0/auditLogs/directoryAudits?%s", graphOrigin, url.Values{"$filter": {fmt.Sprintf("activityDateTime ge %s and activityDateTime le %s", from.Format(time.RFC3339), to.Format(time.RFC3339))}, "$orderby": {"activityDateTime asc"}}.Encode()),
+			want: "entra.directory_audits",
+			ok:   true,
+		},
+		{
+			raw: graphOrigin + "/v1.0/users/$count",
+			ok:  false,
+		},
+	}
+	for _, tc := range cases {
+		gotName, gotFrom, gotTo, gotOK := ParseEventRequest(tc.raw)
+		if gotOK != tc.ok || gotName != tc.want {
+			t.Errorf("ParseEventRequest(%q) = (%q, %v), want (%q, %v)", tc.raw, gotName, gotOK, tc.want, tc.ok)
+			continue
+		}
+		if tc.ok && (!gotFrom.Equal(from) || !gotTo.Equal(to)) {
+			t.Errorf("ParseEventRequest(%q) window = [%v, %v], want [%v, %v]", tc.raw, gotFrom, gotTo, from, to)
+		}
+	}
+}

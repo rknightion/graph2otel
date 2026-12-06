@@ -140,3 +140,77 @@ func TestRateLimitTransportGatesThroughLimiter(t *testing.T) {
 		t.Error("request reached the server despite the limiter being exhausted")
 	}
 }
+
+func TestRateLimitTransportOnAttemptRecordsTimings(t *testing.T) {
+	var attempts int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		attempts++
+		time.Sleep(15 * time.Millisecond)
+		if attempts == 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	var recorded []AttemptTiming
+	limiter := NewWorkloadLimiter()
+	rt := &rateLimitTransport{
+		next:      http.DefaultTransport,
+		limiter:   limiter,
+		backoff:   &Backoff{Base: 25 * time.Millisecond, Max: 100 * time.Millisecond, jitter: noJitter},
+		tenantID:  "tenant-obs",
+		onAttempt: func(a AttemptTiming) { recorded = append(recorded, a) },
+	}
+
+	req1, err := http.NewRequest(http.MethodGet, srv.URL+"/auditLogs/signIns", nil)
+	if err != nil {
+		t.Fatalf("build req1: %v", err)
+	}
+	resp1, err := rt.RoundTrip(req1)
+	if err != nil {
+		t.Fatalf("req1 RoundTrip: %v", err)
+	}
+	resp1.Body.Close()
+
+	req2, err := http.NewRequest(http.MethodGet, srv.URL+"/auditLogs/signIns", nil)
+	if err != nil {
+		t.Fatalf("build req2: %v", err)
+	}
+	req2.Header.Set(headerRetryAttempt, "1")
+	resp2, err := rt.RoundTrip(req2)
+	if err != nil {
+		t.Fatalf("req2 RoundTrip: %v", err)
+	}
+	resp2.Body.Close()
+
+	// Exhaust IPC burst (1) and force a limiter deadline failure.
+	if err := limiter.Wait(context.Background(), "tenant-obs", WorkloadIPC); err != nil {
+		t.Fatalf("prime IPC: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	req3, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/identityProtection/riskyUsers", nil)
+	if err != nil {
+		t.Fatalf("build req3: %v", err)
+	}
+	if _, err := rt.RoundTrip(req3); err == nil {
+		t.Fatal("req3 unexpectedly succeeded against exhausted IPC limiter")
+	}
+
+	if len(recorded) != 3 {
+		t.Fatalf("recorded attempts = %d, want 3", len(recorded))
+	}
+	if recorded[0].StatusCode != http.StatusTooManyRequests || recorded[0].Workload != WorkloadReporting ||
+		recorded[0].NetworkRTT < 10*time.Millisecond || recorded[0].ThrottleBackoff < 20*time.Millisecond {
+		t.Errorf("attempt 0 = %+v, want 429 reporting with >=10ms RTT and >=20ms backoff", recorded[0])
+	}
+	if recorded[1].StatusCode != http.StatusOK || recorded[1].RetryAttempt != 1 ||
+		recorded[1].NetworkRTT < 10*time.Millisecond || recorded[1].ThrottleBackoff != 0 {
+		t.Errorf("attempt 1 = %+v, want 200 retry=1 with >=10ms RTT and 0 backoff", recorded[1])
+	}
+	if recorded[2].Err == nil || recorded[2].StatusCode != 0 || recorded[2].Workload != WorkloadIPC {
+		t.Errorf("attempt 2 = %+v, want IPC limiter error with status 0", recorded[2])
+	}
+}

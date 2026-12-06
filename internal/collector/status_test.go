@@ -155,6 +155,48 @@ func TestStatusTracker_HistorySnapshotNilSafe(t *testing.T) {
 	if len(tr.HistorySnapshot()) != 0 {
 		t.Fatalf("nil tracker HistorySnapshot non-empty")
 	}
+	if len(tr.RunsSnapshot()) != 0 {
+		t.Fatalf("nil tracker RunsSnapshot non-empty")
+	}
+}
+
+func TestStatusTracker_RunsSnapshot(t *testing.T) {
+	tr := NewStatusTracker()
+	t0 := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	first := recordoutcome.Summary{
+		Result: recordoutcome.ResultSuccess,
+		Counts: recordoutcome.Counts{Fetched: 100, Mapped: 100, Emitted: 90, Deduped: 10},
+	}
+	second := recordoutcome.Summary{
+		Result: recordoutcome.ResultFailure,
+		Cause:  recordoutcome.CauseSourceError,
+		Counts: recordoutcome.Counts{Fetched: 20, Errored: 20},
+	}
+	tr.record("signins", t0, t0.Add(2*time.Second), 2*time.Second, "", first)
+	tr.record("signins", t0.Add(5*time.Minute), t0.Add(5*time.Minute+time.Second), time.Second, "boom", second)
+
+	runs := tr.RunsSnapshot()["signins"]
+	if len(runs) != 2 {
+		t.Fatalf("RunsSnapshot len = %d, want 2", len(runs))
+	}
+	if !runs[0].Started.Equal(t0) || !runs[0].Finished.Equal(t0.Add(2*time.Second)) ||
+		runs[0].Duration != 2*time.Second || !runs[0].Success || runs[0].Error != "" || runs[0].Outcome != first {
+		t.Errorf("runs[0] = %+v, want started=%v dur=2s success=true outcome=%+v", runs[0], t0, first)
+	}
+	if runs[1].Success || runs[1].Error != "boom" || runs[1].Outcome != second {
+		t.Errorf("runs[1] = %+v, want success=false error=boom outcome=%+v", runs[1], second)
+	}
+
+	for i := range historyLen + 5 {
+		tr.record("capped", t0, t0, time.Duration(i)*time.Millisecond, "", first)
+	}
+	capped := tr.RunsSnapshot()["capped"]
+	if len(capped) != historyLen {
+		t.Fatalf("capped RunsSnapshot len = %d, want %d", len(capped), historyLen)
+	}
+	if got := capped[len(capped)-1].Duration; got != time.Duration(historyLen+4)*time.Millisecond {
+		t.Errorf("newest capped duration = %v, want %v", got, time.Duration(historyLen+4)*time.Millisecond)
+	}
 }
 
 func equalInt64(a, b []int64) bool {
