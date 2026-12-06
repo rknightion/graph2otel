@@ -334,7 +334,7 @@ jobs:
         with:
           just-version: '1.59.0'
 
-      - uses: rknightion/.github/.github/actions/setup-uv@bb517b707face85c62feee79104c88b64bf2bdc5 # v1.44.0
+      - uses: rknightion/.github/.github/actions/setup-uv@90bf1d6c99c35349ab32b14d115dddee2f04b021 # v1.45.0
 
       - name: Sync locked Python environment
         run: uv sync --locked
