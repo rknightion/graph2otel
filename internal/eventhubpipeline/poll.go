@@ -128,6 +128,7 @@ func (c *Consumer) pollPartition(ctx context.Context, client *azeventhubs.Consum
 			return errors.New("event hub: partition checkpoint is outside retained sequence range; investigate retention or hub recreation before resetting it")
 		}
 		start.Offset = &position.Offset
+		start.Inclusive = true
 	}
 	if next > props.LastEnqueuedSequenceNumber {
 		return nil
