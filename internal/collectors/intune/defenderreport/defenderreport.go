@@ -420,21 +420,14 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	counts := map[string]int64{}
+	statusCounts := map[string]int64{}
+	var logged uint64
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
 		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	counts := map[string]int64{}
-	statusCounts := map[string]int64{}
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		// One increment per SET FLAG, not per row: ProductStatus is a bitmask,
 		// so a device reporting 524416 legitimately counts under both of its
 		// flags. This mirrors the sibling count{signal} gauge, which is already
@@ -446,12 +439,13 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 		signals := evaluateSignals(row)
 		if !signals.any() {
-			continue
+			return
 		}
 		for _, name := range signals.tripped() {
 			counts[name]++
 		}
 
+		logged++
 		e.LogEvent(telemetry.Event{
 			Name:     eventName,
 			Body:     "Intune Defender agent health row",
@@ -488,7 +482,14 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 				semconv.AttrMalwareProtectionEnabled:       row[colMalwareProtectionEnabled],
 			},
 		})
+	})
+	if err != nil {
+		outcome.Emitted(outcomes, logged)
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
+	outcome.Emitted(outcomes, n)
 
 	points := make([]telemetry.GaugePoint, 0, len(counts))
 	for signal, v := range counts {

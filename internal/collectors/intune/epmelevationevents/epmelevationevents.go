@@ -145,6 +145,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
+	// Validate the complete report before emitting deduped events: a late
+	// parse failure must not emit events without saving their checkpoint.
 	rows, err := c.export.Export(ctx, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
@@ -152,7 +154,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}, e)
 	if err != nil {
 		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
+		exportjob.RecordError(outcomes, err)
 		return nil
 	}
 	cp, err := c.store.Load(c.tenantID, endpoint)

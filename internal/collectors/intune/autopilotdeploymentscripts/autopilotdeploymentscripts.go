@@ -101,22 +101,20 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	counts := map[string]float64{}
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
 		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	counts := map[string]float64{}
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		counts[row["PolicyInstallStatus"]]++
 		e.LogEvent(scriptLogEvent(row))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(counts))

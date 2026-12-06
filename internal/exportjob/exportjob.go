@@ -25,16 +25,12 @@
 package exportjob
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -287,7 +283,26 @@ type exportJobResponse struct {
 	ExpirationDateTime string `json:"expirationDateTime"`
 }
 
-// Export runs the full adopt-or-create → poll → download → parse flow for req,
+// Export runs the report and collects all rows. A parse failure returns no
+// rows; a terminal checkpoint clear failure still returns the complete report.
+func (c *Client) Export(ctx context.Context, req Request, e telemetry.Emitter) ([]Row, error) {
+	rows := []Row{}
+	parsed, err := c.exportRows(ctx, req, e, func(row Row) { rows = append(rows, row) })
+	if !parsed {
+		return nil, err
+	}
+	return rows, err
+}
+
+// VisitRows runs the report, calling visit synchronously for each decoded row.
+// A late parse or integrity error can follow valid rows. Only a nil error
+// certifies the whole report, so publish aggregate snapshots after it returns.
+func (c *Client) VisitRows(ctx context.Context, req Request, e telemetry.Emitter, visit func(Row)) error {
+	_, err := c.exportRows(ctx, req, e, visit)
+	return err
+}
+
+// exportRows runs the full adopt-or-create → poll → download → parse flow for req,
 // emitting the graph2otel.export.* self-observability metrics through e.
 //
 // When Options.Store is set, a job id created here is persisted BEFORE the poll
@@ -295,7 +310,7 @@ type exportJobResponse struct {
 // orphaning it and creating a second one (#118). The record is cleared on every
 // outcome that a re-poll cannot rescue (completed, failed, expired SAS, unparseable
 // payload) and kept only where it can (a transient poll or download failure).
-func (c *Client) Export(ctx context.Context, req Request, e telemetry.Emitter) ([]Row, error) {
+func (c *Client) exportRows(ctx context.Context, req Request, e telemetry.Emitter, visit func(Row)) (bool, error) {
 	format := req.Format
 	if format == "" {
 		format = FormatCSV
@@ -304,7 +319,7 @@ func (c *Client) Export(ctx context.Context, req Request, e telemetry.Emitter) (
 	select {
 	case c.slots <- struct{}{}:
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return false, ctx.Err()
 	}
 	defer func() { <-c.slots }()
 
@@ -315,7 +330,7 @@ func (c *Client) Export(ctx context.Context, req Request, e telemetry.Emitter) (
 	id, err := c.resumeOrCreate(ctx, req, format, throttle)
 	if err != nil {
 		c.noteThrottleExhausted(e, req.ReportName, err)
-		return nil, err
+		return false, err
 	}
 
 	jr, pollCount, err := c.poll(ctx, req.ReportName, id, throttle)
@@ -326,22 +341,22 @@ func (c *Client) Export(ctx context.Context, req Request, e telemetry.Emitter) (
 		// 429 would put back the duplicate create this exists to remove.
 		if errors.Is(err, ErrJobFailed) {
 			c.emitTerminal(e, req.ReportName, "failed", pollCount, c.opts.Now().Sub(start), 0)
-			return nil, c.joinTerminalClear(req.ReportName, err)
+			return false, c.joinTerminalClear(req.ReportName, err)
 		}
 		c.noteThrottleExhausted(e, req.ReportName, err)
-		return nil, err
+		return false, err
 	}
 
 	expiry, perr := time.Parse(time.RFC3339, jr.ExpirationDateTime)
 	if perr != nil {
-		return nil, c.joinTerminalClear(req.ReportName,
+		return false, c.joinTerminalClear(req.ReportName,
 			fmt.Errorf("exportjob: %s: parse expirationDateTime %q: %w", req.ReportName, jr.ExpirationDateTime, perr))
 	}
 	if !c.opts.Now().Before(expiry) {
 		// The job completed but its download url is gone. Only a NEW job can
 		// produce the data, so retaining this id would make every later tick
 		// re-poll something it can never download.
-		return nil, c.joinTerminalClear(req.ReportName,
+		return false, c.joinTerminalClear(req.ReportName,
 			fmt.Errorf("exportjob: %s: %w", req.ReportName, ErrSASExpired))
 	}
 
@@ -349,22 +364,25 @@ func (c *Client) Export(ctx context.Context, req Request, e telemetry.Emitter) (
 	if err != nil {
 		// Keep the id: the SAS is still valid (checked just above), so this is a
 		// transient transport failure and the next tick can re-download.
-		return nil, fmt.Errorf("exportjob: %s: download: %w", req.ReportName, err)
+		return false, fmt.Errorf("exportjob: %s: download: %w", req.ReportName, err)
 	}
 
-	rows, err := parseZIPPayload(zipBytes, format)
-	if err != nil {
+	if err := visitZIPRows(ctx, zipBytes, format, maxDecompressedBytes, visit); err != nil {
+		err = fmt.Errorf("exportjob: %s: parse: %w", req.ReportName, err)
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			// A cancelled read says nothing about whether the payload is valid.
+			return false, err
+		}
+		if errors.Is(err, ErrDecompressedSize) {
+			c.emitTerminal(e, req.ReportName, "failed", pollCount, c.opts.Now().Sub(start), 0)
+		}
 		// A payload that will not parse will not parse next time either — the same
 		// bytes are behind the same url. Drop the id rather than wedge on it.
-		return nil, c.joinTerminalClear(req.ReportName,
-			fmt.Errorf("exportjob: %s: parse: %w", req.ReportName, err))
+		return false, c.joinTerminalClear(req.ReportName, err)
 	}
 
 	c.emitTerminal(e, req.ReportName, "completed", pollCount, c.opts.Now().Sub(start), len(zipBytes))
-	if err := c.clearJob(req.ReportName); err != nil {
-		return rows, fmt.Errorf("exportjob: %s: clear terminal job state: %w", req.ReportName, err)
-	}
-	return rows, nil
+	return true, c.joinTerminalClear(req.ReportName, nil)
 }
 
 // resumeOrCreate returns the job id to poll: the persisted in-flight job when it
@@ -645,106 +663,6 @@ func (c *Client) emitTerminal(e telemetry.Emitter, reportName, result string, po
 	if result == "completed" {
 		e.Gauge("graph2otel.export.bytes", "By", "Size in bytes of the last downloaded export ZIP.", float64(bytesLen), attrs)
 	}
-}
-
-// parseZIPPayload opens the single-entry ZIP zipBytes and parses that entry
-// as CSV or JSON per format.
-func parseZIPPayload(zipBytes []byte, format Format) ([]Row, error) {
-	zr, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
-	if err != nil {
-		return nil, fmt.Errorf("open zip: %w", err)
-	}
-	if len(zr.File) == 0 {
-		return nil, fmt.Errorf("zip has no entries")
-	}
-
-	f := zr.File[0]
-	rc, err := f.Open()
-	if err != nil {
-		return nil, fmt.Errorf("open zip entry %s: %w", f.Name, err)
-	}
-	defer rc.Close()
-
-	data, err := io.ReadAll(rc)
-	if err != nil {
-		return nil, fmt.Errorf("read zip entry %s: %w", f.Name, err)
-	}
-
-	if format == FormatJSON {
-		return parseJSONRows(data)
-	}
-	return parseCSVRows(data)
-}
-
-// parseCSVRows parses data as CSV: the first row is the header, and every
-// subsequent row becomes a Row keyed by that header.
-//
-// The Intune export CSVs are not RFC-4180-strict (verified live): they carry a
-// leading UTF-8 BOM (which would otherwise corrupt the first header name) and
-// occasional bare double-quotes inside unquoted fields (which the default
-// encoding/csv reader rejects as "bare \""). So the BOM is stripped and the
-// reader runs with LazyQuotes and a variable field count.
-func parseCSVRows(data []byte) ([]Row, error) {
-	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
-	r := csv.NewReader(bytes.NewReader(data))
-	r.LazyQuotes = true    // tolerate bare quotes inside unquoted fields
-	r.FieldsPerRecord = -1 // Intune rows can vary in field count; don't reject
-	records, err := r.ReadAll()
-	if err != nil {
-		return nil, fmt.Errorf("parse csv: %w", err)
-	}
-	if len(records) == 0 {
-		return []Row{}, nil
-	}
-
-	header := records[0]
-	rows := make([]Row, 0, len(records)-1)
-	for _, rec := range records[1:] {
-		row := make(Row, len(header))
-		for i, h := range header {
-			if i < len(rec) {
-				row[h] = rec[i]
-			}
-		}
-		rows = append(rows, row)
-	}
-	return rows, nil
-}
-
-// parseJSONRows parses data as either a bare JSON array of objects or a
-// {"values": [...]} wrapper, per the export API's documented JSON shape.
-// Numbers are decoded via json.Number so large IDs round-trip exactly,
-// rather than through float64 (which would lose precision on Row's string
-// values).
-func parseJSONRows(data []byte) ([]Row, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-
-	trimmed := bytes.TrimSpace(data)
-	var objs []map[string]any
-	if len(trimmed) > 0 && trimmed[0] == '[' {
-		if err := dec.Decode(&objs); err != nil {
-			return nil, fmt.Errorf("parse json array: %w", err)
-		}
-	} else {
-		var wrapper struct {
-			Values []map[string]any `json:"values"`
-		}
-		if err := dec.Decode(&wrapper); err != nil {
-			return nil, fmt.Errorf("parse json object: %w", err)
-		}
-		objs = wrapper.Values
-	}
-
-	rows := make([]Row, 0, len(objs))
-	for _, obj := range objs {
-		row := make(Row, len(obj))
-		for k, v := range obj {
-			row[k] = jsonValueToString(v)
-		}
-		rows = append(rows, row)
-	}
-	return rows, nil
 }
 
 // jsonValueToString renders one decoded JSON value (string, json.Number,

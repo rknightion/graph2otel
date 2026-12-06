@@ -167,26 +167,24 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	counts := map[seriesKey]float64{}
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
 		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	counts := map[seriesKey]float64{}
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		// Both dimensions are emitted VERBATIM: AttestationStatus is Microsoft's
 		// canonical enum (Completed/Failed/...) — do not decode it — and OS is
 		// the raw os string. Both are bounded, so an empty value is a bounded
 		// bucket, not a cardinality risk.
 		counts[seriesKey{status: row["AttestationStatus"], os: row["OS"]}]++
 		e.LogEvent(deviceLogEvent(row))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(counts))

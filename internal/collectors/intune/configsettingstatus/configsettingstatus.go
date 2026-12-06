@@ -99,29 +99,26 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	var compliant, errored, conflicted float64
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		// Select omitted on purpose — the report's SettingId_loc column 400s when
 		// named in select (#203), so we take the report's default columns.
 		Format: exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	if len(rows) == 0 {
-		return nil
-	}
-
-	var compliant, errored, conflicted float64
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		compliant += parseCount(row["NumberOfCompliantDevices"])
 		errored += parseCount(row["NumberOfErrorDevices"])
 		conflicted += parseCount(row["NumberOfConflictDevices"])
 		e.LogEvent(settingLogEvent(row))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
+	}
+	if n == 0 {
+		return nil
 	}
 
 	points := []telemetry.GaugePoint{

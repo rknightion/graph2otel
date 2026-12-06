@@ -269,20 +269,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	counts := map[seriesKey]float64{}
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
 		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	counts := map[seriesKey]float64{}
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		platform, known := platformFor(row["Platform"])
 		// Count it too (#234): the log below is diagnosable but not alertable,
 		// and platform is a METRIC LABEL, so a new code moves installs into
@@ -306,6 +298,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}
 
 		e.LogEvent(appLogEvent(row))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(counts))

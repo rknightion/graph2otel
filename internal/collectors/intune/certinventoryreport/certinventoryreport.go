@@ -364,20 +364,15 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		Select:     certInventorySelect,
 		Format:     exportjob.FormatCSV,
 	}
-	rows, err := c.export.Export(ctx, req, e)
-	if err != nil {
-		c.logger.Warn("cert_inventory: export failed; skipping this cycle", "collector", collectorName, "error", err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	now := c.now()
+	var now time.Time
 	issuers := newValueCapper()
 	days := map[bucketKey]int64{}
 	states := map[string]int64{}
 
-	for _, row := range rows {
+	n, err := exportjob.VisitRows(ctx, c.export, req, e, func(row exportjob.Row) {
+		if now.IsZero() {
+			now = c.now()
+		}
 		issuer := issuers.bucket(row["IssuerName"])
 
 		expiryBucket := expiryBucketFor(now, parseRowTime(row["ValidTo"]))
@@ -411,6 +406,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		states[stateBucket]++
 
 		e.LogEvent(certLogEvent(row, stateBucket))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		c.logger.Warn("cert_inventory: export failed; skipping this cycle", "collector", collectorName, "error", err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
 
 	dayPoints := make([]telemetry.GaugePoint, 0, len(days))

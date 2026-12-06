@@ -102,25 +102,23 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
-		ReportName: reportName,
-		Select:     selectColumns,
-		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
 	// Both series are seeded at zero before the walk, so a tenant with no
 	// elevations this window still reports 0 rather than dropping the series.
 	var managed, unmanaged float64
-	for _, row := range rows {
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
+		ReportName: reportName,
+		Select:     selectColumns,
+		Format:     exportjob.FormatCSV,
+	}, e, func(row exportjob.Row) {
 		managed += count(row["ManagedCount"])
 		unmanaged += count(row["UnmanagedCount"])
 		e.LogEvent(userLogEvent(row))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
 
 	e.GaugeSnapshot(metricName, "{elevation}", "Intune Endpoint Privilege Management elevation count by governance (policy-managed vs unmanaged), summed across users; per-user detail on the intune.epm_elevations_by_user log twin.", []telemetry.GaugePoint{
