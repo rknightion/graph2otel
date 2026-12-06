@@ -91,20 +91,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	var points []telemetry.GaugePoint
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
 		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	points := make([]telemetry.GaugePoint, 0, len(rows)*3)
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		attrs := telemetry.Attrs{
 			semconv.AttrPolicyId:            row["PolicyId"],
 			semconv.AttrPolicyName:          row["PolicyName"],
@@ -115,7 +107,13 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			gaugePoint(attrs, stateError, row["CountDevicesErrorStatus"]),
 			gaugePoint(attrs, stateSuccess, row["CountDevicesSuccessStatus"]),
 		)
+	})
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
+	outcome.Emitted(outcomes, n)
 	e.GaugeSnapshot(metricName, "{device}", "Windows quality/expedite-update policy device counts by deployment state, from the pre-aggregated QualityUpdatePolicyStatusSummary report.", points)
 
 	return nil

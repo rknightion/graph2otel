@@ -102,22 +102,20 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	var points []telemetry.GaugePoint
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
 		Format:     exportjob.FormatCSV,
-	}, e)
+	}, e, func(row exportjob.Row) {
+		points = append(points, policyPoints(row)...)
+	})
 	if err != nil {
 		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
+		exportjob.RecordError(outcomes, err)
 		return nil
 	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	points := make([]telemetry.GaugePoint, 0, len(rows)*4)
-	for _, row := range rows {
-		points = append(points, policyPoints(row)...)
-	}
+	outcome.Emitted(outcomes, n)
 	e.GaugeSnapshot(metricName, "{device}", "Intune driver-update policy device counts by deployment state (error/in_progress/success/cancelled), via the Reports Export API.", points)
 
 	return nil
