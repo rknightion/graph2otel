@@ -53,7 +53,7 @@ func TestPageCapRecoveryDrainsWindowAcrossRestart(t *testing.T) {
 			// The overlap alone is oversized. Progress must walk through it,
 			// not spend every retry re-querying it from the unchanged watermark.
 			for i := 1; i <= maxPages+100; i++ {
-				add(fmt.Sprintf("overlap-%d", i), base.Add(time.Duration(i)*2*time.Second))
+				add(fmt.Sprintf("00000000-0000-4000-8000-%012x", i), base.Add(time.Duration(i)*2*time.Second))
 			}
 			middle := base.Add(target.Sub(base) / 2)
 			add("fractional-join", middle.Add(-500*time.Millisecond))
