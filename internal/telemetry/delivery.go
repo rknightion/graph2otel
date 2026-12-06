@@ -2,9 +2,12 @@ package telemetry
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
+	"github.com/rknightion/graph2otel/internal/semconv"
+	"go.opentelemetry.io/otel"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -20,8 +23,7 @@ const (
 )
 
 // DeliveryFailureCode is the bounded category of the most recent exporter
-// callback failure. Raw exporter errors remain in the existing OTel error
-// handler and are never retained in delivery state.
+// callback failure. Raw exporter errors are never retained in delivery state.
 type DeliveryFailureCode string
 
 const (
@@ -40,6 +42,9 @@ type DeliverySignal struct {
 	ExportFailures     uint64
 	ForceFlushFailures uint64
 	ShutdownFailures   uint64
+	// DroppedRecords is populated only for logs, independently of callback
+	// counts. A failed request can leave delivery unconfirmed.
+	DroppedRecords uint64
 
 	LastSuccessAt   string
 	LastFailureAt   string
@@ -59,8 +64,11 @@ type deliveryTracker struct {
 	metrics DeliverySignal
 	logs    DeliverySignal
 
-	reportedMetrics DeliverySignal
-	reportedLogs    DeliverySignal
+	reportedMetrics  DeliverySignal
+	reportedLogs     DeliverySignal
+	reportedLogLoss  uint64
+	quietAdmission   uint64
+	loggedFirstClose bool
 }
 
 func newDeliveryTracker() *deliveryTracker {
@@ -104,6 +112,61 @@ func (t *deliveryTracker) report(emitter Emitter) {
 			{Value: deliveryDegradedValue(current.Logs), Attrs: Attrs{"signal": "logs"}},
 		},
 	)
+}
+
+const logDroppedRecordsMetric = "graph2otel.otlp.logs.dropped_records"
+
+type logDropReason string
+
+const (
+	logDropAdmissionClosed logDropReason = "admission_closed"
+	logDropOversized       logDropReason = "record_over_budget"
+	logDropExport          logDropReason = "export_failed"
+	logDropRejected        logDropReason = "receiver_rejected"
+	logDropShutdown        logDropReason = "shutdown_cancelled"
+)
+
+func (t *deliveryTracker) loseLogs(reason logDropReason, n int) {
+	if n == 0 {
+		return
+	}
+	t.mu.Lock()
+	t.logs.DroppedRecords += uint64(n)
+	// An upstream collector may still be unwinding a large page after the
+	// process context is cancelled. Do not print one line per event in that
+	// case: log the first immediately and aggregate the rest for the report.
+	if reason == logDropAdmissionClosed {
+		if t.loggedFirstClose {
+			t.quietAdmission += uint64(n)
+			t.mu.Unlock()
+			return
+		}
+		t.loggedFirstClose = true
+	}
+	t.mu.Unlock()
+	logLostRecords(reason, uint64(n))
+}
+
+func logLostRecords(reason logDropReason, n uint64) {
+	// The app sends otel.Handle to its process logger, not back into LogEvent.
+	// Never attach the supplied exporter error: responses can echo event data.
+	otel.Handle(fmt.Errorf("OTLP log records dropped or unconfirmed: reason=%s records=%d", reason, n))
+}
+
+func (t *deliveryTracker) reportLogLoss(emitter Emitter, includeZero bool) {
+	t.mu.Lock()
+	delta := t.logs.DroppedRecords - t.reportedLogLoss
+	t.reportedLogLoss = t.logs.DroppedRecords
+	quiet := t.quietAdmission
+	t.quietAdmission = 0
+	t.mu.Unlock()
+	if quiet != 0 {
+		logLostRecords(logDropAdmissionClosed, quiet)
+	}
+	if delta != 0 || includeZero {
+		emitter.Counter(logDroppedRecordsMetric, semconv.UnitRecords,
+			"Log records dropped locally, rejected by the receiver, or unconfirmed after a failed export.", float64(delta), nil)
+	}
 }
 
 func deliveryCounterDelta(current, reported DeliverySignal) DeliverySignal {

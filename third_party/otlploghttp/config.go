@@ -371,6 +371,13 @@ type RequestObserver interface {
 	PayloadBytes(context.Context, int)
 }
 
+// PartialSuccessObserver optionally extends a RequestObserver to count
+// rejected records on a partial-success response. The receiver's free-form
+// message is deliberately not part of the observer contract.
+type PartialSuccessObserver interface {
+	PartialSuccess(context.Context, int64)
+}
+
 // WithRetry sets the retry policy for transient retryable errors that are
 // returned by the target endpoint.
 //

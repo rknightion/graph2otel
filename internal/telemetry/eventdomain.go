@@ -1,7 +1,6 @@
 package telemetry
 
 import (
-	"context"
 	"slices"
 	"strings"
 
@@ -112,49 +111,11 @@ func EventDomain(name string) string {
 	return d
 }
 
-// domainQueueSize is the per-domain BatchProcessor queue depth.
-//
-// This number is the whole cost of the per-domain split, so it is set here
-// deliberately rather than left at the SDK default. The SDK default is 2048
-// records PER PROCESSOR, and there is now one processor per domain — so
-// leaving it alone would multiply the process's worst-case buffered log set by
-// len(eventDomains), from ~2k records to ~16k. graph2otel's reference
-// deployment runs under `mem_limit: 256m` with `GOMEMLIMIT=230MiB`, and a
-// worst case is not hypothetical: it is exactly what an OTLP outage produces,
-// with every queue filling at once while nothing drains.
-//
-// 512 x len(eventDomains) = ~4k records worst case, twice today's total
-// capacity rather than eight times it. At graph2otel's typical record size
-// that is single-digit MB; at the largest record this project emits (a
-// service-health post, truncated at 8 KiB) the absolute worst case is ~32 MiB,
-// which fits inside GOMEMLIMIT with room for the rest of the process.
-//
-// The trade accepted here: the hottest domain can buffer 512 rather than the
-// 2048 it could previously claim from the shared queue. That only bites during
-// an export stall, and the alternative — a larger per-domain queue — spends
-// memory on all eight queues to protect one. If camden ever shows log records
-// dropping under stall, this is the first knob to raise, and it should be
-// raised for all domains together rather than special-cased.
-const domainQueueSize = 512
-
-// domainExportMaxBatchSize caps one export payload. Matched to the queue depth
-// so a full queue drains in a single export rather than a sequence of them:
-// with N processors now sharing one exporter, more round trips per drained
-// record would multiply request count by the domain count too.
-const domainExportMaxBatchSize = 512
-
-// newDomainLoggerProviders builds one sdklog.LoggerProvider per event domain,
-// each stamping base + graph2otel.event_domain=<domain> onto every record it
-// creates, and returns both the providers (for Shutdown) and their loggers
-// (for the emitter's routing table).
-//
-// All providers share the ONE exporter passed in. That is what keeps the
-// delivery/degraded self-observability wrapper correct without change: it wraps
-// the exporter, not the provider, so it still observes every export attempt
-// this process makes exactly once, from a single place, however many queues
-// feed it.
-func newDomainLoggerProviders(base *resource.Resource, exp sdklog.Exporter) (map[string]*sdklog.LoggerProvider, map[string]log.Logger, *sharedLogExporter) {
-	shared := &sharedLogExporter{Exporter: exp}
+// newDomainLoggerProviders builds the resource stampers for the shared log
+// queue. Resource isolation does not give each domain a separate backlog:
+// combined, queued and in-flight logs must fit the 32 MiB allowance within the
+// reference deployment's 256 MiB memory cap and 230 MiB Go memory limit.
+func newDomainLoggerProviders(base *resource.Resource, q *logQueue) (map[string]*sdklog.LoggerProvider, map[string]log.Logger) {
 	domains := EventDomains()
 	lps := make(map[string]*sdklog.LoggerProvider, len(domains))
 	loggers := make(map[string]log.Logger, len(domains))
@@ -173,40 +134,10 @@ func newDomainLoggerProviders(base *resource.Resource, exp sdklog.Exporter) (map
 		}
 		lp := sdklog.NewLoggerProvider(
 			sdklog.WithResource(res),
-			sdklog.WithProcessor(sdklog.NewBatchProcessor(
-				shared,
-				sdklog.WithMaxQueueSize(domainQueueSize),
-				sdklog.WithExportMaxBatchSize(domainExportMaxBatchSize),
-			)),
+			sdklog.WithProcessor(&logCapture{batch: &q.batch}),
 		)
 		lps[d] = lp
 		loggers[d] = lp.Logger(scopeName)
 	}
-	return lps, loggers, shared
-}
-
-// sharedLogExporter lets N BatchProcessors share one exporter safely.
-//
-// sdklog.BatchProcessor.Shutdown flushes its queue and then shuts down the
-// exporter it was given. With one exporter behind eight processors that is a
-// live bug, not a tidiness issue: the FIRST provider to shut down closes the
-// exporter, and every record still queued in the other seven is then handed to
-// a closed exporter and silently discarded on exit. It reproduces as an empty
-// export on a clean shutdown — the least visible failure mode there is,
-// because nothing errors.
-//
-// So Shutdown here is a deliberate no-op, and Provider.Shutdown closes the
-// real exporter itself once every domain provider has drained. ForceFlush and
-// Export pass straight through; only the close is deferred.
-type sharedLogExporter struct {
-	sdklog.Exporter
-}
-
-// Shutdown is intentionally inert — see the type comment. The real close is
-// closeShared, called by Provider.Shutdown after every provider has flushed.
-func (s *sharedLogExporter) Shutdown(context.Context) error { return nil }
-
-// closeShared shuts down the wrapped exporter for real.
-func (s *sharedLogExporter) closeShared(ctx context.Context) error {
-	return s.Exporter.Shutdown(ctx)
+	return lps, loggers
 }

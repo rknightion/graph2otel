@@ -127,6 +127,7 @@ DELIVERY_SUCCESSES = SELF_OBS["graph2otel.otlp.delivery.export_successes"].prom
 DELIVERY_FAILURES = SELF_OBS["graph2otel.otlp.delivery.export_failures"].prom
 DELIVERY_FLUSH_FAILURES = SELF_OBS["graph2otel.otlp.delivery.force_flush_failures"].prom
 DELIVERY_SHUTDOWN_FAILURES = SELF_OBS["graph2otel.otlp.delivery.shutdown_failures"].prom
+LOG_DROPPED_RECORDS = SELF_OBS["graph2otel.otlp.logs.dropped_records"].prom
 INGEST_SOURCE_RECORDS = SELF_OBS["graph2otel.ingest.source_records"].prom
 INGEST_EMITTED_POINTS = SELF_OBS["graph2otel.ingest.emitted_points"].prom
 OTLP_TRANSMITTED_PAYLOAD_BYTES = SELF_OBS["graph2otel.otlp.transmitted_payload.bytes"].prom
@@ -373,6 +374,15 @@ def extra(b):
         h=6,
         desc="Exact second-and-later exporter retry-loop attempts for metrics and logs. "
         "Redirects and transparent connection retries are excluded.",
+    )
+    b.raw(
+        "Dropped or unconfirmed OTLP log records",
+        [f"sum(increase({LOG_DROPPED_RECORDS}[{RATE}]))"],
+        w=24,
+        h=6,
+        desc="Records lost locally, rejected by the sink or not confirmed after a failed "
+        "export. Counts records, not requests. The process log gives the reason without "
+        "printing event contents. Tenant selection does not apply.",
     )
     b.row("Collector availability")
     availability = f"{COLLECTOR_AVAILABILITY}{_AVAIL_SEL}"

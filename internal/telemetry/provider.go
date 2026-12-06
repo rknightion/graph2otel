@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -125,10 +126,10 @@ type Provider struct {
 	// resource setter — so varying the attribute per record means varying the
 	// provider per record. See eventdomain.go.
 	lps map[string]*sdklog.LoggerProvider
-	// sharedLogExp is the one exporter every domain provider writes through.
-	// Provider.Shutdown closes it explicitly, because the per-provider
-	// shutdowns deliberately do not — see sharedLogExporter.
-	sharedLogExp *sharedLogExporter
+	// All domains feed one bounded queue behind the emitter. Only its worker
+	// calls the exporter and stamps records through the SDK loggers.
+	logQueue     *logQueue
+	shutdownOnce sync.Once
 	// transport is the process-wide post-compression payload/retry tracker.
 	// It is separate from delivery: delivery observes one SDK exporter callback
 	// after all internal retries, while transport observes the attempts within it.
@@ -229,7 +230,9 @@ func NewProvider(ctx context.Context, opts Options) (*Provider, error) {
 	if err != nil {
 		return nil, fmt.Errorf("log exporter: %w", err)
 	}
-	return newProvider(opts, metricRes, logRes, metricExp, logExp, transport), nil
+	p := newProvider(opts, metricRes, logRes, metricExp, logExp, transport)
+	p.emitter.logAdmission = ctx
+	return p, nil
 }
 
 // newProviderWithExporters is the narrow injected construction seam used by
@@ -249,14 +252,9 @@ func newProviderWithExporters(
 	if err != nil {
 		return nil, fmt.Errorf("build logs resource: %w", err)
 	}
-	return newProvider(
-		opts,
-		metricRes,
-		logRes,
-		metricExp,
-		logExp,
-		newOTLPTransportTracker(),
-	), nil
+	p := newProvider(opts, metricRes, logRes, metricExp, logExp, newOTLPTransportTracker())
+	p.emitter.logAdmission = ctx
+	return p, nil
 }
 
 func newProvider(
@@ -281,7 +279,8 @@ func newProvider(
 		sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExp, sdkmetric.WithInterval(interval))),
 	)
 	mp := sdkmetric.NewMeterProvider(mpOpts...)
-	lps, loggers, sharedLogExp := newDomainLoggerProviders(logRes, logExp)
+	queue := newLogQueue(logExp, delivery)
+	lps, loggers := newDomainLoggerProviders(logRes, queue)
 
 	var card *CardinalityTracker
 	if opts.SelfObsEnabled {
@@ -290,6 +289,8 @@ func newProvider(
 
 	emitter := newOtelEmitter(mp.Meter(scopeName), loggers[EventDomainOther], card)
 	emitter.loggers = loggers
+	emitter.logQueue = queue
+	emitter.logAdmission = context.Background()
 	limiter := NewLimiter(opts.Limits)
 	volume := &VolumeTracker{}
 	now := time.Now()
@@ -297,7 +298,7 @@ func newProvider(
 	return &Provider{
 		mp:             mp,
 		lps:            lps,
-		sharedLogExp:   sharedLogExp,
+		logQueue:       queue,
 		transport:      transport,
 		delivery:       delivery,
 		emitter:        emitter,
@@ -399,6 +400,7 @@ func (p *Provider) ReportSelfObs() {
 	p.limiter.Report(p.selfObsEmitter, p.card.Snapshot())
 	if p.delivery != nil {
 		p.delivery.report(p.selfObsEmitter)
+		p.delivery.reportLogLoss(p.selfObsEmitter, true)
 	}
 	p.reportCapacity()
 }
@@ -414,27 +416,40 @@ func (p *Provider) Throughput() Throughput { return p.emitter.Throughput() }
 // interval and may call Report safely even when this is nil.
 func (p *Provider) Cardinality() *CardinalityTracker { return p.card }
 
-// Shutdown flushes and stops the metric and log pipelines.
-//
-// EVERY domain provider is shut down, not just the busiest: each owns its own
-// BatchProcessor and therefore its own queue, so skipping one silently discards
-// whatever it had buffered at exit. Errors are joined rather than
-// short-circuited for the same reason — one provider failing to flush must not
-// stop the others from trying.
+// Shutdown stops log admission and drains the shared worker before closing its
+// exporter or the domain stampers. The metric reader goes last so it can ship
+// log losses discovered during the drain.
 func (p *Provider) Shutdown(ctx context.Context) error {
-	errs := make([]error, 0, len(p.lps)+1)
-	errs = append(errs, p.mp.Shutdown(ctx))
-	for _, d := range EventDomains() {
-		if lp, ok := p.lps[d]; ok {
-			errs = append(errs, lp.Shutdown(ctx))
+	var err error
+	p.shutdownOnce.Do(func() {
+		if q := p.logQueue; q != nil {
+			logCtx := ctx
+			if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+				// The CLI gives us a fresh background context on exit. Do not
+				// spend one retry window per queued batch during a sink outage.
+				var cancel context.CancelFunc
+				logCtx, cancel = context.WithTimeout(ctx, logDrainTimeout)
+				defer cancel()
+			}
+			err = q.shutdown(logCtx)
+			// Do not surface raw errors from the log exporter. A receiver can
+			// include event content in an error response.
+			if q.exporter.ForceFlush(logCtx) != nil && logCtx.Err() == nil {
+				err = errors.Join(err, errors.New("OTLP log exporter force flush failed"))
+			}
+			if q.exporter.Shutdown(logCtx) != nil && logCtx.Err() == nil {
+				err = errors.Join(err, errors.New("OTLP log exporter shutdown failed"))
+			}
+			p.delivery.reportLogLoss(p.selfObsEmitter, false)
 		}
-	}
-	// Last, and only now: the shared exporter. Closing it any earlier would
-	// discard whatever the not-yet-drained providers still hold.
-	if p.sharedLogExp != nil {
-		errs = append(errs, p.sharedLogExp.closeShared(ctx))
-	}
-	return errors.Join(errs...)
+		for _, d := range EventDomains() {
+			if lp, ok := p.lps[d]; ok {
+				err = errors.Join(err, lp.Shutdown(ctx))
+			}
+		}
+		err = errors.Join(err, p.mp.Shutdown(ctx))
+	})
+	return err
 }
 
 // buildResource builds the OTEL resource. includeServiceVersion controls
@@ -588,7 +603,9 @@ func newLogExporterWithTransport(
 		}
 		return stdoutlog.New(stdoutlog.WithWriter(w))
 	case "", "http":
-		o := []otlploghttp.Option{}
+		o := []otlploghttp.Option{otlploghttp.WithRetry(otlploghttp.RetryConfig{
+			Enabled: true, InitialInterval: 5 * time.Second, MaxInterval: 30 * time.Second, MaxElapsedTime: logExportTimeout,
+		})}
 		if transport != nil {
 			o = append(o, otlploghttp.WithRequestObserver(otlpHTTPRequestObserver{}))
 		}
@@ -600,7 +617,9 @@ func newLogExporterWithTransport(
 		}
 		return otlploghttp.New(ctx, o...)
 	case "grpc":
-		o := []otlploggrpc.Option{}
+		o := []otlploggrpc.Option{otlploggrpc.WithRetry(otlploggrpc.RetryConfig{
+			Enabled: true, InitialInterval: 5 * time.Second, MaxInterval: 30 * time.Second, MaxElapsedTime: logExportTimeout,
+		})}
 		if transport != nil {
 			o = append(o, otlploggrpc.WithDialOption(otlpGRPCDialOptions(otlpSignalLogs)...))
 		}
