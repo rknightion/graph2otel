@@ -68,7 +68,7 @@ func visitZIPRows(ctx context.Context, payload []byte, format Format, limit int6
 	// Intune exports carry a single report. Keep selecting the first entry as
 	// before; later entries are never inflated and cannot spend the budget.
 	f := zr.File[0]
-	if f.UncompressedSize64 > uint64(limit) {
+	if limit < 0 || f.UncompressedSize64 > uint64(limit) {
 		return decompressedSizeError(limit)
 	}
 	rc, err := f.Open()
