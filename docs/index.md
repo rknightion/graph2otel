@@ -94,6 +94,8 @@ installation plus a local `stdout` smoke test.
   [environment-variable reference](env-vars.md)
 - [Permissions](permissions.md) and [data-plane registration](data-plane-registration.md)
 - [Signals](signals.md), including normalized metric names and LogQL examples
+- [Large-tenant deployment](large-tenant-deployment.md) for transport choice,
+  measured memory use, and poll tuning
 - [Deploying observability](deploying-observability.md) for the shipped dashboards and
   rules
 - [Security](security.md) for telemetry sensitivity, credential handling, and the

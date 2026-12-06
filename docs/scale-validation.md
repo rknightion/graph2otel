@@ -4,6 +4,8 @@ Validates the polling model against the two failure modes a paper analysis can't
 catch — silent data loss around watermarks, and memory growth on large paginated
 walks — plus confirms the client-side throttle limiters actually pace requests
 rather than only modelling the budget. Tracks issue #32.
+For transport choice and deployment tuning, see the
+[large-tenant deployment guide](large-tenant-deployment.md).
 
 ## Synthetic large-tenant run
 
@@ -203,17 +205,14 @@ it, and this test is its regression guard.
 Client-side ordering (`OrderByReliable=false`) requires `Poll` to drain the
 whole window into an in-memory slice before sorting and emitting. Consequences:
 
-- **Per-poll memory scales with the window's record count, not the total
-  backlog.** Each collector caps a single poll at its `MaxWindow` (e.g. 24h), so a
-  cold-start backfill of a 30-day (or 2-year Intune audit) retention window walks
-  in `MaxWindow`-sized chunks — memory stays flat across the backfill rather than
-  growing with the backlog. The disjoint-windows test confirms window N's records
-  are released before window N+1 (no cross-poll accumulation / leak).
-- **The bound is `MaxWindow × event-rate`.** For a very large tenant this can
-  still be large: a 24h window on a 10M-sign-ins/day stream holds ~10M records in
-  memory during that poll. The tuning knob is `MaxWindow` — large tenants should
-  set a smaller window (e.g. 1–4h) so each poll drains a proportionally smaller
-  slice.
+- **Per-poll memory scales with the queried window's record count, not the
+  total backlog.** The scheduler caps the slice of backlog covered per tick at
+  the collector's `MaxWindow`. An existing Graph log checkpoint also extends
+  the query backwards by the overlap. The disjoint-windows test confirms one
+  window's records are released before the next window.
+- **Neither `MaxWindow` nor overlap is a deployment knob.** A shorter
+  `backfill.initial_lookback` limits cold-start work but does not change the
+  slice cap or the overlap on later polls.
 
 ### Ordered vs client-sorted delivery contract
 
@@ -237,7 +236,7 @@ all-or-nothing boundary.
 | Reporting throttle (5/10s, no Retry-After) | fits at 50k users | limiter enforces the ceiling under burst + isolates per tenant |
 | Identity Protection (1/s) | fits | budget pinned + enforced |
 | Watermark under out-of-order arrival + restart | flagged as the real risk | no data loss / bounded dupes across an induced mid-cycle restart |
-| Memory on backfill | not analyzed | ordered raw records are page-bounded; client-sorted polls remain `MaxWindow × event-rate`; both stay flat across a backfill |
+| Memory on backfill | not analyzed | ordered raw records are page-bounded; client-sorted polls buffer the queried window including overlap, not the full backlog |
 
 Not tested: a live run against a real ~50k-user / ~10M-events-day tenant (not
 available/authorized). The component-level guarantees above are what such a run
