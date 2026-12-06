@@ -99,6 +99,7 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
+    timeout 26m just scale-graph -window-runs 2 -duration 20m
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]
