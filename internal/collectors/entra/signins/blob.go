@@ -230,7 +230,7 @@ func mapBlobSignIn(rec map[string]any) (telemetry.Event, bool) {
 
 	ts, ok := blobEventTime(props)
 	if !ok {
-		return blobpipeline.UndatedRecord()
+		ts = time.Now()
 	}
 
 	// No stream default here: a blob record carries its own signInEventTypes

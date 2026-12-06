@@ -99,6 +99,7 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
+    timeout 330s bash -euo pipefail -c 'export ACCEPT_EULA=Y; dc=(docker compose -p "g2o-eh-${GITHUB_RUN_ID:-$$}" -f cmd/graph2otel/testdata/eventhub/compose.yaml); cleanup() { "${dc[@]}" down --volumes --remove-orphans; }; trap cleanup EXIT; "${dc[@]}" up --wait --wait-timeout 100; "${dc[@]}" images; for iid in $("${dc[@]}" images -q | sort -u); do docker image inspect "$iid" | jq ".[0].RepoDigests"; done; export G2O_TEST_EVENTHUB_EMULATOR="$("${dc[@]}" port emulator 5672)"; go test -tags eventhub_emulator -count=1 -timeout=150s -v -run "^TestAzureEventHubEmulatorCapturedDiagnosticsRestart$" ./cmd/graph2otel'
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]
