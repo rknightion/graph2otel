@@ -1,0 +1,15 @@
+services:
+  emulator:
+    image: mcr.microsoft.com/azure-messaging/eventhubs-emulator:latest
+    depends_on:
+      - azurite
+    ports:
+      - "127.0.0.1::5672"
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:?The operator must accept the Microsoft emulator licence}
+      BLOB_SERVER: azurite
+      METADATA_SERVER: azurite
+    volumes:
+      - ./config.json:/Eventhubs_Emulator/ConfigFiles/Config.json:ro
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest

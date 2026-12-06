@@ -76,6 +76,7 @@ func envReferenceRows(exampleYAML []byte) ([]envRow, error) {
 				})
 			}
 			if key == "tenants" {
+				rows = append(rows, envRow{Key: "tenants[].eventhub_ingest", FileOnly: true})
 				for _, field := range teamsGeoIPFields {
 					key := tenantTeamsGeoIPEnvPrefix + field
 					rows = append(rows, envRow{

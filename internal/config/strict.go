@@ -231,12 +231,12 @@ func joinConfigPath(prefix, key string) string {
 
 // ValidateCollectorOverrides checks the registry-dependent portion of config
 // validation without importing collectors into this package. Callers supply
-// the complete runtime collector-name set and the Graph/blob intersection.
-func (c *Config) ValidateCollectorOverrides(knownNames, sourceSwitchable map[string]bool) error {
+// the runtime names, the Graph/diagnostic intersection, and diagnostic names.
+func (c *Config) ValidateCollectorOverrides(knownNames, sourceSwitchable, diagnostic map[string]bool) error {
 	if c == nil {
 		return nil
 	}
-	if err := c.validateCollectorMap(c.Collectors, "collectors", knownNames, sourceSwitchable); err != nil {
+	if err := c.validateCollectorMap(c.Collectors, "collectors", knownNames, sourceSwitchable, diagnostic); err != nil {
 		return err
 	}
 	for i := range c.Tenants {
@@ -246,8 +246,19 @@ func (c *Config) ValidateCollectorOverrides(knownNames, sourceSwitchable map[str
 			prefix,
 			knownNames,
 			sourceSwitchable,
+			diagnostic,
 		); err != nil {
 			return err
+		}
+		if !c.Tenants[i].EventHubIngest.Configured() {
+			for name := range diagnostic {
+				if c.CollectorSource(c.Tenants[i].TenantID, name) == "eventhub" {
+					enabled, _ := c.CollectorOverrides(c.Tenants[i].TenantID, name)
+					if enabled == nil || *enabled {
+						return fmt.Errorf("tenants[%d].eventhub_ingest is required by %q source: eventhub", i, name)
+					}
+				}
+			}
 		}
 	}
 	return nil
@@ -257,7 +268,7 @@ func (c *Config) validateCollectorMap(
 	overrides map[string]CollectorConfig,
 	prefix string,
 	knownNames map[string]bool,
-	sourceSwitchable map[string]bool,
+	sourceSwitchable, diagnostic map[string]bool,
 ) error {
 	names := make([]string, 0, len(overrides))
 	for name := range overrides {
@@ -283,10 +294,18 @@ func (c *Config) validateCollectorMap(
 			continue
 		}
 		sourcePath := c.collectorOrigin(basePath + keyDelim + "source")
-		if override.Source != "graph" && override.Source != "blob" {
-			return fmt.Errorf("%s: source must be exactly graph or blob", sourcePath)
+		var supported bool
+		switch override.Source {
+		case "graph":
+			supported = sourceSwitchable[name]
+		case "blob":
+			supported = sourceSwitchable[name] || diagnostic[name]
+		case "eventhub":
+			supported = diagnostic[name]
+		default:
+			return fmt.Errorf("%s: source must be exactly graph, blob or eventhub", sourcePath)
 		}
-		if !sourceSwitchable[name] {
+		if !supported {
 			return fmt.Errorf("%s: source is only valid for a source-switchable collector", sourcePath)
 		}
 	}

@@ -138,12 +138,9 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 		return telemetry.Event{}, false
 	}
 	oep, _ := props["OtherExtendedProperties"].(string)
-	if oep == "" {
-		return telemetry.Event{}, false
-	}
 	ts, err := time.Parse(usTimeLayout, first(reActivityTime, oep))
 	if err != nil {
-		return telemetry.Event{}, false
+		return blobpipeline.UndatedRecord()
 	}
 
 	operationName, _ := rec["operationName"].(string)

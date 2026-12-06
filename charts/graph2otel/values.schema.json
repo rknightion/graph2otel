@@ -219,9 +219,19 @@
                     "type": "string",
                     "enum": [
                         "graph",
-                        "blob"
+                        "blob",
+                        "eventhub"
                     ]
                 }
+            }
+        },
+        "diagnosticCollectorOverride": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": { "type": "boolean" },
+                "interval": { "type": "string" },
+                "source": { "type": "string", "enum": ["blob", "eventhub"] }
             }
         },
         "collectorOverrides": {
@@ -238,7 +248,41 @@
                 },
                 "entra.risk_detections": {
                     "$ref": "#/definitions/sourceSwitchableCollectorOverride"
-                }
+                },
+                "defender.alert_evidence": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.alert_info": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.behavior": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.behavior_entity": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.cloud_app_event": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_event": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_file": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_file_certificate": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_image_load": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_info": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_logon": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_network": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_network_info": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_process": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.device_registry": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.email": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.email_attachment": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.email_post_delivery": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.email_url": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.identity_info": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.identity_logon": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.teams_message": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.teams_message_url": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "defender.url_click_event": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "entra.graph_activity": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "entra.graph_notifications": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "entra.risky_users": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "entra.signins.managed_identity.blob": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "entra.signins.microsoft_service_principal": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "entra.signins.non_interactive.blob": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "entra.signins.service_principal.blob": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "intune.cloud_pc_audit": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "intune.compliance_alerts": { "$ref": "#/definitions/diagnosticCollectorOverride" },
+                "intune.devices_blob": { "$ref": "#/definitions/diagnosticCollectorOverride" }
             },
             "additionalProperties": {
                 "$ref": "#/definitions/collectorOverride"
@@ -506,6 +550,17 @@
                                     "metric_recency_window": {
                                         "type": "string"
                                     }
+                                }
+                            },
+                            "eventhub_ingest": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["namespace", "hub", "consumer_group"],
+                                "properties": {
+                                    "namespace": { "type": "string" },
+                                    "hub": { "type": "string" },
+                                    "consumer_group": { "type": "string" },
+                                    "connection_string_file": { "type": "string" }
                                 }
                             },
                             "o365_activity": {

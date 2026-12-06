@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/checkpoint"
@@ -214,6 +215,16 @@ type ContainerConfig struct {
 	CollectorName string
 }
 
+// DiagnosticCategory is the case-insensitive category route for the shared
+// diagnostic envelope mapper. An empty value means no usable category.
+func (c ContainerConfig) DiagnosticCategory() string {
+	category, ok := strings.CutPrefix(c.Container, "insights-logs-")
+	if !ok {
+		return ""
+	}
+	return strings.ToLower(category)
+}
+
 // cursorKey returns the cursor namespace for this container.
 func (c ContainerConfig) cursorKey() string {
 	if c.CursorKey != "" {
@@ -317,6 +328,12 @@ func Poll(
 	reportGate(e, log, cfg, stats)
 	return errors.Join(failures...)
 }
+
+// UndatedRecord rejects a mapped diagnostic record specifically for an invalid
+// event clock. Its boolean remains false for direct mapper callers.
+func UndatedRecord() (telemetry.Event, bool) { return telemetry.Event{Name: undatedMarker}, false }
+
+const undatedMarker = "\x00undated"
 
 // reportGate emits the dropped-undated watchdog for every container, plus the
 // per-tick metric-gate self-obs and summary for containers with a Derive (#128).
@@ -459,78 +476,101 @@ func emitLines(
 			outcomes.Cause(recordoutcome.CauseDecodeError)
 			continue
 		}
-		if cfg.ExcludeSelf && cfg.SelfAppID != nil && cfg.SelfClientID != "" && cfg.SelfAppID(rec) == cfg.SelfClientID {
-			// graph2otel's own polling exhaust (#154). Drop it before Map, but
-			// LOUDLY: a per-collector self-obs counter, never a silent skip, so a
-			// quieter blob stream reads as "the filter is working", not "ingest
-			// broke". The bytes are still consumed by consumeBlob's cursor math,
-			// exactly as a Map-rejected record is, so an excluded record never
-			// stalls the cursor. Self-ONLY: any other appId falls through
-			// untouched — a third party's records are never filtered.
+		emitRecord(rec, cfg, e, stats, log, blob, outcomes, telemetry.TransportBlob)
+	}
+}
+
+// EmitEventHubRecord applies the same filtering, mapping and recency policy as
+// blob ingest to one already decoded envelope. The caller supplies the
+// collector's attributed emitter and counts only records routed to it.
+func EmitEventHubRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emitter, log *slog.Logger, outcomes *recordoutcome.Recorder) {
+	outcomes.Add(recordoutcome.OutcomeFetched, 1)
+	var stats gateStats
+	emitRecord(rec, cfg, e, &stats, log, "", outcomes, telemetry.TransportEventHub)
+	if stats.dropped != 0 {
+		e.Counter("graph2otel.eventhub.records_dropped", "{record}", "Event Hub records dropped because they had no parseable event time.",
+			float64(stats.dropped), telemetry.Attrs{semconv.AttrCollector: cfg.CollectorName})
+	}
+}
+
+func emitRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emitter, stats *gateStats,
+	log *slog.Logger, blob string, outcomes *recordoutcome.Recorder, transport telemetry.Transport) {
+	if cfg.ExcludeSelf && cfg.SelfAppID != nil && cfg.SelfClientID != "" && cfg.SelfAppID(rec) == cfg.SelfClientID {
+		// graph2otel's own polling exhaust (#154). Drop it before Map, but
+		// LOUDLY: a per-collector self-obs counter, never a silent skip, so a
+		// quieter blob stream reads as "the filter is working", not "ingest
+		// broke". The bytes are still consumed by consumeBlob's cursor math,
+		// exactly as a Map-rejected record is, so an excluded record never
+		// stalls the cursor. Self-ONLY: any other appId falls through
+		// untouched — a third party's records are never filtered.
+		if transport == telemetry.TransportEventHub {
+			e.Counter("graph2otel.eventhub.self_excluded", "{record}", "Event Hub records dropped by exclude_self.",
+				1, telemetry.Attrs{semconv.AttrCollector: cfg.CollectorName})
+		} else {
 			e.Counter(metricSelfExcluded, "{record}",
 				"Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
 				1, telemetry.Attrs{semconv.AttrCollector: cfg.CollectorName})
-			outcomes.Add(recordoutcome.OutcomeFiltered, 1)
-			continue
 		}
-		ev, ok, panicked := mapRecord(cfg.Map, rec)
-		if panicked {
-			log.Warn("skipping record after mapper panic",
-				"container", cfg.Container, "blob", blob)
-			outcomes.Add(recordoutcome.OutcomeErrored, 1)
-			outcomes.Cause(recordoutcome.CauseMappingError)
-			continue
-		}
-		if !ok {
-			outcomes.Add(recordoutcome.OutcomeDropped, 1)
-			outcomes.Cause(recordoutcome.CauseMappingError)
-			continue
-		}
-		if ev.Timestamp.IsZero() {
-			// The mapper could not establish an event time. Letting it through
-			// would turn the zero timestamp into arrival time at the OTEL
-			// boundary, which is a false event history (#275). The bytes remain
-			// consumed by consumeBlob, preserving the offset cursor's progress.
-			stats.dropped++
-			wirecheck.Shared(cfg.CollectorName).MissingField(e, "event_time")
-			outcomes.Add(recordoutcome.OutcomeDropped, 1)
-			outcomes.Cause(recordoutcome.CauseMissingEventTime)
-			continue
-		}
-		outcomes.Add(recordoutcome.OutcomeMapped, 1)
-		e.LogEvent(ev)
-		outcomes.Add(recordoutcome.OutcomeEmitted, 1)
+		outcomes.Add(recordoutcome.OutcomeFiltered, 1)
+		return
+	}
+	ev, ok, panicked := mapRecord(cfg.Map, rec)
+	if panicked {
+		log.Warn("skipping record after mapper panic",
+			"container", cfg.Container, "blob", blob)
+		outcomes.Add(recordoutcome.OutcomeErrored, 1)
+		outcomes.Cause(recordoutcome.CauseMappingError)
+		return
+	}
+	if !ok && (ev.Name != undatedMarker || transport != telemetry.TransportEventHub) {
+		outcomes.Add(recordoutcome.OutcomeDropped, 1)
+		outcomes.Cause(recordoutcome.CauseMappingError)
+		return
+	}
+	if ev.Timestamp.IsZero() {
+		// The mapper could not establish an event time. Letting it through
+		// would turn the zero timestamp into arrival time at the OTEL
+		// boundary, which is a false event history (#275). The bytes remain
+		// consumed by consumeBlob, preserving the offset cursor's progress.
+		stats.dropped++
+		wirecheck.Shared(cfg.CollectorName).MissingField(e, "event_time")
+		outcomes.Add(recordoutcome.OutcomeDropped, 1)
+		outcomes.Cause(recordoutcome.CauseMissingEventTime)
+		return
+	}
+	outcomes.Add(recordoutcome.OutcomeMapped, 1)
+	e.LogEvent(ev)
+	outcomes.Add(recordoutcome.OutcomeEmitted, 1)
 
-		if cfg.Derive == nil {
-			continue
+	if cfg.Derive == nil {
+		return
+	}
+	age, ok := withinWindow(ev.Timestamp, time.Now(), cfg.RecencyWindow)
+	if !ok {
+		// Too old (backfill/catch-up) or future-dated: log-only. Crediting it
+		// to "now" would be a spike that never happened (#128).
+		stats.gated++
+		if age > stats.oldestGated {
+			stats.oldestGated = age
 		}
-		age, ok := withinWindow(ev.Timestamp, time.Now(), cfg.RecencyWindow)
-		if !ok {
-			// Too old (backfill/catch-up) or future-dated: log-only. Crediting it
-			// to "now" would be a spike that never happened (#128).
-			stats.gated++
-			if age > stats.oldestGated {
-				stats.oldestGated = age
-			}
-			continue
-		}
-		stats.emitted++
-		if !stats.freshestSet || age < stats.freshestAge {
-			stats.freshestAge, stats.freshestSet = age, true
-		}
-		for _, mp := range cfg.Derive(rec, ev) {
-			switch mp.Kind {
-			case MetricCounter:
-				e.Counter(mp.Name, mp.Unit, mp.Desc, mp.Value, mp.Attrs)
-			case MetricNativeHistogram:
-				// No explicit bounds: a View in provider.go maps these instrument
-				// names to base-2 exponential aggregation (#186), so the SDK
-				// produces a native histogram. Passing nil bounds is deliberate —
-				// the View overrides any bounds anyway.
-				e.Histogram(mp.Name, mp.Unit, mp.Desc, mp.Value, nil, mp.Attrs)
-			case MetricGauge:
-				e.Gauge(mp.Name, mp.Unit, mp.Desc, mp.Value, mp.Attrs)
-			}
+		return
+	}
+	stats.emitted++
+	if !stats.freshestSet || age < stats.freshestAge {
+		stats.freshestAge, stats.freshestSet = age, true
+	}
+	for _, mp := range cfg.Derive(rec, ev) {
+		switch mp.Kind {
+		case MetricCounter:
+			e.Counter(mp.Name, mp.Unit, mp.Desc, mp.Value, mp.Attrs)
+		case MetricNativeHistogram:
+			// No explicit bounds: a View in provider.go maps these instrument
+			// names to base-2 exponential aggregation (#186), so the SDK
+			// produces a native histogram. Passing nil bounds is deliberate —
+			// the View overrides any bounds anyway.
+			e.Histogram(mp.Name, mp.Unit, mp.Desc, mp.Value, nil, mp.Attrs)
+		case MetricGauge:
+			e.Gauge(mp.Name, mp.Unit, mp.Desc, mp.Value, mp.Attrs)
 		}
 	}
 }

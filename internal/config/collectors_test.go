@@ -297,7 +297,7 @@ func TestCollectorOverrideValidationRejectsUnknownNames(t *testing.T) {
 		cfg.Collectors = map[string]config.CollectorConfig{
 			"entra.directory_audit": {},
 		}
-		err := cfg.ValidateCollectorOverrides(known, nil)
+		err := cfg.ValidateCollectorOverrides(known, nil, nil)
 		if err == nil {
 			t.Fatal("ValidateCollectorOverrides accepted an unknown global collector")
 		}
@@ -319,7 +319,7 @@ func TestCollectorOverrideValidationRejectsUnknownNames(t *testing.T) {
 				"sample.bat": {},
 			},
 		}}
-		err := cfg.ValidateCollectorOverrides(known, nil)
+		err := cfg.ValidateCollectorOverrides(known, nil, nil)
 		if err == nil {
 			t.Fatal("ValidateCollectorOverrides accepted an unknown tenant collector")
 		}
@@ -343,6 +343,7 @@ func TestCollectorOverrideValidationRejectsInvalidIntervals(t *testing.T) {
 	err := cfg.ValidateCollectorOverrides(
 		map[string]bool{"entra.directory_audits": true},
 		map[string]bool{"entra.directory_audits": true},
+		nil,
 	)
 	if err == nil {
 		t.Fatal("ValidateCollectorOverrides accepted a sub-second interval")
@@ -392,7 +393,7 @@ func TestCollectorOverrideValidationRejectsInvalidSources(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.cfg.ValidateCollectorOverrides(known, switchable)
+			err := tt.cfg.ValidateCollectorOverrides(known, switchable, nil)
 			if err == nil {
 				t.Fatalf("ValidateCollectorOverrides accepted %s", tt.name)
 			}
@@ -414,7 +415,7 @@ func TestCollectorOverrideValidationAllowsSwitchableSources(t *testing.T) {
 		cfg := &config.Config{Collectors: map[string]config.CollectorConfig{
 			"entra.directory_audits": {Source: source},
 		}}
-		if err := cfg.ValidateCollectorOverrides(known, switchable); err != nil {
+		if err := cfg.ValidateCollectorOverrides(known, switchable, nil); err != nil {
 			t.Errorf("source %q rejected for switchable collector: %v", source, err)
 		}
 	}
@@ -431,6 +432,7 @@ func TestCollectorOverrideValidationReportsEnvironmentOrigin(t *testing.T) {
 		err = cfg.ValidateCollectorOverrides(
 			map[string]bool{"entra.directory_audits": true},
 			map[string]bool{"entra.directory_audits": true},
+			nil,
 		)
 		if err == nil {
 			t.Fatal("ValidateCollectorOverrides accepted an unknown environment collector")
@@ -453,6 +455,7 @@ func TestCollectorOverrideValidationReportsEnvironmentOrigin(t *testing.T) {
 		err = cfg.ValidateCollectorOverrides(
 			map[string]bool{"entra.directory_audits": true},
 			map[string]bool{"entra.directory_audits": true},
+			nil,
 		)
 		if err == nil {
 			t.Fatal("ValidateCollectorOverrides accepted an invalid environment source")

@@ -87,7 +87,7 @@ var _ collectorFactoryVisitor = (*collectorOverrideFactoryVisitor)(nil)
 // for which source: graph|blob is meaningful. Source switching is a registry
 // fact: only a name represented on both the Graph-polled snapshot/window paths
 // and the blob path is switchable.
-func collectorOverrideInventory() (known, sourceSwitchable map[string]bool) {
+func collectorOverrideInventory() (known, sourceSwitchable, diagnostic map[string]bool) {
 	visitor := collectorOverrideFactoryVisitor{
 		known:  make(map[string]bool),
 		polled: make(map[string]bool),
@@ -101,7 +101,7 @@ func collectorOverrideInventory() (known, sourceSwitchable map[string]bool) {
 			sourceSwitchable[name] = true
 		}
 	}
-	return visitor.known, sourceSwitchable
+	return visitor.known, sourceSwitchable, visitor.blob
 }
 
 // loadValidatedConfig is the shared post-load gate for both startup modes.
@@ -112,8 +112,8 @@ func loadValidatedConfig(path string) (*config.Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
-	known, sourceSwitchable := collectorOverrideInventory()
-	if err := cfg.ValidateCollectorOverrides(known, sourceSwitchable); err != nil {
+	known, sourceSwitchable, diagnostic := collectorOverrideInventory()
+	if err := cfg.ValidateCollectorOverrides(known, sourceSwitchable, diagnostic); err != nil {
 		return nil, fmt.Errorf("invalid config: %w", err)
 	}
 	if err := cfg.Validate(); err != nil {

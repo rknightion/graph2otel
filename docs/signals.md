@@ -100,12 +100,14 @@ Reusable ingest-engine shapes handle the event and export transports:
 - `internal/jobpipeline` plus `internal/exportjob` run create → poll → download jobs
   for the M365 audit-query and Intune report-export transports.
 - `internal/blobpipeline` consumes Azure Storage diagnostic blobs by byte offset.
+- `internal/eventhubpipeline` consumes Azure Event Hubs by partition offset,
+  routing messages to the same diagnostic category mappers.
 - `internal/o365pipeline` plus `internal/o365activityclient` manage the O365
   Management Activity API's subscription → content-blob flow.
 
 Snapshot collectors and the MDCA, Exchange Online, and advanced-hunting registration
 paths use their direct API shapes around those engines. `ingest_transport` records which
-path produced each log: `graph`, `blob`, `o365_activity`, `audit_query`,
+path produced each log: `graph`, `blob`, `eventhub`, `o365_activity`, `audit_query`,
 `report_export`, `mdca`, `exchange_online`, or `vaac`.
 
 ## Teams call roster

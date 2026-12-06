@@ -105,6 +105,6 @@ never in committed YAML.
 | `G2O_GRAFANA_ANNOTATIONS__CATEGORIES__LICENSE__ENABLED` | `true` | subscribed-SKU set changes and license exhaustion |
 | `G2O_GRAFANA_ANNOTATIONS__CATEGORIES__LICENSE__ROLLUP` | `true` | a tenant-wide license change moves many SKUs at once |
 
-**File-only** — these take structured values (a map or a list of objects) and must be set in the YAML config, not via an environment variable: `tenants`, `collectors`, `profiling.pyroscope.tags`.
+**File-only** — these take structured values (a map or a list of objects) and must be set in the YAML config, not via an environment variable: `tenants`, `tenants[].eventhub_ingest`, `collectors`, `profiling.pyroscope.tags`.
 
 <!-- END GENERATED: env-vars -->

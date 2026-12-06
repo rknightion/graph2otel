@@ -96,7 +96,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 
 	ts := eventTime(rec, props)
 	if ts.IsZero() {
-		return telemetry.Event{}, false
+		return blobpipeline.UndatedRecord()
 	}
 
 	// resultStatusCode is an int in properties; the record's own `level` field is

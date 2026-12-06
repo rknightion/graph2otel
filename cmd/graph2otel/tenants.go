@@ -559,6 +559,19 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// disabling a collector when there is no blob source to switch to.
 	polledNames := map[string]bool{}
 	blobConfigured := tenantBlobAccountURL(cfg, ta.TenantID) != ""
+	// Resolve the authenticated self identity once for both diagnostic variants
+	// and the Graph-polled service-principal sign-in stream.
+	selfIdentity := resolveTenantSelfIdentity(ctx, cfg, ta, logger)
+	hubFailure, err := registerEventHubCollectors(cfg, ta, caps, store, tlog, selfIdentity, registry,
+		skips, paths.blob, inventory, &availabilityFailures, emitter)
+	if err != nil {
+		return admin.CollectorSource{}, err
+	}
+	if hubFailure != "" {
+		availabilityFailures = append(availabilityFailures, availabilityStartupFailure{
+			family: availabilityFamilyBlob, transport: telemetry.TransportEventHub, reason: hubFailure,
+		})
+	}
 	// #135-C: a polled collector that emits both gauges and a per-entity twin
 	// (entra.risk, intune.devices) suppresses its twin when a blob-sourced twin
 	// owns it and will actually run (blob configured AND the blob collector
@@ -572,8 +585,14 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 			activeBlobNames[row.Collector] = true
 		}
 	}
-	deps.SuppressedTwins = collectors.SuppressedTwins(blobConfigured, func(name string) bool {
-		return activeBlobNames[name]
+	activeHubNames := map[string]bool{}
+	for _, entry := range registry.Entries() {
+		if collector.TransportOf(entry.Collector) == telemetry.TransportEventHub {
+			activeHubNames[entry.Collector.Name()] = true
+		}
+	}
+	deps.SuppressedTwins = collectors.SuppressedTwins(blobConfigured || len(activeHubNames) > 0, func(name string) bool {
+		return activeBlobNames[name] || activeHubNames[name]
 	})
 	// The blob-category census (#238) reads the aadiam diagnostic-settings object
 	// on the ARM control plane (authorized by the poller's Entra roles, not Azure
@@ -613,13 +632,6 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// transport (one PageFetcher over gc) and the file-based checkpoint store.
 	fetcher := logpipeline.NewGraphPageFetcher(gc)
 	jobClient := jobpipeline.NewGraphJobClient(gc)
-	// exclude_self also filters the Graph-polled service-principal sign-in stream
-	// (#176): the same tenant flag that drops the poller's blob exhaust drops its
-	// own SP sign-ins. Resolve the application identity once from the token issued
-	// to this TenantAuth, then reuse that proof across both transport paths. A
-	// configured client_id is only a consistency assertion; it is never the
-	// comparison authority.
-	selfIdentity := resolveTenantSelfIdentity(ctx, cfg, ta, logger)
 	// The Exchange Online client is built HERE, once, rather than inside
 	// registerEXOCollectors, because two paths now need it: the EXO snapshot
 	// collectors and the window collectors whose stream lives on that transport
@@ -675,7 +687,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 		// registers, so the event is never ingested twice (#135 group D).
 		wsource := cfg.CollectorSource(ta.TenantID, wname)
 		if !graphPollingActive(wsource, blobConfigured) {
-			tlog.Info("collector source is blob: graph polling disabled; the blob twin is active", "collector", wname)
+			tlog.Info("diagnostic source selected: graph polling disabled", "collector", wname, "source", wsource)
 			continue
 		}
 		if wsource == "blob" {
@@ -700,9 +712,11 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 		&availabilityFailures,
 	); reason != "" {
 		clear(deps.SuppressedTwins)
+		for event := range collectors.SuppressedTwins(len(activeHubNames) > 0, func(name string) bool { return activeHubNames[name] }) {
+			deps.SuppressedTwins[event] = true
+		}
 		availabilityFailures = append(availabilityFailures, availabilityStartupFailure{
-			family: availabilityFamilyBlob,
-			reason: reason,
+			family: availabilityFamilyBlob, transport: telemetry.TransportBlob, reason: reason,
 		})
 	}
 
@@ -972,7 +986,7 @@ func initialLookback(cfg *config.Config, rw collectors.RegisteredWindow) time.Du
 // ingest falls back to graph rather than leaving the collector running nowhere
 // (#135 group D).
 func graphPollingActive(source string, blobConfigured bool) bool {
-	return source != "blob" || !blobConfigured
+	return source != "eventhub" && (source != "blob" || !blobConfigured)
 }
 
 // blobTwinSelected reports whether a blob collector should register. A blob
@@ -982,7 +996,7 @@ func graphPollingActive(source string, blobConfigured bool) bool {
 // with graphPollingActive this makes graph and blob mutually exclusive per
 // collector: exactly one side registers, so an event is never ingested twice.
 func blobTwinSelected(name string, polledNames map[string]bool, source string) bool {
-	return !polledNames[name] || source == "blob"
+	return source != "eventhub" && (!polledNames[name] || source == "blob")
 }
 
 func registerBlobCollectors(
@@ -1011,6 +1025,9 @@ func registerBlobCollectors(
 			"account_url", accountURL, "error", err)
 		for _, bf := range blobFactories {
 			c := bf(collectors.BlobDeps{TenantID: ta.TenantID, Logger: tlog, Store: store})
+			if !blobTwinSelected(c.Name(), polledNames, cfg.CollectorSource(ta.TenantID, c.Name())) {
+				continue
+			}
 			skips[admin.SkipKey{TenantID: ta.TenantID, Collector: c.Name()}] =
 				"blob transport initialization failed"
 		}

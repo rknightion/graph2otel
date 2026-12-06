@@ -4,9 +4,9 @@ Some signals have **no Microsoft Graph read endpoint at all** — Graph cannot s
 matter how the poller is tuned. They exist only as Azure Monitor diagnostic-settings
 output. graph2otel reads them from an Azure Storage account.
 
-This is the **one place graph2otel reads from outside Graph**, and it is **opt-in**: set a
-tenant's `blob_ingest.account_url` and the blob collectors register; leave it unset (the
-default) and they do not exist. A deployment with no storage account is unaffected.
+Blob ingest is **opt-in**: set a tenant's `blob_ingest.account_url` and the blob
+collectors register. Leave it unset and they do not register on blob. If you
+already stream diagnostics to a hub, see [Event Hub ingest](eventhub-ingest.md).
 
 The Azure SDK lives behind one interface (`blobpipeline.Source`, implemented in
 `internal/blobpipeline/azblob_adapter.go`). No collector imports an Azure type.

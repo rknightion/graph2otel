@@ -127,7 +127,7 @@ func mapBlobDevice(rec map[string]any) (telemetry.Event, bool) {
 	}
 	snapshotTime, ok := blobEnvelopeTime(rec)
 	if !ok {
-		return telemetry.Event{}, false
+		return blobpipeline.UndatedRecord()
 	}
 
 	d := managedDevice{

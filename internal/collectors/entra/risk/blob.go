@@ -85,7 +85,7 @@ func mapBlobRiskyUser(rec map[string]any) (telemetry.Event, bool) {
 	}
 	ts, ok := blobRiskyUserTime(propsAny)
 	if !ok {
-		return telemetry.Event{}, false
+		return blobpipeline.UndatedRecord()
 	}
 	// Re-marshal properties into riskyEntity via its json tags — the blob
 	// `properties` object uses the same field names as the Graph riskyUser

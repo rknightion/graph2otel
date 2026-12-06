@@ -82,7 +82,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	}
 	ts, ok := eventTime(rec, props)
 	if !ok {
-		return telemetry.Event{}, false
+		return blobpipeline.UndatedRecord()
 	}
 
 	attrs := telemetry.Attrs{}

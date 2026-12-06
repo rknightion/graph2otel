@@ -12,10 +12,11 @@ import (
 // stampingEngines maps each ingest-engine package to the transport it must
 // stamp. Adding an engine means adding it here — that is the point.
 var stampingEngines = map[string]telemetry.Transport{
-	"logpipeline":  telemetry.TransportGraph,
-	"blobpipeline": telemetry.TransportBlob,
-	"jobpipeline":  telemetry.TransportAuditQuery,
-	"o365pipeline": telemetry.TransportO365Activity,
+	"logpipeline":      telemetry.TransportGraph,
+	"blobpipeline":     telemetry.TransportBlob,
+	"eventhubpipeline": telemetry.TransportEventHub,
+	"jobpipeline":      telemetry.TransportAuditQuery,
+	"o365pipeline":     telemetry.TransportO365Activity,
 }
 
 // TestEveryEngineStampsItsOwnTransport closes this design's one silent-mislabel
@@ -110,6 +111,7 @@ func transportConstName(t *testing.T, tr telemetry.Transport) string {
 	names := map[telemetry.Transport]string{
 		telemetry.TransportGraph:        "TransportGraph",
 		telemetry.TransportBlob:         "TransportBlob",
+		telemetry.TransportEventHub:     "TransportEventHub",
 		telemetry.TransportO365Activity: "TransportO365Activity",
 		telemetry.TransportAuditQuery:   "TransportAuditQuery",
 		telemetry.TransportReportExport: "TransportReportExport",

@@ -67,9 +67,17 @@ func Prefix(tenantID string) string {
 // assembly every table shares.
 func New(name, table string, profiles collector.ProfileSet, mapFn func(map[string]any) (telemetry.Event, bool), d collectors.BlobDeps) *blobpipeline.BlobCollector {
 	cfg := blobpipeline.ContainerConfig{
-		Container:     Container(table),
-		Prefix:        Prefix(d.TenantID),
-		Map:           mapFn,
+		Container: Container(table),
+		Prefix:    Prefix(d.TenantID),
+		Map: func(rec map[string]any) (telemetry.Event, bool) {
+			ev, ok := mapFn(rec)
+			if !ok && Props(rec) != nil {
+				if _, dated := EventTime(Props(rec)); !dated {
+					return blobpipeline.UndatedRecord()
+				}
+			}
+			return ev, ok
+		},
 		CollectorName: name,
 	}
 	c := blobpipeline.NewBlobCollector(name, d.BlobInterval(), d.TenantID, cfg, d.Source, d.Store, d.Logger)
