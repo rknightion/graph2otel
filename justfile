@@ -99,6 +99,7 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
+    go test -race -count=1 -timeout=90s -v -run '^TestEventHubPostDeliveryWirecheck$' ./internal/eventhubpipeline
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]

@@ -1,0 +1,24 @@
+{
+  "time": "2026-07-22T10:44:33.4250955Z",
+  "tenantId": "11111111-1111-1111-1111-111111111111",
+  "operationName": "Publish",
+  "category": "AdvancedHunting-EmailPostDeliveryEvents",
+  "_TimeReceivedBySvc": "2026-07-22T10:43:05.0000000",
+  "properties": {
+    "Timestamp": "2026-07-22T10:43:05Z",
+    "NetworkMessageId": "22222222-2222-2222-2222-222222222222",
+    "InternetMessageId": "<post-delivery@example.test>",
+    "Action": "Reprocessed",
+    "ActionType": "Redelivery",
+    "ActionTrigger": "SpecialAction",
+    "ActionResult": "Success",
+    "RecipientEmailAddress": "recipient@example.test",
+    "DeliveryLocation": "Inbox",
+    "ThreatTypes": null,
+    "DetectionMethods": null,
+    "ReportId": "22222222-2222-2222-2222-222222222222-1234567890123456789",
+    "SenderFromAddress": "sender@example.test",
+    "EmailDirection": null
+  },
+  "Tenant": "DefaultTenant"
+}
