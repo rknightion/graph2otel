@@ -289,7 +289,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	// Telemetry provider: the single OTLP metrics+logs pipeline everything emits
 	// through. Built here so the process fails fast on a bad exporter config.
-	provider, err := buildTelemetryProvider(tenantCtx, cfg, stdout)
+	provider, err := buildTelemetryProvider(ctx, cfg, stdout)
 	if err != nil {
 		fmt.Fprintf(stderr, "failed to build telemetry provider: %v\n", err)
 		return 1
