@@ -324,7 +324,7 @@ func (p *Provider) Emitter() Emitter { return p.limited }
 // StartupEmitter admits process startup logs under ctx, independently of
 // collector cancellation. Records still share the ordinary bounded queue.
 func (p *Provider) StartupEmitter(ctx context.Context) Emitter {
-	return logAdmissionEmitter{Emitter: p.limited, base: p.emitter, ctx: ctx}
+	return &logAdmissionEmitter{Emitter: p.limited, base: p.emitter, ctx: ctx}
 }
 
 type logAdmissionEmitter struct {
@@ -333,7 +333,11 @@ type logAdmissionEmitter struct {
 	ctx  context.Context
 }
 
-func (e logAdmissionEmitter) LogEvent(ev Event) { e.base.logEvent(e.ctx, ev) }
+func (e *logAdmissionEmitter) LogEvent(ev Event) { e.base.logEvent(e.ctx, ev) }
+
+func (e *logAdmissionEmitter) gaugeSnapshotFor(tenant, name, unit, desc string, points []GaugePoint) {
+	snapshotFor(e.Emitter, tenant, name, unit, desc, points)
+}
 
 // CollectorEmitter returns a per-run emitter whose bounded attribution counts
 // only points which survive the central limiter. Tenant and transport stamps
@@ -446,12 +450,13 @@ func (p *Provider) Shutdown(ctx context.Context) error {
 				defer cancel()
 			}
 			err = q.shutdown(logCtx)
-			// Do not surface raw errors from the log exporter. A receiver can
-			// include event content in an error response.
-			if q.exporter.ForceFlush(logCtx) != nil && logCtx.Err() == nil {
+			// Report callback failures even if the context ended during the
+			// callback. Never expose the returned text: a receiver can echo
+			// event data in an error response.
+			if q.exporter.ForceFlush(logCtx) != nil {
 				err = errors.Join(err, errors.New("OTLP log exporter force flush failed"))
 			}
-			if q.exporter.Shutdown(logCtx) != nil && logCtx.Err() == nil {
+			if q.exporter.Shutdown(logCtx) != nil {
 				err = errors.Join(err, errors.New("OTLP log exporter shutdown failed"))
 			}
 			p.delivery.reportLogLoss(p.selfObsEmitter, false)
