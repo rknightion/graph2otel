@@ -413,7 +413,30 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // hardware unless explicitly deleted, so it can exceed the live device
 // fleet - that's expected, not a bug.
 func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceManagement/windowsAutopilotDeviceIdentities", nil, c.outcomes)
+	tagTotals := map[string]int64{}
+	byRawTag := map[[2]string]int64{}
+	staleByRawTag := map[string]int64{}
+	now := c.now()
+
+	err := collectors.WalkValues(ctx, c.g, c.baseURL+"/deviceManagement/windowsAutopilotDeviceIdentities", nil, c.outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var d deviceIdentity
+			if err := json.Unmarshal(r, &d); err != nil {
+				c.logger.Warn("autopilot: skipping unparseable device identity", "collector", collectorName, "error", err)
+				outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
+			}
+			outcome.Emitted(c.outcomes, 1)
+			norm := normGroupTag(d.GroupTag)
+			tagTotals[norm]++
+			if d.LastContactedDateTime != nil && now.Sub(*d.LastContactedDateTime) > staleContactThreshold {
+				staleByRawTag[norm]++
+			}
+			c.watch.Value(e, semconv.AttrEnrollmentState, d.EnrollmentState, knownEnrollmentStates)
+			byRawTag[[2]string{enrollmentStateBucketFor(d.EnrollmentState), norm}]++
+		}
+		return nil
+	})
 	if err != nil {
 		if isUnavailable(err) {
 			c.logger.Info("autopilot: device identities endpoint unavailable; skipping",
@@ -423,40 +446,15 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 		return err
 	}
 
-	type parsed struct {
-		state    string
-		groupTag string
-		stale    bool
-	}
-	items := make([]parsed, 0, len(raw))
-	tagTotals := map[string]int64{}
-	now := c.now()
-
-	for _, r := range raw {
-		var d deviceIdentity
-		if err := json.Unmarshal(r, &d); err != nil {
-			c.logger.Warn("autopilot: skipping unparseable device identity", "collector", collectorName, "error", err)
-			outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
-		}
-		outcome.Emitted(c.outcomes, 1)
-		norm := normGroupTag(d.GroupTag)
-		tagTotals[norm]++
-		stale := d.LastContactedDateTime != nil && now.Sub(*d.LastContactedDateTime) > staleContactThreshold
-		c.watch.Value(e, semconv.AttrEnrollmentState, d.EnrollmentState, knownEnrollmentStates)
-		items = append(items, parsed{state: enrollmentStateBucketFor(d.EnrollmentState), groupTag: norm, stale: stale})
-	}
-
+	// Exact top tags need one counter per distinct tag, not one row per device.
 	keep := topGroupTags(tagTotals)
-
 	counts := map[[2]string]int64{}
 	stale := map[string]int64{}
-	for _, it := range items {
-		tag := groupTagBucketFor(it.groupTag, keep)
-		counts[[2]string{it.state, tag}]++
-		if it.stale {
-			stale[tag]++
-		}
+	for key, n := range byRawTag {
+		counts[[2]string{key[0], groupTagBucketFor(key[1], keep)}] += n
+	}
+	for rawTag, n := range staleByRawTag {
+		stale[groupTagBucketFor(rawTag, keep)] += n
 	}
 
 	devicePoints := make([]telemetry.GaugePoint, 0, len(counts))

@@ -227,7 +227,7 @@ type featureUpdateProfile struct {
 // instead — see the package doc); every other profile still emits whatever it
 // successfully fetched.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) (err error) {
-	defer func() { outcome.RecordError(outcomes, err) }()
+	defer func() { exportjob.RecordError(outcomes, err) }()
 	// This collector names its own transport (#141): exportjob never calls LogEvent.
 	e = telemetry.WithTransport(e, telemetry.TransportReportExport)
 
@@ -306,27 +306,14 @@ func (c *Collector) collectProfileDevices(
 	ctx context.Context, e telemetry.Emitter, p profileRef, outcomes *recordoutcome.Recorder,
 	stateCounts, statusCounts, alertCounts map[[2]string]int64,
 ) error {
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	// Hold only this profile's counts until its complete report is validated.
+	states, statuses, alerts := map[string]int64{}, map[string]int64{}, map[string]int64{}
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Select:     selectColumns,
 		Filter:     fmt.Sprintf("(PolicyId eq '%s')", p.id),
 		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		if isForbidden(err) {
-			outcome.RecordError(outcomes, err)
-			outcomes.Cause(recordoutcome.CausePermissionDenied)
-			c.logger.Info("featureupdatedevices: export job creation forbidden (missing write scope?); skipping profile",
-				"collector", collectorName, "report_name", reportName, "policy_name", p.name, "error", err)
-			return nil
-		}
-		logExportFailure(c.logger, p.name, err)
-		outcome.RecordError(outcomes, err)
-		return fmt.Errorf("export policy=%s: %w", p.name, err)
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		d := deviceOutcome{
 			policyName:            p.name,
 			featureUpdateVersion:  p.version,
@@ -340,10 +327,32 @@ func (c *Collector) collectProfileDevices(
 			latestAlertMessage:    row["LatestAlertMessage"],
 			latestAlertMessageLoc: row["LatestAlertMessage_loc"],
 		}
-		stateCounts[[2]string{d.policyName, d.aggregateState}]++
-		statusCounts[[2]string{d.policyName, d.deviceUpdateStatus}]++
-		alertCounts[[2]string{d.policyName, d.latestAlertMessage}]++
+		states[d.aggregateState]++
+		statuses[d.deviceUpdateStatus]++
+		alerts[d.latestAlertMessage]++
 		e.LogEvent(d.logTwin())
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		if isForbidden(err) {
+			outcome.RecordError(outcomes, err)
+			outcomes.Cause(recordoutcome.CausePermissionDenied)
+			c.logger.Info("featureupdatedevices: export job creation forbidden (missing write scope?); skipping profile",
+				"collector", collectorName, "report_name", reportName, "policy_name", p.name, "error", err)
+			return nil
+		}
+		logExportFailure(c.logger, p.name, err)
+		exportjob.RecordError(outcomes, err)
+		return fmt.Errorf("export policy=%s: %w", p.name, err)
+	}
+	for state, count := range states {
+		stateCounts[[2]string{p.name, state}] += count
+	}
+	for status, count := range statuses {
+		statusCounts[[2]string{p.name, status}] += count
+	}
+	for alert, count := range alerts {
+		alertCounts[[2]string{p.name, alert}] += count
 	}
 	return nil
 }

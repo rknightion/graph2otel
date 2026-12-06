@@ -99,21 +99,19 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	// Select is deliberately omitted: the report carries _loc columns that 400 when
 	// selected (#203), so this request takes Microsoft's default column set.
-	rows, err := c.export.Export(ctx, exportjob.Request{
+	counts := map[string]float64{}
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
 		ReportName: reportName,
 		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
-	counts := map[string]float64{}
-	for _, row := range rows {
+	}, e, func(row exportjob.Row) {
 		counts[row["OS"]]++
 		e.LogEvent(deviceLogEvent(row))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(counts))

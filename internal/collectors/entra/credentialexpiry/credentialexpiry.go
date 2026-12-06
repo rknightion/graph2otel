@@ -193,11 +193,9 @@ func (c *Collector) RequiredPermissions() []string { return []string{"Applicatio
 // endDateTime relative to now, and emits BOTH sides of the cardinality
 // boundary from that single fetch: the bounded GaugeSnapshot, and one log
 // record per credential carrying the per-entity detail the gauge cannot. A
-// fetch failure on one owner type is logged and that owner type's buckets
-// (and log twins) are omitted from the snapshot entirely (rather than
-// reported as a false zero), but the other owner type still emits; the
-// aggregated error is returned so the partial failure is visible in scrape
-// self-obs without hiding the data that did succeed.
+// fetch failure on one owner type omits that owner's buckets rather than
+// publishing a partial total. Earlier pages may already have emitted logs.
+// The other owner type still runs, and the combined error is returned.
 //
 // Cardinality (NON-NEGOTIABLE): only owner_type/credential_type/expiry_bucket
 // ever reach the gauge's attributes. appId/displayName/id/keyId ARE decoded
@@ -211,45 +209,51 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	for _, ot := range ownerTypes {
 		url := c.baseURL + ot.path + "?" + selectQuery
-		items, err := collectors.GetAllValuesRecorded(ctx, c.g, url, nil, outcomes)
-		if err != nil {
-			entraoutcome.SourceError(outcomes)
-			c.logger.Warn("credential list failed", "collector", collectorName, "owner_type", ot.attr, "error", err)
-			errs = append(errs, fmt.Errorf("%s: %w", ot.attr, err))
-			continue
-		}
+		ownerCounts := map[bucketKey]int64{}
 
 		// Seed every credential_type x expiry_bucket combo for this owner
 		// type at zero, so a bucket with no matching credentials still emits
 		// a dense series rather than silently disappearing.
 		for _, credType := range credentialTypes {
 			for _, bucket := range expiryBuckets {
-				counts[bucketKey{ot.attr, credType, bucket}] = 0
+				ownerCounts[bucketKey{ot.attr, credType, bucket}] = 0
 			}
 		}
 
-		for _, raw := range items {
-			var ent ownerEntity
-			if err := json.Unmarshal(raw, &ent); err != nil {
-				entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-				c.logger.Warn("credential entry decode failed", "collector", collectorName, "owner_type", ot.attr, "error", err)
-				continue
+		err := collectors.WalkValues(ctx, c.g, url, nil, outcomes, func(page []json.RawMessage) error {
+			for _, raw := range page {
+				var ent ownerEntity
+				if err := json.Unmarshal(raw, &ent); err != nil {
+					entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+					c.logger.Warn("credential entry decode failed", "collector", collectorName, "owner_type", ot.attr, "error", err)
+					continue
+				}
+				emitted := false
+				for _, cred := range ent.KeyCredentials {
+					emitted = c.processCredential(e, ownerCounts, ot, "certificate", ent, cred, now) || emitted
+				}
+				for _, cred := range ent.PasswordCredentials {
+					emitted = c.processCredential(e, ownerCounts, ot, "secret", ent, cred, now) || emitted
+				}
+				switch {
+				case emitted:
+					entraoutcome.Emitted(outcomes, 1)
+				case len(ent.KeyCredentials)+len(ent.PasswordCredentials) == 0:
+					entraoutcome.Filtered(outcomes, 1)
+				default:
+					entraoutcome.Dropped(outcomes, 1, recordoutcome.CauseMappingError)
+				}
 			}
-			emitted := false
-			for _, cred := range ent.KeyCredentials {
-				emitted = c.processCredential(e, counts, ot, "certificate", ent, cred, now) || emitted
-			}
-			for _, cred := range ent.PasswordCredentials {
-				emitted = c.processCredential(e, counts, ot, "secret", ent, cred, now) || emitted
-			}
-			switch {
-			case emitted:
-				entraoutcome.Emitted(outcomes, 1)
-			case len(ent.KeyCredentials)+len(ent.PasswordCredentials) == 0:
-				entraoutcome.Filtered(outcomes, 1)
-			default:
-				entraoutcome.Dropped(outcomes, 1, recordoutcome.CauseMappingError)
-			}
+			return nil
+		})
+		if err != nil {
+			entraoutcome.SourceError(outcomes)
+			c.logger.Warn("credential list failed", "collector", collectorName, "owner_type", ot.attr, "error", err)
+			errs = append(errs, fmt.Errorf("%s: %w", ot.attr, err))
+			continue
+		}
+		for key, n := range ownerCounts {
+			counts[key] = n
 		}
 	}
 

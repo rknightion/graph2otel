@@ -99,23 +99,15 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	}
 
-	rows, err := c.export.Export(ctx, exportjob.Request{
-		ReportName: reportName,
-		Select:     selectColumns,
-		Format:     exportjob.FormatCSV,
-	}, e)
-	if err != nil {
-		logExportFailure(c.logger, err)
-		outcome.RecordError(outcomes, err)
-		return nil
-	}
-	outcome.Emitted(outcomes, uint64(len(rows)))
-
 	// Sum the per-application ElevationCount into a bounded gauge by elevation
 	// type. A type that appears with zero parseable counts still emits a 0 point,
 	// so the series is visible even in a quiet window.
 	sums := map[string]float64{}
-	for _, row := range rows {
+	n, err := exportjob.VisitRows(ctx, c.export, exportjob.Request{
+		ReportName: reportName,
+		Select:     selectColumns,
+		Format:     exportjob.FormatCSV,
+	}, e, func(row exportjob.Row) {
 		et := row["ElevationType"]
 		if _, seen := sums[et]; !seen {
 			sums[et] = 0
@@ -124,6 +116,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			sums[et] += n
 		}
 		e.LogEvent(appLogEvent(row))
+	})
+	outcome.Emitted(outcomes, n)
+	if err != nil {
+		logExportFailure(c.logger, err)
+		exportjob.RecordError(outcomes, err)
+		return nil
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(sums))

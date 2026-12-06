@@ -19,16 +19,20 @@ import (
 const ManagedDevicesUnionSelect = "?$select=id,complianceState,operatingSystem,isEncrypted,lastSyncDateTime"
 
 // FleetFetcher returns the full /deviceManagement/managedDevices list as raw
-// JSON elements. intune.devices and intune.malware both page this same
-// collection every cycle; sharing one fetch halves the fleet-list traffic on a
-// large tenant (#87). It is NOT a throttling fix (managedDevices is on the
-// elevated intune-devices tier, well inside its ceiling) — it's API etiquette,
-// avoiding a redundant full-fleet page-walk.
+// JSON elements. Production inventory collectors use FleetPageFetcher instead
+// so they do not have to hold the full fleet in memory.
 type FleetFetcher interface {
 	ManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder) ([]json.RawMessage, error)
 }
 
-// DirectFleetFetcher is the uncached FleetFetcher: it pages URL through G on
+// FleetPageFetcher visits managed-device rows in page order; empty pages
+// may be omitted. The visitor must treat rows as read-only and must not
+// call back into the fetcher.
+type FleetPageFetcher interface {
+	WalkManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder, visit func([]json.RawMessage) error) error
+}
+
+// DirectFleetFetcher is the uncached fetcher: it pages URL through G on
 // every call. It is each collector's built-in default (New wires one over the
 // collector's OWN $select), so a collector's fetch behavior — and its unit
 // tests — are unchanged when no shared cache is injected. The composition root
@@ -43,14 +47,22 @@ func (f *DirectFleetFetcher) ManagedDevices(ctx context.Context, outcomes *recor
 	return GetAllValuesRecorded(ctx, f.G, f.URL, nil, outcomes)
 }
 
-// CachingFleetFetcher pages the managedDevices fleet once (union $select) and
-// serves the cached result to every caller within TTL. Built once per tenant in
-// the composition root and injected into both device collectors via Deps.Fleet,
-// so whichever collector ticks first warms the cache and the other reuses it.
-// Safe for concurrent use; a fetch error is NOT cached (the next caller
-// retries). The mutex is held across the underlying fetch on a cold/expired
-// entry, so a concurrent second caller blocks until the fetch completes and
-// then reads the fresh cache rather than issuing a duplicate fetch.
+// WalkManagedDevices implements FleetPageFetcher.
+func (f *DirectFleetFetcher) WalkManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder, visit func([]json.RawMessage) error) error {
+	return WalkValues(ctx, f.G, f.URL, nil, outcomes, visit)
+}
+
+const (
+	// Cache only small fleets: the row budget bounds slice overhead and the
+	// byte budget bounds raw payloads. Larger fleets are still read in full.
+	fleetCacheRows  = 4096
+	fleetCacheBytes = 2 << 20
+)
+
+// CachingFleetFetcher shares a complete small fleet read within the TTL.
+// It streams oversized fleets without caching a prefix. Only one uncached
+// walk runs at a time so concurrent callers can reuse a completed small fleet.
+// Callers with a cache hit read immutable pages without holding the mutex.
 type CachingFleetFetcher struct {
 	g   GraphClient
 	url string
@@ -59,7 +71,7 @@ type CachingFleetFetcher struct {
 
 	mu      sync.Mutex
 	fetched time.Time
-	cached  []json.RawMessage
+	cached  [][]json.RawMessage
 }
 
 // NewCachingFleetFetcher builds a caching fetcher over g for the tenant's
@@ -76,17 +88,65 @@ func NewCachingFleetFetcher(g GraphClient, baseURL string, ttl time.Duration) *C
 
 // ManagedDevices implements FleetFetcher.
 func (f *CachingFleetFetcher) ManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder) ([]json.RawMessage, error) {
+	var rows []json.RawMessage
+	err := f.WalkManagedDevices(ctx, outcomes, func(page []json.RawMessage) error {
+		rows = append(rows, page...)
+		return nil
+	})
+	if err != nil {
+		recordPartialPageFailure(outcomes, uint64(len(rows)), recordoutcome.CauseNone)
+		return nil, err
+	}
+	return rows, nil
+}
+
+// WalkManagedDevices implements FleetPageFetcher.
+func (f *CachingFleetFetcher) WalkManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder, visit func([]json.RawMessage) error) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		f.mu.Unlock()
+		outcomes.Cause(recordoutcome.CauseForError(err))
+		return err
+	}
 	now := f.now()
 	if !f.fetched.IsZero() && now.Sub(f.fetched) < f.ttl {
-		return f.cached, nil
+		cached := f.cached
+		f.mu.Unlock()
+		for _, page := range cached {
+			if err := ctx.Err(); err != nil {
+				outcomes.Cause(recordoutcome.CauseForError(err))
+				return err
+			}
+			if err := visit(page); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-	raws, err := GetAllValuesRecorded(ctx, f.g, f.url, nil, outcomes)
-	if err != nil {
-		return nil, err // don't cache errors — the next caller retries
+	defer f.mu.Unlock()
+	f.cached = nil
+	f.fetched = time.Time{}
+
+	var candidate [][]json.RawMessage
+	rowsLeft, bytesLeft := fleetCacheRows, fleetCacheBytes
+	err := WalkValues(ctx, f.g, f.url, nil, outcomes, func(page []json.RawMessage) error {
+		if rowsLeft >= 0 && len(page) > 0 {
+			rowsLeft -= len(page)
+			for _, raw := range page {
+				bytesLeft -= cap(raw)
+			}
+			if rowsLeft < 0 || bytesLeft < 0 {
+				candidate = nil
+				rowsLeft = -1
+			} else {
+				candidate = append(candidate, page)
+			}
+		}
+		return visit(page)
+	})
+	if err == nil && rowsLeft >= 0 {
+		f.cached = candidate
+		f.fetched = now
 	}
-	f.cached = raws
-	f.fetched = now
-	return raws, nil
+	return err
 }

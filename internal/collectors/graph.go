@@ -67,14 +67,13 @@ func CountViaCollection(ctx context.Context, g GraphClient, url string) (int64, 
 	return env.Count, nil
 }
 
-// maxPages caps GetAllValues' nextLink following. GetAllValues is for the
-// small, bounded collections (subscribedSkus, domains, CA policies, directory
-// roles, ...) — never for paging a full users/devices collection, which the
-// collectors deliberately count instead. The cap is a defensive backstop
-// against a runaway pagination loop, not a silent truncation of expected data.
+// maxPages is a memory backstop for buffered callers such as domain, SKU and
+// policy lists. It allows 999,000 rows at the requested 999 rows/page, or
+// 100,000 at 100/page; short pages lower that capacity. This is not a tenant
+// object quota. Use WalkValues for tenant-sized collections.
 const maxPages = 1000
 
-// maxPageSizePreference is the Prefer header value GetAllValues sends to ask
+// maxPageSizePreference is the Prefer header value collection walks send to ask
 // Graph for its largest allowed page size. 999 is the documented directory
 // maximum ($top / odata.maxpagesize ceiling); Graph clamps to whatever each
 // resource actually permits, so it is always safe to send. On a large
@@ -163,36 +162,63 @@ func GetAllValuesRecordedClassified(
 	outcomes *recordoutcome.Recorder,
 	classify CollectionErrorClassifier,
 ) ([]json.RawMessage, error) {
-	// Ask Graph for its largest page size on every request (the nextLink
-	// carries its own $skiptoken, but re-sending Prefer is harmless and keeps
-	// the header uniform across pages). Merged once, before the loop.
-	reqHeaders := withMaxPageSize(headers)
 	var out []json.RawMessage
-	next := url
-	for pages := 0; next != ""; pages++ {
-		if pages >= maxPages {
-			err := fmt.Errorf("collectors: pagination exceeded %d pages for %q (unbounded collection?)", maxPages, url)
-			recordPartialPageFailure(outcomes, uint64(len(out)), recordoutcome.CauseSourceError)
-			return nil, err
+	cause, err := walkValues(ctx, g, url, headers, maxPages, classify, func(page []json.RawMessage) error {
+		out = append(out, page...)
+		return nil
+	})
+	if err != nil {
+		recordPartialPageFailure(outcomes, uint64(len(out)), cause)
+		return nil, err
+	}
+	return out, nil
+}
+
+// WalkValues delivers each page before requesting the next, without a fixed
+// page cap. It follows opaque next links, rejecting any repeated request URL.
+// Headers work as in GetAllValues. The visitor must treat rows as read-only
+// and should not retain them. A visitor error stops the walk immediately.
+// Previous pages cannot be rolled back on error: account for rows in the
+// visitor and publish whole-collection aggregates only after success. The
+// helper records request and envelope failure causes, not row outcomes.
+func WalkValues(ctx context.Context, g GraphClient, url string, headers map[string]string, outcomes *recordoutcome.Recorder, visit func([]json.RawMessage) error) error {
+	cause, err := walkValues(ctx, g, url, headers, 0, nil, visit)
+	outcomes.Cause(cause)
+	return err
+}
+
+func walkValues(ctx context.Context, g GraphClient, url string, headers map[string]string, limit int, classify CollectionErrorClassifier, visit func([]json.RawMessage) error) (recordoutcome.Cause, error) {
+	reqHeaders := withMaxPageSize(headers)
+	seen := map[string]struct{}{}
+	for next := url; next != ""; {
+		if err := ctx.Err(); err != nil {
+			return recordoutcome.CauseForError(err), err
 		}
+		if _, exists := seen[next]; exists {
+			return recordoutcome.CauseSourceError, fmt.Errorf("collectors: repeated next link walking %q", url)
+		}
+		if limit > 0 && len(seen) >= limit {
+			return recordoutcome.CauseSourceError, fmt.Errorf("collectors: pagination exceeded %d pages for %q (unbounded collection?)", limit, url)
+		}
+		seen[next] = struct{}{}
 		body, err := g.RawGetWithHeaders(ctx, next, reqHeaders)
 		if err != nil {
 			cause := recordoutcome.CauseForError(err)
-			if pages == 0 && len(out) == 0 && classify != nil {
+			if len(seen) == 1 && classify != nil {
 				cause = classify(err)
 			}
-			recordPartialPageFailure(outcomes, uint64(len(out)), cause)
-			return nil, err
+			return cause, err
 		}
 		var page odataPage
 		if err := json.Unmarshal(body, &page); err != nil {
-			recordPartialPageFailure(outcomes, uint64(len(out)), recordoutcome.CauseDecodeError)
-			return nil, fmt.Errorf("collectors: decode page from %q: %w", next, err)
+			return recordoutcome.CauseDecodeError, fmt.Errorf("collectors: decode page from %q: %w", next, err)
 		}
-		out = append(out, page.Value...)
+		if err := visit(page.Value); err != nil {
+			return recordoutcome.CauseNone, err
+		}
 		next = page.NextLink
 	}
-	return out, nil
+	return recordoutcome.CauseNone, nil
 }
 
 func recordPartialPageFailure(

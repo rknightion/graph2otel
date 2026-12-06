@@ -19,8 +19,10 @@ import (
 const (
 	path         = "/communications/callRecords"
 	absolutePath = "https://graph.microsoft.com/v1.0" + path
-	// Bound all auxiliary continuation requests for a single call together,
-	// including continuations nested inside the sessions continuation pages.
+	// Budget 128 auxiliary continuation pages per call, not per tenant seat.
+	// At 130 participants/page that allows 16,640 continuation participants
+	// if all pages are for that relation. Sessions and nested segments share
+	// the budget and reduce that capacity.
 	maxContinuationPages = 128
 	maxCallBytes         = 32 << 20 // expanded detail plus all auxiliary JSON for one call
 	listPageSize         = 60

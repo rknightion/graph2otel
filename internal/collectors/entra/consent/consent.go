@@ -279,33 +279,33 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // is a plain list (no advanced $filter/$search/$count), so no ConsistencyLevel
 // header is required per the Graph docs.
 //
-// Scaling caution: oauth2PermissionGrants is not bounded by tenant policy
-// count -- it grows with the number of distinct (user, client, resource)
-// consent combinations, so a very large tenant could in principle exceed
-// collectors.GetAllValues' 1000-page cap. Unlike the $count-based
-// directorycounts collector, classifying by scope content requires reading
-// every grant's `scope` field, so there is no cheaper aggregate-only Graph
-// query available today.
+// Grant counts grow with distinct (user, client, resource) combinations,
+// not with the number of policies. Classifying by scope requires reading
+// each grant, so the walk streams rows instead of buffering the list.
 func (c *Collector) collectDelegatedGrants(ctx context.Context, e telemetry.Emitter, tally map[string]int64, outcomes *recordoutcome.Recorder) error {
-	grants, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/oauth2PermissionGrants", nil, outcomes)
+	var high, standard int64
+	err := collectors.WalkValues(ctx, c.g, c.baseURL+"/oauth2PermissionGrants", nil, outcomes, func(page []json.RawMessage) error {
+		for i, raw := range page {
+			var g oauth2Grant
+			if err := json.Unmarshal(raw, &g); err != nil {
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+				return fmt.Errorf("decode oauth2PermissionGrant: %w", err)
+			}
+			if grantHasHighPrivilegeScope(g.Scope) {
+				high++
+				e.LogEvent(delegatedGrantLogTwin(g))
+			} else {
+				standard++
+			}
+			entraoutcome.Emitted(outcomes, 1)
+		}
+		return nil
+	})
 	if err != nil {
-		entraoutcome.SourceError(outcomes)
 		return err
 	}
-	for i, raw := range grants {
-		var g oauth2Grant
-		if err := json.Unmarshal(raw, &g); err != nil {
-			entraoutcome.Errored(outcomes, uint64(len(grants))-uint64(i), recordoutcome.CauseDecodeError)
-			return fmt.Errorf("decode oauth2PermissionGrant: %w", err)
-		}
-		if grantHasHighPrivilegeScope(g.Scope) {
-			tally[privilegeHigh]++
-			e.LogEvent(delegatedGrantLogTwin(g))
-		} else {
-			tally[privilegeStandard]++
-		}
-		entraoutcome.Emitted(outcomes, 1)
-	}
+	tally[privilegeHigh] += high
+	tally[privilegeStandard] += standard
 	return nil
 }
 
@@ -336,25 +336,30 @@ func (c *Collector) collectResourceAppRoleAssignments(ctx context.Context, e tel
 		roleNames[role.ID] = role.Value
 	}
 
-	assignments, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/servicePrincipals/"+sp.ID+"/appRoleAssignedTo", nil, outcomes)
+	var high, standard int64
+	err = collectors.WalkValues(ctx, c.g, c.baseURL+"/servicePrincipals/"+sp.ID+"/appRoleAssignedTo", nil, outcomes, func(page []json.RawMessage) error {
+		for i, raw := range page {
+			var a appRoleAssignment
+			if err := json.Unmarshal(raw, &a); err != nil {
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+				return fmt.Errorf("decode appRoleAssignment: %w", err)
+			}
+			roleValue := roleNames[a.AppRoleID]
+			if highPrivilegeAppRoles[roleValue] {
+				high++
+				e.LogEvent(appRoleAssignmentLogTwin(a, ra, roleValue))
+			} else {
+				standard++
+			}
+			entraoutcome.Emitted(outcomes, 1)
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	for i, raw := range assignments {
-		var a appRoleAssignment
-		if err := json.Unmarshal(raw, &a); err != nil {
-			entraoutcome.Errored(outcomes, uint64(len(assignments))-uint64(i), recordoutcome.CauseDecodeError)
-			return fmt.Errorf("decode appRoleAssignment: %w", err)
-		}
-		roleValue := roleNames[a.AppRoleID]
-		if highPrivilegeAppRoles[roleValue] {
-			tally[privilegeHigh]++
-			e.LogEvent(appRoleAssignmentLogTwin(a, ra, roleValue))
-		} else {
-			tally[privilegeStandard]++
-		}
-		entraoutcome.Emitted(outcomes, 1)
-	}
+	tally[privilegeHigh] += high
+	tally[privilegeStandard] += standard
 	return nil
 }
 

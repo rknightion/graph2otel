@@ -59,9 +59,10 @@ const (
 	DefaultOverlap = 2 * time.Hour
 	// DefaultPageSize is the $top page size requested per records page.
 	DefaultPageSize = 200
-	// maxRecordPages bounds one query's records walk. A query result set is
-	// finite, so reaching this cap signals a non-converging cursor rather than a
-	// result that is safe to emit or checkpoint.
+	// maxRecordPages allows 200,000 records per tenant per query at the
+	// default 200/page. Smaller server pages reduce capacity. This bounds
+	// a buffered, time-windowed result, not tenant seats; a large legitimate
+	// window can also hit the cap and must not advance its checkpoint.
 	maxRecordPages = 1000
 	// DefaultPollInitial is the first delay between status polls; it doubles up
 	// to DefaultPollMax. No Microsoft SLA is documented for query completion, so
