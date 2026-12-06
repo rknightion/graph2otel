@@ -3,6 +3,7 @@ package telemetry_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -144,10 +145,46 @@ func TestProvider_ClipsToANamedBucketNotTheSDKOverflow(t *testing.T) {
 			"favor of the limiter, or it silently truncates underneath at its own "+
 			"threshold:\n%s", out)
 	}
-	if !strings.Contains(out, `"Value":"other"`) {
+	if !exportHasAttribute(t, buf.Bytes(), "path", "other") {
 		t.Errorf("no `other` bucket in the export — the tail of an additive counter must fold "+
 			"into a named series a reader can interpret:\n%s", out)
 	}
+}
+
+// exportHasAttribute decodes the stdout metrics export (one or more
+// concatenated documents) and reports whether any data point carries the
+// attribute key with the given string value. It reads the exported points, not
+// the exporter's text layout, so an SDK release that renders attributes
+// differently cannot make the assertion pass or fail on its own.
+func exportHasAttribute(t *testing.T, raw []byte, key, want string) bool {
+	t.Helper()
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	for dec.More() {
+		var doc struct {
+			ScopeMetrics []struct {
+				Metrics []struct {
+					Data struct {
+						DataPoints []struct {
+							Attributes map[string]any `json:"Attributes"`
+						} `json:"DataPoints"`
+					} `json:"Data"`
+				} `json:"Metrics"`
+			} `json:"ScopeMetrics"`
+		}
+		if err := dec.Decode(&doc); err != nil {
+			t.Fatalf("decoding stdout metrics export: %v\nraw:\n%s", err, raw)
+		}
+		for _, sm := range doc.ScopeMetrics {
+			for _, m := range sm.Metrics {
+				for _, dp := range m.Data.DataPoints {
+					if got, ok := dp.Attributes[key].(string); ok && got == want {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // TestProvider_SelfObsTracksTheSeriesThatSurviveTheLimiter is the in-process
