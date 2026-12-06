@@ -99,7 +99,7 @@ go-lint: _tools
 [group('check')]
 [no-exit-message]
 test filter=".":
-    for sample in 1 2 3; do env -u GOMEMLIMIT GOGC=100 GOMAXPROCS=2 go test -count=1 -timeout=4m -v -run '^TestCollectExport100kRows$' ./internal/collectors/intune/featureupdatedevices; done
+    for sample in 1 2 3; do env -u GOMEMLIMIT GOGC=100 GOMAXPROCS=2 go test -count=1 -timeout=4m -v -run '^(TestCollectMapsLiveNineDeviceRows|TestCollectExport100kRows)$' ./internal/collectors/intune/featureupdatedevices; done
     go test -race -run '{{ filter }}' ./...
 
 [group('check')]
