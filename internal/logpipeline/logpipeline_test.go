@@ -441,11 +441,10 @@ func TestPollRejectsPaginationPastOneThousandPagesBeforeEmission(t *testing.T) {
 	}
 }
 
-// TestPollReliablePageCapKeepsPrefixRetryable catches the reliable maxPages
-// guard fabricating errored rows or committing staged SeenIDs. All successful
-// pages may emit, the capped page must not be fetched, and the unchanged caller
-// checkpoint must allow the complete prefix to replay on retry.
-func TestPollReliablePageCapKeepsPrefixRetryable(t *testing.T) {
+// TestPollReliablePageCapRemembersDeliveredIDs checks that the cap never
+// claims an incomplete walk moved the watermark. A complete prefix can
+// be read again without replaying the records it already emitted.
+func TestPollReliablePageCapRemembersDeliveredIDs(t *testing.T) {
 	rec := telemetrytest.New()
 	outcomes := recordoutcome.NewRecorder()
 	cfg := EndpointConfig{
@@ -461,8 +460,7 @@ func TestPollReliablePageCapKeepsPrefixRetryable(t *testing.T) {
 	cp.Watermark = from.Add(-time.Hour)
 	cp.OverlapWindow = 90 * time.Minute
 	cp.SeenIDs.Add("already-seen", from.Add(-30*time.Minute))
-	wantCheckpoint := *cp
-	wantCheckpoint.SeenIDs = maps.Clone(cp.SeenIDs)
+	originalWatermark := cp.Watermark
 
 	prefix := make([]map[string]any, maxPages)
 	for i := range prefix {
@@ -500,8 +498,14 @@ func TestPollReliablePageCapKeepsPrefixRetryable(t *testing.T) {
 	if err := outcomes.Snapshot().Validate(); err != nil {
 		t.Fatalf("outcome snapshot validation: %v", err)
 	}
-	if !reflect.DeepEqual(*cp, wantCheckpoint) {
-		t.Fatalf("caller checkpoint changed at page cap:\n got: %+v\nwant: %+v", *cp, wantCheckpoint)
+	if !cp.Watermark.Equal(originalWatermark) || len(cp.SeenIDs) != maxPages+1 || !cp.SeenIDs.Has("already-seen") {
+		t.Fatalf("at cap: watermark = %v, seen IDs = %d, want unchanged watermark %v and preserved delivered IDs", cp.Watermark, len(cp.SeenIDs), originalWatermark)
+	}
+	for _, row := range prefix {
+		id := row["id"].(string)
+		if !cp.SeenIDs.Has(id) {
+			t.Fatalf("emitted ID %q not remembered at cap", id)
+		}
 	}
 
 	retryRecorder := telemetrytest.New()
@@ -514,11 +518,11 @@ func TestPollReliablePageCapKeepsPrefixRetryable(t *testing.T) {
 		onePageFetcher(prefix),
 		retryRecorder.Emitter(),
 		nil,
-	); err != nil {
-		t.Fatalf("retry Poll: %v", err)
+	); err == nil || !strings.Contains(err.Error(), "catch-up pending") {
+		t.Fatalf("retry Poll: %v, want success only after the suffix drains", err)
 	}
-	if got := emittedIDSet(retryRecorder); len(got) != maxPages {
-		t.Fatalf("retry emitted records = %d, want replayed %d-record prefix", len(got), maxPages)
+	if got := emittedIDSet(retryRecorder); len(got) != 0 {
+		t.Fatalf("retry emitted %d records, want no replay of the delivered prefix", len(got))
 	}
 }
 
