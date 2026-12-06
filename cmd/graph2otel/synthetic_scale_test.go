@@ -20,11 +20,13 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/admin"
+	"github.com/rknightion/graph2otel/internal/auth"
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/config"
 	"github.com/rknightion/graph2otel/internal/graphclient"
 	"github.com/rknightion/graph2otel/internal/license"
 	"github.com/rknightion/graph2otel/internal/logpipeline"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/tools/scalegraph"
 )
@@ -60,8 +62,15 @@ func TestSyntheticScaleApp(t *testing.T) {
 
 	samplePeak := sampleScaleHeap()
 	defer samplePeak()
-	ctx, cancel := context.WithTimeout(context.Background(), in.Scenario.Duration)
-	defer cancel()
+	// Mirror production (signal.NotifyContext): the app context has no deadline
+	// and is cancelled cleanly when the collection window finishes. Putting a
+	// deadline directly on the app context causes x/time/rate.Limiter.Wait to
+	// fail fast before the deadline expires (ctx.Err() == nil), turning a
+	// shutdown-interrupted tick into spurious failures.
+	appCtx, appCancel := context.WithCancel(context.Background())
+	defer appCancel()
+	waitCtx, waitCancel := context.WithTimeout(context.Background(), in.Scenario.Duration)
+	defer waitCancel()
 	// Collection may hit its deadline while the exporter still needs to drain.
 	provider, err := telemetry.NewProvider(t.Context(), telemetry.Options{
 		ServiceName: "graph2otel-synthetic", Protocol: "http", Endpoint: in.OTLPEndpoint,
@@ -95,7 +104,7 @@ func TestSyntheticScaleApp(t *testing.T) {
 	}
 	var workers sync.WaitGroup
 	defer func() {
-		cancel()
+		appCancel()
 		workers.Wait()
 	}()
 	const tenant = "synthetic-scale"
@@ -103,9 +112,23 @@ func TestSyntheticScaleApp(t *testing.T) {
 	logger := slog.New(scaleFleetCapHandler{
 		Handler: slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelError}), cap: &fleetCap,
 	})
+	var attemptsMu sync.Mutex
+	attemptsByCollector := map[string][]graphclient.AttemptTiming{}
+	buildClient := func(ctx context.Context, ta *auth.TenantAuth, opts graphclient.Options) (*graphclient.Client, error) {
+		opts.OnAttempt = func(a graphclient.AttemptTiming) {
+			name, _, _, ok := scalegraph.ParseEventRequest(a.URL)
+			if !ok {
+				return
+			}
+			attemptsMu.Lock()
+			attemptsByCollector[name] = append(attemptsByCollector[name], a)
+			attemptsMu.Unlock()
+		}
+		return graphclient.NewClient(ctx, ta, opts)
+	}
 	source, err := tenantGeoIPReaders(nil).setupTenantWithGraphAndLicenseBuilders(
-		ctx, startupTenantAuth(tenant), cfg, provider, logger,
-		graphclient.NewWorkloadLimiter(), map[admin.SkipKey]string{}, &workers, graphclient.NewClient,
+		appCtx, startupTenantAuth(tenant), cfg, provider, logger,
+		graphclient.NewWorkloadLimiter(), map[admin.SkipKey]string{}, &workers, buildClient,
 		func(context.Context, *graphclient.Client) (license.Capabilities, error) {
 			return license.Capabilities{license.CapEntraP1: true, license.CapIntune: true, license.CapWorkloadIdentitiesPremium: true}, nil
 		},
@@ -126,8 +149,8 @@ func TestSyntheticScaleApp(t *testing.T) {
 		}
 	}
 
-	deadlineReached := !awaitScaleRuns(ctx, source.Status, selected, in.Scenario.WindowRuns)
-	cancel()
+	deadlineReached := !awaitScaleRuns(waitCtx, source.Status, selected, in.Scenario.WindowRuns)
+	appCancel()
 	workers.Wait()
 	drainErr := shutdown()
 	peak := samplePeak()
@@ -145,6 +168,10 @@ func TestSyntheticScaleApp(t *testing.T) {
 	}
 	readScaleCheckpoints(t, in.CheckpointDir, &out)
 	status := source.Status.Snapshot()
+	runsHistory := source.Status.RunsSnapshot()
+	attemptsMu.Lock()
+	recordedAttempts := attemptsByCollector
+	attemptsMu.Unlock()
 	for _, entry := range entries {
 		name := entry.Collector.Name()
 		r := status[name]
@@ -153,7 +180,9 @@ func TestSyntheticScaleApp(t *testing.T) {
 			LastDurationNS: r.LastDuration.Nanoseconds(), CadenceNS: entry.Interval.Nanoseconds(),
 		}
 		if window, ok := entry.Collector.(collector.WindowCollector); ok {
-			row.Window = scaleProgress(window, entry.Interval, r)
+			p := scaleProgress(window, entry.Interval, r)
+			p.Ticks, p.InterruptedTick = scaleTickReports(runsHistory[name], recordedAttempts[name])
+			row.Window = p
 		}
 		out.Collectors[name] = row
 	}
@@ -283,6 +312,105 @@ func scaleProgress(c collector.WindowCollector, cadence time.Duration, run colle
 	return p
 }
 
+func scaleTickReports(runs []collector.RunRecord, attempts []graphclient.AttemptTiming) ([]scalegraph.TickReport, *scalegraph.InterruptedTickReport) {
+	ticks := make([]scalegraph.TickReport, 0, len(runs))
+	idx := 0
+	for i, run := range runs {
+		for idx < len(attempts) && attempts[idx].StartedAt.Before(run.Started) {
+			idx++
+		}
+		startIdx := idx
+		for idx < len(attempts) && !attempts[idx].StartedAt.After(run.Finished) {
+			idx++
+		}
+		stats := summarizeTickAttempts(attempts[startIdx:idx])
+		ticks = append(ticks, scalegraph.TickReport{
+			Tick:               i + 1,
+			StartedAt:          run.Started.UTC(),
+			FinishedAt:         run.Finished.UTC(),
+			DurationNS:         run.Duration.Nanoseconds(),
+			Success:            run.Success,
+			Error:              run.Error,
+			WindowFrom:         stats.windowFrom,
+			WindowTo:           stats.windowTo,
+			PagesWalked:        stats.pagesWalked,
+			HTTPAttempts:       stats.httpAttempts,
+			HTTP429:            stats.http429,
+			RowsFetched:        run.Outcome.Counts.Fetched,
+			RowsNew:            run.Outcome.Counts.Emitted,
+			RowsDeduped:        run.Outcome.Counts.Deduped,
+			LimiterWaitNS:      stats.limiterWaitNS,
+			NetworkRoundTripNS: stats.networkRTTNS,
+			ThrottleBackoffNS:  stats.throttleBackoffNS,
+			RetryWaitNS:        stats.retryWaitNS,
+		})
+	}
+	var interrupted *scalegraph.InterruptedTickReport
+	if idx < len(attempts) {
+		trailing := attempts[idx:]
+		first, last := trailing[0], trailing[len(trailing)-1]
+		stats := summarizeTickAttempts(trailing)
+		interrupted = &scalegraph.InterruptedTickReport{
+			Tick:               len(runs) + 1,
+			StartedAt:          first.StartedAt.UTC(),
+			FinishedAt:         last.FinishedAt.UTC(),
+			DurationNS:         last.FinishedAt.Sub(first.StartedAt).Nanoseconds(),
+			WindowFrom:         stats.windowFrom,
+			WindowTo:           stats.windowTo,
+			PagesWalked:        stats.pagesWalked,
+			HTTPAttempts:       stats.httpAttempts,
+			HTTP429:            stats.http429,
+			LimiterWaitNS:      stats.limiterWaitNS,
+			NetworkRoundTripNS: stats.networkRTTNS,
+			ThrottleBackoffNS:  stats.throttleBackoffNS,
+			RetryWaitNS:        stats.retryWaitNS,
+		}
+	}
+	return ticks, interrupted
+}
+
+type tickAttemptStats struct {
+	windowFrom        *time.Time
+	windowTo          *time.Time
+	pagesWalked       uint64
+	httpAttempts      uint64
+	http429           uint64
+	limiterWaitNS     int64
+	networkRTTNS      int64
+	throttleBackoffNS int64
+	retryWaitNS       int64
+}
+
+func summarizeTickAttempts(attempts []graphclient.AttemptTiming) tickAttemptStats {
+	var s tickAttemptStats
+	var prevFinished time.Time
+	for _, a := range attempts {
+		s.httpAttempts++
+		if s.windowFrom == nil {
+			if _, from, to, ok := scalegraph.ParseEventRequest(a.URL); ok {
+				s.windowFrom = &from
+				s.windowTo = &to
+			}
+		}
+		if a.StatusCode == http.StatusOK {
+			s.pagesWalked++
+		}
+		if a.StatusCode == http.StatusTooManyRequests {
+			s.http429++
+		}
+		s.limiterWaitNS += a.LimiterWait.Nanoseconds()
+		s.networkRTTNS += a.NetworkRTT.Nanoseconds()
+		s.throttleBackoffNS += a.ThrottleBackoff.Nanoseconds()
+		if a.RetryAttempt > 0 && !prevFinished.IsZero() {
+			if gap := a.StartedAt.Sub(prevFinished); gap > 0 {
+				s.retryWaitNS += gap.Nanoseconds()
+			}
+		}
+		prevFinished = a.FinishedAt
+	}
+	return s
+}
+
 func readScaleCheckpoints(t *testing.T, dir string, out *scalegraph.AppResult) {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -370,4 +498,77 @@ func (tr scaleGraphTransport) RoundTrip(r *http.Request) (*http.Response, error)
 	clone.Host = tr.target.Host
 	clone.Header.Del("Authorization") // Not even the synthetic token crosses the socket.
 	return tr.next.RoundTrip(clone)
+}
+
+func TestScaleTickReportsAggregatesCompletedAndInterruptedTicks(t *testing.T) {
+	t0 := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	wFrom := t0.Add(-2 * time.Hour)
+	wTo := t0.Add(-15 * time.Minute)
+	eventURL := "https://graph.microsoft.com/v1.0/auditLogs/signIns?" + url.Values{
+		"$filter":  {"createdDateTime ge " + wFrom.Format(time.RFC3339) + " and createdDateTime le " + wTo.Format(time.RFC3339)},
+		"$orderby": {"createdDateTime asc"},
+	}.Encode()
+
+	runs := []collector.RunRecord{
+		{
+			Started:  t0,
+			Finished: t0.Add(10 * time.Second),
+			Duration: 10 * time.Second,
+			Success:  true,
+			Outcome: recordoutcome.Summary{
+				Result: recordoutcome.ResultSuccess,
+				Counts: recordoutcome.Counts{Fetched: 1500, Mapped: 1500, Emitted: 500, Deduped: 1000},
+			},
+		},
+	}
+	attempts := []graphclient.AttemptTiming{
+		{
+			StartedAt:       t0.Add(time.Second),
+			FinishedAt:      t0.Add(3 * time.Second),
+			URL:             eventURL,
+			LimiterWait:     1500 * time.Millisecond,
+			NetworkRTT:      20 * time.Millisecond,
+			ThrottleBackoff: 480 * time.Millisecond,
+			StatusCode:      http.StatusTooManyRequests,
+		},
+		{
+			StartedAt:    t0.Add(6 * time.Second), // 3s Kiota retry wait after 3s finish.
+			FinishedAt:   t0.Add(8 * time.Second),
+			URL:          eventURL,
+			RetryAttempt: 1,
+			LimiterWait:  1980 * time.Millisecond,
+			NetworkRTT:   20 * time.Millisecond,
+			StatusCode:   http.StatusOK,
+		},
+		// Trailing attempt belonging to an in-flight tick cancelled at shutdown.
+		{
+			StartedAt:   t0.Add(5 * time.Minute),
+			FinishedAt:  t0.Add(5*time.Minute + 2*time.Second),
+			URL:         eventURL,
+			LimiterWait: 1900 * time.Millisecond,
+			NetworkRTT:  15 * time.Millisecond,
+			StatusCode:  http.StatusOK,
+		},
+	}
+
+	ticks, interrupted := scaleTickReports(runs, attempts)
+	if len(ticks) != 1 {
+		t.Fatalf("ticks len = %d, want 1", len(ticks))
+	}
+	got := ticks[0]
+	if got.PagesWalked != 1 || got.HTTPAttempts != 2 || got.HTTP429 != 1 ||
+		got.RowsFetched != 1500 || got.RowsNew != 500 || got.RowsDeduped != 1000 ||
+		got.LimiterWaitNS != (3480*time.Millisecond).Nanoseconds() ||
+		got.NetworkRoundTripNS != (40*time.Millisecond).Nanoseconds() ||
+		got.ThrottleBackoffNS != (480*time.Millisecond).Nanoseconds() ||
+		got.RetryWaitNS != (3*time.Second).Nanoseconds() ||
+		got.WindowFrom == nil || !got.WindowFrom.Equal(wFrom) ||
+		got.WindowTo == nil || !got.WindowTo.Equal(wTo) {
+		t.Fatalf("tick 1 = %+v", got)
+	}
+	if interrupted == nil || interrupted.Tick != 2 || interrupted.PagesWalked != 1 ||
+		interrupted.LimiterWaitNS != (1900*time.Millisecond).Nanoseconds() ||
+		interrupted.NetworkRoundTripNS != (15*time.Millisecond).Nanoseconds() {
+		t.Fatalf("interrupted tick = %+v", interrupted)
+	}
 }

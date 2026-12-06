@@ -43,16 +43,46 @@ const (
 // workload-aware backoff before returning the response — so Kiota's next
 // retry is spaced by a delay tuned to the workload that got throttled, rather
 // than Kiota's single fixed default.
+// AttemptTiming records the per-attempt breakdown inside rateLimitTransport:
+// time spent waiting on the client-side rate limiter, time in the underlying
+// HTTP round trip, and time sleeping in client-side 429 backoff.
+type AttemptTiming struct {
+	StartedAt       time.Time
+	FinishedAt      time.Time
+	URL             string
+	Workload        Workload
+	RetryAttempt    int
+	LimiterWait     time.Duration
+	NetworkRTT      time.Duration
+	ThrottleBackoff time.Duration
+	StatusCode      int
+	Err             error
+}
+
 type rateLimitTransport struct {
-	next     http.RoundTripper
-	limiter  *WorkloadLimiter
-	backoff  *Backoff
-	tenantID string
-	emitter  telemetry.Emitter
+	next      http.RoundTripper
+	limiter   *WorkloadLimiter
+	backoff   *Backoff
+	tenantID  string
+	emitter   telemetry.Emitter
+	onAttempt func(AttemptTiming)
 }
 
 func (t *rateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	wl := ClassifyWorkload(req.URL.Path)
+
+	var obs AttemptTiming
+	observe := t.onAttempt != nil
+	if observe {
+		obs.StartedAt = time.Now()
+		obs.URL = req.URL.String()
+		obs.Workload = wl
+		obs.RetryAttempt = retryAttempt(req)
+		defer func() {
+			obs.FinishedAt = time.Now()
+			t.onAttempt(obs)
+		}()
+	}
 
 	// The request's time is taken BEFORE it queues for a token. x/time/rate fixes
 	// a queued request's slot at Wait time, under the rate of that moment, so a
@@ -61,13 +91,35 @@ func (t *rateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error
 	var issuedAt time.Time
 	if t.limiter != nil {
 		issuedAt = t.limiter.now()
+		var waitStart time.Time
+		if observe {
+			waitStart = time.Now()
+		}
 		if err := t.limiter.Wait(req.Context(), t.tenantID, wl); err != nil {
+			if observe {
+				obs.LimiterWait = time.Since(waitStart)
+				obs.Err = err
+			}
 			return nil, err
+		}
+		if observe {
+			obs.LimiterWait = time.Since(waitStart)
 		}
 		t.emitEffectiveRate(wl)
 	}
 
+	var netStart time.Time
+	if observe {
+		netStart = time.Now()
+	}
 	resp, err := t.next.RoundTrip(req)
+	if observe {
+		obs.NetworkRTT = time.Since(netStart)
+		obs.Err = err
+		if resp != nil {
+			obs.StatusCode = resp.StatusCode
+		}
+	}
 	if err != nil || resp == nil {
 		return resp, err
 	}
@@ -92,11 +144,18 @@ func (t *rateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error
 			b = NewBackoff()
 		}
 		delay := b.Delay(retryAttempt(req), 0)
+		var backoffStart time.Time
+		if observe {
+			backoffStart = time.Now()
+		}
 		timer := time.NewTimer(delay)
 		select {
 		case <-req.Context().Done():
 			timer.Stop()
 		case <-timer.C:
+		}
+		if observe {
+			obs.ThrottleBackoff = time.Since(backoffStart)
 		}
 	}
 

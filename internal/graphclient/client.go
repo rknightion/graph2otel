@@ -66,6 +66,11 @@ type Options struct {
 	// Required whenever Limiter is set.
 	TenantID string
 
+	// OnAttempt, when non-nil, receives timing and status for each physical HTTP
+	// attempt traversing the Graph transport. Pure measurement hook; nil
+	// disables recording.
+	OnAttempt func(AttemptTiming)
+
 	// baseTransport overrides the base RoundTripper under the middleware pipeline
 	// (test seam; nil = http.DefaultTransport).
 	baseTransport http.RoundTripper

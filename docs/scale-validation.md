@@ -73,7 +73,10 @@ hand-offs; the pipeline can aggregate or replace a series.
 
 Window rows include the last run duration, cadence, persisted watermark and its
 gap from the latest normally reachable watermark. The latter accounts for both
-the scheduler lag and the selected log collectors' additional safety lag.
+the scheduler lag and the selected log collectors' additional safety lag. Each
+window row also carries per-tick `ticks` (and `interrupted_tick` if cancelled at
+the collection deadline) with the queried window, pages walked, fetched/new/deduped
+rows, limiter wait, network round trip, throttle backoff and retry wait.
 `kept_up` is unknown with fewer than two completed runs or no readable
 watermark. Otherwise it means the latest tick finished within its cadence,
 the durable watermark reached within one cadence of that tick's target, and
@@ -151,6 +154,31 @@ The pre-fix repeat above predates the bounded log queue. The same command on cur
 | Managed identity sign-ins | 4 / 0 | 250.8 s | 0.301 s | Yes |
 
 The queue fix did not change the cadence result. Two ticks per stream is a small sample, and the cause is not established here. What the report shows is that a tick on each missing stream took more than two cadences, that the two failed non-interactive ticks ended with the client-side reporting limiter's wait exceeding the tick's deadline, and that the synthetic Graph server returned 15 to 23 simulated throttles to each sign-in stream. Treat the reporting limiter shared by the four sign-in streams as the first suspect, not as a finding.
+
+### Per-tick cadence breakdown (#901)
+
+Per-tick timing and row-count instrumentation on `just scale-graph -window-runs 2 -duration 20m` (local Linux arm64, 8 CPUs, Go 1.27.4, app revision `c216e838` plus the harness measurement fields and context-cancellation fix below) isolates the dominant cause.
+
+First, the harness fix: `TestSyntheticScaleApp` previously passed a `context.WithTimeout` directly to the app. During the final seconds before the 20-minute limit, `x/time/rate.Limiter.Wait` failed fast with `rate: Wait(n=1) would exceed context deadline` while `ctx.Err()` was still `nil`, turning a shutdown-interrupted tick into spurious collector failures and setting `collection_deadline_reached` to `false`. Separating app cancellation (`context.WithCancel`, matching production `signal.NotifyContext`) from the harness deadline (`context.WithTimeout` on `awaitScaleRuns`) removes those spurious failures (`failed_runs: 0`, `collection_deadline_reached: true`) and records interrupted in-flight work under `interrupted_tick`.
+
+With that artefact removed, the run still exits 1 with lossless OTLP delivery (peak RSS 118,513,664 B, sampled peak Go heap 53,588,872 B, checkpoints 4,712,444 B). Representative post-cold-start ticks (every tick queries a 140-minute window: 2 h `DefaultOverlap` plus 15 m `DefaultSafetyLag` plus 5 m cadence):
+
+| Stream (tick) | Pages walked | Rows fetched / new / deduped | Tick wall | Limiter wait | Network RTT | Backoff + retry wait (429s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Interactive sign-ins (tick 2, interrupted) | 97 of 98 | 97,000 served (interrupted) | 874.8 s | 782.9 s (89.5%) | 2.56 s (0.3%) | 81.9 s (9.4%, 15) |
+| Non-interactive sign-ins (tick 2, interrupted) | 94 of ~786 | 94,000 served (interrupted) | 816.7 s | 748.0 s (91.6%) | 2.46 s (0.3%) | 58.7 s (7.2%, 13) |
+| Service principal sign-ins (tick 2) | 74 | 73,056 / 70,452 / 2,604 | 688.0 s | 617.2 s (89.7%) | 1.95 s (0.3%) | 63.2 s (9.2%, 13) |
+| Managed identity sign-ins (tick 3) | 25 | 24,308 / 868 / 23,440 | 209.6 s | 208.4 s (99.4%) | 0.67 s (0.3%) | 0.0 s (0.0%, 0) |
+| Managed identity sign-ins (tick 4) | 25 | 24,308 / 868 / 23,440 | 207.6 s | 206.4 s (99.4%) | 0.65 s (0.3%) | 0.0 s (0.0%, 0) |
+| Directory audits (tick 4) | 10 | 9,724 / 348 / 9,376 | 132.0 s | 118.6 s (89.8%) | 0.21 s (0.2%) | 13.1 s (9.9%, 3) |
+
+Findings:
+
+- **Dominant cause (app behaviour):** the 2-hour `logpipeline.DefaultOverlap` plus 15-minute `DefaultSafetyLag` (on top of the scheduler's 15-minute `Lag`) re-walks 140 minutes of history every 5 minutes (28x amplification; 96.4% of steady-state rows on `managed_identity` and `directory_audits` are deduped). At 10 million sign-ins/day plus 100,000 directory audits/day, one 5-minute cycle requires ~984 pages across the five reporting streams against the shared 5 req / 10 s reporting ceiling (150 req / 5 m, 6.56x over budget). Limiter wait accounts for 89.5 to 99.4% of multi-page tick wall time, and `non_interactive` alone (~786 pages/tick) cannot finish inside 20 minutes even running solo with zero 429s.
+- **Secondary cost (client burst and sliding-window interaction):** 76 reporting HTTP 429s across 500 responses (15.2%) add 7.2 to 19.5% to affected tick durations through stacked `rateLimitTransport` backoff and Kiota retry sleeps. A direct throttle probe confirmed two causes against the fake server's strict 5-in-10 s sliding window: `WorkloadReporting`'s `burst: 5` admits 9 requests in 8 s after idle (4 immediate 429s), and exact 2.000 s pacing with zero margin still trips ~10 to 17% steady-state 429s on sub-millisecond arrival jitter. Even with zero 429s, 984 pages/5 m cannot fit inside 150 req/5 m.
+- **Negligible:** network round trip is 0.2 to 0.3% of multi-page tick wall time (~25 ms/page including 10 ms simulated latency); OTLP delivery remained lossless.
+
+In a controlled 3-tick experiment at the same 10 million sign-ins/day workload with `WorkloadReporting` and the fake server's throttle unchanged, shortening the five reporting streams' steady-state queried window from 140 minutes to 10 minutes (5 m overlap plus 5 m cadence with a single 15 m lag) cut total demand from ~984 to 72 pages per 5 minutes and passed `just scale-graph -window-runs 3 -duration 20m` with exit 0 (`kept_up: true` on all five streams; tick 3 durations: `non_interactive` 158.8 s over 56 pages, `interactive` 25.4 s over 7 pages, `service_principal` 14.6 s over 6 pages, `managed_identity` 0.15 s over 2 pages, `directory_audits` 0.03 s over 1 page; checkpoints 1,146,861 B). That experiment also showed that once overlap amplification is removed, 429 backoff plus Kiota retry wait becomes the next largest share on `non_interactive` (135.6 s of 158.8 s across 22 HTTP 429s). The overlap/lag change and the separate reporting-limiter question are filed in #907 before changing any contract or limiter.
 
 The [pinned loss probe](https://github.com/rknightion/graph2otel/actions/runs/47626450137/job/146008931043) used the unchanged queue from `beeb356a0cc9c57a29d9c271c10b4f32675aa068`, app build `d93eff6c6b1f3e954cfad174d5e998c443e81465`. It fetched 13,889 interactive sign-ins in 14 successful pages and handed off all 13,889. The receiver accepted 2,579 distinct logs and reported no invalids. The exporter reported no errors, but 11,310 records did not arrive.
 

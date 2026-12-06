@@ -131,6 +131,28 @@ type eventQuery struct {
 	slice, name                      string
 }
 
+// ParseEventRequest extracts the synthetic window collector name and queried
+// [from, to] time range from an auditLogs/signIns or directoryAudits URL.
+func ParseEventRequest(rawURL string) (collector string, from, to time.Time, ok bool) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", time.Time{}, time.Time{}, false
+	}
+	version, path, cut := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
+	if !cut || (version != "v1.0" && version != "beta") {
+		return "", time.Time{}, time.Time{}, false
+	}
+	path = "/" + path
+	if path != "/auditLogs/signIns" && path != "/auditLogs/directoryAudits" {
+		return "", time.Time{}, time.Time{}, false
+	}
+	e, valid := parseEvents(u.Query(), version, path)
+	if !valid {
+		return "", time.Time{}, time.Time{}, false
+	}
+	return e.name, e.from, e.to, true
+}
+
 func parseEvents(q url.Values, version, path string) (eventQuery, bool) {
 	out := eventQuery{name: "entra.directory_audits"}
 	field := "activityDateTime"
