@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -198,6 +199,58 @@ func TestLogLossCountsPendingAndInFlightAtCancelledShutdown(t *testing.T) {
 		t.Errorf("after cancelled shutdown %d/%d records accounted for", got, total)
 	}
 	diagnostics.check(t, "reason=admission_closed", "reason=shutdown_cancelled")
+}
+
+func TestLogLossShutdownReportsSafeLifecycleFailures(t *testing.T) {
+	for _, name := range []string{"live_context", "cancel_during_flush"} {
+		t.Run(name, func(t *testing.T) {
+			diagnostics := captureOTelDiagnostics(t)
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			remoteErr := errors.New(testReceiverMessage)
+			sink := &logLifecycleFailureSink{
+				fakeLogExporter: fakeLogExporter{
+					forceFlushErrors: []error{remoteErr},
+					shutdownErrors:   []error{remoteErr},
+				},
+			}
+			if name == "cancel_during_flush" {
+				sink.cancel = cancel
+			}
+			p := newProvider(Options{MetricInterval: time.Hour}, resource.Empty(), resource.Empty(), &fakeMetricExporter{}, sink, newOTLPTransportTracker())
+			err := p.Shutdown(ctx)
+			if err == nil {
+				t.Error("shutdown hid both log exporter lifecycle failures")
+			} else {
+				text := err.Error()
+				if strings.Contains(text, testReceiverMessage) || errors.Is(err, remoteErr) {
+					t.Error("shutdown exposed the raw log exporter error")
+				}
+				for _, phase := range []string{"force flush", "shutdown"} {
+					if !strings.Contains(text, "OTLP log exporter "+phase+" failed") {
+						t.Errorf("shutdown did not report the log exporter %s failure", phase)
+					}
+				}
+			}
+			logs := p.Delivery().Logs
+			if logs.ForceFlushFailures != 1 || logs.ShutdownFailures != 1 || logs.DroppedRecords != 0 {
+				t.Errorf("delivery state = %+v, want both callback failures and no record loss with an empty queue", logs)
+			}
+			diagnostics.check(t)
+		})
+	}
+}
+
+type logLifecycleFailureSink struct {
+	fakeLogExporter
+	cancel context.CancelFunc
+}
+
+func (s *logLifecycleFailureSink) ForceFlush(ctx context.Context) error {
+	if s.cancel != nil {
+		s.cancel()
+	}
+	return s.fakeLogExporter.ForceFlush(ctx)
 }
 
 func partialLogResponse(rejected int64) *collogpb.ExportLogsServiceResponse {
