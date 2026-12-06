@@ -69,9 +69,9 @@ const maxBodyBytes = 32 << 20
 const defaultPageLimit = 100
 
 // maxPages allows 50,000 governance records per tenant per query window at
-// 100/page. This guards against a total that never converges, not a tenant
-// licence limit. A larger result fails visibly; tenant size alone does not
-// bound governance activity in a window.
+// 100/page. This caps requests when the reported total never converges; it is
+// not based on seat count. A larger result fails visibly; tenant size alone
+// does not bound governance activity in a window.
 const maxPages = 500
 
 // Options configures a Client.

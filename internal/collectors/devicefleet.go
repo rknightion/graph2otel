@@ -20,7 +20,7 @@ const ManagedDevicesUnionSelect = "?$select=id,complianceState,operatingSystem,i
 
 // FleetFetcher returns the full /deviceManagement/managedDevices list as raw
 // JSON elements. Production inventory collectors use FleetPageFetcher instead
-// so large tenants do not need to materialise the fleet.
+// so they do not have to hold the full fleet in memory.
 type FleetFetcher interface {
 	ManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder) ([]json.RawMessage, error)
 }
@@ -60,9 +60,9 @@ const (
 )
 
 // CachingFleetFetcher shares a complete small fleet read within the TTL.
-// It streams oversized fleets without caching a prefix. Cold walks are
-// serialised so concurrent callers can reuse a completed small fleet; warm
-// callers read immutable cached pages without holding the mutex.
+// It streams oversized fleets without caching a prefix. Only one uncached
+// walk runs at a time so concurrent callers can reuse a completed small fleet.
+// Callers with a cache hit read immutable pages without holding the mutex.
 type CachingFleetFetcher struct {
 	g   GraphClient
 	url string

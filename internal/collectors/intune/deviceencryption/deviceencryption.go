@@ -170,7 +170,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		for i, raw := range page {
 			var st encryptionState
 			if err := json.Unmarshal(raw, &st); err != nil {
-				outcome.Errored(outcomes, uint64(len(page)-i), recordoutcome.CauseDecodeError)
+				outcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
 				return fmt.Errorf("decode encryption state: %w", err)
 			}
 			outcome.Emitted(outcomes, 1)

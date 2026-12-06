@@ -153,7 +153,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		for i, raw := range page {
 			var u userRecord
 			if err := json.Unmarshal(raw, &u); err != nil {
-				entraoutcome.Errored(outcomes, uint64(len(page)-i), recordoutcome.CauseDecodeError)
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
 				return fmt.Errorf("syncerrors: decode user: %w", err)
 			}
 			if len(u.OnPremisesProvisioningErrors) == 0 {

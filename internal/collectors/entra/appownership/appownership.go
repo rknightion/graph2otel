@@ -161,7 +161,7 @@ func (c *Collector) collectAppOwnership(ctx context.Context, e telemetry.Emitter
 		for i, raw := range page {
 			var a application
 			if err := json.Unmarshal(raw, &a); err != nil {
-				entraoutcome.Errored(outcomes, uint64(len(page)-i), recordoutcome.CauseDecodeError)
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
 				return fmt.Errorf("decode application: %w", err)
 			}
 			hasOwner := len(a.Owners) > 0
@@ -202,7 +202,7 @@ func (c *Collector) collectSPOwnership(ctx context.Context, e telemetry.Emitter,
 		for i, raw := range page {
 			var s servicePrincipal
 			if err := json.Unmarshal(raw, &s); err != nil {
-				entraoutcome.Errored(outcomes, uint64(len(page)-i), recordoutcome.CauseDecodeError)
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
 				return fmt.Errorf("decode service principal: %w", err)
 			}
 			hasOwner := len(s.Owners) > 0
@@ -243,7 +243,7 @@ func (c *Collector) collectFICs(ctx context.Context, e telemetry.Emitter, outcom
 		for i, raw := range page {
 			var a application
 			if err := json.Unmarshal(raw, &a); err != nil {
-				entraoutcome.Errored(outcomes, uint64(len(page)-i), recordoutcome.CauseDecodeError)
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
 				return fmt.Errorf("decode application FICs: %w", err)
 			}
 			if len(a.FICs) == 0 {

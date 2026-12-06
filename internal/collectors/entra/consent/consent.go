@@ -288,7 +288,7 @@ func (c *Collector) collectDelegatedGrants(ctx context.Context, e telemetry.Emit
 		for i, raw := range page {
 			var g oauth2Grant
 			if err := json.Unmarshal(raw, &g); err != nil {
-				entraoutcome.Errored(outcomes, uint64(len(page)-i), recordoutcome.CauseDecodeError)
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
 				return fmt.Errorf("decode oauth2PermissionGrant: %w", err)
 			}
 			if grantHasHighPrivilegeScope(g.Scope) {
@@ -341,7 +341,7 @@ func (c *Collector) collectResourceAppRoleAssignments(ctx context.Context, e tel
 		for i, raw := range page {
 			var a appRoleAssignment
 			if err := json.Unmarshal(raw, &a); err != nil {
-				entraoutcome.Errored(outcomes, uint64(len(page)-i), recordoutcome.CauseDecodeError)
+				entraoutcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
 				return fmt.Errorf("decode appRoleAssignment: %w", err)
 			}
 			roleValue := roleNames[a.AppRoleID]

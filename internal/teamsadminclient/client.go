@@ -36,7 +36,7 @@ const (
 	// maxPages bounds buffered auto attendants or call queues to 5,000 of
 	// each per tenant at First=100 (fewer on short pages). This is a request
 	// budget, not a Teams quota or a bound derived from seat count. Tenants
-	// with more voice apps get an explicit error, not a partial catalogue.
+	// with more voice apps get an explicit error, not a partial list.
 	maxPages = 50
 )
 

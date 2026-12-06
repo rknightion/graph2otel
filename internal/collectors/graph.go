@@ -67,10 +67,10 @@ func CountViaCollection(ctx context.Context, g GraphClient, url string) (int64, 
 	return env.Count, nil
 }
 
-// maxPages is a memory backstop for buffered callers such as domains, SKU
-// catalogues and policy lists. It allows 999,000 rows at the requested 999
-// rows/page, or 100,000 at 100/page; short pages lower that capacity. This is
-// not a tenant object quota. Use WalkValues for tenant-sized collections.
+// maxPages is a memory backstop for buffered callers such as domain, SKU and
+// policy lists. It allows 999,000 rows at the requested 999 rows/page, or
+// 100,000 at 100/page; short pages lower that capacity. This is not a tenant
+// object quota. Use WalkValues for tenant-sized collections.
 const maxPages = 1000
 
 // maxPageSizePreference is the Prefer header value collection walks send to ask
