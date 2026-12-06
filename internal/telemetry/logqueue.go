@@ -32,9 +32,9 @@ const (
 )
 
 // logQueue is the admission and delivery boundary. Producers wait for space,
-// not for acknowledgement by the sink. Only one worker materialises SDK
-// records and exports, so neither domains nor retries multiply the in-flight
-// batch. Closing stops admission first, then drains or accounts for all loss.
+// not for acknowledgement by the sink. Only one worker builds and exports SDK
+// records, so neither domains nor retries multiply the in-flight batch.
+// Closing stops admission first, then drains or accounts for all loss.
 // A caller blocked on admission still holds its own current event; the queue
 // copies and retains only admitted data.
 type logQueue struct {

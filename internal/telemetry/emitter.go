@@ -31,8 +31,8 @@ type otelEmitter struct {
 	// routing", which is the single-logger behavior above.
 	loggers map[string]log.Logger
 
-	// Only the production Provider has a log queue. Cancelling its run context
-	// releases waiting producers; already admitted records drain separately.
+	// Only the production Provider has a log queue. When its admission context
+	// ends, waiting producers return and admitted records drain separately.
 	logQueue     *logQueue
 	logAdmission context.Context
 
@@ -298,6 +298,10 @@ func (e *otelEmitter) HistogramCtx(ctx context.Context, name, unit, desc string,
 }
 
 func (e *otelEmitter) LogEvent(ev Event) {
+	e.logEvent(e.logAdmission, ev)
+}
+
+func (e *otelEmitter) logEvent(admission context.Context, ev Event) {
 	var r log.Record
 	if !ev.Timestamp.IsZero() {
 		r.SetTimestamp(ev.Timestamp)
@@ -314,7 +318,7 @@ func (e *otelEmitter) LogEvent(ev Event) {
 	logger := e.loggerFor(ev.Name)
 	if e.logQueue != nil {
 		r.SetObservedTimestamp(time.Now())
-		e.logQueue.emit(e.logAdmission, logger, r, kvs)
+		e.logQueue.emit(admission, logger, r, kvs)
 	} else {
 		r.AddAttributes(kvs...)
 		logger.Emit(context.Background(), r)

@@ -140,7 +140,7 @@ func TestLogLossCountsPendingAndInFlightAtCancelledShutdown(t *testing.T) {
 		_ = p.Shutdown(ctx)
 	}()
 
-	// Force both an active request and a full backlog. Cancelling the run
+	// Force both an active request and a full backlog. Stopping admission
 	// must wake the producer before we call Shutdown, as the app joins its
 	// scheduler workers first.
 	const total = 400
@@ -216,8 +216,8 @@ func (partialLogService) Export(context.Context, *collogpb.ExportLogsServiceRequ
 
 type logLossMetricSink struct {
 	fakeMetricExporter
-	value    atomic.Int64
-	labelled atomic.Bool
+	value     atomic.Int64
+	hasLabels atomic.Bool
 }
 
 func (s *logLossMetricSink) Export(_ context.Context, rm *metricdata.ResourceMetrics) error {
@@ -230,7 +230,7 @@ func (s *logLossMetricSink) Export(_ context.Context, rm *metricdata.ResourceMet
 				for _, dp := range sum.DataPoints {
 					s.value.Store(int64(dp.Value))
 					if dp.Attributes.Len() != 0 {
-						s.labelled.Store(true)
+						s.hasLabels.Store(true)
 					}
 				}
 			}
@@ -241,8 +241,8 @@ func (s *logLossMetricSink) Export(_ context.Context, rm *metricdata.ResourceMet
 
 func (s *logLossMetricSink) check(t *testing.T, want int) {
 	t.Helper()
-	if got := s.value.Load(); got != int64(want) || s.labelled.Load() {
-		t.Errorf("exported dropped-record counter = %d (labelled=%v), want %d without labels", got, s.labelled.Load(), want)
+	if got := s.value.Load(); got != int64(want) || s.hasLabels.Load() {
+		t.Errorf("exported dropped-record counter = %d (has labels=%v), want %d without labels", got, s.hasLabels.Load(), want)
 	}
 }
 

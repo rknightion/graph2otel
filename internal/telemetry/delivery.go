@@ -127,24 +127,25 @@ const (
 )
 
 func (t *deliveryTracker) loseLogs(reason logDropReason, n int) {
-	if n == 0 {
+	if n <= 0 {
 		return
 	}
+	count := uint64(n)
 	t.mu.Lock()
-	t.logs.DroppedRecords += uint64(n)
-	// An upstream collector may still be unwinding a large page after the
-	// process context is cancelled. Do not print one line per event in that
-	// case: log the first immediately and aggregate the rest for the report.
+	t.logs.DroppedRecords += count
+	// An upstream collector may still be unwinding a large page after log
+	// admission stops. Log the first loss immediately and aggregate the rest
+	// for the report instead of printing a line for each rejected event.
 	if reason == logDropAdmissionClosed {
 		if t.loggedFirstClose {
-			t.quietAdmission += uint64(n)
+			t.quietAdmission += count
 			t.mu.Unlock()
 			return
 		}
 		t.loggedFirstClose = true
 	}
 	t.mu.Unlock()
-	logLostRecords(reason, uint64(n))
+	logLostRecords(reason, count)
 }
 
 func logLostRecords(reason logDropReason, n uint64) {

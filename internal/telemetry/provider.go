@@ -321,6 +321,20 @@ func newProvider(
 // Emitter returns the Emitter collectors should use.
 func (p *Provider) Emitter() Emitter { return p.limited }
 
+// StartupEmitter admits process startup logs under ctx, independently of
+// collector cancellation. Records still share the ordinary bounded queue.
+func (p *Provider) StartupEmitter(ctx context.Context) Emitter {
+	return logAdmissionEmitter{Emitter: p.limited, base: p.emitter, ctx: ctx}
+}
+
+type logAdmissionEmitter struct {
+	Emitter
+	base *otelEmitter
+	ctx  context.Context
+}
+
+func (e logAdmissionEmitter) LogEvent(ev Event) { e.base.logEvent(e.ctx, ev) }
+
 // CollectorEmitter returns a per-run emitter whose bounded attribution counts
 // only points which survive the central limiter. Tenant and transport stamps
 // sit outside the limiter so they participate in series identity before
