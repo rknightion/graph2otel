@@ -130,7 +130,7 @@ jobs:
     # Pinned past v1.4.3 for the checksums-locate fix (the attest step was nondeterministically
     # handed the cosign .sigstore.json bundle instead of SHA256SUMS). Renovate will repin this to
     # the tag once the shared repo cuts its next release.
-    uses: rknightion/.github/.github/workflows/binaries.yml@bb517b707face85c62feee79104c88b64bf2bdc5 # v1.44.0
+    uses: rknightion/.github/.github/workflows/binaries.yml@90bf1d6c99c35349ab32b14d115dddee2f04b021 # v1.45.0
     with:
       release-tag: ${{ needs.release-please.outputs.tag_name }}
       install-cosign: true
