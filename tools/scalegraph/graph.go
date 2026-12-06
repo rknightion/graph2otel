@@ -381,7 +381,7 @@ func (g *Graph) page(w http.ResponseWriter, r *http.Request, name string, total,
 		q.Set("$skiptoken", base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%d:%x", end, binding[:8])))
 		// Use Graph's real host so the production raw-client host check and next-link
 		// handling both run. Only the child process's transport delivers to loopback.
-		body["@odata.nextLink"] = graphOrigin + r.URL.Path + "?" + q.Encode()
+		// Negative control: omit the continuation, leaving only the first page.
 	}
 	if writeJSON(w, http.StatusOK, body) {
 		g.count(name, func(s *GraphCounters) {
