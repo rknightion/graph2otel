@@ -183,6 +183,10 @@ Closest analogs in the fleet: `sf2loki`'s composition-root pattern, `tailscale2o
 - Blob ingest is opt-in via one per-tenant key, `blob_ingest.account_url`. Unset registers no
   blob collectors. MDCA is opt-in via `mdca.portal_url` plus `mdca.token_file`.
 - `config.local.yaml` and `.env` are gitignored.
+- **CI live contract** (`.github/workflows/live-contract.yml`) authenticates as its own app,
+  `graph2otel-live-contract`: eight Graph read roles and nothing else. Its secret lives in OpenBao
+  and is read per job through GitHub OIDC, on `main` only. It never uses the poller's identity,
+  which holds the one write scope. Probing the live tenant by hand still uses `graph2otel-poller`.
 
 ## Top traps
 

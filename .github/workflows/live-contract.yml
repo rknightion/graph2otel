@@ -15,7 +15,9 @@ name: live-contract
 #   OpenBao auth/gha role : live-contract-graph2otel (bound to this repository)
 #   KV v2 secret          : secret/graph2otel/live-contract
 #   keys                  : azure_tenant_id, azure_client_id, azure_client_secret
-#                           (a read-only graph2otel-poller identity)
+#                           (the dedicated graph2otel-live-contract app: eight Graph read
+#                           roles, no directory role and no write scope, so a compromised
+#                           job cannot reach the production poller's identity)
 #
 # The values are exported as masked environment variables named after the keys,
 # uppercased, which is exactly what azidentity.DefaultAzureCredential reads.
