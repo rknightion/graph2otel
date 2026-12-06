@@ -5,7 +5,140 @@ catch — silent data loss around watermarks, and memory growth on large paginat
 walks — plus confirms the client-side throttle limiters actually pace requests
 rather than only modelling the budget. Tracks issue #32.
 
-## What was tested vs the theoretical envelope
+## Synthetic large-tenant run
+
+`just scale-graph` runs the real tenant collector registry, Graph client,
+scheduler, checkpoint store and OTLP exporter in a separate test process. The
+only network peers are a fake Graph server and a protobuf OTLP/HTTP receiver on
+loopback. The app sees ordinary Graph URLs, including opaque next links. A
+test-only transport routes them to loopback; production URLs and credentials
+are unchanged. The child inherits no Azure, OTLP or proxy environment.
+
+The default workload serves 500,000 directory users, 100,000 Entra devices and
+100,000 managed devices, with 10 million sign-ins per day across the four
+streams (eight non-interactive to one interactive), plus a separate directory
+audit rate. The generated records use field shapes from the repository's live
+sample tests, not their values. The real Entra user and device collectors use
+filtered counts rather than paging the directory; the fake also serves their
+paged collections, exercised by its wire tests. It simulates the 5 requests
+per 10 seconds reporting budget and returns 429 without `Retry-After`. A
+managed-device batch can return an inner 429 on a device's first attempt
+alongside successful siblings. A later retry of that device succeeds. These
+are controlled inputs, not new measurements of Microsoft's limits or a claim
+that the exact load fits within them.
+
+From a Linux checkout, run these in separate hosted jobs. The outer bounds
+leave time for setup and for the final report in a 30-minute job. Save the
+JSON even if the command exits non-zero.
+
+```sh
+timeout 19m just scale-graph > scale-initial.json </dev/null
+timeout 26m just scale-graph -window-runs 2 -duration 20m > scale-progress.json </dev/null
+```
+
+The first command waits for one window per stream; the second asks for at
+least two at production cadence. The two-hour overlap can dominate the page
+budget even though the cold-start lookback is short. The second command is
+bounded evidence, not a promise that every stream can finish twice in 20
+minutes. `collection_deadline_reached` distinguishes a timed-out collection
+from normal completion. Retain the exit code, completed and failed run counts,
+watermarks and terminal page counts. Do not count an unfinished run as a pass.
+
+For the hardware retry path, run a small fleet that can exercise the detail
+sweep independently of the full-scale cap:
+
+```sh
+timeout 8m just scale-graph -users 250 -entra-devices 250 -managed-devices 113 \
+  -sign-ins-per-day 144000 -audits-per-day 14400 -lookback 5m -duration 90s \
+  -batch-429-every 37 -page-latency 1ms > scale-smoke.json </dev/null
+```
+
+In that report require three inner 429s, 113 successful detail rows and no
+`hardware_fleet_cap_skip`. On a capped large run, `hardware_fleet_cap_skip`
+comes from the app's warning, with its reported fleet size and threshold.
+The harness requires the complete ID list and no hardware detail requests or
+signals. Zero activity without that warning does not prove a skip.
+
+The report identifies the app source revision, environment, workload and wall
+clock duration. `app` holds Linux peak RSS, sampled peak Go heap (20 ms), final
+checkpoint bytes per file, fetched rows from completed polls and emit hand-offs
+per collector. `graph` independently records pages, rows, count replies and
+throttles, including work on any tick interrupted at shutdown. `otlp` counts
+accepted wire log records, distinct log IDs and exported metric points per
+collector. Neither Graph responses nor emit hand-offs prove receipt. Metric
+points in the single final OTLP snapshot are not necessarily equal to metric
+hand-offs; the pipeline can aggregate or replace a series.
+
+Window rows include the last run duration, cadence, persisted watermark and its
+gap from the latest normally reachable watermark. The latter accounts for both
+the scheduler lag and the selected log collectors' additional safety lag.
+`kept_up` is unknown with fewer than two completed runs or no readable
+watermark. Otherwise it means the latest tick finished within its cadence,
+the durable watermark reached within one cadence of that tick's target, and
+there were no failed ticks. This is a finite-run indicator, not a soak test.
+A measured cadence miss is reported as `false` and gives a non-zero exit.
+The observation run compares emits and receipts but does not assert equality;
+the explicit lossless probe below does.
+
+### OTLP queue-loss comparison
+
+To reproduce #829 (silent OTLP log loss), run the same test-only harness with the
+app source at `beeb356a0cc9c57a29d9c271c10b4f32675aa068`. Apply only the harness
+files on that checkout, not changes to the exporter. On a revision with the
+queue fix, run the same command with `-expect lossless`.
+
+```sh
+timeout 6m just scale-graph -loss-probe -expect loss -sign-ins-per-day 2000000 \
+  -lookback 10m -duration 2m -page-latency 0s -sink-latency 500ms \
+  > scale-loss.json </dev/null
+```
+
+The probe uses one interactive sign-in window so a competing collector cannot
+hide where records went. The check requires multiple pages including the terminal page, at least 5,000 fetched
+records, equality between Graph rows and app emit hand-offs, a durable
+watermark, distinct OTLP receipts and a clean exporter drain. The loss arm then
+requires fewer receipts than hand-offs; the lossless arm requires equality.
+
+### Measured baseline
+
+[Hosted smoke and full initial run](https://github.com/rknightion/graph2otel/actions/runs/47626513971/job/146009129462), app build `2eb54ffb276a64d3261f5241f37e8bd314a23824`, Go 1.27.4, Linux amd64, four CPUs. The app includes the hardware fleet cap but predates inventory streaming and the OTLP queue fix. The generator and receiver are outside the measured process.
+
+| Run | Peak RSS | Sampled peak Go heap | Final checkpoint files |
+| --- | ---: | ---: | ---: |
+| Smoke: 250 users, 250 Entra devices, 113 managed devices | 71,806,976 B | 18,092,504 B | 21,428 B across 6 files |
+| Full initial window: 500,000 users, 100,000 Entra devices, 100,000 managed devices, 10 million sign-ins/day | 141,856,768 B | 84,210,224 B | 1,139,263 B across 6 files |
+
+The smoke run saw three throttled hardware sub-requests. All 113 detail reads completed, and the receiver accepted all 113 hardware logs. The full run listed all 100,000 hardware IDs, reported the 500-device sweep cap and sent no hardware detail requests.
+
+| Full initial run collector | App fetched | Handed-off logs | Accepted distinct logs | Accepted metric points |
+| --- | ---: | ---: | ---: | ---: |
+| Entra users | 12 count results | 0 | 0 | 12 |
+| Entra devices | 15 count results | 0 | 0 | 16 |
+| Directory audits | 347 | 347 | 340 | 0 |
+| Interactive sign-ins | 3,472 | 3,472 | 3,455 | 0 |
+| Non-interactive sign-ins | 27,778 | 27,778 | 25,523 | 0 |
+| Service principal sign-ins | 2,604 | 2,604 | 2,587 | 0 |
+| Managed identity sign-ins | 868 | 868 | 863 | 0 |
+| Intune managed devices | 100,001, including an overview row | 100,000 | 11,264 | 32 |
+| Intune hardware inventory | 100,000 listed IDs | 0 | 0 | 0 |
+
+All five window collectors completed once and persisted a watermark. The first-run result cannot establish whether they sustain their cadence. Source rows and emit hand-offs do not establish OTLP delivery, and this pre-fix memory reading is not production sizing evidence for a lossless exporter.
+
+The [full-rate repeat](https://github.com/rknightion/graph2otel/actions/runs/47626521294/job/146009155818) used app build `8818cca358d241f86190180c14eaf1843c85f37e`, the same runner class and a five-minute window cadence. It exited 1 because three sign-in streams did not keep up. Peak RSS was 169,304,064 B, sampled peak Go heap 103,868,408 B and final checkpoints 4,712,472 B. A finished tick below can include a failed attempt.
+
+| Window | Finished / failed ticks | Last tick duration | Gap from target watermark | Kept up |
+| --- | ---: | ---: | ---: | --- |
+| Directory audits | 4 / 0 | 115.7 s | 0.136 s | Yes |
+| Interactive sign-ins | 3 / 2 | Last tick failed | 1,195.0 s | No |
+| Non-interactive sign-ins | 3 / 2 | Last tick failed | 1,192.0 s | No |
+| Service principal sign-ins | 2 / 0 | 645.7 s | 0.040 s | No |
+| Managed identity sign-ins | 4 / 0 | 252.0 s | 0.309 s | Yes |
+
+Service principal sign-ins reached their last target but took more than two cadences. Seeing a near-current watermark alone would have missed that backlog risk.
+
+The [pinned loss probe](https://github.com/rknightion/graph2otel/actions/runs/47626450137/job/146008931043) used the unchanged queue from `beeb356a0cc9c57a29d9c271c10b4f32675aa068`, app build `d93eff6c6b1f3e954cfad174d5e998c443e81465`. It fetched 13,889 interactive sign-ins in 14 successful pages and handed off all 13,889. The receiver accepted 2,579 distinct logs and reported no invalids. The exporter reported no errors, but 11,310 records did not arrive.
+
+## Component tests vs the theoretical envelope
 
 The log-export feasibility study sized graph2otel against ~50k users generating
 ~10M sign-in events/day on a single app registration and concluded it fits the
