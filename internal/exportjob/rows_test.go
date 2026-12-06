@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
-	"github.com/rknightion/graph2otel/internal/telemetry/telemetrytest"
+	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
 
 // Keep the existing live CSV regression unchanged, against the production
