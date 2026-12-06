@@ -101,9 +101,42 @@ requires fewer receipts than hand-offs; the lossless arm requires equality.
 
 ### Measured baseline
 
-Pending hosted measurement. No synthetic RSS, heap, checkpoint-size, delivery
-or window-progress results are recorded here until the reports are captured.
-The component tests below do not fill in those values.
+[Hosted smoke and full initial run](https://github.com/rknightion/graph2otel/actions/runs/47626513971/job/146009129462), app build `2eb54ffb276a64d3261f5241f37e8bd314a23824`, Go 1.27.4, Linux amd64, four CPUs. The app includes the hardware fleet cap but predates inventory streaming and the OTLP queue fix. The generator and receiver are outside the measured process.
+
+| Run | Peak RSS | Sampled peak Go heap | Final checkpoint files |
+| --- | ---: | ---: | ---: |
+| Smoke: 250 users, 250 Entra devices, 113 managed devices | 71,806,976 B | 18,092,504 B | 21,428 B across 6 files |
+| Full initial window: 500,000 users, 100,000 Entra devices, 100,000 managed devices, 10 million sign-ins/day | 141,856,768 B | 84,210,224 B | 1,139,263 B across 6 files |
+
+The smoke run saw three throttled hardware sub-requests. All 113 detail reads completed, and the receiver accepted all 113 hardware logs. The full run listed all 100,000 hardware IDs, reported the 500-device sweep cap and sent no hardware detail requests.
+
+| Full initial run collector | App fetched | Handed-off logs | Accepted distinct logs | Accepted metric points |
+| --- | ---: | ---: | ---: | ---: |
+| Entra users | 12 count results | 0 | 0 | 12 |
+| Entra devices | 15 count results | 0 | 0 | 16 |
+| Directory audits | 347 | 347 | 340 | 0 |
+| Interactive sign-ins | 3,472 | 3,472 | 3,455 | 0 |
+| Non-interactive sign-ins | 27,778 | 27,778 | 25,523 | 0 |
+| Service principal sign-ins | 2,604 | 2,604 | 2,587 | 0 |
+| Managed identity sign-ins | 868 | 868 | 863 | 0 |
+| Intune managed devices | 100,001, including an overview row | 100,000 | 11,264 | 32 |
+| Intune hardware inventory | 100,000 listed IDs | 0 | 0 | 0 |
+
+All five window collectors completed once and persisted a watermark. The first-run result cannot establish whether they sustain their cadence. Source rows and emit hand-offs do not establish OTLP delivery, and this pre-fix memory reading is not production sizing evidence for a lossless exporter.
+
+The [full-rate repeat](https://github.com/rknightion/graph2otel/actions/runs/47626521294/job/146009155818) used app build `8818cca358d241f86190180c14eaf1843c85f37e`, the same runner class and a five-minute window cadence. It exited 1 because three sign-in streams did not keep up. Peak RSS was 169,304,064 B, sampled peak Go heap 103,868,408 B and final checkpoints 4,712,472 B. A finished tick below can include a failed attempt.
+
+| Window | Finished / failed ticks | Last tick duration | Gap from target watermark | Kept up |
+| --- | ---: | ---: | ---: | --- |
+| Directory audits | 4 / 0 | 115.7 s | 0.136 s | Yes |
+| Interactive sign-ins | 3 / 2 | Last tick failed | 1,195.0 s | No |
+| Non-interactive sign-ins | 3 / 2 | Last tick failed | 1,192.0 s | No |
+| Service principal sign-ins | 2 / 0 | 645.7 s | 0.040 s | No |
+| Managed identity sign-ins | 4 / 0 | 252.0 s | 0.309 s | Yes |
+
+Service principal sign-ins reached their last target but took more than two cadences. Seeing a near-current watermark alone would have missed that backlog risk.
+
+The [pinned loss probe](https://github.com/rknightion/graph2otel/actions/runs/47626450137/job/146008931043) used the unchanged queue from `beeb356a0cc9c57a29d9c271c10b4f32675aa068`, app build `d93eff6c6b1f3e954cfad174d5e998c443e81465`. It fetched 13,889 interactive sign-ins in 14 successful pages and handed off all 13,889. The receiver accepted 2,579 distinct logs and reported no invalids. The exporter reported no errors, but 11,310 records did not arrive.
 
 ## Component tests vs the theoretical envelope
 
