@@ -47,10 +47,9 @@ const (
 	DefaultOverlap = 2 * time.Hour
 	// DefaultPageSize is the $top page size requested per Graph page.
 	DefaultPageSize = 1000
-	// maxPages bounds an opaque next-link walk. Reaching it means the window
-	// was not fully drained, so Poll fails without advancing its checkpoint.
-	// Reliable ordered pages already emitted remain visible and retryable;
-	// client-sorted endpoints retain their zero-partial-emission boundary.
+	// maxPages bounds the next-link walk per poll. If there is another page
+	// at the cap, retry a smaller time slice next poll without claiming the
+	// partial walk covered any time range.
 	maxPages = 1000
 )
 
@@ -228,13 +227,12 @@ func cloneCheckpoint(cp *checkpoint.Checkpoint) checkpoint.Checkpoint {
 	return next
 }
 
-// Poll drains every record in [from, to] for cfg from fetcher, deduping
-// against cp.SeenIDs, emitting each newly-seen record as an OTLP log through
-// e, and returning the new high-water mark. It commits Watermark,
-// OverlapWindow, and SeenIDs to cp only after the terminal page succeeds, and
-// does NOT persist them — the caller owns persistence (checkpoint.Store.Save),
-// so Poll stays testable without a filesystem. Reliable ordered pages stream
-// before that commit and may therefore replay after a later-page failure.
+// Poll drains [from, to], or one time slice when recovering from a page cap.
+// It dedupes against cp.SeenIDs and emits newly-seen records as OTLP logs.
+// The caller owns persistence. A page cap can stage a smaller slice and
+// delivered ordered keys without advancing Watermark. A complete prefix can
+// advance Watermark while returning a catch-up error until the whole pinned
+// window drains. Other page failures can replay ordered pages as before.
 // Prepared endpoints can commit completed keys and deferred delivery state
 // on failure, leaving the window watermark unchanged.
 // LogCollector.CollectWindow (collector.go) is the convenience that Loads,
@@ -249,6 +247,12 @@ func Poll(
 	outcomes *recordoutcome.Recorder,
 ) (highWater time.Time, err error) {
 	cfg = cfg.withDefaults()
+	if scan := cp.LogWindowScan; scan != nil && !cfg.NoServerFilter {
+		if to.UTC().Truncate(filterResolution).Before(scan.To) {
+			return cp.Watermark, pendingLogWindow(cfg, scan)
+		}
+		from, to = scan.From, scan.To
+	}
 	working := cloneCheckpoint(cp)
 
 	// Name the transport once per cycle rather than per record: every record
@@ -387,10 +391,13 @@ func Poll(
 		if pages >= maxPages {
 			if streamPages {
 				outcomes.Cause(recordoutcome.CauseSourceError)
+				// These records were emitted, but even the last ordered
+				// timestamp may still have unseen siblings on later pages.
+				cp.SeenIDs = working.SeenIDs
 			} else {
 				failFetchedRecords(outcomes, fetched, recordoutcome.CauseSourceError)
 			}
-			return cp.Watermark, fmt.Errorf("logpipeline: %s: pagination exceeded %d pages at %q", cfg.Path, maxPages, pageURL)
+			return cp.Watermark, cfg.pageCap(cp, from, to)
 		}
 		pages++
 
@@ -481,17 +488,17 @@ func Poll(
 		wirecheck.Shared(cfg.CollectorName).MissingField(e, "event_time")
 	}
 
-	// The watermark always advances at least to `to - SafetyLag` once this
-	// window has been fully drained, even when it drained zero NEW records:
-	// the window up to `to` has been confirmed empty (or fully deduped), so
-	// there is no reason to re-scan it forever. When records were seen,
-	// newest <= to by construction (every record matched the [from, to]
-	// $filter bound), so newest - SafetyLag can never exceed to -
-	// SafetyLag: the "never advance past now - lag" invariant holds without
-	// an extra clamp.
+	// In steady state keep the existing newest-event watermark (or the end
+	// of an empty/deduped window). During catch-up measure progress by the
+	// interval fully read, not by whether a slice had any new records.
 	candidate := to
-	if sawAny {
-		candidate = newest
+	if working.LogWindowScan != nil && !cfg.NoServerFilter {
+		cfg.advanceLogWindow(&working, to)
+	} else {
+		working.LogWindowScan = nil
+		if sawAny {
+			candidate = newest
+		}
 	}
 	hw := candidate.Add(-cfg.SafetyLag)
 	highWater = working.Watermark
@@ -503,11 +510,22 @@ func Poll(
 	working.OverlapWindow = cfg.Overlap
 	if cfg.Prepare != nil && !cfg.NotBefore.IsZero() {
 		working.SeenIDs.Evict(cfg.NotBefore)
-	} else {
+	} else if cfg.NoServerFilter {
 		working.EvictStale()
+	} else {
+		horizon := working.Watermark.Add(-cfg.Overlap).Truncate(filterResolution)
+		if scan := working.LogWindowScan; scan != nil && scan.From.Before(horizon) {
+			// An unfinished slice can start behind Watermark-Overlap.
+			// Keep its boundary replay keys even with a short overlap.
+			horizon = scan.From
+		}
+		working.SeenIDs.Evict(horizon)
 	}
 	*cp = working
 
+	if scan := cp.LogWindowScan; scan != nil {
+		return highWater, pendingLogWindow(cfg, scan)
+	}
 	return highWater, nil
 }
 

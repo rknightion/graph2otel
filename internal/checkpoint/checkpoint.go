@@ -78,12 +78,24 @@ type Checkpoint struct {
 	// complete but whose delivery needs retry. FIFO order is durable and the
 	// opting-in poller owns validation, expiry and the entry limit.
 	DeferredRecords []DeferredRecord `json:"deferred_records,omitempty"`
+	// LogWindowScan pins the next time slice of a capped Graph log window.
+	// It is saved with Watermark and the IDs already emitted.
+	LogWindowScan *LogWindowScan `json:"log_window_scan,omitempty"`
 	// VAACScan resumes an unfinished Teams voice analytics overlap sweep
 	// without advancing Watermark or evicting its dedupe entries.
 	VAACScan *VAACScan `json:"vaac_scan,omitempty"`
 	// TeamsCallMetrics is the call-quality admission state. It is saved with
 	// the delivered log keys, before releasing any metric observations.
 	TeamsCallMetrics *TeamsCallMetrics `json:"teams_call_metrics,omitempty"`
+}
+
+// LogWindowScan records the next query bounds and the original window end.
+// Bounds are whole seconds, matching the Graph time filter, not page tokens.
+// This state can make progress even when a slice only covers old overlap.
+type LogWindowScan struct {
+	From   time.Time `json:"from"`
+	To     time.Time `json:"to"`
+	Target time.Time `json:"target"`
 }
 
 // TeamsCallMetrics holds the monotone source floor, the per-call high versions
