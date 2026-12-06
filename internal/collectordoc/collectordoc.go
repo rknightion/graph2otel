@@ -314,7 +314,7 @@ func Rows(snapshot, window, blob, o365, mdca, exo, hunt []any, root string) ([]R
 	for _, group := range []struct {
 		kind Kind
 		cs   []any
-	}{{KindSnapshot, snapshot}, {KindWindow, window}, {KindBlob, blob}, {KindWindow, o365}, {KindWindow, mdca}, {KindSnapshot, exo}, {KindSnapshot, hunt}} {
+	}{{KindSnapshot, snapshot}, {KindWindow, window}, {KindBlob, nil}, {KindWindow, o365}, {KindWindow, mdca}, {KindSnapshot, exo}, {KindSnapshot, hunt}} {
 		for _, c := range group.cs {
 			facts, ok := c.(collectorFacts)
 			if !ok {
