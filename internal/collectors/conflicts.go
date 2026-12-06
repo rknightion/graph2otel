@@ -46,7 +46,8 @@ type ConflictsWith interface {
 	// ConflictsWith names the stable collector names this collector must not
 	// run alongside. Names, not instances: the peer may be registered through a
 	// completely different construction path, and a collector must be able to
-	// declare a conflict without importing its twin.
+	// declare a conflict without importing its twin. Its own name means a
+	// different transport variant of the same logical collector, not itself.
 	ConflictsWith() []string
 }
 
@@ -75,8 +76,15 @@ type ConflictsWith interface {
 // paths — and cmd/graph2otel/tenants.go says so at the call.
 func CheckConflicts(cs []collector.Collector) error {
 	registered := make(map[string]bool, len(cs))
+	otherTransport := make(map[string]bool)
+	transportByName := make(map[string]string, len(cs))
 	for _, c := range cs {
-		registered[c.Name()] = true
+		name, transport := c.Name(), string(collector.TransportOf(c))
+		if registered[name] && transportByName[name] != transport {
+			otherTransport[name] = true
+		}
+		registered[name] = true
+		transportByName[name] = transport
 	}
 
 	var problems []string
@@ -87,10 +95,7 @@ func CheckConflicts(cs []collector.Collector) error {
 			continue
 		}
 		for _, peer := range d.ConflictsWith() {
-			// A self-declaration is always "registered" and would refuse every
-			// boot; a peer that is absent is the supported single-transport
-			// deployment, which is most of them.
-			if peer == c.Name() || !registered[peer] {
+			if !registered[peer] || (peer == c.Name() && !otherTransport[peer]) {
 				continue
 			}
 			// Key on the unordered pair so a mutual declaration is one problem,
@@ -100,6 +105,10 @@ func CheckConflicts(cs []collector.Collector) error {
 				continue
 			}
 			reported[key] = true
+			if peer == c.Name() {
+				problems = append(problems, fmt.Sprintf("%q has more than one enabled transport; select exactly one source", peer))
+				continue
+			}
 			problems = append(problems, fmt.Sprintf(
 				"%q and %q are both enabled: they are the same records over different transports, "+
 					"so every record ships twice into one stream. Disable exactly one — "+

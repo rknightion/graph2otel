@@ -1,5 +1,5 @@
 {
-  "package_count": 190,
+  "package_count": 191,
   "domains": [
     "defender",
     "entra",
@@ -2402,6 +2402,54 @@
       ],
       "packages": [
         "internal/telemetry"
+      ]
+    },
+    {
+      "name": "graph2otel.eventhub.records_dropped",
+      "prometheus_name": "graph2otel_eventhub_records_dropped_total",
+      "unit": "{record}",
+      "kind": "sum",
+      "description": "Event Hub records dropped because they had no parseable event time.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "collector",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/blobpipeline"
+      ]
+    },
+    {
+      "name": "graph2otel.eventhub.self_excluded",
+      "prometheus_name": "graph2otel_eventhub_self_excluded_total",
+      "unit": "{record}",
+      "kind": "sum",
+      "description": "Event Hub records dropped by exclude_self.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "collector",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/blobpipeline"
+      ]
+    },
+    {
+      "name": "graph2otel.eventhub.unrouted",
+      "prometheus_name": "graph2otel_eventhub_unrouted_total",
+      "unit": "{record}",
+      "kind": "sum",
+      "description": "Event Hub diagnostic objects not attributable to a selected collector.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "reason",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/eventhubpipeline"
       ]
     },
     {

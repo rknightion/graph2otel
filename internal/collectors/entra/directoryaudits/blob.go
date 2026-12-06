@@ -89,7 +89,7 @@ func mapBlobDirectoryAudit(rec map[string]any) (telemetry.Event, bool) {
 	}
 	ts, ok := blobEventTime(props)
 	if !ok {
-		return telemetry.Event{}, false
+		return blobpipeline.UndatedRecord()
 	}
 	_, ev := mapDirectoryAudit(props)
 	ev.Timestamp = ts

@@ -3,6 +3,7 @@ package emailpostdelivery
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"log/slog"
 	"strings"
@@ -19,36 +20,14 @@ import (
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
 
-// liveRecord is a real EmailPostDeliveryEvents envelope captured off the m7kni
-// storage account as graph2otel-poller (2026-07-23, #233), container
-// insights-logs-advancedhunting-emailpostdeliveryevents: a Redelivery of an
-// already-delivered Microsoft notification back into the Inbox. It keeps the
-// null columns (ThreatTypes, DetectionMethods, EmailDirection) so the
-// omit-on-null behavior is exercised end to end.
-const liveRecord = `{
-  "time": "2026-07-22T10:44:33.4250955Z",
-  "tenantId": "4b8c18bd-2f9f-4227-af55-9f1061cf9c32",
-  "operationName": "Publish",
-  "category": "AdvancedHunting-EmailPostDeliveryEvents",
-  "_TimeReceivedBySvc": "2026-07-22T10:43:05.0000000",
-  "properties": {
-    "Timestamp": "2026-07-22T10:43:05Z",
-    "NetworkMessageId": "80aa9dda-c565-45a0-6133-08dee7cf4a7a",
-    "InternetMessageId": "<b853e0df-14f3-43c1-8058-a64e640d1b50@az.centralus.microsoft.com>",
-    "Action": "Reprocessed",
-    "ActionType": "Redelivery",
-    "ActionTrigger": "SpecialAction",
-    "ActionResult": "Success",
-    "RecipientEmailAddress": "rob@m7kni.io",
-    "DeliveryLocation": "Inbox",
-    "ThreatTypes": null,
-    "DetectionMethods": null,
-    "ReportId": "80aa9dda-c565-45a0-6133-08dee7cf4a7a-4061291175951672650",
-    "SenderFromAddress": "microsoft-noreply@microsoft.com",
-    "EmailDirection": null
-  },
-  "Tenant": "DefaultTenant"
-}`
+// liveRecord is the captured EmailPostDeliveryEvents envelope for a Redelivery
+// to the Inbox (#233, post-delivery capture), with synthetic identifiers. The
+// clock values, field types and null columns are kept for both transports.
+//
+//go:embed testdata/post_delivery.json
+var liveRecord string
+
+const fixtureTenant = "11111111-1111-1111-1111-111111111111"
 
 func decode(t *testing.T, body string) map[string]any {
 	t.Helper()
@@ -84,18 +63,18 @@ func TestMapRecordEmitsPostDeliveryFields(t *testing.T) {
 	// clock that actually differs, and it is what the check above rules out.
 
 	want := map[string]string{
-		semconv.AttrNetworkMessageId:      "80aa9dda-c565-45a0-6133-08dee7cf4a7a",
-		semconv.AttrInternetMessageId:     "<b853e0df-14f3-43c1-8058-a64e640d1b50@az.centralus.microsoft.com>",
+		semconv.AttrNetworkMessageId:      "22222222-2222-2222-2222-222222222222",
+		semconv.AttrInternetMessageId:     "<post-delivery@example.test>",
 		semconv.AttrAction:                "Reprocessed",
 		semconv.AttrActionType:            "Redelivery",
 		semconv.AttrActionTrigger:         "SpecialAction",
 		semconv.AttrActionResult:          "Success",
-		semconv.AttrRecipientEmailAddress: "rob@m7kni.io",
+		semconv.AttrRecipientEmailAddress: "recipient@example.test",
 		semconv.AttrDeliveryLocation:      "Inbox",
-		semconv.AttrSenderFromAddress:     "microsoft-noreply@microsoft.com",
+		semconv.AttrSenderFromAddress:     "sender@example.test",
 		// ReportId on this table is a composite STRING, not the numeric
 		// per-device sequence the Device* tables carry.
-		semconv.AttrReportId: "80aa9dda-c565-45a0-6133-08dee7cf4a7a-4061291175951672650",
+		semconv.AttrReportId: "22222222-2222-2222-2222-222222222222-1234567890123456789",
 	}
 	for k, v := range want {
 		got, ok := ev.Attrs[k].(string)
@@ -130,7 +109,7 @@ func TestMapRecordBody(t *testing.T) {
 	if !ok {
 		t.Fatal("mapRecord dropped a valid record")
 	}
-	const want = "Reprocessed (Redelivery) for rob@m7kni.io: Success"
+	const want = "Reprocessed (Redelivery) for recipient@example.test: Success"
 	if ev.Body != want {
 		t.Errorf("body = %q, want %q", ev.Body, want)
 	}
@@ -211,14 +190,13 @@ func compactJSON(t *testing.T, raw string) string {
 // what reaches the emitter. It is also what makes the signals golden substantive
 // (#164): the golden captures the attributes THIS drives into the Recorder.
 func TestCollectorEmitsLiveRecordEndToEnd(t *testing.T) {
-	const tenant = "4b8c18bd-2f9f-4227-af55-9f1061cf9c32"
 	src := &staticSource{
-		name: "tenantId=" + tenant + "/y=2026/m=07/d=22/h=10/m=00/PT1H.json",
+		name: "tenantId=" + fixtureTenant + "/y=2026/m=07/d=22/h=10/m=00/PT1H.json",
 		data: []byte(compactJSON(t, liveRecord) + "\r\n"),
 	}
 	rec := telemetrytest.New()
 	c := newBlobCollector(collectors.BlobDeps{
-		TenantID: tenant,
+		TenantID: fixtureTenant,
 		Source:   src,
 		Store:    checkpoint.NewStore(t.TempDir()),
 		Logger:   slog.New(slog.DiscardHandler),
@@ -270,18 +248,16 @@ func TestCollectorEmitsLiveRecordEndToEnd(t *testing.T) {
 
 // collectRaw drives the whole collector over one raw JSON record and returns the
 // recorder, so a finding is asserted where it is actually emitted — through the
-// blob pipeline, not by calling the mapper directly. The mapper alone cannot
-// report anything: it is handed no emitter (see the watcher type).
+// blob pipeline, not by calling the mapper directly.
 func collectRaw(t *testing.T, raw string) *telemetrytest.Recorder {
 	t.Helper()
-	const tenant = "4b8c18bd-2f9f-4227-af55-9f1061cf9c32"
 	src := &staticSource{
-		name: "tenantId=" + tenant + "/y=2026/m=07/d=22/h=10/m=00/PT1H.json",
+		name: "tenantId=" + fixtureTenant + "/y=2026/m=07/d=22/h=10/m=00/PT1H.json",
 		data: []byte(compactJSON(t, raw) + "\r\n"),
 	}
 	rec := telemetrytest.New()
 	c := newBlobCollector(collectors.BlobDeps{
-		TenantID: tenant,
+		TenantID: fixtureTenant,
 		Source:   src,
 		Store:    checkpoint.NewStore(t.TempDir()),
 		Logger:   slog.New(slog.DiscardHandler),

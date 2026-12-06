@@ -52,6 +52,7 @@ type Entry struct {
 	Interval        time.Duration
 	InitialLookback time.Duration // cold-start lookback (window collectors)
 	MaxWindow       time.Duration // per-tick window cap (window collectors)
+	group           *snapshotGroup
 }
 
 // Registry holds the enabled collectors to run.

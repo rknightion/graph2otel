@@ -4,9 +4,9 @@ Some signals have **no Microsoft Graph read endpoint at all** — Graph cannot s
 matter how the poller is tuned. They exist only as Azure Monitor diagnostic-settings
 output. graph2otel reads them from an Azure Storage account.
 
-This is the **one place graph2otel reads from outside Graph**, and it is **opt-in**: set a
-tenant's `blob_ingest.account_url` and the blob collectors register; leave it unset (the
-default) and they do not exist. A deployment with no storage account is unaffected.
+Blob ingest is **opt-in**: set a tenant's `blob_ingest.account_url` and the blob
+collectors register. Leave it unset and they do not register on blob. If you
+already stream diagnostics to a hub, see [Event Hub ingest](eventhub-ingest.md).
 
 The Azure SDK lives behind one interface (`blobpipeline.Source`, implemented in
 `internal/blobpipeline/azblob_adapter.go`). No collector imports an Azure type.
@@ -20,20 +20,20 @@ The Azure SDK lives behind one interface (`blobpipeline.Source`, implemented in
 | `MicrosoftServicePrincipalSignInLogs` | `entra.signins.microsoft_service_principal` | **No Graph endpoint.** Microsoft first-party service-to-service auth. Live-verified a genuinely different dataset from `entra.signins.service_principal` — see below. |
 | `ServicePrincipalSignInLogs` | `entra.signins.service_principal.blob` | Retires a `/beta` dependency (see below). |
 | `NonInteractiveUserSignInLogs` | `entra.signins.non_interactive.blob` | Retires a `/beta` dependency (see below). |
-| `ManagedIdentitySignInLogs` | — | Same case as the two above, but **not built**: the container does not exist on the verification tenant, so there is no live sample to map against and this project does not map from documentation (#135). |
+| `ManagedIdentitySignInLogs` | `entra.signins.managed_identity.blob` | Replaces the beta polled twin. |
 | Intune `OperationalLogs` | `intune.compliance_alerts` | **No Graph endpoint** (#94) — Graph exposes only the notification templates, never the compliance-alert *fired-event* stream. **Built (#135 group A), live-mapped 2026-07-17:** one log per fired compliance alert ("managed device X is not compliant"), naming the device (host/NetBIOS/DNS), its owner (`user_name`/`upn_suffix`), and the failing setting (the rule path in `description`). Emitted Warn. Records carry `OperationalLogCategory` (`DeviceCompliance` observed); the mapper passes it through so any other alert category that lands here is captured, not dropped. |
-| `AuditLogs`, `ProvisioningLogs` | `entra.directory_audits` / `entra.provisioning` (blob source) | **Built (#135 group D).** Same collectors as the polled versions, switched by the per-collector `source: graph\|blob` config (default `graph`; set `blob` to consume the diagnostic-settings container instead). One transport per collector — never both, so no double-ship — via the `source` toggle rather than a second collector; the blob path reuses `mapDirectoryAudit`/`mapProvisioning` unchanged and binds the timestamp to `properties.activityDateTime`. These are log-only signals (zero metrics), so `source: blob` is a clean full swap; blob is the more scalable transport on a high-volume tenant. |
+| `AuditLogs`, `ProvisioningLogs` | `entra.directory_audits` / `entra.provisioning` (blob source) | **Built (#135 group D).** Same collectors as the polled versions, switched by the per-collector `source` config (default `graph`; select `blob` to read the container, or `eventhub` to read from the hub). The `source` toggle selects one transport without a second collector. The blob path reuses `mapDirectoryAudit`/`mapProvisioning` unchanged and binds the timestamp to `properties.activityDateTime`. These are log-only signals (zero metrics), so `source: blob` is a clean full swap; blob is the more scalable transport on a high-volume tenant. |
 | `Devices` | `intune.devices_blob` (blob, keep-gauges/suppress-twin) | **Built (#135 group F).** A separate log-only collector emitting the same `intune.managed_device` records the polled `intune.devices` twin would (reuses `deviceLogTwin`). NOT a source swap — `intune.devices` keeps polling the fleet for its bounded gauges (an inventory dump can't produce counts), and the composition root suppresses only its per-device twin (same `RegisterBlobTwinOwner` mechanism as `entra.risky_users`). **The blob report uses PascalCase field names and different enum VALUES than the Graph managedDevice resource**, so each field is normalized onto the Graph shape before reuse (`CompliantState "Compliant"`→`compliant`, `OS "MacOS"/"IOS"`→`macOS`/`iOS`, `EncryptionStatusString "True"`→bool, `LastContact` (no TZ)→UTC), verified against both live shapes (2026-07-18) so the twin is identical across transports. Skips the per-batch `{Stats:{RecordCount}}` summary record; staleness is computed against the snapshot's envelope `time`. Full page-walk RETIREMENT stays #132; `DeviceComplianceOrg` (threat level, management agents) is a separate concern, not folded here. |
 | `RiskyUsers` | `entra.risky_users` (blob, keep-gauges/suppress-twin) | **Built (#135 group C).** A SEPARATE log-only collector emitting the same `entra.risky_user` records the polled `entra.risk` twin would (reuses `logTwin`, bound to `riskLastUpdatedDateTime`). NOT a source swap — `entra.risk` is a SnapshotCollector whose bounded (riskLevel, riskState) gauge comes from a current-state query the blob feed can't reproduce, so it keeps polling for the gauge and the composition root suppresses only its per-entity twin while this runs (blob twin XOR polled twin, gauges always). Dodges the Identity Protection 1 req/s ceiling for the per-entity stream. Suppression is auto-wired via `RegisterBlobTwinOwner` (#135-C) — the general mechanism `intune.devices` reuses. `RiskyServicePrincipals` is the same shape but its container does not exist on the verification tenant (no risky-SP data), so it is unbuilt pending a live sample. |
-| `UserRiskEvents` | `entra.risk_detections` (blob source) | **Built (#135 group C).** Same log-only collector as the polled `/identityProtection/riskDetections`, switched by `source: graph\|blob`. Blob dodges the Identity Protection **1 req/s per-tenant ceiling** (graph2otel's tightest throttle, no `Retry-After`) — the reason to prefer it on a tenant with real risk volume. The blob `properties` object IS the riskDetection resource (verified against the #129 synthesized event, 2026-07-18), so it reuses `mapRiskDetection` unchanged; the timestamp binds to `properties.detectedDateTime`. The blob adds one field the Graph v1.0 resource lacks — `riskType`, a duplicate of `riskEventType` — already accounted for by the mapper. |
+| `UserRiskEvents` | `entra.risk_detections` (blob source) | **Built (#135 group C).** Same log-only collector as the polled `/identityProtection/riskDetections`, with `source: graph`, `blob` or `eventhub`. Blob avoids the Identity Protection **1 req/s per-tenant ceiling** (graph2otel's tightest throttle, no `Retry-After`) — the reason to prefer it on a tenant with real risk volume. The blob `properties` object IS the riskDetection resource (verified against the #129 synthesized event, 2026-07-18), so it reuses `mapRiskDetection` unchanged; the timestamp binds to `properties.detectedDateTime`. The blob adds one field the Graph v1.0 resource lacks — `riskType`, a duplicate of `riskEventType` — already accounted for by the mapper. |
 
 ### The sign-in collectors
 
-The three shipped sign-in collectors emit `entra.signin` — the **same event name and the same
+The four diagnostic sign-in collectors emit `entra.signin` — the **same event name and the same
 attributes** as the polled streams, because the diagnostic-settings `properties` object *is* the
 Graph `signIn` resource (verified field-for-field against live samples of all four sign-in
-categories). They share one mapper with the polled path, so the two sources are indistinguishable
-downstream and an attribute added for one is automatically right for the other.
+categories). They share the polling mapper, so the event fields match across
+transports. The `ingest_transport` stamp identifies the selected source.
 
 **`MicrosoftServicePrincipalSignInLogs` is not a duplicate of `ServicePrincipalSignInLogs`.**
 Live-verified 2026-07-16: every sampled record in the former was owned by Microsoft's own tenant
@@ -42,22 +42,18 @@ overlapping. The two partition cleanly by app ownership, which is why the polled
 `entra.signins.service_principal` — restricted to your own service principals — can never surface
 the first-party half.
 
-**The `.blob` suffix** marks a collector whose polled twin exists; the two are separate config keys
-with separate intervals. They are **not Experimental** (configuring `blob_ingest.account_url` is
-already the opt-in, and unlike the polled twins these are v1.0-stable sources), and they declare
-Entra ID P1 so a Free tenant gets a stated skip rather than a silent empty container.
-
-Running a `.blob` collector **and** its polled twin ships each sign-in twice. The polled twins are
-`Experimental` and therefore off by default, so this needs a deliberate act; if you do both, dedupe
-downstream on the `id` attribute, which is identical across the two sources.
+**The `.blob` suffix** marks a diagnostic collector whose polled twin has a
+separate config key. Keep the suffix when selecting `source: eventhub`. The
+`.blob` collectors are not `Experimental`, but require Entra ID P1. The
+polled twins are beta and off by default. Enabling both would ship each
+sign-in twice, so startup rejects the conflicting pair.
 
 Blob is **not** a general replacement for polling. Metrics want freshness and blob is
-floored at ~4 minutes; logs want completeness and blob has no throttle ceiling. But a
-collector's source is **graph XOR blob, never both** — #131 examined a "dual-ship" mode
-(Graph for metrics, blob for logs) and closed rejecting it: the log-shaped collectors emit
-zero metrics, so dual-ship is empty for every signal it would list, and mutual exclusion
-is enforced in config (#144's `ConflictsWith`). The one genuinely dual-capable signal
-(`intune.devices`) is tracked in #132.
+floored at ~4 minutes; logs want completeness and blob has no Graph polling ceiling.
+Select **one source per collector**: Graph, blob or [Event Hub](eventhub-ingest.md),
+where supported. There is no dual-ship mode (#131, dual-ship proposal). For separate
+log-twin alternatives, the diagnostic collector takes over only the log twin and
+the Graph gauges continue, as with `intune.devices`.
 
 ## What it costs
 
@@ -126,9 +122,11 @@ writes £0.0447/10K (confirmed exactly against the bill: 32.7743 × £0.0447 = �
 > counter.** `Transactions` filtered to `ApiName eq 'AppendBlock'` is a direct count of billable
 > append operations, because an append blob supports no other write.
 
-Log Analytics and Event Hub were both evaluated against this and closed (#89). Neither correction
-reopens either — the blob figure rose because **scope and volume grew**, and both alternatives are
-priced on that same volume. At Entra-only scope #89 ranked blob **£3.07** < Event Hub **£8.32** <
+The original small-tenant transport evaluation closed both alternatives. Event Hub
+is now supported for high-volume tenants and those with a hub already in use; see
+[Event Hub ingest](eventhub-ingest.md) for the choice and setup. The figures below are
+historical, not a current price comparison. At Entra-only scope #89 (transport
+evaluation) ranked blob **£3.07** < Event Hub **£8.32** <
 Log Analytics **£10.88** against live-queried uksouth prices. Blob is priced on write *operations*
 while LA is priced on *GB ingested*, so growing the volume hurts LA strictly harder: scaling #89's
 LA per-GB price to today's ~63 GB/month of ingress puts LA in the low **hundreds** of £/month
@@ -309,9 +307,9 @@ The container is `insights-logs-<category-lowercased>`. Records are JSON Lines w
 blob **content** is a DataAction, and needs `Storage Blob Data Reader`. So an
 under-privileged identity **lists blobs happily and 403s only on the read**.
 
-(The Event Hub variant is worse, if you ever go that way: without `Azure Event Hubs Data
-Receiver` the SDK returns **0 events with no error at all** while the hub reports
-hundreds.)
+An earlier Event Hub probe without **Azure Event Hubs Data Receiver** returned
+no events despite a non-empty hub. Verify receive access separately; see
+[Event Hub ingest](eventhub-ingest.md).
 
 ### The poller CAN read the `microsoft.aadiam` diagnostic settings (control plane)
 
@@ -491,8 +489,8 @@ The only deleter is the lifecycle rule, on a clock you set.
 
 - **#89** — the transport evaluation (Log Analytics vs Event Hub vs Storage), the live
   measurements, and every decision above with its reasoning.
-- **#131** — the dual-ship proposal (Graph for metrics, blob for logs), **closed as rejected**:
-  source is graph XOR blob per collector, enforced by #144. The one real dual candidate is #132.
+- **#131 (dual-ship proposal)** - rejected sending the same collector through two
+  transports. Source choice remains exclusive with Event Hub.
 - **#128** — deriving metrics from blob-sourced events, recency-gated so backfilled events
   cannot corrupt a cumulative counter.
 - **#106** — raw Defender hunting-table ingest. Storage is a supported destination for the

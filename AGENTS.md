@@ -136,12 +136,14 @@ Closest analogs in the fleet: `sf2loki`'s composition-root pattern, `tailscale2o
   `internal/license/graphclient_adapter.go` (`subscribedSkus`); do not add typed-SDK usage and
   do not "clean up" that one. Beta endpoints go through `BaseURLOverride` plus an
   `Experimental()` opt-in, default off.
-- **4 ingest engine shapes**, one per transport shape:
+- **5 ingest engine shapes**, one per transport shape:
   - `internal/logpipeline` - watermark window polling for Graph log endpoints (no delta query
     exists on any of them; watermark + overlap + seen-id dedupe).
   - `internal/jobpipeline` + `internal/exportjob` - async create/poll/download jobs (M365 audit
     query, Intune report exports).
-  - `internal/blobpipeline` - Azure Storage byte-offset consumer.
+  - `internal/blobpipeline` - Azure Storage byte-offset consumer and shared diagnostic mappers.
+  - `internal/eventhubpipeline` - Azure Event Hubs partition-offset consumer, routed through the
+    blob registration path. Each partition is read once, not once per category.
   - `internal/o365pipeline` + `internal/o365activityclient` - O365 Management Activity API
     subscription and content-blob model.
 - **Collector framework** (`internal/collector`, `internal/collectors`): typed
@@ -162,11 +164,10 @@ Closest analogs in the fleet: `sf2loki`'s composition-root pattern, `tailscale2o
   volume in production: the compose reference mounts one, the Helm chart defaults to an
   `emptyDir`, so production installs must set `persistence.enabled=true`. Fail fast if the
   configured checkpoint path is unwritable.
-- **Transport is exclusive per collector**: `source: graph` XOR `blob`, enforced by the
-  `ConflictsWith` collector interface in `internal/collectors/conflicts.go`. There is no dual
-  mode, and that was decided rather than deferred: the log-shaped collectors emit zero metrics,
-  so dual is identical to blob. `intune.devices` is the one genuinely dual-capable signal and
-  its mode remains an open question.
+- **Transport is exclusive per collector**: one of `source: graph`, `blob` or `eventhub`,
+  enforced by the `ConflictsWith` collector interface in `internal/collectors/conflicts.go`.
+  Existing independent gauge collectors keep their gauges when a diagnostic route owns their
+  log twin. An Event Hub must carry diagnostics for only the configured tenant.
 - Single instance. No HA or leader election.
 
 ## Config and secrets

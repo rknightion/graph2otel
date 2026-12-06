@@ -24,12 +24,12 @@ The data plane has two deliberate output shapes:
   where the source supplies an identifier.
 
 All signals carry `tenant_id`. Logs also carry `ingest_transport`, so a backend can
-distinguish Graph polling, Azure Storage, the O365 activity feed, audit queries, and
-report exports without changing the event contract.
+distinguish Graph polling, Azure Storage, Azure Event Hubs, the O365 activity feed,
+audit queries, and report exports without changing the event contract.
 
 ## Ingest shapes
 
-Microsoft does not expose one consistent API, so graph2otel ships 4 ingest engine shapes
+Microsoft does not expose one consistent API, so graph2otel ships 5 ingest engine shapes
 behind the same collector and telemetry interfaces:
 
 1. **Graph REST polling** reads current-state snapshots and watermark-window log
@@ -41,7 +41,10 @@ behind the same collector and telemetry interfaces:
    offset. It covers signals with no Graph endpoint and can replace selected Graph log
    pollers with a more scalable transport. It is opt-in per tenant; see
    [Blob ingest](blob-ingest.md).
-4. **The Office 365 Management Activity API** manages subscriptions, lists content
+4. **Azure Event Hub ingest** consumes the same diagnostic categories by partition
+   offset. Choose it when Graph polling cannot keep up or when the tenant already
+   streams to a hub; see [Event Hub ingest](eventhub-ingest.md).
+5. **The Office 365 Management Activity API** manages subscriptions, lists content
    blobs, and downloads the unified audit records in them. This stable v1.0 source is
    the default M365 audit transport; see
    [O365 Management Activity API](o365-management-api.md).
@@ -54,11 +57,11 @@ collector.
 
 ## What it does not replace
 
-graph2otel removes the need for a Log Analytics workspace or Event Hub for the signals
-it supports, but some supported signals still originate in Azure Monitor diagnostic
-settings. For example, `MicrosoftGraphActivityLogs`, Graph notification activity, and
-Intune compliance fired events have no Graph read endpoint; configure diagnostic
-settings to Azure Storage and let graph2otel's blob engine consume them.
+graph2otel does not require a Log Analytics workspace. Some signals still originate
+in Azure Monitor diagnostic settings. For example, `MicrosoftGraphActivityLogs`,
+Graph notification activity, and Intune compliance fired events have no Graph read
+endpoint. Send those diagnostics to Azure Storage or an Event Hub and select one
+transport per collector.
 
 The M365 unified audit stream is not a diagnostic-settings dependency:
 `m365.activity` reads it directly from the Office 365 Management Activity API. Entra

@@ -93,7 +93,7 @@ constructs them once per eligible tenant. There are **7 registration paths**:
 | --- | --- | --- | --- |
 | Snapshot | `Deps` / `All` | `SnapshotCollector` | Graph Raw REST, plus the shared Intune report-export runner where required |
 | Window | `WindowDeps` / `WindowAll` | `WindowCollector` | Graph page polling, Graph async audit-query jobs, or an EXO window client |
-| Blob | `BlobDeps` / `RegisterBlob` | `SnapshotCollector` | Azure Storage diagnostic blobs |
+| Blob | `BlobDeps` / `RegisterBlob` | `SnapshotCollector` | Azure Storage or Event Hub diagnostic records |
 | O365 | `O365Deps` / `O365All` | `WindowCollector` | O365 Management Activity API |
 | MDCA | `MDCADeps` / `RegisterMDCA` | `WindowCollector` | Defender for Cloud Apps portal API |
 | EXO | `EXODeps` / `RegisterEXO` | `SnapshotCollector` | Exchange Online admin API |
@@ -112,7 +112,7 @@ burst every source at once. A failed collector is isolated from its peers.
 
 ## Ingest engine shapes
 
-There are **4 ingest engine shapes**. They share scheduling and telemetry
+There are **5 ingest engine shapes**. They share scheduling and telemetry
 seams but retain transport-specific cursor rules:
 
 ### `internal/logpipeline`
@@ -133,7 +133,7 @@ past an undrained range.
 
 `internal/exportjob` shares the create/poll/download/unzip/parse mechanics used
 by Intune reports-export snapshot collectors. It is part of the async-job
-transport family but is not a fifth scheduling engine: those collectors still
+transport family but is not a separate engine: those collectors still
 enter through the Snapshot registration path and emit from the collector.
 
 ### `internal/blobpipeline`
@@ -145,6 +145,14 @@ contents in memory. Azure diagnostic delivery is itself at-least-once, so
 source duplicates are intentionally preserved; downstream dedupe uses the
 stable record identity documented in [Blob ingest](blob-ingest.md).
 
+### `internal/eventhubpipeline`
+
+One reader per tenant hub consumes each partition and routes records by category
+through the existing diagnostic mappers. Event Hub uses the blob registration
+path, not an eighth path. It is selected per collector instead of blob or Graph,
+where supported. On restart the reader opens each partition after its committed
+offset. See [Event Hub ingest](eventhub-ingest.md) for selection and retention.
+
 ### `internal/o365pipeline`
 
 This is the O365 Management Activity API engine. That API first lists content
@@ -155,7 +163,7 @@ seen record IDs. It starts and maintains configured subscriptions through
 not advance past a content blob that failed to download.
 
 MDCA, Exchange Online, and advanced hunting retain their own clients because
-their authentication, request, and response shapes are not any of the four
+their authentication, request, and response shapes are not any of the five
 engines above. They still return the standard Snapshot or Window contract, so
 the scheduler and telemetry boundary remain shared.
 
@@ -172,6 +180,7 @@ The engines encode different cursor state in that shared store:
 - log and job pipelines persist a watermark, overlap, and seen IDs;
 - job pipelines also persist an in-flight query and its original window;
 - blob pipelines persist byte offsets per blob;
+- Event Hub persists an offset and sequence per tenant, hub, group and partition;
 - O365 pipelines persist the content watermark plus content/record identities.
 
 Checkpoint state advances only through data the engine has consumed. A source

@@ -65,8 +65,7 @@ tenants:
     #   "entra.signins.interactive":
     #     enabled: false
     #
-    # Optional read-only Azure Storage blob ingest — the ONE place graph2otel
-    # reads from outside Microsoft Graph. It exists for the signals Graph has no
+    # Optional read-only Azure Storage blob ingest. It serves signals Graph has no
     # endpoint for at all (MicrosoftGraphActivityLogs, and see docs/blob-ingest.md
     # for the rest), which reach you only as Azure Monitor diagnostic-settings
     # output landing in a storage account.
@@ -84,6 +83,16 @@ tenants:
     # blob_ingest:
     #   account_url: "https://myaccount.blob.core.windows.net"
     #   # (self-exhaust filtering is the tenant-level exclude_self key above)
+    #
+    # Optional Event Hub for diagnostic collectors with `source: eventhub`.
+    # Use a hub dedicated to this tenant and a dedicated consumer group.
+    # DefaultAzureCredential needs Azure Event Hubs Data Receiver on the hub.
+    # A Listen-only SAS connection string may be mounted as a file instead.
+    # eventhub_ingest:
+    #   namespace: "example.servicebus.windows.net"
+    #   hub: "diagnostics"
+    #   consumer_group: "graph2otel"
+    #   connection_string_file: "/run/secrets/eventhub_connection_string"
     #
     # Optional: which Office 365 Management Activity API content types the
     # m365.activity collector subscribes to. Unlike blob_ingest this is NOT an
@@ -217,10 +226,9 @@ collectors: {}
 #     enabled: true
 #     interval: "5m"  # duration string: "30s", "5m", "168h" (minimum 1s)
 #
-# `source` is optional and must be exactly `graph` or `blob`. It applies only to
-# the three source-switchable collectors: entra.directory_audits,
-# entra.provisioning, and entra.risk_detections. Setting even `source: graph` on
-# any other collector is rejected instead of being ignored.
+# `source` is optional. Diagnostic collectors listed in the collector reference
+# accept `blob` or `eventhub`. Only entra.directory_audits, entra.provisioning,
+# and entra.risk_detections also accept `graph` under the same collector name.
 #   "entra.directory_audits":
 #     source: blob
 #

@@ -194,8 +194,13 @@ func selectAvailabilityCandidate(
 	candidates []availabilityCandidate,
 	blobConfigured bool,
 ) (availabilityCandidate, bool) {
+	source := cfg.CollectorSource(tenantID, candidates[0].Name)
 	if len(candidates) == 1 {
-		return candidates[0], false
+		candidate := candidates[0]
+		if source == "eventhub" && candidate.Family == availabilityFamilyBlob {
+			candidate.Transport = telemetry.TransportEventHub
+		}
+		return candidate, false
 	}
 	if len(candidates) != 2 || !allowedAvailabilityDuplicate(candidates[0].Name) {
 		panic(fmt.Sprintf("availability inventory: unexplained duplicate %q", candidates[0].Name))
@@ -213,7 +218,12 @@ func selectAvailabilityCandidate(
 	if graphCandidate == nil || blobCandidate == nil {
 		panic(fmt.Sprintf("availability inventory: duplicate %q is not a Graph/blob pair", candidates[0].Name))
 	}
-	if cfg.CollectorSource(tenantID, candidates[0].Name) != "blob" {
+	if source == "eventhub" {
+		candidate := *blobCandidate
+		candidate.Transport = telemetry.TransportEventHub
+		return candidate, false
+	}
+	if source != "blob" {
 		return *graphCandidate, false
 	}
 	if blobConfigured {
@@ -342,6 +352,9 @@ func availabilityTransportConfigured(
 ) bool {
 	switch candidate.Family {
 	case availabilityFamilyBlob:
+		if candidate.Transport == telemetry.TransportEventHub {
+			return cfg.TenantEventHub(tenantID).Configured()
+		}
 		return blobConfigured
 	case availabilityFamilyMDCA:
 		return tenantMDCAConfig(cfg, tenantID).Configured()

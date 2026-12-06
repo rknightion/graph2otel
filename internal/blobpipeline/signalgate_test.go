@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"maps"
 	"testing"
 	"time"
 
@@ -124,9 +125,53 @@ func TestSignalGate(t *testing.T) {
 		}
 	}
 
+	eventHub := captureEventHubMetrics(t, cfg, fresh)
+	if t.Failed() {
+		return
+	}
 	if err := signalcapture.GoldenAt(
-		"testdata/signals.json", *updateBlobSignals, recorder,
+		"testdata/signals.json", *updateBlobSignals, recorder, eventHub,
 	); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// The hub's routed-record counters are emitted by the shared diagnostic mapper
+// pipeline, so this package owns their capture. The hub package owns unrouted.
+func captureEventHubMetrics(t *testing.T, cfg ContainerConfig, fresh time.Time) *telemetrytest.Recorder {
+	t.Helper()
+	const tenant = "tenant-capture"
+	recorder := telemetrytest.New()
+	emitter := telemetry.WithTenant(telemetry.WithTransport(recorder.Emitter(), telemetry.TransportEventHub), tenant)
+	mapEnvelope := cfg.Map
+	cfg.Map = func(record map[string]any) (telemetry.Event, bool) {
+		event, ok := mapEnvelope(record)
+		if ok && event.Timestamp.IsZero() {
+			return UndatedRecord()
+		}
+		return event, ok
+	}
+	EmitEventHubRecord(map[string]any{"id": "undated", "appId": "third-party"}, cfg, emitter, discardLogger(), nil)
+	if got := len(recorder.MetricPoints("graph2otel.eventhub.self_excluded")); got != 0 {
+		t.Errorf("undated third-party record produced %d self-exclusion points, want 0", got)
+	}
+	EmitEventHubRecord(map[string]any{
+		"id": "self", "appId": "poller-client", "time": fresh.Format(time.RFC3339Nano),
+	}, cfg, emitter, discardLogger(), nil)
+	if got := len(recorder.LogRecords()); got != 0 {
+		t.Errorf("Event Hub emitted %d logs from undated or self-excluded records, want 0", got)
+	}
+	wantAttrs := map[string]string{semconv.AttrCollector: cfg.CollectorName, semconv.AttrTenantID: tenant}
+	for _, metric := range []string{"graph2otel.eventhub.records_dropped", "graph2otel.eventhub.self_excluded"} {
+		points := recorder.MetricPoints(metric)
+		if len(points) != 1 {
+			t.Errorf("%s points = %d, want 1", metric, len(points))
+			continue
+		}
+		p := points[0]
+		if p.Kind != "sum" || !p.Monotonic || p.Value != 1 || !maps.Equal(p.Attrs, wantAttrs) {
+			t.Errorf("%s point = %+v, want one counter increment with %v", metric, p, wantAttrs)
+		}
+	}
+	return recorder
 }

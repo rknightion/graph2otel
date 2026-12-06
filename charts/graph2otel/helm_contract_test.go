@@ -462,14 +462,21 @@ func TestCollectorOverrideSchemaHasBoundedNamesAndSourceEnum(t *testing.T) {
 	override := schemaObject(t, definitions, "collectorOverride")
 	assertCollectorOverrideProperties(t, override, []string{"enabled", "interval"})
 
-	switchableOverride := schemaObject(t, definitions, "sourceSwitchableCollectorOverride")
-	assertCollectorOverrideProperties(
-		t, switchableOverride, []string{"enabled", "interval", "source"},
-	)
-	source := schemaObject(t, switchableOverride, "properties", "source")
-	gotSources := schemaStrings(t, source, "enum")
-	if want := []string{"graph", "blob"}; !slices.Equal(gotSources, want) {
-		t.Errorf("collector source enum = %v, want %v", gotSources, want)
+	const graphOverride = "sourceSwitchableCollectorOverride"
+	const diagnosticOverride = "diagnosticCollectorOverride"
+	for _, row := range []struct {
+		definition string
+		sources    []string
+	}{
+		{graphOverride, []string{"graph", "blob", "eventhub"}},
+		{diagnosticOverride, []string{"blob", "eventhub"}},
+	} {
+		definition := schemaObject(t, definitions, row.definition)
+		assertCollectorOverrideProperties(t, definition, []string{"enabled", "interval", "source"})
+		source := schemaObject(t, definition, "properties", "source")
+		if got := schemaStrings(t, source, "enum"); !slices.Equal(got, row.sources) {
+			t.Errorf("%s source enum = %v, want %v", row.definition, got, row.sources)
+		}
 	}
 
 	overrides := schemaObject(t, definitions, "collectorOverrides")
@@ -480,17 +487,20 @@ func TestCollectorOverrideSchemaHasBoundedNamesAndSourceEnum(t *testing.T) {
 		t.Errorf("collector overrides additionalProperties ref = %q, want collectorOverride", got)
 	}
 	switchableProperties := schemaObject(t, overrides, "properties")
-	gotSwitchable := make([]string, 0, len(switchableProperties))
-	for name, raw := range switchableProperties {
-		gotSwitchable = append(gotSwitchable, name)
-		property, ok := raw.(map[string]any)
-		if !ok {
-			t.Errorf("source-switchable collector %q schema is not an object", name)
-			continue
+	var gotSwitchable []string
+	for name := range switchableProperties {
+		switch got := schemaRef(t, switchableProperties, name); got {
+		case "#/definitions/" + graphOverride:
+			gotSwitchable = append(gotSwitchable, name)
+		case "#/definitions/" + diagnosticOverride:
+			// The full diagnostic name set is checked against the runtime
+			// registry by TestHelmCollectorSchemaMatchesRuntimeInventory.
+		default:
+			t.Errorf("source-switchable collector %q ref = %q, want a source override definition", name, got)
 		}
-		if got, _ := property["$ref"].(string); got != "#/definitions/sourceSwitchableCollectorOverride" {
-			t.Errorf("source-switchable collector %q ref = %q", name, got)
-		}
+	}
+	if got := schemaRef(t, switchableProperties, "defender.email_post_delivery"); got != "#/definitions/"+diagnosticOverride {
+		t.Errorf("post-delivery source ref = %q, want %s", got, diagnosticOverride)
 	}
 	slices.Sort(gotSwitchable)
 	if want := []string{

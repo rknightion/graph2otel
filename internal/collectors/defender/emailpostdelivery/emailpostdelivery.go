@@ -75,15 +75,12 @@
 package emailpostdelivery
 
 import (
-	"context"
 	"fmt"
-	"sync"
 
 	"github.com/rknightion/graph2otel/internal/blobpipeline"
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/collectors/defender"
-	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/wirecheck"
@@ -160,66 +157,15 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	}, true
 }
 
-// watcher carries the wire-assumption reporter across blobpipeline's mapper
-// boundary (#234).
-//
-// blobpipeline.ContainerConfig.Map is func(rec) (Event, bool) — it is handed no
-// emitter, because the ~30 Defender tables that share it emit nothing but their
-// log twin. wirecheck needs one: the WARN log alone is not alertable, and the
-// counter is the whole point. Rather than widen a signature every Defender table
-// depends on, this collector BINDS the emitter of the poll that is running for
-// the duration of its own Collect, and the mapper reads it back.
-//
-// Poll runs synchronously inside Collect, so the mapper always sees the emitter
-// of the poll it is part of. The mutex is not for that: it is because nothing in
-// the collector interface promises Collect is never entered twice at once, and a
-// data race on a plain field would be a real one under -race.
-type watcher struct {
-	r *wirecheck.Reporter
-
-	mu sync.Mutex
-	e  telemetry.Emitter
-}
-
-// bind sets the emitter findings are counted onto; bind(nil) clears it. A nil
-// emitter still logs the WARN, it just cannot count — see wirecheck.report.
-func (w *watcher) bind(e telemetry.Emitter) {
-	w.mu.Lock()
-	w.e = e
-	w.mu.Unlock()
-}
-
-func (w *watcher) emitter() telemetry.Emitter {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.e
-}
-
-// mapRecord is the pipeline's Map hook: the pure mapper, plus the wire checks on
-// any record that mapped. A dropped record (no properties, no parseable
-// Timestamp) is deliberately NOT checked — blobpipeline drops it before it can
-// be emitted, so reporting a missing join key on it would report an absence
-// nobody was going to see anyway.
-func (w *watcher) mapRecord(rec map[string]any) (telemetry.Event, bool) {
-	ev, ok := mapRecord(rec)
-	if !ok {
-		return ev, false
-	}
-	w.check(defender.Props(rec))
-	return ev, true
-}
-
-// check reports anything on this record that contradicts what the collector was
-// built against. It never rejects a record: see the package doc for why each
-// check exists, and for the fields deliberately left unwatched.
-func (w *watcher) check(props map[string]any) {
-	e := w.emitter()
-
+// checkWire checks the join key and column types of a record that mapped. The
+// diagnostic pipeline supplies the current emitter; only the reporter's
+// warning deduplication state is shared between partition readers.
+func checkWire(r *wirecheck.Reporter, e telemetry.Emitter, props map[string]any) {
 	// The join key. Every other quarantine-relevant signal graph2otel emits keys
 	// on this id, so a record without it describes an action against a message
 	// nothing can name.
 	if defender.Str(props, "NetworkMessageId") == "" {
-		w.r.MissingField(e, semconv.AttrNetworkMessageId)
+		r.MissingField(e, semconv.AttrNetworkMessageId)
 	}
 
 	// "Every column is a string" decides how all thirteen are mapped. A column
@@ -235,7 +181,7 @@ func (w *watcher) check(props map[string]any) {
 		if _, isStr := v.(string); isStr {
 			continue
 		}
-		w.r.Invariant(e, ruleStringColumns,
+		r.Invariant(e, ruleStringColumns,
 			fmt.Sprintf("column %s arrived as %T, not a string — %s is now silently omitted from every record", f.Src, v, f.Attr))
 	}
 }
@@ -243,23 +189,15 @@ func (w *watcher) check(props map[string]any) {
 // blobCollector wraps the generic BlobCollector so collectordoc recovers THIS
 // package by reflection (a bare *blobpipeline.BlobCollector resolves to the
 // blobpipeline package).
-type blobCollector struct {
-	*blobpipeline.BlobCollector
-	watch *watcher
-}
-
-// Collect binds the tick's emitter for the duration of the poll, so findings
-// raised inside the mapper reach the counter, then delegates to the generic
-// collector. See the watcher type for why the emitter has to travel this way.
-func (c blobCollector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
-	c.watch.bind(e)
-	defer c.watch.bind(nil)
-	return c.BlobCollector.Collect(ctx, e, outcomes)
-}
+type blobCollector struct{ *blobpipeline.BlobCollector }
 
 func newBlobCollector(d collectors.BlobDeps) collector.SnapshotCollector {
-	w := &watcher{r: wirecheck.New(name, d.Logger)}
-	return blobCollector{BlobCollector: defender.New(name, table, collector.ProfileGraph, w.mapRecord, d), watch: w}
+	c := defender.New(name, table, collector.ProfileGraph, mapRecord, d)
+	r := wirecheck.New(name, d.Logger)
+	c.Config.CheckWire = func(rec map[string]any, e telemetry.Emitter) {
+		checkWire(r, e, defender.Props(rec))
+	}
+	return blobCollector{c}
 }
 
 func init() { collectors.RegisterBlob(newBlobCollector) }

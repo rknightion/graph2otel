@@ -20,7 +20,7 @@ import (
 )
 
 func TestCollectorOverrideInventoryHas183LogicalNamesAcrossAllSevenPaths(t *testing.T) {
-	known, _ := collectorOverrideInventory()
+	known, _, _ := collectorOverrideInventory()
 
 	if got, want := len(known), 183; got != want {
 		t.Fatalf("logical collector names = %d, want %d", got, want)
@@ -41,7 +41,7 @@ func TestCollectorOverrideInventoryHas183LogicalNamesAcrossAllSevenPaths(t *test
 }
 
 func TestCollectorOverrideInventoryDerivesSwitchableNamesFromPolledBlobIntersection(t *testing.T) {
-	_, got := collectorOverrideInventory()
+	_, got, diagnostic := collectorOverrideInventory()
 	wantNames := map[string]bool{
 		"entra.directory_audits": true,
 		"entra.provisioning":     true,
@@ -54,6 +54,9 @@ func TestCollectorOverrideInventoryDerivesSwitchableNamesFromPolledBlobIntersect
 	snapshot, window, blob, _, _, _, _ := registrySnapshot()
 	polled := namesOfCollectors(t, snapshot, window)
 	blobNames := namesOfCollectors(t, blob)
+	if !maps.Equal(diagnostic, blobNames) {
+		t.Errorf("Event Hub source candidates = %v, want all diagnostic collectors %v", diagnostic, blobNames)
+	}
 	want := make(map[string]bool)
 	for name := range blobNames {
 		if polled[name] {
@@ -69,7 +72,7 @@ func TestCollectorOverrideInventoryDerivesSwitchableNamesFromPolledBlobIntersect
 func TestShippedCollectorOverrideExamplesUseRuntimeName(t *testing.T) {
 	const collectorName = "entra.signins.interactive"
 
-	known, _ := collectorOverrideInventory()
+	known, _, _ := collectorOverrideInventory()
 	if !known[collectorName] {
 		t.Fatalf("shipped example collector %q is absent from the runtime inventory", collectorName)
 	}
@@ -146,7 +149,7 @@ func TestHelmCollectorSchemaMatchesRuntimeInventory(t *testing.T) {
 		t.Fatalf("decode Helm values schema: %v", err)
 	}
 
-	known, sourceSwitchable := collectorOverrideInventory()
+	known, sourceSwitchable, diagnostic := collectorOverrideInventory()
 	definitions := schemaObjectAt(t, schema, "definitions")
 	collectorNames := schemaStringSet(t, schemaObjectAt(t, definitions, "collectorName"), "enum")
 	assertSameStringSet(t, "Helm collector-name enum", collectorNames, known)
@@ -155,17 +158,28 @@ func TestHelmCollectorSchemaMatchesRuntimeInventory(t *testing.T) {
 	switchableProperties := schemaObjectAt(t, collectorOverrides, "properties")
 	schemaSwitchable := make(map[string]bool, len(switchableProperties))
 	for name, rawProperty := range switchableProperties {
-		schemaSwitchable[name] = true
 		property, ok := rawProperty.(map[string]any)
 		if !ok {
 			t.Errorf("definitions.collectorOverrides.properties[%q] = %T, want object", name, rawProperty)
 			continue
 		}
-		if got := schemaRefAt(t, property); got != "#/definitions/sourceSwitchableCollectorOverride" {
-			t.Errorf("definitions.collectorOverrides.properties[%q].$ref = %q, want source-switchable override", name, got)
+		switch got := schemaRefAt(t, property); got {
+		case "#/definitions/sourceSwitchableCollectorOverride":
+			schemaSwitchable[name] = true
+		case "#/definitions/diagnosticCollectorOverride":
+			if sourceSwitchable[name] {
+				t.Errorf("Helm diagnostic %q does not support its Graph source", name)
+			}
+		default:
+			t.Errorf("definitions.collectorOverrides.properties[%q].$ref = %q, want diagnostic source override", name, got)
 		}
 	}
-	assertSameStringSet(t, "Helm source-switchable property names", schemaSwitchable, sourceSwitchable)
+	assertSameStringSet(t, "Helm Graph source-switchable names", schemaSwitchable, sourceSwitchable)
+	schemaDiagnostic := make(map[string]bool, len(switchableProperties))
+	for name := range switchableProperties {
+		schemaDiagnostic[name] = true
+	}
+	assertSameStringSet(t, "Helm Event Hub source-switchable names", schemaDiagnostic, diagnostic)
 
 	additional := schemaObjectAt(t, collectorOverrides, "additionalProperties")
 	if got := schemaRefAt(t, additional); got != "#/definitions/collectorOverride" {

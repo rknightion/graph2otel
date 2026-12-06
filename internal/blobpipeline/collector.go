@@ -76,6 +76,10 @@ func (c *BlobCollector) Name() string { return c.NameField }
 // Profiles implements collector.ProfileDeclarer for direct registrations.
 func (c *BlobCollector) Profiles() collector.ProfileSet { return c.ProfileMembership }
 
+// DiagnosticConfig exposes the captured-envelope mapping shared by the two
+// diagnostic transports, including through collector-specific wrappers.
+func (c *BlobCollector) DiagnosticConfig() ContainerConfig { return c.Config }
+
 // DerivesMetrics reports whether this collector emits metrics as well as logs,
 // i.e. whether its ContainerConfig sets Derive.
 //

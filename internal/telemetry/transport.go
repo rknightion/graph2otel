@@ -22,6 +22,8 @@ const (
 	TransportGraph Transport = "graph"
 	// TransportBlob is the Azure Storage byte-offset consumer (internal/blobpipeline).
 	TransportBlob Transport = "blob"
+	// TransportEventHub is the Azure Event Hubs partition-offset consumer.
+	TransportEventHub Transport = "eventhub"
 	// TransportO365Activity is the O365 Management Activity API subscription /
 	// content-blob feed (internal/o365pipeline).
 	TransportO365Activity Transport = "o365_activity"

@@ -266,13 +266,15 @@ func requiredCollectorPermissions(cfg *config.Config, tenantID string, caps lice
 		add(rw.Collector, transportManualPrerequisites(rw.Collector)...)
 	}
 
-	if tenant.BlobIngest.AccountURL != "" {
+	if tenant.BlobIngest.AccountURL != "" || tenant.EventHubIngest.Configured() {
 		for _, factory := range paths.blob {
 			c := factory(collectors.BlobDeps{TenantID: tenantID, Logger: logger})
-			if !blobTwinSelected(c.Name(), polledNames, cfg.CollectorSource(tenantID, c.Name())) {
-				continue
+			source := cfg.CollectorSource(tenantID, c.Name())
+			if source == "eventhub" && tenant.EventHubIngest.Configured() {
+				addManual(c, "Azure Event Hubs Data Receiver or a Listen connection string, consumer group and diagnostic delivery cannot be proven from a Graph token")
+			} else if tenant.BlobIngest.AccountURL != "" && blobTwinSelected(c.Name(), polledNames, source) {
+				add(c, "Azure Storage data-plane access and diagnostic-settings delivery cannot be proven from a Graph token")
 			}
-			add(c, "Azure Storage data-plane access and diagnostic-settings delivery cannot be proven from a Graph token")
 		}
 	}
 

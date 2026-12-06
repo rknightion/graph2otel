@@ -43,7 +43,6 @@ package collectordoc
 
 import (
 	"fmt"
-	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -118,12 +117,13 @@ type Row struct {
 	// Transport is this registration candidate's intrinsic source transport. The
 	// current resolved transport is emitted by the availability snapshot after
 	// per-tenant source and capability selection.
-	Transport   telemetry.Transport
-	Capability  license.Capability
-	Permissions []string
-	Container   string // blob only
-	CursorKey   string // blob only; the EFFECTIVE key, with the container default resolved
-	Ann         Annotation
+	Transport        telemetry.Transport
+	Capability       license.Capability
+	Permissions      []string
+	Container        string // diagnostic collectors only
+	CursorKey        string // effective blob cursor key
+	EventHubCategory string // case-insensitive category key from the diagnostic collector
+	Ann              Annotation
 	// Signals is what the collector's package actually emits, per its
 	// testdata/signals.json golden (#140). Populated by Rows, never by RowFor:
 	// RowFor is tested with bare Row{} literals that carry no golden on disk,
@@ -211,6 +211,7 @@ func RowFor(c any, kind Kind, ann Annotation) (Row, error) {
 			return Row{}, fmt.Errorf("collectordoc: blob collector %q exposes no blobpipeline.BlobCollector — the container cannot be read from the registry", name)
 		}
 		row.Container = cfg.Container
+		row.EventHubCategory = cfg.DiagnosticCategory()
 		row.CursorKey = cfg.CursorKey
 		if row.CursorKey == "" {
 			// Mirror blobpipeline's own default. The doc must show the EFFECTIVE
@@ -221,40 +222,14 @@ func RowFor(c any, kind Kind, ann Annotation) (Row, error) {
 	return row, nil
 }
 
-// blobConfig reaches a blob collector's ContainerConfig.
-//
-// Two shapes exist and both are load-bearing: entra/graphactivity's factory
-// returns a *blobpipeline.BlobCollector directly, while entra/signins wraps one
-// in an unexported struct that embeds it (to add RequiredCapability). The
-// container is a FIELD, not a method, so embedding does not promote it into any
-// interface — hence the reflection fallback over the wrapper's exported fields.
-//
-// A miss is reported to the caller rather than swallowed: a blank container cell
-// would be a silently wrong doc, which is the failure mode this whole package
-// exists to remove.
 func blobConfig(c any) (blobpipeline.ContainerConfig, bool) {
-	if b, ok := c.(*blobpipeline.BlobCollector); ok && b != nil {
-		return b.Config, true
-	}
-	v := reflect.ValueOf(c)
-	for v.Kind() == reflect.Pointer {
-		if v.IsNil() {
-			return blobpipeline.ContainerConfig{}, false
-		}
-		v = v.Elem()
-	}
-	if v.Kind() != reflect.Struct {
+	mapped, ok := c.(interface {
+		DiagnosticConfig() blobpipeline.ContainerConfig
+	})
+	if !ok {
 		return blobpipeline.ContainerConfig{}, false
 	}
-	for i := range v.NumField() {
-		if !v.Type().Field(i).IsExported() {
-			continue
-		}
-		if b, ok := v.Field(i).Interface().(*blobpipeline.BlobCollector); ok && b != nil {
-			return b.Config, true
-		}
-	}
-	return blobpipeline.ContainerConfig{}, false
+	return mapped.DiagnosticConfig(), true
 }
 
 // DiffNames compares the registered collector names against the annotation
@@ -335,6 +310,7 @@ func CheckAnnotations(registered []string) error {
 // doc, which is what this whole package exists to prevent.
 func Rows(snapshot, window, blob, o365, mdca, exo, hunt []any, root string) ([]Row, error) {
 	var rows []Row
+	categories := map[string]string{}
 	for _, group := range []struct {
 		kind Kind
 		cs   []any
@@ -347,6 +323,16 @@ func Rows(snapshot, window, blob, o365, mdca, exo, hunt []any, root string) ([]R
 			row, err := RowFor(c, group.kind, annotations[facts.Name()])
 			if err != nil {
 				return nil, err
+			}
+			if group.kind == KindBlob {
+				cfg, _ := blobConfig(c)
+				if row.EventHubCategory == "" || cfg.Map == nil || !strings.EqualFold(row.Ann.Category, row.EventHubCategory) {
+					return nil, fmt.Errorf("collectordoc: diagnostic collector %q has no consistent Event Hub category or mapper", row.Name)
+				}
+				if prior, ok := categories[row.EventHubCategory]; ok {
+					return nil, fmt.Errorf("collectordoc: %q and %q claim Event Hub category %q", prior, row.Name, row.EventHubCategory)
+				}
+				categories[row.EventHubCategory] = row.Name
 			}
 			pkgDir, err := packageDir(c)
 			if err != nil {
@@ -409,7 +395,7 @@ var sections = []section{
 var headers = map[Kind][]string{
 	KindSnapshot: {"Collector", "Profiles", "Collects", "Intrinsic transport", "Graph endpoint(s)", "Required scope(s)", "License / beta / volume", "Interval", "Metric namespace"},
 	KindWindow:   {"Collector", "Profiles", "Collects", "Intrinsic transport", "Graph endpoint(s)", "Required scope(s)", "License / beta / volume", "Interval", "Lag", "Log event"},
-	KindBlob:     {"Collector", "Profiles", "Collects", "Intrinsic transport", "Container (diagnostic category)", "Cursor key", "Required role", "License / beta / volume", "Interval", "Log event"},
+	KindBlob:     {"Collector", "Profiles", "Collects", "Intrinsic transport", "Container (diagnostic category)", "Blob cursor key", "Blob role", "Event Hub category (source: eventhub)", "License / beta / volume", "Interval", "Log event"},
 }
 
 // Render turns rows into the generated block: one markdown table per non-empty
@@ -461,7 +447,7 @@ func cellsFor(r Row) ([]string, error) {
 	case KindWindow:
 		return append(base, esc(or(r.Ann.Source, "—")), scopes(r.Permissions), gatingCell(r), dur(r.Interval), dur(r.Lag), esc(or(signalCell(r), "—"))), nil
 	case KindBlob:
-		return append(base, containerCell(r), code(r.CursorKey), "`Storage Blob Data Reader`", gatingCell(r), dur(r.Interval), esc(or(signalCell(r), "—"))), nil
+		return append(base, containerCell(r), code(r.CursorKey), "`Storage Blob Data Reader`", code(r.EventHubCategory), gatingCell(r), dur(r.Interval), esc(or(signalCell(r), "—"))), nil
 	}
 	return nil, fmt.Errorf("collectordoc: collector %q has unknown kind %d", r.Name, r.Kind)
 }

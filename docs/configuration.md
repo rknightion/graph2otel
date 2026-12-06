@@ -24,9 +24,9 @@ collectors, or network clients:
 - Collector override names must match a name in the generated
   [collector reference](collectors.md). An unambiguous near miss also gets a
   `did you mean "..."` suggestion.
-- `source` must be unset or exactly `graph` or `blob`, and is accepted only for a
-  source-switchable collector. Setting it on any other collector is an error, including
-  an explicit `source: graph`.
+- `source` must be unset or one of the exact values `graph`, `blob` or `eventhub`.
+  Only collectors with that transport in the [collector reference](collectors.md)
+  accept it. Setting `graph` explicitly on a collector without a source switch is an error.
 
 Collector-name, interval, and source faults from YAML use paths such as
 `collectors["entra.directory_audits"].source` or
@@ -149,6 +149,10 @@ tenants:
   still emit logs but not counters, so backfill is not credited to the current interval.
   Azure diagnostic delivery is at-least-once, so blob log duplicates are preserved and
   deduplicated downstream by record ID.
+- `eventhub_ingest` configures a dedicated hub and consumer group for the tenant.
+  It does not enable any category on its own: select `source: eventhub` for each
+  collector that should read from it. See [Event Hub ingest](eventhub-ingest.md)
+  for the reader role, configuration and cutover rules.
 - `o365_activity.content_types` configures the default-on, stable-v1.0
   `m365.activity` collector. Empty means `Audit.Exchange` plus `Audit.SharePoint`.
   An explicit list replaces the defaults. Other supported types are
@@ -172,10 +176,10 @@ tenants:
   `ThreatHunting.Read.All` and consumes a per-tenant CPU budget shared with interactive
   Defender portal queries.
 
-These blocks do not map one-to-one to ingest engines. The 4 ingest engine shapes are
-Graph window polling, async export jobs, Azure diagnostic blobs, and the O365 Management
-Activity subscription/content-blob flow. Snapshot, MDCA, Exchange Online, and Hunt
-collectors retain their direct API shapes.
+These blocks do not map one-to-one to ingest engines. The 5 ingest engine shapes are
+Graph window polling, async export jobs, Azure diagnostic blobs, Azure Event Hubs,
+and the O365 Management Activity subscription/content-blob flow. Snapshot, MDCA,
+Exchange Online, and Hunt collectors retain their direct API shapes.
 
 #### Teams site mapping and internal domains
 
@@ -342,10 +346,11 @@ Neither setting bypasses a transport or licence requirement. `interval` unset
 (or `0`) means "use the collector's built-in default". Collector names must match the generated
 [collector reference](collectors.md) exactly.
 
-`source` selects the ingest transport for the current source-switchable collectors:
-`entra.directory_audits`, `entra.provisioning`, and `entra.risk_detections`. It is
-optional; unset defaults to `graph`. The only accepted values are `graph` and `blob`.
-Applying either value to any other collector is rejected:
+`source` selects the ingest transport without changing the collector name or
+its event names. `entra.directory_audits`, `entra.provisioning`, and
+`entra.risk_detections` default to Graph and accept `blob` and `eventhub` instead.
+Other diagnostic collectors default to blob when configured, and accept
+`eventhub` using the same collector name. See [Event Hub ingest](eventhub-ingest.md).
 
 ```yaml
 collectors:
@@ -517,7 +522,8 @@ checkpoint_dir: "./checkpoints"
 Root directory for the file-based checkpoint store. Window collectors persist their
 per-(tenant, endpoint) watermark and seen-ID overlap set; async jobs persist their job
 and record cursor state; O365 Management Activity persists its arrival watermark plus
-content- and record-ID sets; blob ingest persists exact byte offsets. A restart therefore
+content- and record-ID sets; blob ingest persists exact byte offsets, and Event Hub
+persists the last handled offset for each partition. A restart therefore
 resumes each source's own cursor contract instead of inventing one universal timestamp
 cursor. A correctly timestamped record with no ID still emits as undedupeable/degraded,
 while a record with no parseable event time is dropped and counted rather than stamped

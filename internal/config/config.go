@@ -108,18 +108,9 @@ type CollectorConfig struct {
 	// inherit the lower layer, ultimately the collector's DefaultInterval
 	// (resolved by the scheduler, not here).
 	Interval time.Duration `yaml:"interval"`
-	// Source selects the ingest TRANSPORT for a collector that supports both:
-	// "graph" (poll the Graph API — the default) or "blob" (consume the Azure
-	// Storage diagnostic-settings container instead). Empty means unset →
-	// "graph". Only meaningful for a source-switchable collector — a log-shaped
-	// event stream whose blob twin reuses the same mapper and emits the same
-	// records (e.g. entra.directory_audits); setting it on a collector with no
-	// blob source is invalid. The two transports are mutually exclusive per
-	// collector (#131/#144): exactly one is active, so the same event is never
-	// ingested twice. Blob scales better on high-volume tenants (Graph's
-	// reporting endpoints throttle hard, blob does not), so it is the right
-	// choice for a large deployment; graph is the default because a deployment
-	// with no blob ingest configured has no blob source to switch to.
+	// Source selects graph, blob or eventhub for eligible diagnostic collectors.
+	// An unset value retains the collector's existing default. The transports
+	// are exclusive; selecting eventhub requires a configured tenant hub.
 	Source string `yaml:"source"`
 }
 
@@ -298,6 +289,8 @@ type TenantConfig struct {
 	// the one place graph2otel reads from outside Graph. Off unless an account
 	// URL is set.
 	BlobIngest BlobIngestConfig `yaml:"blob_ingest"`
+	// EventHubIngest supplies the hub for collectors selecting source: eventhub.
+	EventHubIngest EventHubIngestConfig `yaml:"eventhub_ingest"`
 	// O365Activity configures the Office 365 Management Activity API collector
 	// (#100). Unlike BlobIngest this needs no opt-in to run at all — the
 	// collector is default-on — so this block only widens what it subscribes to.
@@ -571,7 +564,8 @@ func (c *Config) CollectorExplicitlyEnabled(tenantID, collectorName string) bool
 
 // CollectorSource resolves the ingest transport for a collector, applying the
 // same precedence as CollectorSettings (per-tenant override > global collectors
-// config > built-in default). Returns "graph" (the default) or "blob".
+// config > built-in default). Returns "graph" (the default), "blob", or "eventhub";
+// diagnostic-only collectors keep their blob default unless eventhub is selected.
 // ValidateCollectorOverrides rejects an unrecognized or inapplicable source
 // before runtime construction; the graph fallback here is defensive for direct
 // callers that construct Config values without running startup validation.
@@ -589,8 +583,8 @@ func (c *Config) CollectorSource(tenantID, collectorName string) string {
 		}
 		break
 	}
-	if src == "blob" {
-		return "blob"
+	if src == "blob" || src == "eventhub" {
+		return src
 	}
 	return "graph"
 }
@@ -796,6 +790,7 @@ func (c *Config) Validate() error {
 		return err
 	}
 	seen := make(map[string]bool, len(c.Tenants))
+	seenHubs := make(map[string]int, len(c.Tenants))
 	for i, t := range c.Tenants {
 		if err := validateProfiles(t.Profiles, fmt.Sprintf("tenants[%d].profiles", i)); err != nil {
 			return err
@@ -823,6 +818,16 @@ func (c *Config) Validate() error {
 			}
 		}
 
+		if err := t.EventHubIngest.validate(); err != nil {
+			return fmt.Errorf("tenants[%d].eventhub_ingest: %w", i, err)
+		}
+		if eh := t.EventHubIngest; eh.Configured() {
+			key := strings.ToLower(strings.TrimSuffix(eh.Namespace, ".") + "\x00" + eh.Hub)
+			if prior, duplicate := seenHubs[key]; duplicate {
+				return fmt.Errorf("tenants[%d].eventhub_ingest must not share a hub with tenants[%d]", i, prior)
+			}
+			seenHubs[key] = i
+		}
 		if err := validateBlobAccountURL(t.BlobIngest.AccountURL); err != nil {
 			return fmt.Errorf("tenants[%d].blob_ingest.account_url: %w", i, err)
 		}

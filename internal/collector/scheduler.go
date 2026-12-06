@@ -25,8 +25,8 @@ import (
 // creation in runTick never allocates a fresh no-op provider on every tick.
 var noopSchedulerTracer = tracenoop.NewTracerProvider().Tracer("")
 
-// Scheduler runs each registered collector on its own goroutine and ticker,
-// isolating failures so one collector cannot stop the others.
+// Scheduler runs each registered collector or shared snapshot group on its own
+// goroutine and ticker, so one independent source cannot stop the others.
 type Scheduler struct {
 	emitter telemetry.Emitter
 	// emitterFactory binds collector data handoffs to their bounded attribution.
@@ -163,16 +163,17 @@ func NewScheduler(e telemetry.Emitter, store CheckpointStore, opts ...SchedulerO
 	return s
 }
 
-// Run launches one goroutine per registered collector and blocks until ctx is
-// canceled, then drains. Returns ctx.Err().
+// Run launches one goroutine per independent collector or snapshot group and
+// blocks until ctx is canceled, then drains. Returns ctx.Err().
 func (s *Scheduler) Run(ctx context.Context, r *Registry) error {
 	var wg sync.WaitGroup
+	groups := make(map[*snapshotGroup]bool)
 	for _, entry := range r.Entries() {
-		wg.Add(1)
-		go func(e Entry) {
-			defer wg.Done()
-			s.runLoop(ctx, e)
-		}(entry)
+		if entry.group != nil && groups[entry.group] {
+			continue
+		}
+		groups[entry.group] = true
+		wg.Go(func() { s.runLoop(ctx, entry) })
 	}
 	wg.Wait()
 	return ctx.Err()
@@ -205,6 +206,14 @@ func (s *Scheduler) runLoop(ctx context.Context, e Entry) {
 	// counts up from here (loop start), so a collector that never succeeds shows
 	// a growing — and therefore alertable — value.
 	lastSuccess := s.now()
+	tick := func() { s.runTick(ctx, e, &lastSuccess) }
+	if e.group != nil {
+		memberSuccess := make([]time.Time, len(e.group.entries))
+		for i := range memberSuccess {
+			memberSuccess[i] = lastSuccess
+		}
+		tick = func() { s.runGroupTick(ctx, e.group, memberSuccess) }
+	}
 	if d := s.initialDelay(e); d > 0 {
 		t := time.NewTimer(d)
 		select {
@@ -221,7 +230,7 @@ func (s *Scheduler) runLoop(ctx context.Context, e Entry) {
 		return
 	default:
 	}
-	s.runTick(ctx, e, &lastSuccess)
+	tick()
 	ticker := time.NewTicker(e.Interval)
 	defer ticker.Stop()
 	for {
@@ -229,7 +238,7 @@ func (s *Scheduler) runLoop(ctx context.Context, e Entry) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.runTick(ctx, e, &lastSuccess)
+			tick()
 		}
 	}
 }
@@ -302,7 +311,9 @@ func declinedPermission(outcome recordoutcome.Summary, runErr error, panicked bo
 	return runErr == nil && !panicked && outcome.Cause == recordoutcome.CausePermissionDenied
 }
 
-// runTick executes one collection, recovering from panics so a single bad
+// startTick opens a collector run and returns its shared completion callback.
+// The caller recovers any panic and gives the callback the final run result.
+// Each collection recovers from panics so a single bad
 // collector run never crashes the scheduler. The whole run is timed and, when
 // self-obs is enabled, the per-collector scrape.* and record-outcome metrics are
 // emitted — even on the panic-recovery path, which preserves recorder progress
@@ -311,7 +322,7 @@ func declinedPermission(outcome recordoutcome.Summary, runErr error, panicked bo
 // is treated as neither success nor failure: it is skipped entirely from
 // scrape.* metrics, the StatusTracker, and WARN logging, so a routine shutdown
 // never leaves behind a false "collector failed" final sample.
-func (s *Scheduler) runTick(ctx context.Context, e Entry, lastSuccess *time.Time) {
+func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Time) (context.Context, *recordoutcome.Recorder, *telemetry.Attribution, func(error, any)) {
 	started := time.Now()  // monotonic: used for duration only
 	startedWall := s.now() // wall-clock: for the status page's LastStarted
 
@@ -334,14 +345,10 @@ func (s *Scheduler) runTick(ctx context.Context, e Entry, lastSuccess *time.Time
 		TrafficClass: telemetry.TrafficClassSteadyState,
 	}
 
-	var runErr error
-	panicked := false
-	var panicVal any
-	defer func() {
-		if r := recover(); r != nil {
-			panicked = true
-			panicVal = r
-			s.logger.Error("collector panicked", "collector", e.Collector.Name(), "panic", r)
+	finish := func(runErr error, panicVal any) {
+		panicked := panicVal != nil
+		if panicked {
+			s.logger.Error("collector panicked", "collector", e.Collector.Name(), "panic", panicVal)
 		}
 		outcomeSnapshot := outcomes.Snapshot()
 		outcome := outcomeSnapshot.Summarize(runErr, panicked)
@@ -426,7 +433,14 @@ func (s *Scheduler) runTick(ctx context.Context, e Entry, lastSuccess *time.Time
 			}
 			s.logger.Warn(message, "collector", e.Collector.Name(), "cause", outcome.Cause)
 		}
-	}()
+	}
+	return ctx, outcomes, &attribution, finish
+}
+
+func (s *Scheduler) runTick(ctx context.Context, e Entry, lastSuccess *time.Time) {
+	ctx, outcomes, attribution, finish := s.startTick(ctx, e, lastSuccess)
+	var runErr error
+	defer func() { finish(runErr, recover()) }()
 	switch c := e.Collector.(type) {
 	case WindowCollector:
 		last, hasLast := s.store.Get(s.checkpointKey(c.Name()))
@@ -482,7 +496,7 @@ func (s *Scheduler) runTick(ctx context.Context, e Entry, lastSuccess *time.Time
 			// uncapped upper bound at the original cold-start target.
 			windowNow = coldTarget.Add(c.Lag())
 		}
-		runEmitter := s.runEmitter(attribution)
+		runEmitter := s.runEmitter(*attribution)
 		runErr = s.runWindow(
 			ctx,
 			c,
@@ -497,7 +511,7 @@ func (s *Scheduler) runTick(ctx context.Context, e Entry, lastSuccess *time.Time
 			hasColdTarget,
 		)
 	case SnapshotCollector:
-		runEmitter := s.runEmitter(attribution)
+		runEmitter := s.runEmitter(*attribution)
 		runErr = c.Collect(ctx, runEmitter, outcomes)
 		if runErr != nil && !isShutdownCancellation(ctx, runErr) {
 			s.logger.Warn("collector failed", "collector", c.Name(), "error", runErr)
