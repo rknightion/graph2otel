@@ -38,17 +38,21 @@ type GraphCounters struct {
 
 // Graph serves only the wire requests used by the synthetic scenario.
 type Graph struct {
-	s      Scenario
-	anchor time.Time
-	origin time.Time
-	mu     sync.Mutex
-	recent []time.Time
-	byName map[string]GraphCounters
+	s              Scenario
+	anchor         time.Time
+	origin         time.Time
+	mu             sync.Mutex
+	recent         []time.Time
+	byName         map[string]GraphCounters
+	batchThrottled map[int]bool
 }
 
 // NewGraph anchors timestamps to the run, avoiding calendar-expiring fixtures.
 func NewGraph(s Scenario, anchor time.Time) *Graph {
-	return &Graph{s: s, anchor: anchor, origin: anchor.Add(-max(3*time.Hour, s.Lookback+time.Hour)), byName: map[string]GraphCounters{}}
+	return &Graph{
+		s: s, anchor: anchor, origin: anchor.Add(-max(3*time.Hour, s.Lookback+time.Hour)),
+		byName: map[string]GraphCounters{}, batchThrottled: map[int]bool{},
+	}
 }
 
 // Snapshot returns a copy after collection, for the public-safe report.
@@ -435,7 +439,7 @@ func (g *Graph) batch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var reply record
-		if g.s.Batch429Every > 0 && (idx+1)%g.s.Batch429Every == 0 {
+		if g.throttleBatchDevice(idx) {
 			limited++
 			reply = record{"id": sub.ID, "status": http.StatusTooManyRequests, "body": throttleBody()}
 		} else {
@@ -447,6 +451,21 @@ func (g *Graph) batch(w http.ResponseWriter, r *http.Request) {
 	if writeJSON(w, http.StatusOK, record{"responses": responses}) {
 		g.count(name, func(s *GraphCounters) { s.BatchRequests++; s.BatchRows += rows; s.Batch429 += limited })
 	}
+}
+
+// Throttle a selected device's first attempt only. A caller must retry that
+// inner GET to recover it; replaying successful siblings is not necessary.
+func (g *Graph) throttleBatchDevice(idx int) bool {
+	if g.s.Batch429Every == 0 || (idx+1)%g.s.Batch429Every != 0 {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.batchThrottled[idx] {
+		return false
+	}
+	g.batchThrottled[idx] = true
+	return true
 }
 
 func throttleBody() record {

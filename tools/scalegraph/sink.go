@@ -146,9 +146,10 @@ func logIdentity(log *logspb.LogRecord) (name, id string) {
 		case semconv.AttrDeviceId:
 			deviceID = a.GetValue().GetStringValue()
 		case semconv.AttrSignInEventTypes:
-			if values := a.GetValue().GetArrayValue().GetValues(); len(values) == 1 {
-				slice = values[0].GetStringValue()
-			}
+			// The real emitter joins []string into an OTLP string for logs.
+			// The synthetic Graph supplies exactly one slice per event; an
+			// empty, ambiguous or unknown value will not match logCollector.
+			slice = a.GetValue().GetStringValue()
 		}
 	}
 	switch log.GetEventName() {
@@ -177,13 +178,15 @@ func (s *Sink) acceptMetrics(req *metrics.ExportMetricsServiceRequest) {
 				}
 				name := parts[0] + "." + parts[1]
 				r := s.byName[name]
-				r.MetricPoints += uint64(pointCount(m))
+				r.MetricPoints += pointCount(m)
 				s.byName[name] = r
 			}
 		}
 	}
 }
 
-func pointCount(m *metricspb.Metric) int {
-	return len(m.GetGauge().GetDataPoints()) + len(m.GetSum().GetDataPoints()) + len(m.GetHistogram().GetDataPoints()) + len(m.GetExponentialHistogram().GetDataPoints()) + len(m.GetSummary().GetDataPoints())
+func pointCount(m *metricspb.Metric) uint64 {
+	return uint64(len(m.GetGauge().GetDataPoints())) + uint64(len(m.GetSum().GetDataPoints())) +
+		uint64(len(m.GetHistogram().GetDataPoints())) + uint64(len(m.GetExponentialHistogram().GetDataPoints())) +
+		uint64(len(m.GetSummary().GetDataPoints()))
 }
