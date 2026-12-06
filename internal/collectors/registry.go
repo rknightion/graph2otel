@@ -102,13 +102,10 @@ type Deps struct {
 	// in-flight JobRecord for the same report — jobFileKey prefixes those with
 	// "jobrecord\x00" (internal/checkpoint), a separate file.
 	Store *checkpoint.Store
-	// Fleet is the shared /deviceManagement/managedDevices fetcher (#87). Only
-	// intune.devices + intune.malware use it — both page the same fleet list
-	// every cycle, so the composition root builds one CachingFleetFetcher per
-	// tenant and injects it here so a single fetch serves both. When nil (unit
-	// tests), each collector falls back to its own DirectFleetFetcher, so its
-	// behavior is unchanged.
-	Fleet FleetFetcher
+	// Fleet is the shared managed-device page walker for intune.devices and
+	// intune.malware. A small fleet can be cached per tenant; larger fleets
+	// stream on each walk. When nil, each collector uses its own projection.
+	Fleet FleetPageFetcher
 	// ARM is the tenant's ARM control-plane reader (management.azure.com). It is
 	// used by exactly one collector — the blob-category census (#238) — and is
 	// non-nil ONLY when the tenant has blob ingest configured (there is nothing to

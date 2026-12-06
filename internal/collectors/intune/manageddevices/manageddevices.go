@@ -463,9 +463,8 @@ type Collector struct {
 	watch    *wirecheck.Reporter
 	// fleet fetches the managedDevices list. Defaults to an uncached
 	// DirectFleetFetcher over g (so unit tests are unchanged); the composition
-	// root injects a shared CachingFleetFetcher via the factory so this and
-	// intune.malware page the fleet once between them (#87).
-	fleet collectors.FleetFetcher
+	// root injects a shared CachingFleetFetcher to reuse a small fleet read.
+	fleet collectors.FleetPageFetcher
 	// now returns the current time; overridable in tests so staleness
 	// bucketing is deterministic and assertable.
 	now func() time.Time
@@ -518,15 +517,9 @@ func (c *Collector) RequiredPermissions() []string {
 // is logged and joined into the returned error, but the other's metrics
 // still emit.
 //
-// Paging the full managedDevices collection is normally the wrong pattern
-// for a snapshot collector (see internal/collectors.GetAllValues), but it is
-// the deliberate exception here: managedDevices' only annotated $filter
-// properties don't cover complianceState/operatingSystem/isEncrypted
-// aggregation, so there is no bounded $count slice to lean on instead - the
-// issue and the M4 authoring guide both call this out as the one case where
-// full-fleet paging is correct, provided the result is rolled up into
-// bounded buckets (never a per-device series), which is exactly what this
-// method does.
+// The full fleet is needed for per-device logs and for aggregates Graph
+// cannot serve via $count. Process it page by page, publishing fleet gauges
+// only after the complete walk.
 //
 // The beta-only hardwareInformation per-device sweep described in the
 // tracking issue is deliberately NOT implemented here: it would cost one
@@ -582,41 +575,44 @@ func (c *Collector) collectOverview(ctx context.Context, e telemetry.Emitter) er
 // single malformed element is logged and skipped rather than failing the
 // whole aggregate.
 func (c *Collector) collectFleet(ctx context.Context, e telemetry.Emitter) error {
-	raw, err := c.fleet.ManagedDevices(ctx, c.outcomes)
-	if err != nil {
-		return err
-	}
-
 	counts := map[[2]string]int64{}
 	encrypted := map[string]int64{}
 	staleness := map[string]int64{}
 	osVersionCounts := map[[2]string]int64{}
 	now := c.now()
 
-	for _, r := range raw {
-		var d managedDevice
-		if err := json.Unmarshal(r, &d); err != nil {
-			c.logger.Warn("manageddevices: skipping malformed managedDevice element", "collector", collectorName, "error", err)
-			outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
+	err := c.fleet.WalkManagedDevices(ctx, c.outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var d managedDevice
+			if err := json.Unmarshal(r, &d); err != nil {
+				c.logger.Warn("manageddevices: skipping malformed managedDevice element", "collector", collectorName, "error", err)
+				outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
+			}
+			outcome.Emitted(c.outcomes, 1)
+			c.watch.Value(e, semconv.AttrComplianceState, canonicalComplianceState(d.ComplianceState), knownComplianceStates)
+			compliance := complianceBucketFor(d.ComplianceState)
+			os := osBucketFor(d.OperatingSystem)
+			counts[[2]string{compliance, os}]++
+			if d.IsEncrypted {
+				encrypted[os]++
+			}
+			staleBucket := stalenessBucketFor(now, d.LastSyncDateTime)
+			staleness[staleBucket]++
+			osVersionCounts[[2]string{os, osVersionOrUnknown(d.OsVersion)}]++
+			// Suppress the per-device twin when the blob Devices collector owns it
+			// (#135-F): the gauges above still bucket every device, so the counts are
+			// unaffected; only the duplicate per-device log is dropped.
+			if !c.suppressedTwins[eventManagedDevice] {
+				e.LogEvent(deviceLogTwin(d, compliance, staleBucket))
+			}
 		}
-		outcome.Emitted(c.outcomes, 1)
-		c.watch.Value(e, semconv.AttrComplianceState, canonicalComplianceState(d.ComplianceState), knownComplianceStates)
-		compliance := complianceBucketFor(d.ComplianceState)
-		os := osBucketFor(d.OperatingSystem)
-		counts[[2]string{compliance, os}]++
-		if d.IsEncrypted {
-			encrypted[os]++
-		}
-		staleBucket := stalenessBucketFor(now, d.LastSyncDateTime)
-		staleness[staleBucket]++
-		osVersionCounts[[2]string{os, osVersionOrUnknown(d.OsVersion)}]++
-		// Suppress the per-device twin when the blob Devices collector owns it
-		// (#135-F): the gauges above still bucket every device, so the counts are
-		// unaffected; only the duplicate per-device log is dropped.
-		if !c.suppressedTwins[eventManagedDevice] {
-			e.LogEvent(deviceLogTwin(d, compliance, staleBucket))
-		}
+		return nil
+	})
+	if err != nil {
+		// Logs from completed pages have already been sent. Do not replace
+		// the fleet gauges with a count of an incomplete collection.
+		return err
 	}
 
 	countPoints := make([]telemetry.GaugePoint, 0, len(counts))

@@ -145,9 +145,10 @@ const (
 	jobsPath      = "/directory/recovery/jobs"
 )
 
-// maxPages caps each hand-rolled nextLink loop. The live capture returns all
-// 7 snapshots in one page with no nextLink and an empty jobs collection, so
-// this is a runaway-loop backstop rather than a limit expected to bite.
+// maxPages allows 1,000 pages each of recovery snapshots and jobs per
+// tenant (e.g. 100,000 entries each at 100/page). Graph chooses page length.
+// The budget is for recovery history, not the number of directory objects;
+// the live sample held seven snapshots and no jobs.
 const maxPages = 1000
 
 // snapshot mirrors the entraRecoveryServices.snapshot resource. TotalChangedObjects

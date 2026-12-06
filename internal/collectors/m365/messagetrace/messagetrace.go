@@ -167,7 +167,10 @@ const (
 	// is still collected. It is also the SeenIDs eviction horizon, so the two
 	// cannot drift apart.
 	overlapWindow = 30 * time.Minute
-	// maxPages bounds the keyset walk so a pathological window cannot spin
+	// maxPages allows 200 pages of trace rows per tenant per query window.
+	// ResultSize is not pinned, so row and seat capacities are not known
+	// (1,000 rows/page would allow 200,000 before overlap and dedupe).
+	// The cap bounds the keyset walk so a pathological window cannot spin
 	// forever. Hitting it means the OLDEST part of the window was never read,
 	// which is a hole in the data — see rulePageCap.
 	maxPages = 200

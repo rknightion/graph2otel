@@ -150,6 +150,42 @@ func TestCachingFleetFetcher_AccountsAndDoesNotCachePartialPageFailure(t *testin
 	}
 }
 
+func TestCachingFleetFetcherStreamsOversizedFleetWithoutReplayingPrefix(t *testing.T) {
+	const baseURL = "https://graph.microsoft.com/v1.0"
+	const next = baseURL + "/deviceManagement/managedDevices?$skiptoken=next"
+	first := baseURL + "/deviceManagement/managedDevices" + collectors.ManagedDevicesUnionSelect
+	g := &countingGraph{bodies: map[string][]byte{
+		first: []byte(`{"value":[{"id":"first"}],"@odata.nextLink":"` + next + `"}`),
+		next:  []byte(`{"value":[{"id":"large","displayName":"` + strings.Repeat("x", 3<<20) + `"}]}`),
+	}}
+	f := collectors.NewCachingFleetFetcher(g, baseURL, time.Hour)
+	walk := func(want string) {
+		t.Helper()
+		var ids []string
+		if err := f.WalkManagedDevices(context.Background(), nil, func(page []json.RawMessage) error {
+			for _, raw := range page {
+				var row struct{ ID string }
+				if err := json.Unmarshal(raw, &row); err != nil {
+					return err
+				}
+				ids = append(ids, row.ID)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(ids, ","); got != want {
+			t.Fatalf("consumer saw %q, want %q", got, want)
+		}
+	}
+	walk("first,large")
+	g.bodies[first] = []byte(`{"value":[{"id":"changed"}]}`)
+	walk("changed")
+	// The new, small result is now usable even if Graph stops answering.
+	delete(g.bodies, first)
+	walk("changed")
+}
+
 // TestDirectFleetFetcher_PagesGivenURL asserts the uncached fetcher pages the
 // exact URL it was built with (a collector's own $select) — so each collector's
 // unit tests keep matching their own URL when no shared cache is injected.
