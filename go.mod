@@ -20,7 +20,7 @@ require (
 	github.com/knadh/koanf/providers/structs v1.0.1
 	github.com/knadh/koanf/v2 v2.4.1
 	github.com/microsoft/kiota-authentication-azure-go v1.3.1
-	github.com/microsoft/kiota-http-go v1.7.1
+	github.com/microsoft/kiota-http-go v1.7.2
 	github.com/microsoftgraph/msgraph-sdk-go v1.108.0
 	github.com/oschwald/maxminddb-golang/v2 v2.9.1
 	go.opentelemetry.io/otel v1.48.0
@@ -66,7 +66,7 @@ require (
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/knadh/koanf/maps v0.1.2 // indirect
 	github.com/kylelemons/godebug v1.1.0 // indirect
-	github.com/microsoft/kiota-abstractions-go v1.12.2 // indirect
+	github.com/microsoft/kiota-abstractions-go v1.12.3 // indirect
 	github.com/microsoft/kiota-serialization-form-go v1.1.3 // indirect
 	github.com/microsoft/kiota-serialization-json-go v1.1.2 // indirect
 	github.com/microsoft/kiota-serialization-multipart-go v1.1.2 // indirect
