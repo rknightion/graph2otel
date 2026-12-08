@@ -1,0 +1,1100 @@
+groups:
+  - id: metric.graph2otel.annotation.degraded
+    type: metric
+    metric_name: graph2otel.annotation.degraded
+    stability: development
+    brief: "Whether the most recent Grafana annotation write failed and has not been recovered by a later success."
+    instrument: gauge
+    unit: "1"
+  - id: metric.graph2otel.annotation.dropped
+    type: metric
+    metric_name: graph2otel.annotation.dropped
+    stability: development
+    brief: "Annotations that did not reach Grafana since process start, by bounded reason (duplicate is the steady state on a state-shaped source, not a fault)."
+    instrument: counter
+    unit: "{annotation}"
+    attributes:
+      - ref: reason
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.annotation.published
+    type: metric
+    metric_name: graph2otel.annotation.published
+    stability: development
+    brief: "Annotations accepted by the Grafana annotations API since process start."
+    instrument: counter
+    unit: "{annotation}"
+    attributes:
+      - ref: category
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.api.unexpected
+    type: metric
+    metric_name: graph2otel.api.unexpected
+    stability: development
+    brief: "Microsoft API responses that did not match what this collector was built against, by kind. Non-zero means an assumption needs re-checking; see the WARN log for the offending value."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: field
+        requirement_level: required
+      - ref: kind
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.blob.categories
+    type: metric
+    metric_name: graph2otel.blob.categories
+    stability: development
+    brief: "Azure diagnostic-settings categories on the aadiam provider, by census state: consumed / enabled_unread (billed but read by no collector) / mapped_but_disabled (a collector polls a container that is never written) / disabled."
+    instrument: gauge
+    unit: "{category}"
+    attributes:
+      - ref: state
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.blob.endpoint_paths
+    type: metric
+    metric_name: graph2otel.blob.endpoint_paths
+    stability: development
+    brief: "Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap (#185)."
+    instrument: gauge
+    unit: "{path}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.blob.event_age
+    type: metric
+    metric_name: graph2otel.blob.event_age
+    stability: development
+    brief: "Freshest blob event age this tick - the metric propagation floor (#128)."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.blob.metric_emitted
+    type: metric
+    metric_name: graph2otel.blob.metric_emitted
+    stability: development
+    brief: "Blob records that reached the metrics path (#128)."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.blob.metric_gated
+    type: metric
+    metric_name: graph2otel.blob.metric_gated
+    stability: development
+    brief: "Blob records too old for the metrics path, taken log-only (#128)."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.blob.records_dropped
+    type: metric
+    metric_name: graph2otel.blob.records_dropped
+    stability: development
+    brief: "Blob records dropped because they had no parseable event time (#275)."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.blob.self_excluded
+    type: metric
+    metric_name: graph2otel.blob.self_excluded
+    stability: development
+    brief: "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154)."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.build_info
+    type: metric
+    metric_name: graph2otel.build_info
+    stability: development
+    brief: "Constant 1 build-info gauge; carries the graph2otel version and Go runtime version as attributes."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: go.version
+        requirement_level: required
+      - ref: version
+        requirement_level: required
+  - id: metric.graph2otel.checkpoint.persist.errors
+    type: metric
+    metric_name: graph2otel.checkpoint.persist.errors
+    stability: development
+    brief: "Count of failed checkpoint high-water-mark persists, per collector."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.collector.availability
+    type: metric
+    metric_name: graph2otel.collector.availability
+    stability: development
+    brief: "Current bounded availability state for each logical collector."
+    instrument: gauge
+    unit: "{collector}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: collector.transport
+        requirement_level: required
+      - ref: reason
+        requirement_level: required
+      - ref: state
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.collector.expected_interval
+    type: metric
+    metric_name: graph2otel.collector.expected_interval
+    stability: development
+    brief: "Effective poll interval, in seconds, the scheduler uses for each registered collector - the value actually applied after a non-positive override fell back to the collector's own default, never the raw config value."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.collector.watermark_timestamp
+    type: metric
+    metric_name: graph2otel.collector.watermark_timestamp
+    stability: development
+    brief: "Unix epoch seconds of each window collector's durable checkpoint watermark - the last fully-processed event time, which advances every poll even when the window drained no records. A value that stops advancing is a stalled window, not a quiet tenant."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.event.attrs_truncated
+    type: metric
+    metric_name: graph2otel.event.attrs_truncated
+    stability: development
+    brief: "Log records whose attributes were clipped to fit the backend's structured-metadata size limit. The record was still delivered; some attribute content was not."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.event.lag
+    type: metric
+    metric_name: graph2otel.event.lag
+    stability: development
+    brief: "Age of a source event when graph2otel handed its log record to the telemetry emitter."
+    instrument: histogram
+    unit: "s"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.event.over_horizon
+    type: metric
+    metric_name: graph2otel.event.over_horizon
+    stability: development
+    brief: "Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.eventhub.records_dropped
+    type: metric
+    metric_name: graph2otel.eventhub.records_dropped
+    stability: development
+    brief: "Event Hub records dropped because they had no parseable event time."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.eventhub.self_excluded
+    type: metric
+    metric_name: graph2otel.eventhub.self_excluded
+    stability: development
+    brief: "Event Hub records dropped by exclude_self."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.eventhub.unrouted
+    type: metric
+    metric_name: graph2otel.eventhub.unrouted
+    stability: development
+    brief: "Event Hub diagnostic objects not attributable to a selected collector."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: reason
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.exo.http.client.request.duration
+    type: metric
+    metric_name: graph2otel.exo.http.client.request.duration
+    stability: development
+    brief: "Duration of an outbound Exchange Online admin API cmdlet invocation."
+    instrument: histogram
+    unit: "s"
+    attributes:
+      - ref: exo.cmdlet
+        requirement_level: required
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: server.address
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.exo.http_4xx
+    type: metric
+    metric_name: graph2otel.exo.http_4xx
+    stability: development
+    brief: "Count of 4xx responses graph2otel received from its own outbound Exchange Online admin API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: exo.cmdlet
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.exo.http_5xx
+    type: metric
+    metric_name: graph2otel.exo.http_5xx
+    stability: development
+    brief: "Count of 5xx responses graph2otel received from its own outbound Exchange Online admin API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: exo.cmdlet
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.exo.throttle.count
+    type: metric
+    metric_name: graph2otel.exo.throttle.count
+    stability: development
+    brief: "Count of 429 throttle responses observed from the Exchange Online admin API."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: exo.cmdlet
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.export.bytes
+    type: metric
+    metric_name: graph2otel.export.bytes
+    stability: development
+    brief: "Size in bytes of the last downloaded export ZIP."
+    instrument: gauge
+    unit: "By"
+    attributes:
+      - ref: report_name
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.export.duration_seconds
+    type: metric
+    metric_name: graph2otel.export.duration_seconds
+    stability: development
+    brief: "Wall-clock duration of the last export job from create to terminal state."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: report_name
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.export.jobs
+    type: metric
+    metric_name: graph2otel.export.jobs
+    stability: development
+    brief: "Intune export jobs by terminal result."
+    instrument: counter
+    unit: "{job}"
+    attributes:
+      - ref: report_name
+        requirement_level: required
+      - ref: result
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.export.poll_count
+    type: metric
+    metric_name: graph2otel.export.poll_count
+    stability: development
+    brief: "Number of status polls the last export job needed to reach a terminal state."
+    instrument: gauge
+    unit: "{poll}"
+    attributes:
+      - ref: report_name
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.export.throttle_exhausted
+    type: metric
+    metric_name: graph2otel.export.throttle_exhausted
+    stability: development
+    brief: "Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted."
+    instrument: counter
+    unit: "{job}"
+    attributes:
+      - ref: report_name
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.graphclient.http_4xx
+    type: metric
+    metric_name: graph2otel.graphclient.http_4xx
+    stability: development
+    brief: "Count of 4xx responses graph2otel received from its own outbound Microsoft Graph calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: workload
+        requirement_level: required
+  - id: metric.graph2otel.graphclient.http_5xx
+    type: metric
+    metric_name: graph2otel.graphclient.http_5xx
+    stability: development
+    brief: "Count of 5xx responses graph2otel received from its own outbound Microsoft Graph calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: workload
+        requirement_level: required
+  - id: metric.graph2otel.http.client.request.duration
+    type: metric
+    metric_name: graph2otel.http.client.request.duration
+    stability: development
+    brief: "Duration of an outbound Microsoft Graph HTTP request."
+    instrument: histogram
+    unit: "s"
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: server.address
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.hunt.http.client.request.duration
+    type: metric
+    metric_name: graph2otel.hunt.http.client.request.duration
+    stability: development
+    brief: "Duration of an outbound advanced-hunting query."
+    instrument: histogram
+    unit: "s"
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: hunt.query
+        requirement_level: required
+      - ref: server.address
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.hunt.http_4xx
+    type: metric
+    metric_name: graph2otel.hunt.http_4xx
+    stability: development
+    brief: "Count of 4xx responses graph2otel received from its own advanced-hunting queries."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: hunt.query
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.hunt.http_5xx
+    type: metric
+    metric_name: graph2otel.hunt.http_5xx
+    stability: development
+    brief: "Count of 5xx responses graph2otel received from its own advanced-hunting queries."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: hunt.query
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.hunt.throttle.count
+    type: metric
+    metric_name: graph2otel.hunt.throttle.count
+    stability: development
+    brief: "Count of 429 throttle responses observed from the advanced-hunting API."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: hunt.query
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.ingest.cost.projected
+    type: metric
+    metric_name: graph2otel.ingest.cost.projected
+    stability: development
+    brief: "Estimated recurring steady-state ingest cost projected from cumulative process-lifetime observations; payload-byte attribution is estimated, not an invoice."
+    instrument: gauge
+    unit: "{microunit}"
+    attributes:
+      - ref: attribution
+        requirement_level: required
+      - ref: collector
+        requirement_level: required
+      - ref: currency
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: price_version
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.ingest.emitted_points
+    type: metric
+    metric_name: graph2otel.ingest.emitted_points
+    stability: development
+    brief: "Exact metric and log points emitted after cardinality limiting and handed to the OpenTelemetry SDK."
+    instrument: counter
+    unit: "{point}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: signal
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: traffic_class
+        requirement_level: required
+  - id: metric.graph2otel.ingest.source_records
+    type: metric
+    metric_name: graph2otel.ingest.source_records
+    stability: development
+    brief: "Count of logical source records fetched by completed collector runs, classified by traffic phase."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: traffic_class
+        requirement_level: required
+  - id: metric.graph2otel.logpipeline.self_excluded
+    type: metric
+    metric_name: graph2otel.logpipeline.self_excluded
+    stability: development
+    brief: "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176)."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.mdca.http.client.request.duration
+    type: metric
+    metric_name: graph2otel.mdca.http.client.request.duration
+    stability: development
+    brief: "Duration of an outbound Microsoft Defender for Cloud Apps API HTTP request."
+    instrument: histogram
+    unit: "s"
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: mdca.operation
+        requirement_level: required
+      - ref: server.address
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.mdca.http_4xx
+    type: metric
+    metric_name: graph2otel.mdca.http_4xx
+    stability: development
+    brief: "Count of 4xx responses graph2otel received from its own outbound Microsoft Defender for Cloud Apps API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: mdca.operation
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.mdca.http_5xx
+    type: metric
+    metric_name: graph2otel.mdca.http_5xx
+    stability: development
+    brief: "Count of 5xx responses graph2otel received from its own outbound Microsoft Defender for Cloud Apps API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: mdca.operation
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.mdca.throttle.count
+    type: metric
+    metric_name: graph2otel.mdca.throttle.count
+    stability: development
+    brief: "Count of 429 throttle responses observed from the Microsoft Defender for Cloud Apps API."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: mdca.operation
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.o365activity.http.client.request.duration
+    type: metric
+    metric_name: graph2otel.o365activity.http.client.request.duration
+    stability: development
+    brief: "Duration of an outbound Office 365 Management Activity API HTTP request."
+    instrument: histogram
+    unit: "s"
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: o365.operation
+        requirement_level: required
+      - ref: server.address
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.o365activity.http_4xx
+    type: metric
+    metric_name: graph2otel.o365activity.http_4xx
+    stability: development
+    brief: "Count of 4xx responses graph2otel received from its own outbound Office 365 Management Activity API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: o365.operation
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.o365activity.http_5xx
+    type: metric
+    metric_name: graph2otel.o365activity.http_5xx
+    stability: development
+    brief: "Count of 5xx responses graph2otel received from its own outbound Office 365 Management Activity API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: o365.operation
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.o365activity.throttle.count
+    type: metric
+    metric_name: graph2otel.o365activity.throttle.count
+    stability: development
+    brief: "Count of 429 throttle responses observed from the Office 365 Management Activity API."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: o365.operation
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.otlp.delivery.degraded
+    type: metric
+    metric_name: graph2otel.otlp.delivery.degraded
+    stability: development
+    brief: "Whether the most recent exporter callback failure remains unrecovered by a successful export."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.otlp.delivery.export_attempts
+    type: metric
+    metric_name: graph2otel.otlp.delivery.export_attempts
+    stability: development
+    brief: "Exporter callback attempts since process start."
+    instrument: counter
+    unit: "{operation}"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.otlp.delivery.export_failures
+    type: metric
+    metric_name: graph2otel.otlp.delivery.export_failures
+    stability: development
+    brief: "Exporter callbacks that returned an error since process start."
+    instrument: counter
+    unit: "{operation}"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.otlp.delivery.export_successes
+    type: metric
+    metric_name: graph2otel.otlp.delivery.export_successes
+    stability: development
+    brief: "Exporter callbacks accepted since process start."
+    instrument: counter
+    unit: "{operation}"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.otlp.delivery.force_flush_failures
+    type: metric
+    metric_name: graph2otel.otlp.delivery.force_flush_failures
+    stability: development
+    brief: "Exporter force-flush callbacks that returned an error since process start."
+    instrument: counter
+    unit: "{operation}"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.otlp.delivery.shutdown_failures
+    type: metric
+    metric_name: graph2otel.otlp.delivery.shutdown_failures
+    stability: development
+    brief: "Exporter shutdown callbacks that returned an error since process start."
+    instrument: counter
+    unit: "{operation}"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.otlp.logs.dropped_records
+    type: metric
+    metric_name: graph2otel.otlp.logs.dropped_records
+    stability: development
+    brief: "Log records dropped locally, rejected by the receiver, or unconfirmed after a failed export."
+    instrument: counter
+    unit: "{record}"
+  - id: metric.graph2otel.otlp.retry_attempts
+    type: metric
+    metric_name: graph2otel.otlp.retry_attempts
+    stability: development
+    brief: "Exact second-and-later exporter retry-loop attempts; excludes redirects and transparent connection retries."
+    instrument: counter
+    unit: "{retry}"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.otlp.transmitted_payload.bytes
+    type: metric
+    metric_name: graph2otel.otlp.transmitted_payload.bytes
+    stability: development
+    brief: "Exact post-compression OTLP payload bytes accepted by the client transport; excludes protocol and network framing."
+    instrument: counter
+    unit: "By"
+    attributes:
+      - ref: signal
+        requirement_level: required
+  - id: metric.graph2otel.payload.type_mismatches
+    type: metric
+    metric_name: graph2otel.payload.type_mismatches
+    stability: development
+    brief: "Count of payload fields whose JSON type differed from the expected type."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: actual_type
+        requirement_level: required
+      - ref: collector
+        requirement_level: required
+      - ref: expected_type
+        requirement_level: required
+      - ref: field
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.record.outcomes
+    type: metric
+    metric_name: graph2otel.record.outcomes
+    stability: development
+    brief: "Count of source records by processing outcome."
+    instrument: counter
+    unit: "{record}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: outcome
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.scrape.budget
+    type: metric
+    metric_name: graph2otel.scrape.budget
+    stability: development
+    brief: "Last scrape's duration as a fraction of the collector's poll interval."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.scrape.duration
+    type: metric
+    metric_name: graph2otel.scrape.duration
+    stability: development
+    brief: "Wall-clock duration of the last scrape, per collector."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.scrape.errors
+    type: metric
+    metric_name: graph2otel.scrape.errors
+    stability: development
+    brief: "Count of failed scrapes, per collector, classified by error.type."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: error.type
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.scrape.last_timestamp
+    type: metric
+    metric_name: graph2otel.scrape.last_timestamp
+    stability: development
+    brief: "Unix time, in seconds, at which the most recent scrape finished."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.scrape.outcomes
+    type: metric
+    metric_name: graph2otel.scrape.outcomes
+    stability: development
+    brief: "Count of collector runs by reconciled record outcome."
+    instrument: counter
+    unit: "{run}"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: ingest_transport
+        requirement_level: required
+      - ref: result
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.scrape.staleness
+    type: metric
+    metric_name: graph2otel.scrape.staleness
+    stability: development
+    brief: "Seconds elapsed since this collector's last successful scrape."
+    instrument: gauge
+    unit: "s"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.scrape.success
+    type: metric
+    metric_name: graph2otel.scrape.success
+    stability: development
+    brief: "1 if the last scrape result was empty or success; 0 for partial or failure."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: collector
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.series.active
+    type: metric
+    metric_name: graph2otel.series.active
+    stability: development
+    brief: "Exact distinct active time series emitted for `metric.name` during the last export interval, AFTER cardinality limiting - the series actually billed. What was shed is graph2otel.series.clipped."
+    instrument: gauge
+    unit: "{series}"
+    attributes:
+      - ref: metric.name
+        requirement_level: required
+  - id: metric.graph2otel.series.clipped
+    type: metric
+    metric_name: graph2otel.series.clipped
+    stability: development
+    brief: "Series clipped from `metric.name` during the last interval: `mode=folded` were summed into the `other` bucket, `mode=dropped` were discarded because the metric is not additive and a synthetic aggregate would be worse than the loss."
+    instrument: gauge
+    unit: "{series}"
+    attributes:
+      - ref: metric.name
+        requirement_level: required
+      - ref: mode
+        requirement_level: required
+  - id: metric.graph2otel.series.limit
+    type: metric
+    metric_name: graph2otel.series.limit
+    stability: development
+    brief: "Configured per-metric active-series limit (cardinality.per_metric_limit): past it the top series by value are kept and the tail is folded into an `other` bucket or dropped. Emitted only when a positive limit is configured."
+    instrument: gauge
+    unit: "{series}"
+  - id: metric.graph2otel.series.total
+    type: metric
+    metric_name: graph2otel.series.total
+    stability: development
+    brief: "Total distinct active time series across every metric during the last export interval, against cardinality.global_limit."
+    instrument: gauge
+    unit: "{series}"
+  - id: metric.graph2otel.teams_admin.http.client.request.duration
+    type: metric
+    metric_name: graph2otel.teams_admin.http.client.request.duration
+    stability: development
+    brief: "Duration of an outbound Teams admin API request."
+    instrument: histogram
+    unit: "s"
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: server.address
+        requirement_level: required
+      - ref: teams_admin.resource
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.teams_admin.http_4xx
+    type: metric
+    metric_name: graph2otel.teams_admin.http_4xx
+    stability: development
+    brief: "Count of 4xx responses graph2otel received from its own outbound Teams admin API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: teams_admin.resource
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.teams_admin.http_5xx
+    type: metric
+    metric_name: graph2otel.teams_admin.http_5xx
+    stability: development
+    brief: "Count of 5xx responses graph2otel received from its own outbound Teams admin API calls."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: http.response.status_code
+        requirement_level: required
+      - ref: teams_admin.resource
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.teams_admin.throttle.count
+    type: metric
+    metric_name: graph2otel.teams_admin.throttle.count
+    stability: development
+    brief: "Count of 429 throttle responses observed from the Teams admin API."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: teams_admin.resource
+        requirement_level: required
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+  - id: metric.graph2otel.tenant.license_tier
+    type: metric
+    metric_name: graph2otel.tenant.license_tier
+    stability: development
+    brief: "Constant 1 per detected premium Microsoft Entra/Intune licensing capability for a tenant; attrs {tenant_id, tier}."
+    instrument: gauge
+    unit: "1"
+    attributes:
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: tier
+        requirement_level: required
+  - id: metric.graph2otel.throttle.count
+    type: metric
+    metric_name: graph2otel.throttle.count
+    stability: development
+    brief: "Count of throttle responses observed from Microsoft Graph."
+    instrument: counter
+    unit: "1"
+    attributes:
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: workload
+        requirement_level: required
+  - id: metric.graph2otel.throttle.effective_rate_per_minute
+    type: metric
+    metric_name: graph2otel.throttle.effective_rate_per_minute
+    stability: development
+    brief: "Current client-side request rate of an adaptive workload limiter, lowered on 429s and raised after runs of successful requests."
+    instrument: gauge
+    unit: "{request}/min"
+    attributes:
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: workload
+        requirement_level: required
+  - id: metric.graph2otel.throttle.limit_percentage
+    type: metric
+    metric_name: graph2otel.throttle.limit_percentage
+    stability: development
+    brief: "Graph-reported throttle budget consumption at the time of a 429 (x-ms-throttle-limit-percentage)."
+    instrument: gauge
+    unit: "%"
+    attributes:
+      - ref: tenant_id
+        requirement_level:
+          conditionally_required: "when a tenant ID is configured"
+      - ref: workload
+        requirement_level: required

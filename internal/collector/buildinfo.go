@@ -5,13 +5,14 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 	"github.com/rknightion/graph2otel/internal/version"
 )
 
 // MetricBuildInfo is a constant-1 gauge carrying build metadata as attributes,
 // so an operator can see which graph2otel version (and Go runtime) produced a
 // given series. One series per process.
-const MetricBuildInfo = "graph2otel.build_info"
+const MetricBuildInfo = telesemconv.BuildInfoName
 
 // EmitBuildInfo records the graph2otel.build_info gauge once, with a "version"
 // attribute (internal/version.String()) and a "go.version" attribute (the Go

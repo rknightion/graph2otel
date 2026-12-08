@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 // The central cardinality limiter (#235).
@@ -82,8 +83,8 @@ const (
 // Self-observability for the limiter itself. Clipping is data loss, so it must
 // be impossible for it to happen silently (#235 fork 6).
 const (
-	seriesClippedMetric = seriesSelfPrefix + "clipped"
-	seriesTotalMetric   = seriesSelfPrefix + "total"
+	seriesClippedMetric = telesemconv.SeriesClippedName
+	seriesTotalMetric   = telesemconv.SeriesTotalName
 )
 
 // Limits is the cardinality policy. Zero means unlimited on either axis, which

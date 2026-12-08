@@ -9,11 +9,54 @@ linters:
   default: standard
   enable:
     - bodyclose # HTTP response bodies must be closed (Graph API calls are all HTTP)
+    - depguard # enforce package layering boundaries alongside internal/archtest
     - errorlint # correct errors.Is/As/%w wrapping
     - gosec # common security mistakes
     - misspell # typos in comments and strings
     - unconvert # redundant type conversions
   settings:
+    depguard:
+      rules:
+        deprecated-stdlib:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+          deny:
+            - pkg: io/ioutil
+              desc: Use os or io instead of the deprecated io/ioutil package.
+        otel-sdk-boundary:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+            - "!**/internal/telemetry/**"
+            - "!**/internal/telemetrytest/**"
+          deny:
+            - pkg: go.opentelemetry.io/otel/sdk
+              desc: OpenTelemetry SDK ownership is restricted to internal/telemetry.
+            - pkg: go.opentelemetry.io/otel/exporters
+              desc: OpenTelemetry exporter ownership is restricted to internal/telemetry.
+        collector-boundary:
+          list-mode: lax
+          files:
+            - "**/internal/collectors/**/*.go"
+            - "!$test"
+          deny:
+            - pkg: go.opentelemetry.io/otel
+              desc: Collectors must emit through internal/telemetry, never import OTel packages directly.
+            - pkg: github.com/microsoftgraph/msgraph-sdk-go
+              desc: Collectors must use Raw REST via internal/graphclient, not msgraph-sdk-go.
+            - pkg: github.com/Azure/azure-sdk-for-go/sdk/azidentity
+              desc: Credential construction is confined to internal/auth.
+            - pkg: github.com/rknightion/graph2otel/internal/config
+              desc: Composition root translates config into narrow collector Deps.
+            - pkg: github.com/rknightion/graph2otel/internal/auth
+              desc: Composition root builds authenticated source clients.
+            - pkg: github.com/rknightion/graph2otel/internal/admin
+              desc: Collectors must not depend on the admin surface.
+            - pkg: github.com/rknightion/graph2otel/internal/eventhubpipeline
+              desc: Event Hub routes through the blob registration path; collectors never import it directly.
     misspell:
       locale: US
       # "signins" is our domain term for sign-in logs (package + identifiers);

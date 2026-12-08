@@ -7,9 +7,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
-const metricAttrsTruncated = "graph2otel.event.attrs_truncated"
+const metricAttrsTruncated = telesemconv.EventAttrsTruncatedName
 
 // MaxAttributeBytes is how many bytes of log-record attributes may reach the
 // exporter. Anything larger is clipped to fit rather than sent and refused.

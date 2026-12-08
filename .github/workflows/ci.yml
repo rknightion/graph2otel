@@ -342,6 +342,34 @@ jobs:
       - name: Verify Python helpers, dashboards, alert rules and generated docs
         run: just python-check
 
+  # OpenTelemetry Weaver registry and generated semconv drift gate (#917).
+  # Validates telemetry/registry against the pinned upstream semconv release and
+  # fails if internal/telemetry/semconv or docs/telemetry.md drifted.
+  semconv:
+    name: semconv check
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+        with:
+          just-version: '1.59.0'
+
+      - name: Verify Weaver registry and generated semconv files
+        run: just semconv-check </dev/null
+
   # This chart published to GHCR with no schema validation against the real
   # Kubernetes API schemas at all — the `helm` job above only ran helm's own
   # lint plus this repo's Go render contracts, never a kubeconform check against
@@ -396,7 +424,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # backlog freeze step reads the pull request file list
-    needs: [changes, build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, helm-schema-validate, privacy-sweep, zizmor]
+    needs: [changes, build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, semconv, helm-schema-validate, privacy-sweep, zizmor]
     steps:
       - name: Fail if any required job did not pass
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
@@ -411,7 +439,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           APP: ${{ needs.changes.outputs.app }}
-          SUITES: ${{ needs.build-test.result }} ${{ needs.goreleaser-snapshot.result }} ${{ needs.docker-build.result }} ${{ needs.helm.result }} ${{ needs.grafana.result }} ${{ needs.helm-schema-validate.result }}
+          SUITES: ${{ needs.build-test.result }} ${{ needs.goreleaser-snapshot.result }} ${{ needs.docker-build.result }} ${{ needs.helm.result }} ${{ needs.grafana.result }} ${{ needs.semconv.result }} ${{ needs.helm-schema-validate.result }}
         run: |
           if [[ "$CHANGES" != success || ( "$APP" != true && "$APP" != false ) ]]; then
             echo "::error::changes gave no verdict (result $CHANGES, app '$APP')"

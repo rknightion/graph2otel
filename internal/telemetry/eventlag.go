@@ -4,9 +4,10 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
-const metricEventLag = "graph2otel.event.lag"
+const metricEventLag = telesemconv.EventLagName
 
 var eventLagBounds = []float64{1, 5, 15, 30, 60, 300, 900, 3600, 21600, 86400}
 

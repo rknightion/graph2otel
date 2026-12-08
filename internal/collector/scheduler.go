@@ -10,15 +10,14 @@ import (
 	"sync"
 	"time"
 
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/rknightion/graph2otel/internal/availability"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
-	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 // noopSchedulerTracer is the shared fallback for a nil Scheduler.tracer, so span
@@ -336,7 +335,7 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 	}
 	ctx, span := tr.Start(ctx, "scrape "+e.Collector.Name(),
 		trace.WithSpanKind(trace.SpanKindInternal),
-		trace.WithAttributes(attribute.String(semconv.AttrCollector, e.Collector.Name())))
+		trace.WithAttributes(telesemconv.CollectorKey.String(e.Collector.Name())))
 	outcomes := recordoutcome.NewRecorder()
 	attribution := telemetry.Attribution{
 		TenantID:     s.tenant,

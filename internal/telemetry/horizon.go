@@ -4,9 +4,10 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
-const metricOverHorizon = "graph2otel.event.over_horizon"
+const metricOverHorizon = telesemconv.EventOverHorizonName
 
 // EventHorizon is how old a log record's event time may be and still be worth
 // sending. Anything older is rejected by the backend, so emitting it is a

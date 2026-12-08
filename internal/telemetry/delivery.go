@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 	"go.opentelemetry.io/otel"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -114,7 +115,7 @@ func (t *deliveryTracker) report(emitter Emitter) {
 	)
 }
 
-const logDroppedRecordsMetric = "graph2otel.otlp.logs.dropped_records"
+const logDroppedRecordsMetric = telesemconv.OtlpLogsDroppedRecordsName
 
 type logDropReason string
 
@@ -227,12 +228,12 @@ func deliveryDegradedValue(signal DeliverySignal) float64 {
 }
 
 const (
-	deliveryExportAttemptsMetric     = "graph2otel.otlp.delivery.export_attempts"
-	deliveryExportSuccessesMetric    = "graph2otel.otlp.delivery.export_successes"
-	deliveryExportFailuresMetric     = "graph2otel.otlp.delivery.export_failures"
-	deliveryForceFlushFailuresMetric = "graph2otel.otlp.delivery.force_flush_failures"
-	deliveryShutdownFailuresMetric   = "graph2otel.otlp.delivery.shutdown_failures"
-	deliveryDegradedMetric           = "graph2otel.otlp.delivery.degraded"
+	deliveryExportAttemptsMetric     = telesemconv.OtlpDeliveryExportAttemptsName
+	deliveryExportSuccessesMetric    = telesemconv.OtlpDeliveryExportSuccessesName
+	deliveryExportFailuresMetric     = telesemconv.OtlpDeliveryExportFailuresName
+	deliveryForceFlushFailuresMetric = telesemconv.OtlpDeliveryForceFlushFailuresName
+	deliveryShutdownFailuresMetric   = telesemconv.OtlpDeliveryShutdownFailuresName
+	deliveryDegradedMetric           = telesemconv.OtlpDeliveryDegradedName
 )
 
 func (t *deliveryTracker) recordMetricExport(err error) {

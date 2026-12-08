@@ -4,10 +4,11 @@ import (
 	"slices"
 	"strings"
 
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/log"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/resource"
+
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 // This file owns graph2otel's log event-DOMAIN split (#402).
@@ -125,7 +126,7 @@ func newDomainLoggerProviders(base *resource.Resource, q *logQueue) (map[string]
 		// carries service.name/service.version and everything else that
 		// identifies this process. Building a fresh resource per domain
 		// instead would silently drop all of it.
-		res, err := resource.Merge(base, resource.NewSchemaless(attribute.String(ResourceAttrEventDomain, d)))
+		res, err := resource.Merge(base, resource.NewSchemaless(telesemconv.EventDomainKey.String(d)))
 		if err != nil {
 			// Merge only errors on conflicting schema URLs. Falling back to
 			// base means this domain's records lose the routing label but are

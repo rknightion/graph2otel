@@ -5,15 +5,16 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 const (
-	MetricIngestEmittedPoints = "graph2otel.ingest.emitted_points"
+	MetricIngestEmittedPoints = telesemconv.IngestEmittedPointsName
 
-	MetricOTLPTransmittedPayloadBytes = "graph2otel.otlp.transmitted_payload.bytes"
-	MetricOTLPRetryAttempts           = "graph2otel.otlp.retry_attempts"
+	MetricOTLPTransmittedPayloadBytes = telesemconv.OtlpTransmittedPayloadBytesName
+	MetricOTLPRetryAttempts           = telesemconv.OtlpRetryAttemptsName
 
-	MetricIngestCostProjected = "graph2otel.ingest.cost.projected"
+	MetricIngestCostProjected = telesemconv.IngestCostProjectedName
 )
 
 // CostOptions configures optional OTLP cost-estimate telemetry. Rates and

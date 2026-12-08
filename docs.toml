@@ -53,6 +53,7 @@ Reference = [
     { "Environment Variables" = "env-vars.md" },
     { Permissions = "permissions.md" },
     { Signals = "signals.md" },
+    { "Self-Observability Telemetry" = "telemetry.md" },
     { "Derived Metrics" = "derived-metrics.md" },
     { "Graph API Gotchas" = "graph-api-gotchas.md" },
 ]

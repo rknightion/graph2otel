@@ -9,6 +9,7 @@ import (
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 // Per-collector self-observability metric names. Each carries the
@@ -21,28 +22,28 @@ const (
 	MetricCollectorAvailability = availability.MetricCollectorAvailability
 	// MetricScrapeDuration is a gauge of the wall-clock seconds a collector run
 	// took (the snapshot Collect or window CollectWindow call).
-	MetricScrapeDuration = "graph2otel.scrape.duration"
+	MetricScrapeDuration = telesemconv.ScrapeDurationName
 	// MetricScrapeSuccess is a gauge that is 1 for an empty or successful run,
 	// and 0 for a partial or failed run (including recovered panics).
-	MetricScrapeSuccess = "graph2otel.scrape.success"
+	MetricScrapeSuccess = telesemconv.ScrapeSuccessName
 	// MetricScrapeErrors is a monotonic counter incremented once per failed run,
 	// carrying an "error.type" attribute classifying the failure.
-	MetricScrapeErrors = "graph2otel.scrape.errors"
+	MetricScrapeErrors = telesemconv.ScrapeErrorsName
 	// MetricScrapeLastTimestamp is a gauge of the unix time, in seconds, at which
 	// the most recent run finished.
-	MetricScrapeLastTimestamp = "graph2otel.scrape.last_timestamp"
+	MetricScrapeLastTimestamp = telesemconv.ScrapeLastTimestampName
 	// MetricScrapeStaleness is a gauge of the seconds elapsed since this
 	// collector's last *successful* run. It counts up from process start until
 	// the first success (so a collector that has never succeeded shows a growing,
 	// alertable value rather than an absent series) and resets to ~0 on every
 	// successful run. Explicit is friendlier than deriving freshness from
 	// scrape.last_timestamp + scrape.success.
-	MetricScrapeStaleness = "graph2otel.scrape.staleness"
+	MetricScrapeStaleness = telesemconv.ScrapeStalenessName
 	// MetricScrapeBudget is a gauge of the last run's duration as a fraction of
 	// the collector's poll interval (duration ÷ interval). Values near or above
 	// `1` mean a scrape is taking about as long as (or longer than) its interval
 	// — little headroom, risk of overrun.
-	MetricScrapeBudget = "graph2otel.scrape.budget"
+	MetricScrapeBudget = telesemconv.ScrapeBudgetName
 	// MetricCheckpointPersistErrors is a monotonic counter incremented when a
 	// window collector's high-water mark fails to persist to the checkpoint
 	// store (e.g. a disk error). The window itself succeeded, and both store
@@ -51,22 +52,22 @@ const (
 	// failure — the failed window is only re-polled after a process restart
 	// (when the in-memory advance is lost and the store falls back to its last
 	// successfully persisted value).
-	MetricCheckpointPersistErrors = "graph2otel.checkpoint.persist.errors"
+	MetricCheckpointPersistErrors = telesemconv.CheckpointPersistErrorsName
 	// MetricRecordOutcomes counts source records by their bounded processing
 	// outcome for each collector run.
-	MetricRecordOutcomes = "graph2otel.record.outcomes"
+	MetricRecordOutcomes = telesemconv.RecordOutcomesName
 	// MetricSourceRecords counts exact logical source records fetched by
 	// completed scheduler runs, classified by bounded traffic phase. It is
 	// emitted from the same immutable #269 snapshot as MetricRecordOutcomes, so
 	// its value reconciles exactly with outcome=fetched without changing #269's
 	// frozen labels.
-	MetricSourceRecords = "graph2otel.ingest.source_records"
+	MetricSourceRecords = telesemconv.IngestSourceRecordsName
 	// MetricScrapeOutcomes counts collector runs by their reconciled result.
-	MetricScrapeOutcomes = "graph2otel.scrape.outcomes"
+	MetricScrapeOutcomes = telesemconv.ScrapeOutcomesName
 	// MetricPayloadTypeMismatches counts otherwise-usable records whose optional
 	// field carried a different JSON type than expected. It deliberately records
 	// only the field name and closed JSON type values, never the field value.
-	MetricPayloadTypeMismatches = "graph2otel.payload.type_mismatches"
+	MetricPayloadTypeMismatches = telesemconv.PayloadTypeMismatchesName
 )
 
 // error.type values for MetricScrapeErrors.

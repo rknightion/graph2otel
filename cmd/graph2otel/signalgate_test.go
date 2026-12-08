@@ -194,6 +194,111 @@ func TestSourceNamedSelfObservabilityMetricMustBeCapturedByEveryEmitterPackage(t
 	}
 }
 
+func TestSelfObservabilityEmitterDiscoveryIgnoresTelemetrySemconvConstants(t *testing.T) {
+	root := t.TempDir()
+	semconvDir := filepath.Join(root, "internal", "telemetry", "semconv")
+	otherDir := filepath.Join(root, "internal", "other", "testdata")
+	for _, dir := range []string{semconvDir, otherDir} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := `package semconv
+const (
+	BlobMetricEmittedName = "graph2otel.blob.metric_emitted"
+	BlobMetricGatedName   = "graph2otel.blob.metric_gated"
+)
+`
+	for path, body := range map[string]string{
+		filepath.Join(semconvDir, "metrics.go"):                              source,
+		filepath.Join(root, "internal", "other", "signalgate_test.go"):       "package other\n",
+		filepath.Join(root, "internal", "other", "testdata", "signals.json"): "{}\n",
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missingGates, err := missingSelfObsSignalGates(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(missingGates) != 0 {
+		t.Fatalf("missing gates = %v, want none (internal/telemetry/semconv is constants-only)", missingGates)
+	}
+	missingMetrics, err := uncapturedSelfObsMetrics(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(missingMetrics) != 0 {
+		t.Fatalf("uncaptured metrics = %v, want none", missingMetrics)
+	}
+}
+
+func TestSelfObservabilityEmitterDiscoveryResolvesTelemetrySemconvSelectors(t *testing.T) {
+	root := t.TempDir()
+	semconvDir := filepath.Join(root, "internal", "telemetry", "semconv")
+	pkgDir := filepath.Join(root, "internal", "newtransport")
+	for _, dir := range []string{semconvDir, pkgDir} {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	semconvSrc := `package semconv
+const (
+	NewDirectName = "graph2otel.new.direct"
+	NewAliasName  = "graph2otel.new.alias"
+)
+`
+	emitterSrc := `package newtransport
+
+import telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
+
+const metricAlias = telesemconv.NewAliasName
+
+func emit(e interface{ Counter(string, string, string, float64, map[string]string) }) {
+	e.Counter(telesemconv.NewDirectName, "1", "direct", 1, nil)
+	e.Counter(metricAlias, "1", "alias", 1, nil)
+}
+`
+	if err := os.WriteFile(filepath.Join(semconvDir, "metrics.go"), []byte(semconvSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pkgDir, "transport.go"), []byte(emitterSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	missingGates, err := missingSelfObsSignalGates(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(missingGates) != 1 || missingGates[0] != "internal/newtransport" {
+		t.Fatalf("missing gates = %v, want [internal/newtransport]", missingGates)
+	}
+
+	if err := os.MkdirAll(filepath.Join(pkgDir, "testdata"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{
+		filepath.Join(pkgDir, "signalgate_test.go"):       "package newtransport\n",
+		filepath.Join(pkgDir, "testdata", "signals.json"): "{}\n",
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missingMetrics, err := uncapturedSelfObsMetrics(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"internal/newtransport:graph2otel.new.alias",
+		"internal/newtransport:graph2otel.new.direct",
+	}
+	if len(missingMetrics) != len(want) || missingMetrics[0] != want[0] || missingMetrics[1] != want[1] {
+		t.Fatalf("uncaptured metrics = %v, want %v", missingMetrics, want)
+	}
+}
+
 func missingSelfObsSignalGates(root string) ([]string, error) {
 	packages, err := selfObsEmitterPackages(filepath.Join(root, "internal"))
 	if err != nil {
@@ -270,13 +375,31 @@ func selfObsEmitterPackages(internalRoot string) ([]string, error) {
 	return out, nil
 }
 
+const telemetrySemconvImportPath = "github.com/rknightion/graph2otel/internal/telemetry/semconv"
+
 func selfObsEmitterMetrics(internalRoot string) (map[string][]string, error) {
+	telemetrySemconvDir := filepath.Clean(filepath.Join(internalRoot, "telemetry", "semconv"))
+	semconvConsts, err := loadTelemetrySemconvConsts(telemetrySemconvDir)
+	if err != nil {
+		return nil, err
+	}
+
 	filesByDir := map[string][]string{}
-	err := filepath.WalkDir(internalRoot, func(path string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(internalRoot, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+		if d.IsDir() {
+			// internal/telemetry/semconv is a Weaver-generated constants-only
+			// registry (enforced leaf-isolated by internal/archtest) that never
+			// emits metrics; its string values are resolved via semconvConsts
+			// in the packages that actually import and emit them.
+			if filepath.Clean(path) == telemetrySemconvDir {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		filesByDir[filepath.Dir(path)] = append(filesByDir[filepath.Dir(path)], path)
@@ -288,7 +411,7 @@ func selfObsEmitterMetrics(internalRoot string) (map[string][]string, error) {
 
 	metrics := map[string][]string{}
 	for dir, files := range filesByDir {
-		names, parseErr := packageSelfObsMetrics(files)
+		names, parseErr := packageSelfObsMetrics(files, semconvConsts)
 		if parseErr != nil {
 			return nil, fmt.Errorf("%s: %w", dir, parseErr)
 		}
@@ -299,15 +422,78 @@ func selfObsEmitterMetrics(internalRoot string) (map[string][]string, error) {
 	return metrics, nil
 }
 
-func packageSelfObsMetrics(files []string) ([]string, error) {
-	var parsed []*ast.File
-	constExprs := map[string]ast.Expr{}
+func loadTelemetrySemconvConsts(dir string) (map[string]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read %s: %w", dir, err)
+	}
+	out := map[string]string{}
+	fset := token.NewFileSet()
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, 0)
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", filepath.Join(dir, name), err)
+		}
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.CONST {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				values := spec.(*ast.ValueSpec)
+				for i, ident := range values.Names {
+					if i >= len(values.Values) {
+						continue
+					}
+					lit, ok := values.Values[i].(*ast.BasicLit)
+					if !ok || lit.Kind != token.STRING {
+						continue
+					}
+					if s, uerr := strconv.Unquote(lit.Value); uerr == nil {
+						out[ident.Name] = s
+					}
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func packageSelfObsMetrics(files []string, semconvConsts map[string]string) ([]string, error) {
+	type parsedFile struct {
+		file    *ast.File
+		aliases map[string]bool
+	}
+	type constBinding struct {
+		expr    ast.Expr
+		aliases map[string]bool
+	}
+
+	var parsed []parsedFile
+	constExprs := map[string]constBinding{}
 	for _, path := range files {
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 		if err != nil {
 			return nil, err
 		}
-		parsed = append(parsed, file)
+		aliases := map[string]bool{}
+		for _, imp := range file.Imports {
+			if unq, uerr := strconv.Unquote(imp.Path.Value); uerr == nil && unq == telemetrySemconvImportPath {
+				if imp.Name != nil && imp.Name.Name != "" && imp.Name.Name != "_" && imp.Name.Name != "." {
+					aliases[imp.Name.Name] = true
+				} else if imp.Name == nil {
+					aliases["semconv"] = true
+				}
+			}
+		}
+		parsed = append(parsed, parsedFile{file: file, aliases: aliases})
 		for _, decl := range file.Decls {
 			gen, ok := decl.(*ast.GenDecl)
 			if !ok || gen.Tok != token.CONST {
@@ -317,16 +503,15 @@ func packageSelfObsMetrics(files []string) ([]string, error) {
 				values := spec.(*ast.ValueSpec)
 				for i, name := range values.Names {
 					if i < len(values.Values) {
-						constExprs[name.Name] = values.Values[i]
+						constExprs[name.Name] = constBinding{expr: values.Values[i], aliases: aliases}
 					}
 				}
 			}
 		}
 	}
 
-	var resolve func(ast.Expr) (string, bool)
-	var resolveExpr func(ast.Expr, map[string]bool) (string, bool)
-	resolveExpr = func(expr ast.Expr, visiting map[string]bool) (string, bool) {
+	var resolveExpr func(ast.Expr, map[string]bool, map[string]bool) (string, bool)
+	resolveExpr = func(expr ast.Expr, aliases map[string]bool, visiting map[string]bool) (string, bool) {
 		switch value := expr.(type) {
 		case *ast.BasicLit:
 			if value.Kind != token.STRING {
@@ -338,35 +523,39 @@ func packageSelfObsMetrics(files []string) ([]string, error) {
 			if visiting[value.Name] {
 				return "", false
 			}
-			constExpr, ok := constExprs[value.Name]
+			binding, ok := constExprs[value.Name]
 			if !ok {
 				return "", false
 			}
 			visiting[value.Name] = true
-			s, ok := resolveExpr(constExpr, visiting)
+			s, ok := resolveExpr(binding.expr, binding.aliases, visiting)
 			delete(visiting, value.Name)
+			return s, ok
+		case *ast.SelectorExpr:
+			pkg, ok := value.X.(*ast.Ident)
+			if !ok || !aliases[pkg.Name] {
+				return "", false
+			}
+			s, ok := semconvConsts[value.Sel.Name]
 			return s, ok
 		case *ast.BinaryExpr:
 			if value.Op != token.ADD {
 				return "", false
 			}
-			left, lok := resolveExpr(value.X, visiting)
-			right, rok := resolveExpr(value.Y, visiting)
+			left, lok := resolveExpr(value.X, aliases, visiting)
+			right, rok := resolveExpr(value.Y, aliases, visiting)
 			return left + right, lok && rok
 		default:
 			return "", false
 		}
 	}
-	resolve = func(expr ast.Expr) (string, bool) {
-		return resolveExpr(expr, map[string]bool{})
-	}
 
 	names := map[string]bool{}
-	for identifier, expr := range constExprs {
+	for identifier, binding := range constExprs {
 		if !strings.Contains(strings.ToLower(identifier), "metric") {
 			continue
 		}
-		if name, ok := resolve(expr); ok &&
+		if name, ok := resolveExpr(binding.expr, binding.aliases, map[string]bool{}); ok &&
 			strings.HasPrefix(name, "graph2otel.") &&
 			!strings.HasSuffix(name, ".") {
 			names[name] = true
@@ -377,8 +566,8 @@ func packageSelfObsMetrics(files []string) ([]string, error) {
 		"Counter": true, "Gauge": true, "GaugeSnapshot": true,
 		"Histogram": true, "HistogramCtx": true,
 	}
-	for _, file := range parsed {
-		ast.Inspect(file, func(node ast.Node) bool {
+	for _, pf := range parsed {
+		ast.Inspect(pf.file, func(node ast.Node) bool {
 			call, ok := node.(*ast.CallExpr)
 			if !ok || len(call.Args) == 0 {
 				return true
@@ -387,7 +576,7 @@ func packageSelfObsMetrics(files []string) ([]string, error) {
 			if !ok || !emitterMethods[selector.Sel.Name] {
 				return true
 			}
-			name, ok := resolve(call.Args[0])
+			name, ok := resolveExpr(call.Args[0], pf.aliases, map[string]bool{})
 			if ok && strings.HasPrefix(name, "graph2otel.") {
 				names[name] = true
 			}

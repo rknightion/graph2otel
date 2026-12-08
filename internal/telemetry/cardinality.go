@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 // Self-cardinality metric names. The tracker never measures any metric in the
@@ -15,8 +16,8 @@ import (
 // emit hot path that calls Observe).
 const (
 	seriesSelfPrefix   = "graph2otel.series."
-	seriesActiveMetric = seriesSelfPrefix + "active"
-	seriesLimitMetric  = seriesSelfPrefix + "limit"
+	seriesActiveMetric = telesemconv.SeriesActiveName
+	seriesLimitMetric  = telesemconv.SeriesLimitName
 )
 
 // defaultSeriesCap bounds the distinct fingerprints tracked per source metric.

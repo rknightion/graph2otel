@@ -1,0 +1,314 @@
+groups:
+  - id: registry.graph2otel
+    type: attribute_group
+    brief: Attributes graph2otel records on its self-observability metrics, spans and resources.
+    attributes:
+      - id: actual_type
+        type: string
+        stability: development
+        brief: Observed JSON value type on a payload field type mismatch.
+        examples: ["string", "number", "boolean"]
+      - id: attribution
+        type: string
+        stability: development
+        brief: Cost projection attribution basis.
+        examples: ["estimated"]
+      - id: attrs.dropped
+        type: int
+        stability: development
+        brief: Number of attributes removed from a log record whose keys exceeded the attribute budget.
+        examples: [4]
+      - id: attrs.truncated
+        type: string
+        stability: development
+        brief: Marker set to "true" on a log record whose attribute values were clipped to fit the structured-metadata budget.
+        examples: ["true"]
+      - id: attrs.truncated_bytes
+        type: int
+        stability: development
+        brief: Bytes of attribute value removed when clipping an oversized log record.
+        examples: [1024]
+      - id: attrs.truncated_keys
+        type: string
+        stability: development
+        brief: Comma-joined attribute keys shortened when clipping an oversized log record.
+        examples: ["command_line"]
+      - id: category
+        type: string
+        stability: development
+        brief: Bounded Grafana annotation category.
+        examples: ["startup", "license"]
+      - id: collector
+        type: string
+        stability: development
+        brief: Logical name of the collector producing the signal.
+        examples: ["entra.signins", "intune.managed_devices"]
+      - id: collector.transport
+        type: string
+        stability: development
+        brief: Resolved transport for a collector availability point.
+        examples: ["graph", "blob", "eventhub"]
+      - id: config.fingerprint
+        type: string
+        stability: development
+        brief: Secret-free 16-hex-character fingerprint of the effective process configuration.
+        examples: ["0123456789abcdef"]
+      - id: config.tenant_count
+        type: int
+        stability: development
+        brief: Number of configured tenants in the running process.
+        examples: [1]
+      - id: currency
+        type: string
+        stability: development
+        brief: Operator-configured currency code for projected ingest cost.
+        examples: ["USD"]
+      - id: exo.cmdlet
+        type: string
+        stability: development
+        brief: Exchange Online admin API cmdlet invoked by graph2otel.
+        examples: ["Get-QuarantineMessage"]
+      - id: expected_type
+        type: string
+        stability: development
+        brief: Expected JSON value type on a payload field type mismatch.
+        examples: ["number", "string"]
+      - id: field
+        type: string
+        stability: development
+        brief: Wire field name reported by wirecheck or payload type-mismatch diagnostics.
+        examples: ["riskLevel"]
+      - id: go.version
+        type: string
+        stability: development
+        brief: Go runtime version the binary was built with.
+        examples: ["go1.27.4"]
+      - id: graph2otel.event_domain
+        type:
+          members:
+            - id: defender
+              value: "defender"
+              brief: Microsoft Defender XDR and Defender for Office 365 signals.
+              stability: development
+            - id: entra
+              value: "entra"
+              brief: Microsoft Entra ID signals.
+              stability: development
+            - id: graph2otel
+              value: "graph2otel"
+              brief: Self-observability signals emitted by graph2otel.
+              stability: development
+            - id: intune
+              value: "intune"
+              brief: Microsoft Intune signals.
+              stability: development
+            - id: m365
+              value: "m365"
+              brief: Microsoft 365 service signals.
+              stability: development
+            - id: mdca
+              value: "mdca"
+              brief: Microsoft Defender for Cloud Apps signals.
+              stability: development
+            - id: purview
+              value: "purview"
+              brief: Microsoft Purview signals.
+              stability: development
+            - id: teams
+              value: "teams"
+              brief: Microsoft Teams signals.
+              stability: development
+            - id: other
+              value: "other"
+              brief: Fallback domain for uncataloged event namespaces.
+              stability: development
+        stability: development
+        brief: Coarse event domain stamped on the logs resource to partition streams.
+      - id: hunt.query
+        type: string
+        stability: development
+        brief: Named advanced-hunting query executed against the Defender XDR API.
+        examples: ["DeviceTvmSoftwareVulnerabilities"]
+      - id: ingest_transport
+        type:
+          members:
+            - id: graph
+              value: "graph"
+              brief: Direct Microsoft Graph poll.
+              stability: development
+            - id: blob
+              value: "blob"
+              brief: Azure Storage diagnostic-log byte-offset consumer.
+              stability: development
+            - id: eventhub
+              value: "eventhub"
+              brief: Azure Event Hubs diagnostic-log partition-offset consumer.
+              stability: development
+            - id: o365_activity
+              value: "o365_activity"
+              brief: Office 365 Management Activity API subscription feed.
+              stability: development
+            - id: audit_query
+              value: "audit_query"
+              brief: Microsoft Graph async audit-query job engine.
+              stability: development
+            - id: report_export
+              value: "report_export"
+              brief: Microsoft Intune reports-export async job engine.
+              stability: development
+            - id: mdca
+              value: "mdca"
+              brief: Microsoft Defender for Cloud Apps legacy portal API.
+              stability: development
+            - id: exchange_online
+              value: "exchange_online"
+              brief: Exchange Online admin API cmdlet transport.
+              stability: development
+            - id: vaac
+              value: "vaac"
+              brief: Teams voice analytics transport.
+              stability: development
+            - id: teams_admin
+              value: "teams_admin"
+              brief: Microsoft Teams admin REST API transport.
+              stability: development
+        stability: development
+        brief: Ingest transport that produced the signal.
+      - id: kind
+        type: string
+        stability: development
+        brief: Bounded wirecheck finding classification.
+        examples: ["unmapped_enum"]
+      - id: mdca.operation
+        type: string
+        stability: development
+        brief: Microsoft Defender for Cloud Apps portal API operation name.
+        examples: ["discovery_streams"]
+      - id: metric.name
+        type: string
+        stability: development
+        brief: Source metric name described by cardinality self-observability gauges.
+        examples: ["entra.signin.count"]
+      - id: mode
+        type:
+          members:
+            - id: folded
+              value: "folded"
+              brief: Clipped additive series summed into the named other bucket.
+              stability: development
+            - id: dropped
+              value: "dropped"
+              brief: Clipped non-additive series discarded rather than fabricated.
+              stability: development
+        stability: development
+        brief: Fate of series clipped by the cardinality limiter.
+      - id: o365.operation
+        type: string
+        stability: development
+        brief: Office 365 Management Activity API operation name.
+        examples: ["list_content", "fetch_blob"]
+      - id: outcome
+        type:
+          members:
+            - id: fetched
+              value: "fetched"
+              brief: Source record fetched from upstream.
+              stability: development
+            - id: mapped
+              value: "mapped"
+              brief: Source record mapped to telemetry.
+              stability: development
+            - id: emitted
+              value: "emitted"
+              brief: Mapped record emitted downstream.
+              stability: development
+            - id: deduped
+              value: "deduped"
+              brief: Mapped record suppressed by deduplication.
+              stability: development
+            - id: filtered
+              value: "filtered"
+              brief: Source record excluded by configured filtering.
+              stability: development
+            - id: dropped
+              value: "dropped"
+              brief: Source record dropped as unparseable or misdated.
+              stability: development
+            - id: errored
+              value: "errored"
+              brief: Source record failed decoding or mapping.
+              stability: development
+        stability: development
+        brief: Bounded processing outcome for a source record.
+      - id: price_version
+        type: string
+        stability: development
+        brief: Operator-supplied pricing table version for projected ingest cost.
+        examples: ["2026-01"]
+      - id: reason
+        type: string
+        stability: development
+        brief: Bounded explanation for collector availability state, dropped annotations or unrouted Event Hub objects.
+        examples: ["healthy", "duplicate", "unselected_category"]
+      - id: report_name
+        type: string
+        stability: development
+        brief: Intune report-export job report name.
+        examples: ["Devices"]
+      - id: result
+        type: string
+        stability: development
+        brief: Bounded terminal result of a collector scrape run or Intune export job.
+        examples: ["success", "empty", "partial", "failure"]
+      - id: signal
+        type: string
+        stability: development
+        brief: Telemetry signal kind for OTLP delivery, transport and emitted-point accounting.
+        examples: ["metrics", "logs", "metric", "log"]
+      - id: state
+        type: string
+        stability: development
+        brief: Bounded availability state for a collector or census state for a diagnostic category.
+        examples: ["healthy", "degraded", "consumed", "disabled"]
+      - id: teams_admin.resource
+        type: string
+        stability: development
+        brief: Teams admin REST API resource targeted by graph2otel.
+        examples: ["CsOnlinePstnGateway"]
+      - id: tenant_id
+        type: string
+        stability: development
+        brief: Configured tenant identifier stamped on tenant-scoped signals when non-empty.
+        examples: ["tenant-a"]
+      - id: tier
+        type: string
+        stability: development
+        brief: Detected Microsoft Entra or Intune premium licensing tier capability.
+        examples: ["entra_id_p2"]
+      - id: traffic_class
+        type:
+          members:
+            - id: steady_state
+              value: "steady_state"
+              brief: Routine scheduled polling traffic.
+              stability: development
+            - id: cold_start_backfill
+              value: "cold_start_backfill"
+              brief: Bounded initial backfill traffic on cold start.
+              stability: development
+            - id: manual_replay
+              value: "manual_replay"
+              brief: Explicit operator-initiated replay traffic.
+              stability: development
+        stability: development
+        brief: Traffic phase separating steady-state polling from backfill and replay.
+      - id: version
+        type: string
+        stability: development
+        brief: Shipped graph2otel build version string.
+        examples: ["v1.0.0"]
+      - id: workload
+        type: string
+        stability: development
+        brief: Microsoft Graph throttle workload bucket.
+        examples: ["entra", "intune", "security"]
