@@ -562,7 +562,7 @@ def age(iso: str | None) -> str:
         return "-"
     try:
         # Keep rejecting a Z used as the date/time separator, not just parsing UTC suffixes.
-        t = datetime.fromisoformat(iso.replace("Z", "+00:00"))  # noqa: FURB162 - same accepted input
+        t: datetime = datetime.fromisoformat(iso.replace("Z", "+00:00"))  # noqa: FURB162 - same accepted input
     except ValueError:
         return "-"
     secs = (datetime.now(UTC) - t).total_seconds()
