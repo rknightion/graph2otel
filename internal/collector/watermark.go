@@ -3,6 +3,7 @@ package collector
 import (
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 // MetricCollectorWatermarkTimestamp is each window collector's durable
@@ -41,7 +42,7 @@ import (
 // case no outcome counter can see at all: a watermark frozen in the FUTURE,
 // where the collector fetches nothing because its window is unreachable, so
 // there are no outcomes to count.
-const MetricCollectorWatermarkTimestamp = "graph2otel.collector.watermark_timestamp"
+const MetricCollectorWatermarkTimestamp = telesemconv.CollectorWatermarkTimestampName
 
 const (
 	watermarkTimestampUnit = semconv.UnitSeconds

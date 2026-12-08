@@ -3,6 +3,7 @@ package collector
 import (
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
+	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
 // MetricCollectorExpectedInterval is the effective poll interval, in seconds,
@@ -12,7 +13,7 @@ import (
 // but TestEveryEmittedUnitIsClassifiedForAdditivity (cmd/graph2otel) still
 // gates it: a future unit change that left this unclassified would fail loud,
 // not silently drop the tail.
-const MetricCollectorExpectedInterval = "graph2otel.collector.expected_interval"
+const MetricCollectorExpectedInterval = telesemconv.CollectorExpectedIntervalName
 
 const (
 	expectedIntervalUnit = semconv.UnitSeconds

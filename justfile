@@ -11,6 +11,8 @@
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+import 'semconv.just'
+
 binary := "graph2otel"
 version := env('VERSION', `git describe --tags --always --dirty 2>/dev/null || echo dev`)
 ldflags := "-s -w -X github.com/rknightion/graph2otel/internal/version.Version=" + version
@@ -209,9 +211,9 @@ gen-check: grafana-check helm-docs-check
 [group('check')]
 check: fmt-check lint typecheck tidy-check tools-check forks-check test python-test audit gen-check helm-check build
 
-# CI superset: smoke needs a Docker daemon and builds the local image when needed.
+# CI superset: semconv-check and smoke need a Docker daemon.
 [group('check')]
-ci: check smoke
+ci: check semconv-check smoke
 
 # compile every package and stamp bin/graph2otel
 [group('build')]

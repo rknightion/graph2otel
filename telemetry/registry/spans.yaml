@@ -1,0 +1,26 @@
+groups:
+  - id: span.graph2otel.scrape
+    type: span
+    span_kind: internal
+    stability: development
+    brief: "One collector scrape cycle executed by internal/collector.Scheduler; runtime span name is `scrape <collector>`."
+    attributes:
+      - ref: collector
+        requirement_level: required
+  - id: span.graph2otel.upstream.http
+    type: span
+    span_kind: client
+    stability: development
+    brief: "Outbound HTTP call to an upstream Microsoft API, named after the HTTP method."
+    note: "References standard OpenTelemetry HTTP attributes instead of redefining them."
+    attributes:
+      - ref: http.request.method
+        requirement_level: required
+      - ref: server.address
+        requirement_level: required
+      - ref: http.response.status_code
+        requirement_level:
+          conditionally_required: "when a response arrived"
+      - ref: error.type
+        requirement_level:
+          conditionally_required: "when the exchange failed"
