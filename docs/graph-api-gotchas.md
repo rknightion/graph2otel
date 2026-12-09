@@ -297,7 +297,7 @@ Independent ceilings, none of which reliably send `Retry-After` — client-side 
   of quarantine.** `EmailEvents.DeliveryLocation` records where a message landed at
   delivery time and never mentions it again; the post-delivery table records ZAP, manual
   and automated remediation, and redelivery. Both key on `NetworkMessageId`. See
-  [signals.md](signals.md#quarantine-one-dataset-across-four-transports).
+  [signals.md](signals.md#quarantine-signals).
 
 ## Exchange Online admin API (quarantine, MDO policy)
 
@@ -591,8 +591,8 @@ Re-probe it opportunistically if something else brings you back to this collecto
 > unwritten until routed traffic produces a live row whose wire shape can be measured. Both pieces
 > are tracked on #239.
 
-The escape hatch for blob-only categories is diagnostic settings → Azure Storage →
-`internal/blobpipeline` — see [blob-ingest.md](blob-ingest.md).
+Diagnostic categories without a Graph endpoint can be read from
+[Azure Storage](blob-ingest.md) or [Event Hub](eventhub-ingest.md).
 
 ## Process rules that keep these entries honest
 

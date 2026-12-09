@@ -24,7 +24,7 @@ for a hub-scoped **Listen** SAS policy in a read-only mounted file and configure
 string itself in YAML or environment variables. This grants no Send permission
 to the reader. Configuring the diagnostic publisher is a separate operation.
 Do not enable `AZURE_SDK_GO_LOGGING=all`; the reader refuses to start with raw
-SDK logging enabled.
+SDK logging enabled; the Event Hub collectors are skipped until it is disabled.
 
 ```yaml
 tenants:
@@ -62,7 +62,9 @@ categories without exporting the raw body or category as a metric label. See
 **Event Hub ingest health** on the Self-obs dashboard tab. The fastest effective
 `interval` among selected routes sets the shared poll cadence.
 `blob_ingest.interval` does not set it.
-Existing metric derivations keep their event-time recency gate.
+Metric derivations use the tenant's `blob_ingest.metric_recency_window`, including
+when no blob account is configured. Older events still produce logs, but do not
+increment the derived metrics. See [Configuration](configuration.md#tenants).
 
 ## Restart and retention
 

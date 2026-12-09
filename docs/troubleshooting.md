@@ -85,6 +85,14 @@ address the container/pod isn't allowed to bind. See
 
 ## Missing or empty data
 
+### A Graph log collector reports a pagination limit
+
+If a window exceeds the page limit, graph2otel retries smaller time slices on
+later polls. The watermark advances only through completed slices. If the error
+reports the time split floor or a source without a server time filter, the
+collector cannot split that window further. Check the collector and source
+volume; use an eligible [diagnostic source](eventhub-ingest.md) where available.
+
 ### A collector shows `healthy_empty` on the availability gauge
 
 `healthy_empty` means the source answered successfully with zero rows — it proves the

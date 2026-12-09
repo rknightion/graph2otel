@@ -12,19 +12,17 @@ style choice. See [the namespace rules](https://github.com/rknightion/graph2otel
   `policyFiles` surface and emits policy **definitions**: enforcement modes,
   workload/action bindings, and per-policy/per-rule log twins. It is Experimental
   and opt-in. It never emits matched content or a rule condition's value text.
-- **`defender.*`** — Microsoft Defender signals, from two transports with two
-  independent switches:
+- **`defender.*`** - Microsoft Defender signals from diagnostic feeds and APIs:
   - the **XDR advanced-hunting tables** (endpoint EDR, email/MDO, identity, alert
-    evidence), ingested over the streaming API → Storage blob path. Log-only.
+    evidence), ingested from diagnostic settings through Storage blobs or Event Hub. Log-only.
     **Not Experimental** — read-only Azure Storage ingest is not a beta Graph
     surface, and `Experimental` is reserved for genuine Graph beta APIs (#183).
-    Setting `blob_ingest.account_url` is the entire opt-in: with it set every
-    advanced-hunting table registers, with it unset none do.
-  - **`defender.quarantine`** (#233), the one `defender.*` collector that is neither
-    blob-sourced nor log-only: quarantine queue depth over the Exchange Online admin
+    Configure [blob ingest](blob-ingest.md) or select the categories through
+    [Event Hub ingest](eventhub-ingest.md).
+  - **`defender.quarantine`** (#233): quarantine queue depth over the Exchange Online admin
     API, emitting a bounded gauge plus a per-message log twin. Its switch is
     `exchange_online.enabled`, and it needs two grants blob ingest does not — see
-    [Quarantine](#quarantine-one-dataset-across-four-transports) below.
+    [Quarantine](#quarantine-signals) below.
   - the **`DeviceTvm*` threat-and-vulnerability-management tables** (#249) —
     `defender.vulnerabilities`, `defender.secure_config` and
     `defender.software_inventory`, reached over the Graph advanced-hunting query API
@@ -35,7 +33,7 @@ style choice. See [the namespace rules](https://github.com/rknightion/graph2otel
     endpoint is v1.0, not beta. Its switch is `hunting.enabled` and it needs
     `ThreatHunting.Read.All`. It polls on a long interval (6h) because the
     advanced-hunting CPU budget is SHARED with humans in the Defender portal (#106),
-    which is exactly why the high-volume EDR event tables above take the blob path
+    which is exactly why the high-volume EDR event tables above take a diagnostic path
     instead; the TVM tables are the exception because they are small current-state
     snapshots with nothing to tail. Twin fetches partition under the hard
     100,000-row-per-query cap so a large fleet is never silently truncated.
@@ -463,8 +461,7 @@ exactly why it exists.
 Hoisting another dimension onto the resource is not a rename. An OTLP resource binds to a
 `LoggerProvider`, not to a record, so **N distinct values means N `LoggerProvider`s**. That
 is the shape `internal/telemetry` already carries for `event_domain`: one provider per
-domain, all sharing a single OTLP exporter, with per-processor queue depth reduced in step
-with the provider count and a shutdown path that closes the shared exporter exactly once,
+domain, all sharing one bounded log queue and OTLP exporter, with a shutdown path that closes the exporter once,
 last. Any future promotion candidate pays the same price, and the value set must be closed
 and code-defined — `event_name` was rejected for this at 73 distinct values over 6h, which
 would mint ~73 tiny streams for ~23 MB/day and grow with every collector added.
@@ -822,7 +819,7 @@ counter-example worth knowing:
 
 A Microsoft security alert reaches graph2otel twice — once as `entra.security_alert` (polled from
 Graph `/security/alerts_v2`) and once as `defender.alert_info` (the Defender XDR `AlertInfo`
-advanced-hunting table over the blob path). The attribute *names* match. The attribute *values* do
+advanced-hunting table over a diagnostic path). The attribute *names* match. The attribute *values* do
 not, because Graph `alerts_v2` sends camelCase enums and the advanced-hunting table sends display
 strings. Both collectors emit the wire verbatim, so the split is permanent and by design:
 
@@ -869,19 +866,19 @@ alerts and carries a `display_name` and `priority_score` the individual alert do
 `status` vocabulary is different again — `active` / `resolved` / `redirected`, not `new`. Treat
 `redirected` as a duplicate: it means the incident was merged into another one.
 
-## Quarantine: one dataset across four transports
+## Quarantine signals
 
 Quarantine is not one signal. "How many messages are held" and "who released that message"
 are different questions with different natural transports, and graph2otel answers each over
-the one that fits (#233). **All four key on `network_message_id`**, which is what makes them
+the one that fits (#233). **All four signals key on `network_message_id`**, which is what makes them
 one dataset rather than four islands.
 
 | question | signal | `ingest_transport` | shape |
 | --- | --- | --- | --- |
 | **state** — held right now | `defender.quarantine` | `exchange_online` | bounded gauge + log twin per held message |
-| **movement** — entering / leaving | `defender.email_post_delivery` | `blob` | log per post-delivery action |
+| **movement** - entering / leaving | `defender.email_post_delivery` | `blob` or `eventhub` | log per post-delivery action |
 | **history** — held/released/deleted/previewed, policy changes | `m365.unified_audit` | `audit_query` | log per audit record |
-| **context** — the message itself | `defender.email` | `blob` | log per message, carries `delivery_location` |
+| **context** - the message itself | `defender.email` | `blob` or `eventhub` | log per message, carries `delivery_location` |
 
 ### `defender.quarantine.held_messages.total` is queue DEPTH, not flow
 

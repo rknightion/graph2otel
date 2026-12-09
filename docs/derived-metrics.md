@@ -1,6 +1,6 @@
 # Derived metrics: emit natively, or query the log twin?
 
-Every blob-sourced signal already has a log twin (see [Signals](signals.md)). Some of
+Every diagnostic signal read from blobs or Event Hub has a log twin (see [Signals](signals.md)). Some of
 those signals also get a **natively-emitted graph2otel counter** derived from the same
 event stream — `entra.graph_activity.requests` (#128), `entra.signin.count` (#187). Most
 do not, and should not. This page documents the heuristic that decides which side of that
@@ -13,9 +13,9 @@ line a candidate signal falls on.
 > the native-emission bar is a LogQL `count by` over the log twin, which costs nothing and
 > cannot go quietly stale.
 
-This only applies to blob-sourced signals with no Graph poll route. A signal with a Graph
-route gets its metric from the poll, fresh, with no recency gate needed — #128 and this
-heuristic are scoped to blob-only signals (see #131).
+The diagnostic mappers use an event-time recency gate for derived metrics on both
+transports. A signal with a Graph poll route can instead receive metrics from the poll.
+See [Event Hub ingest](eventhub-ingest.md) for source selection.
 
 ## The heuristic
 

@@ -142,7 +142,7 @@ Because ~60% of `MicrosoftGraphActivityLogs` is graph2otel calling Graph (above)
 there is an opt-in filter that drops the poller's own records before they are
 emitted: `exclude_self`, **default off**. It is a **tenant-level** key (a sibling
 of `client_id`, not under `blob_ingest`) because the same "self" spans transports
-— it filters both the blob feed and the Graph-polled service-principal sign-in
+- it filters the blob and Event Hub feeds and the Graph-polled service-principal sign-in
 stream with one flag (#176):
 
 ```yaml
@@ -163,7 +163,7 @@ tenants:
 - **Per-tenant proof.** One deployment polling many directories resolves the
   identity once from each token whose requested tenant and returned `tid` match
   that entry's hyphenated directory GUID, then shares the result across the
-  Graph and blob paths. The ambient `DefaultAzureCredential` still selects one
+  Graph, blob and Event Hub paths. The ambient `DefaultAzureCredential` still selects one
   application identity for the process.
 - **Which transports it covers (live-measured 2026-07-19, #176):**
   - **Blob categories that carry an `appId`** — `MicrosoftGraphActivityLogs`
