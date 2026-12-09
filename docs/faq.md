@@ -100,10 +100,11 @@ place. See [Security](security.md#levers-to-reduce-exposure).
 ### What happens to in-flight data on restart?
 
 Each ingest engine owns its own durable cursor in `checkpoint_dir` — a watermark for
-window collectors, a byte offset for blob ingest, a content/record watermark for O365
+window collectors, a byte offset for blob ingest, a partition offset for Event Hub,
+and a content/record watermark for O365
 Management Activity — so a restart resumes each source's own contract instead of one
 universal timestamp. A gap longer than a collector's max window is walked forward in
-capped chunks across successive ticks, losslessly, once a checkpoint exists. See
+capped chunks across successive ticks, subject to source retention and delivery failures. See
 [Architecture](architecture.md#checkpoints-and-delivery-semantics).
 
 ### Why is a signal or collector showing no data?

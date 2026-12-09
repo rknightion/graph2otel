@@ -12,9 +12,9 @@ and shutdown. Collectors depend on narrow interfaces and hand signals to
 flowchart LR
     cfg["internal/config<br/>YAML + G2O_*"]
     root["cmd/graph2otel<br/>composition root"]
-    clients["source clients<br/>Graph, Storage, O365,<br/>MDCA, EXO, Hunt"]
+    clients["source clients<br/>Graph, Storage, Event Hub, O365,<br/>MDCA, EXO, Hunt"]
     factories["internal/collectors<br/>registration paths"]
-    engines["ingest engine packages<br/>log / job / blob / O365"]
+    engines["ingest engine packages<br/>log / job / blob / Event Hub / O365"]
     scheduler["internal/collector<br/>Registry + Scheduler"]
     emitter["internal/telemetry<br/>Emitter + limiter + capacity"]
     otlp["OTLP<br/>metrics + logs"]
@@ -184,12 +184,13 @@ The engines encode different cursor state in that shared store:
 - O365 pipelines persist the content watermark plus content/record identities.
 
 Checkpoint state advances only through data the engine has consumed. A source
-or page failure leaves the undrained range replayable. The practical contract is
-at-least-once: a crash after a signal is accepted locally but before its
+or page failure leaves the undrained range replayable. A crash after a signal is
+accepted locally but before its
 checkpoint is durable can replay the signal. Overlap and seen-ID state suppress
 the common API-window replay for engines with stable IDs, while Azure's own
-duplicate blob records remain visible by design. Checkpoints prevent silent
-gaps; they are not a global exactly-once transaction with the OTLP backend.
+duplicate blob records remain visible by design. A checkpoint is not an OTLP
+acknowledgement: a crash or export failure after the checkpoint advances can lose
+buffered records. See [OTLP delivery health](signals.md#otlp-delivery-health-exporter-callbacks-not-backend-retention).
 
 ## Scheduler outcomes
 

@@ -873,8 +873,8 @@ what it can reach.
 
 **False positives:** an application that legitimately lost a consent grant
 produces exactly this shape — worth knowing either way. Needs
-`entra.graph_activity`, which arrives over blob ingest, so the rule can never
-fire without that transport configured.
+`entra.graph_activity`, which needs [blob ingest](blob-ingest.md) or
+[Event Hub ingest](eventhub-ingest.md) configured for that collector.
 
 **Remediation:** check `app_id` and the denied paths, then decide whether the
 caller should have the permission. Panel:
@@ -1078,8 +1078,9 @@ still sitting in an inbox Microsoft has already decided is dangerous, and nothin
 else tells you so. The alert says the threat was found; this record says whether
 it was actually removed.
 
-**No data:** `OK`. Also the state when Defender advanced-hunting blob ingest is
-not configured, in which case the stream is absent rather than clean.
+**No data:** `OK`. This also occurs when the collector has no configured diagnostic
+source, in which case the stream is absent rather than clean. See
+[Event Hub ingest](eventhub-ingest.md) and [Blob ingest](blob-ingest.md).
 
 **Evaluator error:** `Error`.
 

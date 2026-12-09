@@ -145,7 +145,7 @@ tenants:
 - `blob_ingest.account_url` is the opt-in for the read-only Azure Storage
   byte-offset consumer. The ambient identity needs **Storage Blob Data Reader** on the
   account; an Azure subscription Owner role does not grant blob-content reads.
-  `metric_recency_window` defaults to `20m` and must be at most `1h`; older blob events
+  `metric_recency_window` defaults to `20m` and must be at most `1h`; older diagnostic events
   still emit logs but not counters, so backfill is not credited to the current interval.
   Azure diagnostic delivery is at-least-once, so blob log duplicates are preserved and
   deduplicated downstream by record ID.
@@ -549,7 +549,7 @@ default.
 
 It does not affect the steady state. Once a checkpoint exists, polling resumes from the
 watermark, and a gap longer than a collector's max window is walked forward in capped
-chunks across successive ticks — losslessly. This key only governs the case where there
+chunks across successive ticks, subject to source retention and delivery failures. This key only governs the case where there
 is no checkpoint to resume from.
 
 > **Grafana Cloud has a measured seven-day ceiling.** Its OTLP gateway strictly rejects
