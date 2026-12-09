@@ -23,7 +23,7 @@ export GOFLAGS := env('GOFLAGS', '-mod=readonly')
 tools := justfile_directory() / ".tools"
 
 # renovate: datasource=github-releases depName=golangci/golangci-lint
-golangci_lint_version := "v2.15.0"
+golangci_lint_version := "v2.16.0"
 
 # renovate: datasource=go depName=golang.org/x/vuln
 govulncheck_version := "v1.10.0"
