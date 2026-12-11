@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.4.0](https://github.com/rknightion/graph2otel/compare/v2.3.0...v2.4.0) (2026-12-10)
+
+
+### Features
+
+* **ingest:** consume Azure Event Hubs diagnostics ([#881](https://github.com/rknightion/graph2otel/issues/881)) ([b9e1f68](https://github.com/rknightion/graph2otel/commit/b9e1f68d87253bbce7cf0fb8965a54faf651fd34))
+
+
+### Bug Fixes
+
+* **checkpoint:** compact exact seen IDs for Graph log polls ([#872](https://github.com/rknightion/graph2otel/issues/872)) ([591e603](https://github.com/rknightion/graph2otel/commit/591e603ba1529b39c9353a1acd4f7438a0f46940))
+* **collectors:** stream tenant-sized inventory pages ([#870](https://github.com/rknightion/graph2otel/issues/870)) ([0f34a35](https://github.com/rknightion/graph2otel/commit/0f34a351754579a14f903a71b63c2c664ba4130f))
+* **deps:** build with Go 1.27.5 for GO-2026-7052/7051/7038 ([#945](https://github.com/rknightion/graph2otel/issues/945)) ([c4cb6a0](https://github.com/rknightion/graph2otel/commit/c4cb6a08ab9cb7e3063c4d880df9b13f59a5b186))
+* **deps:** update dependency ty to v1.3.0 ([#916](https://github.com/rknightion/graph2otel/issues/916)) ([d0bd779](https://github.com/rknightion/graph2otel/commit/d0bd779e26722ccd4c118b8a3f4ff23bc5a24ea7))
+* **deps:** update module github.com/azure/azure-sdk-for-go/sdk/azcore to v1.24.1 ([#915](https://github.com/rknightion/graph2otel/issues/915)) ([60ce776](https://github.com/rknightion/graph2otel/commit/60ce77600b0c5990285781b76c1fc792e48f6ff2))
+* **deps:** update module github.com/azure/azure-sdk-for-go/sdk/storage/azblob to v1.8.4 ([#805](https://github.com/rknightion/graph2otel/issues/805)) ([afaab92](https://github.com/rknightion/graph2otel/commit/afaab92ecf86bd479cf839737d421774aad9304c))
+* **deps:** update module github.com/microsoft/kiota-http-go to v1.7.2 ([#918](https://github.com/rknightion/graph2otel/issues/918)) ([eeec159](https://github.com/rknightion/graph2otel/commit/eeec159cb339941a3f7979d5d836acde9839067e))
+* **deps:** update module github.com/microsoftgraph/msgraph-sdk-go to v1.108.0 ([#827](https://github.com/rknightion/graph2otel/issues/827)) ([0372e1a](https://github.com/rknightion/graph2otel/commit/0372e1a92015371cb574705b8d1052b5d8b2488c))
+* **deps:** update module go.opentelemetry.io/otel/exporters/stdout/stdoutlog to v1 ([#903](https://github.com/rknightion/graph2otel/issues/903)) ([32a1e7a](https://github.com/rknightion/graph2otel/commit/32a1e7a29376cc70ca1d5aedcf3d63c3137e01b2))
+* **deps:** update module go.opentelemetry.io/proto/otlp to v1.12.0 ([#930](https://github.com/rknightion/graph2otel/issues/930)) ([83a27b2](https://github.com/rknightion/graph2otel/commit/83a27b274acf6b8777079da245c48753b7134266))
+* **deps:** update module golang.org/x/net to v0.64.0 ([#922](https://github.com/rknightion/graph2otel/issues/922)) ([35408cd](https://github.com/rknightion/graph2otel/commit/35408cd943d1a19fe06b7b184d5f740bc775b0a3))
+* **deps:** update module golang.org/x/net to v0.65.0 ([#926](https://github.com/rknightion/graph2otel/issues/926)) ([5a927d4](https://github.com/rknightion/graph2otel/commit/5a927d4bf2413dcf53f14cca869e874736aa7f6d))
+* **deps:** update module google.golang.org/grpc to v1.85.1 ([#924](https://github.com/rknightion/graph2otel/issues/924)) ([58427c8](https://github.com/rknightion/graph2otel/commit/58427c83f47b2e7db102442cdb4007ea6328e4f7))
+* **deps:** update opentelemetry ([#839](https://github.com/rknightion/graph2otel/issues/839)) ([3b31c28](https://github.com/rknightion/graph2otel/commit/3b31c28c69478c8edde71af6ef5be161fec68cf5))
+* **exportjob:** stream Intune reports and bound decompression ([#871](https://github.com/rknightion/graph2otel/issues/871)) ([fff3b67](https://github.com/rknightion/graph2otel/commit/fff3b6713abb6de2dd31432e733083071b70643e))
+* **intune:** retry throttled hardware inventory reads ([#869](https://github.com/rknightion/graph2otel/issues/869)) ([ed9f7fe](https://github.com/rknightion/graph2otel/commit/ed9f7fef1a4d0ef9b14656bb38e6c2d64031e981))
+* **logpipeline:** resume oversized windows in smaller slices ([#864](https://github.com/rknightion/graph2otel/issues/864)) ([01447da](https://github.com/rknightion/graph2otel/commit/01447dad4ef8d7f48a7163083cdc53c0e56c394c))
+* send text/plain for $count in the live contract suite ([#904](https://github.com/rknightion/graph2otel/issues/904)) ([93c1f25](https://github.com/rknightion/graph2otel/commit/93c1f25249afacb43e6206df33e7bea43b82f5f4))
+* **telemetry:** back-pressure the bounded OTLP log queue ([#877](https://github.com/rknightion/graph2otel/issues/877)) ([1a92b64](https://github.com/rknightion/graph2otel/commit/1a92b64671ebdd5cdf0546806afbfad1069dbb26))
+
 ## [2.3.0](https://github.com/rknightion/graph2otel/compare/v2.2.0...v2.3.0) (2026-11-26)
 
 
