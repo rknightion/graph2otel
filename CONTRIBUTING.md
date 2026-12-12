@@ -79,7 +79,7 @@ Helm and GoReleaser legs, so you may leave `just ci` (the container smoke leg) t
   (`Evidence: just check exit 0 on the head`). The longer "Acceptance evidence" table is still
   accepted in its place. The `commit-and-pr` skill has both formats. A pull
   request that changes `.github/workflows/` or `.github/actions/` never carries a closing keyword:
-  it says `Task: none, <reason>` (a `Refs #N` beside it is fine) and the issue is closed by hand
+  it says `Refs #N` or `Task: none, <reason>` and the issue is closed by hand
   after the merge.
 
 ## Checks on a pull request from a fork
