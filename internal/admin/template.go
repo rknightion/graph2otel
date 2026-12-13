@@ -45,7 +45,7 @@ var funcs = template.FuncMap{
 		}
 	},
 	// stateGlyph is the shape or icon that carries an availability state
-	// without color (design system v2: color is never the only signal).
+	// even in monochrome.
 	"stateGlyph": func(state string) template.HTML { return iconUse(stateGlyphName(state), "gl") },
 	// skipGlyph is stateGlyph for a skip category.
 	"skipGlyph": func(category string) template.HTML { return iconUse(skipGlyphName(category), "gl") },

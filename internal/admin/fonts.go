@@ -11,10 +11,8 @@ import (
 // consoleFontPrefix is the public URL prefix of the self-hosted console fonts.
 const consoleFontPrefix = "/_static/fonts/"
 
-// fontFiles is the self-hosted console font bundle (m7kni design system v2).
-// The page never fetches a font from another origin: the three files below are
-// the only font bytes it references. Font accepts fixed filenames only, so a
-// request path can never select another embedded file.
+// fontFiles includes Orbit and the font URLs used by older console pages.
+// Only the published filenames in Font are served.
 //
 //go:embed fonts/*.woff2
 var fontFiles embed.FS
@@ -22,7 +20,8 @@ var fontFiles embed.FS
 // Font returns one self-hosted console font by its public filename.
 func Font(name string) ([]byte, bool) {
 	switch name {
-	case "hanken-grotesk-latin.woff2", "hanken-grotesk-latin-ext.woff2", "JetBrainsMono-Variable.woff2":
+	case "space-grotesk-latin.woff2", "space-grotesk-latin-ext.woff2", "space-grotesk-vietnamese.woff2",
+		"hanken-grotesk-latin.woff2", "hanken-grotesk-latin-ext.woff2", "JetBrainsMono-Variable.woff2":
 		data, err := fontFiles.ReadFile("fonts/" + name)
 		return data, err == nil
 	default:
