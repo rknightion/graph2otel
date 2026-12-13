@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5.0](https://github.com/rknightion/graph2otel/compare/v2.4.0...v2.5.0) (2026-12-13)
+
+
+### Features
+
+* **ui:** bring Orbit to the embedded administration console ([#960](https://github.com/rknightion/graph2otel/issues/960)) ([0e6aab0](https://github.com/rknightion/graph2otel/commit/0e6aab09e84d695e3bce0fee7752842e06164094))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/oschwald/maxminddb-golang/v2 to v2.10.0 ([#956](https://github.com/rknightion/graph2otel/issues/956)) ([736b89c](https://github.com/rknightion/graph2otel/commit/736b89c8d1c86007986c6aefd144e49fb9bdbcb8))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#946](https://github.com/rknightion/graph2otel/issues/946)) ([c98bdf2](https://github.com/rknightion/graph2otel/commit/c98bdf29eee97cb96cc06074f2796c95e32772dc))
+
 ## [2.4.0](https://github.com/rknightion/graph2otel/compare/v2.3.0...v2.4.0) (2026-12-10)
 
 
