@@ -1,5 +1,7 @@
 # tailscale2otel embedded console - m7kni Design System v2 implementation spec
 
+> Historical v2 mock-ups and implementation notes. The embedded console now uses the [Orbit v3 family tokens](../console-v3/tokens.css).
+
 Applies to the three embedded pages in `internal/app/`:
 
 | Page | Template | Notes |

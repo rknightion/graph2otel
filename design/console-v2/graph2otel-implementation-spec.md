@@ -1,5 +1,7 @@
 # graph2otel embedded admin console - m7kni Design System v2 implementation spec
 
+> Historical v2 mock-ups and implementation notes. The embedded console now uses the [Orbit v3 family tokens](../console-v3/tokens.css).
+
 Template: `internal/admin/page.html.tmpl` (single file, `go:embed`, inline CSS + vanilla JS, no build
 step). Gate: `just check`.
 

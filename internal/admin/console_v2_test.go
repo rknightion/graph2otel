@@ -17,11 +17,8 @@ import (
 	"github.com/rknightion/graph2otel/internal/config"
 )
 
-// The embedded console follows the m7kni design system v2 family contract
-// (design/console-v2/implementation-spec.md). These tests pin that contract:
-// the shared token block byte for byte, light-default theming, no request that
-// leaves the host, and the AA contrast pairs the spec records.
-
+// The console shares Orbit's family palette. Pin its bytes, theme selection,
+// self-hosted fonts, same-origin requests and WCAG contrast together.
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
@@ -40,23 +37,10 @@ func readRepoFile(t *testing.T, rel string) string {
 	return string(raw)
 }
 
-// familyTokenBlock is the first css fence of the family spec: section 1, the
-// block shared verbatim by tailscale2otel, opnsense2otel, graph2otel and
-// codexlb2otel.
+// familyTokenBlock is the portable Orbit block used at the start of <style>.
 func familyTokenBlock(t *testing.T) string {
 	t.Helper()
-	spec := readRepoFile(t, "design/console-v2/implementation-spec.md")
-	const open = "```css\n"
-	start := strings.Index(spec, open)
-	if start < 0 {
-		t.Fatal("family token block opening fence not found")
-	}
-	start += len(open)
-	end := strings.Index(spec[start:], "\n```")
-	if end < 0 {
-		t.Fatal("family token block closing fence not found")
-	}
-	return spec[start : start+end]
+	return readRepoFile(t, "design/console-v3/tokens.css")
 }
 
 // tokenBlockEqual reports whether the page's <style> opens with token verbatim.
@@ -70,22 +54,22 @@ func tokenBlockEqual(page, token string) bool {
 	return len(page) >= start+len(token) && page[start:start+len(token)] == token
 }
 
-func TestConsoleV2_FamilyTokenBlockMatchesTheSpec(t *testing.T) {
+func TestConsoleV3_FamilyTokenBlockMatchesTheSpec(t *testing.T) {
 	token := familyTokenBlock(t)
-	if !strings.Contains(token, "--t2o-accent:#1d6a8a") || !strings.Contains(token, "Compatibility aliases") {
-		t.Fatalf("spec fence is not the family token block: %.80q", token)
+	if !strings.Contains(token, "--t2o-accent:#00645c") || !strings.Contains(token, "Compatibility aliases") {
+		t.Fatalf("incorrect Orbit family token block: %.80q", token)
 	}
 	if page := readRepoFile(t, "internal/admin/page.html.tmpl"); !tokenBlockEqual(page, token) {
-		t.Error("internal/admin/page.html.tmpl family token block differs from design/console-v2/implementation-spec.md section 1")
+		t.Error("internal/admin/page.html.tmpl family token block differs from design/console-v3/tokens.css")
 	}
 }
 
 // The negative case for the identity guard: a plausible local palette edit,
 // a dropped line and a leading edit must all be rejected.
-func TestConsoleV2_TokenBlockGuardRejectsMutation(t *testing.T) {
+func TestConsoleV3_TokenBlockGuardRejectsMutation(t *testing.T) {
 	token := familyTokenBlock(t)
 	for name, mutated := range map[string]string{
-		"recoloured accent": strings.Replace(token, "--t2o-accent:#1d6a8a", "--t2o-accent:#000000", 1),
+		"recoloured accent": strings.Replace(token, "--t2o-accent:#00645c", "--t2o-accent:#000000", 1),
 		"dropped alias":     strings.Replace(token, "  --pending:var(--t2o-fg-muted);\n", "", 1),
 		"truncated block":   token[:len(token)-3],
 	} {
@@ -101,7 +85,7 @@ func TestConsoleV2_TokenBlockGuardRejectsMutation(t *testing.T) {
 	}
 }
 
-func TestConsoleV2_ThemeContractLightDefaultOSPreferenceExplicitWins(t *testing.T) {
+func TestConsoleV3_ThemeContractLightDefaultOSPreferenceExplicitWins(t *testing.T) {
 	page := readRepoFile(t, "internal/admin/page.html.tmpl")
 	for _, want := range []string{
 		// Persisted choice is applied before first paint and keeps this repo's key.
@@ -136,9 +120,12 @@ func TestConsoleV2_ThemeContractLightDefaultOSPreferenceExplicitWins(t *testing.
 	}
 }
 
-func TestConsoleV2_FontsAreEmbeddedAndServedOnlyFromTheFixedAllowlist(t *testing.T) {
+func TestConsoleV3_FontsAreEmbeddedAndServedOnlyFromTheFixedAllowlist(t *testing.T) {
 	s := New(config.AdminConfig{Enabled: true, Addr: "127.0.0.1:0"}, nil, nil, nil, nil, nil, nil)
-	for _, name := range []string{"hanken-grotesk-latin.woff2", "hanken-grotesk-latin-ext.woff2", "JetBrainsMono-Variable.woff2"} {
+	for _, name := range []string{
+		"space-grotesk-latin.woff2", "space-grotesk-latin-ext.woff2", "space-grotesk-vietnamese.woff2",
+		"hanken-grotesk-latin.woff2", "hanken-grotesk-latin-ext.woff2", "JetBrainsMono-Variable.woff2",
+	} {
 		w := httptest.NewRecorder()
 		s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, consoleFontPrefix+name, nil))
 		if w.Code != http.StatusOK {
@@ -178,12 +165,12 @@ var (
 	reFetchTarget = regexp.MustCompile(`fetch\(\s*'([^']*)'`)
 )
 
-// TestConsoleV2_NoExternalNetworkRequests renders the page from a populated
+// TestConsoleV3_NoExternalNetworkRequests renders the page from a populated
 // status and proves nothing in it can reach another origin: no absolute URL
 // (the SVG namespace string is the only allowed one and is never fetched), no
 // @import, every url()/href/src is local or a data: image, and the only
 // network calls in the script are same-origin fetches.
-func TestConsoleV2_NoExternalNetworkRequests(t *testing.T) {
+func TestConsoleV3_NoExternalNetworkRequests(t *testing.T) {
 	rendered := renderString(t, richStatus())
 	for name, body := range map[string]string{
 		"rendered page": rendered,
@@ -222,7 +209,7 @@ func TestConsoleV2_NoExternalNetworkRequests(t *testing.T) {
 }
 
 // A planted external reference must be caught by the guard above.
-func TestConsoleV2_ExternalURLGuardCatchesPlantedRequests(t *testing.T) {
+func TestConsoleV3_ExternalURLGuardCatchesPlantedRequests(t *testing.T) {
 	for _, planted := range []string{
 		`<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet">`,
 		`@font-face{src:url("//cdn.example.net/a.woff2")}`,
@@ -300,7 +287,7 @@ func tokenSets(t *testing.T) (light, dark map[string]string) {
 			t.Errorf("prefers-color-scheme dark %s = %q, explicit dark = %q", k, osDark[k], v)
 		}
 	}
-	if len(light) != 19 || len(dark) != 19 {
+	if len(light) != 28 || len(dark) != 28 {
 		t.Fatalf("parsed too few tokens: light=%d dark=%d", len(light), len(dark))
 	}
 	return light, dark
@@ -315,47 +302,51 @@ func blend(fg, bg [3]float64, alpha float64) [3]float64 {
 	return out
 }
 
-// TestConsoleV2_AAContrastPairsHold computes WCAG 2.1 contrast for every pair
-// the family spec (section 10) and the graph2otel spec (section 7) record, from
-// the colors the page ships, in both themes. Text pairs must reach 4.5; the
-// recorded non-text pair reaches 3. The computed value must also match the
-// number the spec prints, so a palette drift is caught as well as a failure.
-func TestConsoleV2_AAContrastPairsHold(t *testing.T) {
+// TestConsoleV3_AAContrastPairsHold checks each Orbit reference pair against
+// the shipped palette, including navigation, status and action labels.
+// Keep the WCAG floors independent of the exact palette ratios.
+func TestConsoleV3_AAContrastPairsHold(t *testing.T) {
 	light, dark := tokenSets(t)
 	type pair struct {
 		fg, bg       string
-		wantL, wantD float64 // as printed in the spec
+		wantL, wantD float64 // Orbit reference ratios
 		min          float64 // 4.5 for text, 3 for meaningful graphics
 	}
 	pairs := []pair{
-		{"t2o-fg", "t2o-bg", 14.72, 14.43, 4.5},
-		{"t2o-fg", "t2o-surface", 15.60, 13.49, 4.5},
-		{"t2o-fg", "t2o-raised", 16.41, 12.25, 4.5},
-		{"t2o-fg", "t2o-hover", 14.00, 12.79, 4.5},
-		{"t2o-fg-soft", "t2o-surface", 9.87, 9.16, 4.5},
-		{"t2o-fg-muted", "t2o-surface", 5.67, 6.42, 4.5},
-		{"t2o-fg-muted", "t2o-raised", 5.97, 5.82, 4.5},
-		{"t2o-fg-muted", "t2o-bg", 5.35, 6.86, 4.5},
-		{"t2o-accent", "t2o-bg", 5.41, 7.38, 4.5},
-		{"t2o-accent", "t2o-surface", 5.73, 6.89, 4.5}, // series-1 and the row marker too
-		{"t2o-accent", "t2o-raised", 6.03, 6.26, 4.5},
-		{"t2o-on-accent", "t2o-accent", 6.03, 7.38, 4.5},
-		{"t2o-accent-hover", "t2o-surface", 7.43, 8.15, 4.5},
-		{"t2o-ok", "t2o-surface", 4.79, 6.38, 4.5},
-		{"t2o-warn", "t2o-surface", 4.99, 7.00, 4.5}, // series-3 too
-		{"t2o-fail", "t2o-surface", 6.03, 5.66, 4.5}, // row marker too
-		{"t2o-ok", "t2o-bg", 4.52, 6.82, 4.5},
-		{"t2o-warn", "t2o-bg", 4.71, 7.49, 4.5},
-		{"t2o-fail", "t2o-bg", 5.69, 6.06, 4.5},
-		{"t2o-fg", "t2o-accent-soft", 13.94, 10.91, 4.5},
-		{"t2o-fg-soft", "t2o-accent-soft", 8.82, 7.40, 4.5},
-		// graph2otel section 7: state words in hovered (raised) rows.
-		{"t2o-ok", "t2o-raised", 5.04, 5.79, 4.5},
-		{"t2o-warn", "t2o-raised", 5.25, 6.35, 4.5},
-		{"t2o-fail", "t2o-raised", 6.35, 5.14, 4.5},
-		{"t2o-fg-soft", "t2o-raised", 10.38, 8.32, 4.5},
+		{"t2o-fg", "t2o-bg", 14.46, 17.29, 4.5},
+		{"t2o-fg", "t2o-surface", 14.46, 14.80, 4.5},
+		{"t2o-fg", "t2o-raised", 14.46, 12.61, 4.5},
+		{"t2o-fg", "t2o-hover", 13.09, 12.92, 4.5},
+		{"t2o-fg-soft", "t2o-surface", 7.55, 12.79, 4.5},
+		{"t2o-fg-muted", "t2o-surface", 7.14, 9.19, 4.5},
+		{"t2o-fg-muted", "t2o-raised", 7.14, 7.83, 4.5},
+		{"t2o-fg-muted", "t2o-bg", 7.14, 10.74, 4.5},
+		{"t2o-accent", "t2o-bg", 7.05, 11.79, 4.5},
+		{"t2o-accent", "t2o-surface", 7.05, 10.10, 4.5}, // series-1 and the row marker too
+		{"t2o-accent", "t2o-raised", 7.05, 8.60, 4.5},
+		{"t2o-on-accent", "t2o-accent", 7.05, 11.79, 4.5},
+		{"t2o-accent-hover", "t2o-surface", 9.77, 10.97, 4.5},
+		{"t2o-ok", "t2o-surface", 7.90, 10.47, 4.5},
+		{"t2o-warn", "t2o-surface", 7.89, 10.69, 4.5}, // series-3 too
+		{"t2o-fail", "t2o-surface", 7.34, 8.62, 4.5},  // row marker too
+		{"t2o-ok", "t2o-bg", 7.90, 12.22, 4.5},
+		{"t2o-warn", "t2o-bg", 7.89, 12.49, 4.5},
+		{"t2o-fail", "t2o-bg", 7.34, 10.07, 4.5},
+		{"t2o-fg", "t2o-accent-soft", 12.26, 11.41, 4.5},
+		{"t2o-fg-soft", "t2o-accent-soft", 6.40, 9.86, 4.5},
+		// State words in hovered (raised) rows.
+		{"t2o-ok", "t2o-raised", 7.90, 8.92, 4.5},
+		{"t2o-warn", "t2o-raised", 7.89, 9.11, 4.5},
+		{"t2o-fail", "t2o-raised", 7.34, 7.35, 4.5},
+		{"t2o-fg-soft", "t2o-raised", 7.55, 10.90, 4.5},
+		{"t2o-on-nav", "t2o-nav", 11.76, 14.62, 4.5},
+		{"t2o-on-nav-selected", "t2o-nav-selected", 9.60, 9.60, 4.5},
+		{"t2o-on-action", "t2o-action", 9.42, 9.42, 4.5},
+		{"t2o-ok", "t2o-ok-bg", 7.01, 8.10, 4.5},
+		{"t2o-warn", "t2o-warn-bg", 7.02, 8.66, 4.5},
+		{"t2o-fail", "t2o-fail-bg", 6.39, 7.22, 4.5},
 		// Recorded exception: a bar trough is structure, its value also printed as text.
-		{"t2o-accent", "t2o-track", 3.83, 4.37, 3},
+		{"t2o-accent", "t2o-track", 4.56, 5.33, 3},
 	}
 	for _, p := range pairs {
 		for theme, set := range map[string]map[string]string{"light": light, "dark": dark} {
@@ -368,10 +359,9 @@ func TestConsoleV2_AAContrastPairsHold(t *testing.T) {
 			if theme == "dark" {
 				want = p.wantD
 			}
-			// The spec prints ratios from the unrounded oklch sources, so the hex the
-			// page ships differs by up to about 0.06. A palette change moves it further.
-			if math.Abs(got-want) > 0.1 {
-				t.Errorf("%s %s on %s = %.2f, spec records %.2f", theme, p.fg, p.bg, got, want)
+			// Orbit defines hex values. Allow only the two-decimal rounding error.
+			if math.Abs(got-want) > 0.005 {
+				t.Errorf("%s %s on %s = %.2f, Orbit records %.2f", theme, p.fg, p.bg, got, want)
 			}
 			if got < p.min {
 				t.Errorf("%s %s on %s = %.2f, below the %.1f floor", theme, p.fg, p.bg, got, p.min)
@@ -390,10 +380,10 @@ func TestConsoleV2_AAContrastPairsHold(t *testing.T) {
 	}
 }
 
-func TestConsoleV2_SmallChartStandard(t *testing.T) {
+func TestConsoleV3_SmallChartStandard(t *testing.T) {
 	page := readRepoFile(t, "internal/admin/page.html.tmpl")
 	for _, want := range []string{
-		// Tokens (spec section 3.1) and frozen geometry (section 3.2).
+		// Shared chart tokens and frozen geometry.
 		"--t2o-chart-grid:var(--t2o-line)", "--t2o-chart-axis:var(--t2o-fg-muted)",
 		"--t2o-series-1:var(--t2o-accent)", "--t2o-series-2:var(--t2o-fg)", "--t2o-series-3:var(--t2o-warn)",
 		"--t2o-chart-area:0.10", "--t2o-chart-h:110px", "--t2o-spark-w:100px", "--t2o-spark-h:22px",
@@ -490,7 +480,7 @@ func TestStateGlyphsCoverEveryAvailabilityState(t *testing.T) {
 
 // A failing row carries the 2px inset marker plus a word in its State cell; it
 // is no longer a tinted row.
-func TestConsoleV2_FailingRowUsesMarkerNotTint(t *testing.T) {
+func TestConsoleV3_FailingRowUsesMarkerNotTint(t *testing.T) {
 	body := renderString(t, richStatus())
 	if !strings.Contains(body, `<tr class="t2o-row--alert">`) {
 		t.Error("failing collector row has no row marker")
@@ -503,17 +493,48 @@ func TestConsoleV2_FailingRowUsesMarkerNotTint(t *testing.T) {
 	}
 }
 
-func TestConsoleV2_ChromeKeepsIDsAndGainsTabRoles(t *testing.T) {
+func TestConsoleV3_ChromeKeepsIDsAndGainsTabRoles(t *testing.T) {
 	body := renderString(t, richStatus())
 	for _, want := range []string{
 		`role="tablist"`, `role="tab"`, `role="tabpanel"`, "aria-selected",
 		`id="healthBadge"`, `id="readinessBadge"`, `id="healthReasons"`, `id="staleBanner"`,
 		`id="generatedAt"`, `id="updatedAgo"`, `id="pauseBtn"`, `id="refreshNow"`,
 		`id="ruHealth"`, `id="ruReadiness"`, `id="ruTenants"`, `id="ruEnabled"`, `id="ruFailing"`, `id="ruPending"`,
-		`href="/_static/fonts/hanken-grotesk-latin.woff2"`,
+		`href="/_static/fonts/space-grotesk-latin.woff2"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page missing %q", want)
 		}
+	}
+}
+
+// Each visible font must work without an external asset server, including on
+// a first visit to a page whose data needs a less common character range.
+func TestConsoleV3_RenderedFontURLsResolve(t *testing.T) {
+	page := renderString(t, richStatus())
+	s := New(config.AdminConfig{Enabled: true, Addr: "127.0.0.1:0"}, nil, nil, nil, nil, nil, nil)
+	want := map[string]bool{
+		"space-grotesk-latin.woff2":      true,
+		"space-grotesk-latin-ext.woff2":  true,
+		"space-grotesk-vietnamese.woff2": true,
+	}
+	for _, match := range reURLFunc.FindAllStringSubmatch(page, -1) {
+		url := match[1]
+		if !strings.HasPrefix(url, consoleFontPrefix) {
+			continue
+		}
+		name := strings.TrimPrefix(url, consoleFontPrefix)
+		if !want[name] {
+			t.Errorf("unexpected font request %s", name)
+		}
+		delete(want, name)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+		if w.Code != http.StatusOK || w.Body.String() != readRepoFile(t, "internal/admin/fonts/"+name) {
+			t.Errorf("GET %s did not serve the requested font", name)
+		}
+	}
+	for name := range want {
+		t.Errorf("page has no font source for %s", name)
 	}
 }
