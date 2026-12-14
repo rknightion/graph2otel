@@ -297,7 +297,7 @@ just grafana-canary <gcx-context>
 ```
 
 The versioned probe set is
-[`spec/grafana-semantic-canary.json`](../spec/grafana-semantic-canary.json).
+[`spec/grafana-semantic-canary.json`](https://github.com/rknightion/graph2otel/blob/main/spec/grafana-semantic-canary.json).
 The runner first verifies each datasource's type, then executes representative
 PromQL and structured-metadata LogQL queries and reads back one stable alert
 rule's evaluator health. It makes no create, update, or delete request.

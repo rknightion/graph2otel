@@ -9,7 +9,7 @@ fetch never advances the polling window.
 
 ## Opt in
 
-Set `call_notifications` as shown in [the example config](../config.example.yaml).
+Set `call_notifications` as shown in [the example config](https://github.com/rknightion/graph2otel/blob/main/config.example.yaml).
 For each opted-in tenant, enable `teams.call_records` (the Teams profile enables
 it) and set `call_notification_client_state_file` to a mounted file containing
 32 cryptographically random bytes encoded as 64 hex characters. Use a different
