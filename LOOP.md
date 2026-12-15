@@ -17,12 +17,6 @@ generated-asset drift gates; `just ci` adds the container smoke leg. Run `just` 
 
 ## Queue
 
-- The queue is open issues labelled `ready` (`gh issue list --state open --label ready`).
-- A charter selects among ready issues by kind, area, repo-local labels and priority (`p1` to `p3`).
-  Never queue a `needs-owner` or
-  `needs-triage` issue.
-- Only the root writes issues and labels, using `gh`. A lane returns the status and
-  the AC ticks it wants.
 - A queue row names the issue as `#N`. A legacy board id (`GTO-0001`) resolves with `just issue <ID>`;
   `.github/tracker/id-map.json` is the map.
 
@@ -81,13 +75,7 @@ Before pushing, run changed-file formatting and light lint only (`gofmt -s -w <f
 `justfile` changed), with no tests, no compiles, no `go vet` or typecheck, no full-repo lint, and no
 local-load or concurrency caps; leave full `just check`, `-race` tests and Docker gates to hosted CI
 (`ci-success`).
-Arm auto-merge once the head is clear and move on; wait for CI only when the next step needs the
-result (a red proof, an open stacked base, a repair log, a deploy proof). Red proof: push the red
-commit as a scratch draft PR on `<lane branch>-red-never-merge` titled `[never merge]`, open the
-real PR ready with `--no-auto`, arm it once the red run fails for the right reason, then close the
-scratch PR and delete its branch; a local test run is not a red proof. Before each landing read
-`main`'s latest `ci-success` state once, without waiting, and land only a fix while it is red; never
-wait for `main`'s merge run. Re-sync per run.md, plus when a merged PR changed a registry under
+Follow the common landing rules. On red `ci-success`, land only a fix. Re-sync per run.md, plus when a merged PR changed a registry under
 Mutexes, `go.mod`, `go.sum` or a generated artifact. Committed generated files (`just regen`) may be
 produced locally in bounded batches even though generation compiles and this section otherwise
 forbids compiles; `gen-check` stays in hosted CI. At stop, check `ci-required` once on final `main`. A file outside your ownership stops you: return the question, never invent an answer the
