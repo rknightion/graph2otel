@@ -35,7 +35,7 @@ govulncheck_version := "v1.11.0"
 go_licenses_version := "v1.6.0"
 
 # renovate: datasource=go depName=github.com/anchore/syft
-syft_version := "v1.57.2"
+syft_version := "v1.58.0"
 
 # renovate: datasource=go depName=github.com/norwoodj/helm-docs
 helm_docs_version := "v1.16.0"
