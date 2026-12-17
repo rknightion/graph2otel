@@ -38,7 +38,7 @@ go_licenses_version := "v1.6.0"
 syft_version := "v1.58.0"
 
 # renovate: datasource=go depName=github.com/norwoodj/helm-docs
-helm_docs_version := "v1.16.0"
+helm_docs_version := "v1.16.1"
 
 # show the task surface
 default:
