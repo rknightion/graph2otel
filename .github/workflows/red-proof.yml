@@ -1,0 +1,30 @@
+name: Focused Go proof
+run-name: Go proof for ${{ inputs.package }} at ${{ inputs.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit to test
+        type: string
+        required: true
+      package:
+        description: Go package relative to the repository root
+        type: string
+        required: true
+      run_pattern:
+        description: Go test name pattern
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    uses: rknightion/.github/.github/workflows/red-proof.yml@0000000000000000000000000000000000000000 # v0.0.0
+    with:
+      runtime: go
+      ref: ${{ inputs.ref }}
+      package: ${{ inputs.package }}
+      run_pattern: ${{ inputs.run_pattern }}
