@@ -3,6 +3,7 @@ package version
 import "testing"
 
 func TestString(t *testing.T) {
+	t.Error("intentional red-proof comparator")
 	if String() == "" {
 		t.Fatal("version.String() must not be empty")
 	}
