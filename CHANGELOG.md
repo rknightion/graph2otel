@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/rknightion/graph2otel/compare/v2.5.0...v2.5.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/microsoftgraph/msgraph-sdk-go to v1.109.0 ([#981](https://github.com/rknightion/graph2otel/issues/981)) ([1abd1ac](https://github.com/rknightion/graph2otel/commit/1abd1ac7ce023fe4afcc2d7d146ae6a3de8a285b))
+
 ## [2.5.0](https://github.com/rknightion/graph2otel/compare/v2.4.0...v2.5.0) (2026-12-13)
 
 
