@@ -1,6 +1,6 @@
 # Getting started
 
-v1.0.0 is available as a signed GHCR image, an OCI Helm chart, and release binaries.
+`graph2otel` is available as a signed GHCR image, an OCI Helm chart, and release binaries.
 Choose one installation path, then use the same permission preflight and local-output
 smoke test below.
 
@@ -15,15 +15,18 @@ provenance plus SPDX and CycloneDX SBOMs.
 First verify the published image and version without configuring a tenant or
 contacting Microsoft:
 
+<!-- x-release-please-start-version -->
 ```sh
-docker run --rm ghcr.io/rknightion/graph2otel:1.0.0 -version
+docker run --rm ghcr.io/rknightion/graph2otel:2.5.0 -version
 ```
+<!-- x-release-please-end -->
 
 For a real collection smoke test, create the checkpoint volume and mount a
 one-tenant config. The image runs from built-in defaults plus `G2O_*`
 environment variables; no config file is loaded unless you mount one and pass
 `--config`:
 
+<!-- x-release-please-start-version -->
 ```sh
 docker volume create graph2otel-checkpoints
 
@@ -33,9 +36,10 @@ docker run --rm \
   --mount type=volume,src=graph2otel-checkpoints,dst=/var/lib/graph2otel \
   --mount type=bind,src="$(pwd)/config.yaml",dst=/etc/graph2otel/config.yaml,readonly \
   -e AZURE_TENANT_ID="..." -e AZURE_CLIENT_ID="..." -e AZURE_CLIENT_SECRET="..." \
-  ghcr.io/rknightion/graph2otel:1.0.0 \
+  ghcr.io/rknightion/graph2otel:2.5.0 \
   --config /etc/graph2otel/config.yaml
 ```
+<!-- x-release-please-end -->
 
 Set `checkpoint_dir: /var/lib/graph2otel` in the mounted config. The named volume keeps
 each window collector's watermarks across restarts; do not rely on the writable
@@ -80,12 +84,14 @@ persistence:
   enabled: true
 ```
 
+<!-- x-release-please-start-version -->
 ```sh
 helm install graph2otel oci://ghcr.io/rknightion/charts/graph2otel \
-  --version 1.0.0 \
+  --version 2.5.0 \
   --namespace graph2otel \
   --values values.yaml
 ```
+<!-- x-release-please-end -->
 
 Use `stdout` only for the first smoke test. Before a production install, configure the
 OTLP backend and source its token from a Secret. The
@@ -95,20 +101,22 @@ setting.
 
 ### Release binaries
 
-The [v1.0.0 GitHub release](https://github.com/rknightion/graph2otel/releases/tag/v1.0.0)
+The [latest GitHub release](https://github.com/rknightion/graph2otel/releases/latest)
 contains archives for Linux amd64/arm64, macOS amd64/arm64, and Windows amd64. It also
 contains SHA-256 checksums, one SBOM per archive, a Sigstore bundle for the checksums,
 and SLSA build provenance. The release-level SPDX and CycloneDX SBOMs and
 `THIRD_PARTY_NOTICES.md` are published beside them.
 
 Download the archive for the host, verify it against
-`graph2otel_1.0.0_SHA256SUMS`, and put the binary on `PATH`.
+`graph2otel_2.5.0_SHA256SUMS`, and put the binary on `PATH`. <!-- x-release-please-version -->
 
 ### Build from source
 
+<!-- x-release-please-start-version -->
 ```sh
-go install github.com/rknightion/graph2otel/cmd/graph2otel@v1.0.0
+go install github.com/rknightion/graph2otel/cmd/graph2otel@v2.5.0
 ```
+<!-- x-release-please-end -->
 
 Or clone and build a binary with the version stamped in:
 
