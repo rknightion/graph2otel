@@ -209,6 +209,7 @@ It reports missing application permissions per tenant and collector before a
 poll turns the same problem into runtime 403s. For a container-only install, run
 the same command from the release image:
 
+<!-- x-release-please-start-version -->
 ```sh
 docker run --rm \
   -e AZURE_TENANT_ID -e AZURE_CLIENT_ID -e AZURE_CLIENT_SECRET \
@@ -217,9 +218,11 @@ docker run --rm \
   ghcr.io/rknightion/graph2otel:2.5.0 \
   check --config /etc/graph2otel/config.yaml
 ```
+<!-- x-release-please-end -->
 
 ### 5. Run the container
 
+<!-- x-release-please-start-version -->
 ```sh
 docker volume create graph2otel-checkpoints
 
@@ -233,6 +236,7 @@ docker run --rm \
   ghcr.io/rknightion/graph2otel:2.5.0 \
   --config /etc/graph2otel/config.yaml
 ```
+<!-- x-release-please-end -->
 
 The checkpoint volume is required for a real deployment. It preserves window
 watermarks and dedupe state across restarts. The image runs as UID/GID `65532`;
@@ -245,6 +249,7 @@ starting the container.
 
 The chart is published as an OCI artifact:
 
+<!-- x-release-please-start-version -->
 ```sh
 kubectl create secret generic graph2otel-credentials \
   --from-literal=AZURE_TENANT_ID="<your-tenant-guid>" \
@@ -259,6 +264,7 @@ helm install g2o oci://ghcr.io/rknightion/charts/graph2otel \
   --set existingSecret=graph2otel-credentials \
   --set persistence.enabled=true
 ```
+<!-- x-release-please-end -->
 
 Production installs should keep `persistence.enabled=true`; an ephemeral
 checkpoint loses watermarks on pod replacement. The full values reference is in
@@ -273,9 +279,11 @@ the signature/provenance bundles are attached to each
 [GitHub release](https://github.com/rknightion/graph2otel/releases). To build from
 source instead:
 
+<!-- x-release-please-start-version -->
 ```sh
 go install github.com/rknightion/graph2otel/cmd/graph2otel@v2.5.0
 ```
+<!-- x-release-please-end -->
 
 ## Coverage
 
