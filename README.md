@@ -1,23 +1,64 @@
-# graph2otel
+# graph2otel - OpenTelemetry exporter for Microsoft 365 and Microsoft Graph
 
-Polls Microsoft Graph, Azure Storage diagnostic logs, the Office 365 Management
-Activity API, and specialist Microsoft security surfaces, then exports
-**OpenTelemetry-native metrics and logs** over OTLP. It is tuned for Grafana Cloud
-but works with any OTLP-compatible backend. The exporter is a single static Go
-binary, push-only, and multi-tenant from the start.
+[![Docs](https://img.shields.io/badge/docs-m7kni.io-003f40)](https://m7kni.io/graph2otel/)
+[![Release](https://img.shields.io/github/v/release/rknightion/graph2otel)](https://github.com/rknightion/graph2otel/releases)
+[![CI](https://github.com/rknightion/graph2otel/actions/workflows/ci.yml/badge.svg)](https://github.com/rknightion/graph2otel/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rknightion/graph2otel/badge)](https://scorecard.dev/viewer/?uri=github.com/rknightion/graph2otel)
+[![Licence](https://img.shields.io/github/license/rknightion/graph2otel)](LICENSE)
 
-> **Status:** v1.0.0 shipped on 2026-07-25 and is live in production. The generated
+`graph2otel` exports **OpenTelemetry-native metrics and SIEM-grade logs** over
+OTLP from Microsoft Entra ID, Intune, Microsoft Teams, Microsoft 365, Purview,
+Defender XDR, Defender for Cloud Apps, and Exchange Online. It runs as a single
+static Go binary, supports multi-tenant polling out of the box, and pushes
+directly to Grafana Cloud or any OTLP-compatible backend - with no Prometheus
+scrape endpoint and no Log Analytics workspace required for core Graph
+collectors.
+
+> **Status:** Live in production. The generated
 > registry currently contains **183 logical collectors** across Entra ID, Intune,
-> Microsoft 365, Purview, Defender XDR, and Defender for Cloud Apps.
+> Microsoft Teams, Microsoft 365, Purview, Defender XDR, Defender for Cloud Apps,
+> and Exchange Online.
 
-Release packaging is complete: multi-arch container images, platform binaries,
+Every release publishes multi-arch container images, platform binaries,
 checksums, per-binary and container SBOMs, Sigstore signatures, SLSA provenance,
-and an OCI Helm chart are published with each release. See the
-[v1.0.0 release](https://github.com/rknightion/graph2otel/releases/tag/v1.0.0),
+and an OCI Helm chart. See the
+[GitHub releases](https://github.com/rknightion/graph2otel/releases),
 the [operator documentation](https://m7kni.io/graph2otel/), and the generated
 [collector reference](docs/collectors.md).
 
 ## What it does
+
+```mermaid
+flowchart LR
+    subgraph sources["Microsoft sources"]
+        graph["Microsoft Graph REST"]
+        jobs["Async export jobs (Audit and Intune)"]
+        blob["Azure Storage diagnostic blobs"]
+        eh["Azure Event Hubs"]
+        o365["O365 Management Activity, MDCA, EXO, XDR Hunt"]
+    end
+
+    subgraph exporter["graph2otel (single static Go binary)"]
+        sched["Multi-tenant scheduler and 183 logical collectors"]
+        ckpt["Durable checkpoint store"]
+        emit["OTLP emitter (bounded metrics and per-entity logs)"]
+    end
+
+    subgraph backends["Observability and SIEM backends"]
+        otlp["Grafana Cloud or any OTLP backend (gRPC or HTTP)"]
+        obs["2 Grafana v2 dashboards and 27 alert rules"]
+    end
+
+    graph --> sched
+    jobs --> sched
+    blob --> sched
+    eh --> sched
+    o365 --> sched
+    sched <--> ckpt
+    sched --> emit
+    emit --> otlp
+    otlp --> obs
+```
 
 `graph2otel` turns two data shapes into telemetry:
 
@@ -29,10 +70,12 @@ the [operator documentation](https://m7kni.io/graph2otel/), and the generated
 
 The exporter uses the source that fits each Microsoft workload:
 
-- raw Microsoft Graph REST for directory, device, security, governance, and
-  reporting APIs;
+- raw Microsoft Graph REST for directory, device, Teams, security, governance,
+  and reporting APIs;
 - Azure Storage byte-offset ingest for diagnostic and advanced-hunting logs that
   Graph cannot provide, or that scale better out of band;
+- Azure Event Hubs partition-offset ingest for the same diagnostic categories
+  when tenants already stream to a hub or need higher throughput;
 - the stable Office 365 Management Activity API for subscription/content-blob
   audit ingest;
 - async Graph audit queries and Intune report-export jobs where the service only
@@ -171,7 +214,7 @@ docker run --rm \
   -e AZURE_TENANT_ID -e AZURE_CLIENT_ID -e AZURE_CLIENT_SECRET \
   -e G2O_OTLP__GRAFANA_CLOUD__TOKEN \
   --mount type=bind,src="$(pwd)/config.yaml",dst=/etc/graph2otel/config.yaml,readonly \
-  ghcr.io/rknightion/graph2otel:1.0.0 \
+  ghcr.io/rknightion/graph2otel:2.5.0 \
   check --config /etc/graph2otel/config.yaml
 ```
 
@@ -187,7 +230,7 @@ docker run --rm \
   -e G2O_OTLP__GRAFANA_CLOUD__TOKEN \
   --mount type=volume,src=graph2otel-checkpoints,dst=/var/lib/graph2otel \
   --mount type=bind,src="$(pwd)/config.yaml",dst=/etc/graph2otel/config.yaml,readonly \
-  ghcr.io/rknightion/graph2otel:1.0.0 \
+  ghcr.io/rknightion/graph2otel:2.5.0 \
   --config /etc/graph2otel/config.yaml
 ```
 
@@ -210,7 +253,7 @@ kubectl create secret generic graph2otel-credentials \
   --from-literal=G2O_OTLP__GRAFANA_CLOUD__TOKEN="<your-otlp-token>"
 
 helm install g2o oci://ghcr.io/rknightion/charts/graph2otel \
-  --version 1.0.0 \
+  --version 2.5.0 \
   --set "config.tenants[0].tenant_id=<your-tenant-guid>" \
   --set "config.otlp.grafana_cloud.instance_id=<your-instance-id>" \
   --set existingSecret=graph2otel-credentials \
@@ -231,7 +274,7 @@ the signature/provenance bundles are attached to each
 source instead:
 
 ```sh
-go install github.com/rknightion/graph2otel/cmd/graph2otel@v1.0.0
+go install github.com/rknightion/graph2otel/cmd/graph2otel@v2.5.0
 ```
 
 ## Coverage
@@ -243,7 +286,8 @@ regenerates it from every registration path and fails on drift.
 | --- | --- |
 | Entra ID | directory inventory, applications and credentials, Conditional Access, authentication methods, licensing, PIM and access reviews, secure score, all four sign-in families, audit/provisioning/risk streams, security alerts/incidents, and Global Secure Access posture |
 | Intune | managed devices, compliance and configuration, endpoint analytics, apps and MAM, Autopilot, enrollment, certificates and Cloud PKI, Windows update surfaces, Apple tokens/connectors, report-export inventories, audit events, and compliance/enrollment log streams |
-| Microsoft 365 | teams/groups, service health, unified audit over either async query or the O365 Management Activity API, Exchange Online message trace, and Defender-derived email/security activity |
+| Microsoft Teams | call records and stream quality (RTT, jitter, packet loss), sites and network rankings, PSTN and Direct Routing trunks, auto attendants and call queues, phone inventory, usage, service health, and optional HTTPS call-record notifications |
+| Microsoft 365 | groups, service health, unified audit over either async query or the O365 Management Activity API, Exchange Online message trace, and Defender-derived email/security activity |
 | Purview | sensitivity and retention labels, DLP policy inventory, eDiscovery cases, and audit activity |
 | Defender XDR | advanced-hunting tables for alerts, evidence, devices, identities, email, URLs, vulnerabilities, recommendations, exposure, and related security events |
 | Defender for Cloud Apps | Cloud Discovery governance/parse health over the MDCA portal API |
