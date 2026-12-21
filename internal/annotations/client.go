@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/config"
+	"github.com/rknightion/graph2otel/internal/secureurl"
 )
 
 // annotationsPath is the ONLY Grafana path this package ever calls. It is a
@@ -88,6 +89,9 @@ func NewClient(cfg config.GrafanaAnnotationsConfig) (*Client, error) {
 	if err != nil || base.Scheme == "" || base.Host == "" {
 		return nil, fmt.Errorf("grafana_annotations.url %q is not a valid absolute URL", cfg.URL)
 	}
+	if !secureurl.Allowed(base) {
+		return nil, fmt.Errorf("grafana_annotations.url %q must use https", cfg.URL)
+	}
 	token := strings.TrimSpace(cfg.Token.Reveal())
 	if token == "" {
 		return nil, errors.New("grafana_annotations: no service-account token (set token or token_file)")
@@ -96,7 +100,7 @@ func NewClient(cfg config.GrafanaAnnotationsConfig) (*Client, error) {
 		endpoint:     base.String() + annotationsPath,
 		token:        token,
 		dashboardUID: strings.TrimSpace(cfg.DashboardUID),
-		http:         &http.Client{Timeout: cfg.Timeout},
+		http:         &http.Client{Timeout: cfg.Timeout, CheckRedirect: secureurl.RefuseRedirect},
 	}, nil
 }
 

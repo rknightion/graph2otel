@@ -51,6 +51,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rknightion/graph2otel/internal/secureurl"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 )
 
@@ -126,6 +127,9 @@ func NewClient(tenantID string, opts Options) (*Client, error) {
 	}
 	if parsed.Host == "" {
 		return nil, fmt.Errorf("mdcaclient: base URL %q has no host", baseURL)
+	}
+	if !secureurl.Allowed(parsed) {
+		return nil, fmt.Errorf("mdcaclient: base URL %q must use https", baseURL)
 	}
 	if opts.Token == "" {
 		return nil, fmt.Errorf("mdcaclient: empty token")

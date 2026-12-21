@@ -59,7 +59,7 @@ func (f *fakeGraphExport) handler(w http.ResponseWriter, r *http.Request) {
 		}
 		expiry := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
 		_, _ = fmt.Fprintf(w, `{"id":"job1","status":"completed","url":%q,"expirationDateTime":%q}`,
-			f.srv.URL+"/sas/export.zip", expiry)
+			"https://account.blob.core.windows.net/sas/export.zip", expiry)
 	case r.Method == http.MethodGet && r.URL.Path == "/sas/export.zip":
 		_, _ = w.Write(f.zip)
 	default:
@@ -112,7 +112,7 @@ func TestExportRetriesThrottledCreateWithinTick(t *testing.T) {
 	gc, base := newThrottleHarness(t, f)
 
 	var delays []time.Duration
-	c := New(gc, DefaultDownloader(), Options{BaseURL: base, Sleep: noSleep(&delays)})
+	c := New(gc, localDownloader(t, f.srv), Options{BaseURL: base, Sleep: noSleep(&delays)})
 
 	rows, err := c.Export(context.Background(), Request{ReportName: "R", Select: []string{"name"}}, telemetrytest.New().Emitter())
 	if err != nil {
@@ -137,7 +137,7 @@ func TestExportHonoursRetryAfterOnThrottledCreateAndPoll(t *testing.T) {
 	gc, base := newThrottleHarness(t, f)
 
 	var delays []time.Duration
-	c := New(gc, DefaultDownloader(), Options{BaseURL: base, Sleep: noSleep(&delays)})
+	c := New(gc, localDownloader(t, f.srv), Options{BaseURL: base, Sleep: noSleep(&delays)})
 
 	rows, err := c.Export(context.Background(), Request{ReportName: "R", Select: []string{"name"}}, telemetrytest.New().Emitter())
 	if err != nil {

@@ -16,7 +16,7 @@ import (
 // Azure Blob Storage, not Graph) and returns the response body verbatim.
 func TestDefaultDownloaderFetchesWithoutBearerToken(t *testing.T) {
 	want := []byte("PK\x03\x04fake-zip-bytes")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if auth := r.Header.Get("Authorization"); auth != "" {
 			t.Errorf("Authorization header = %q, want none", auth)
 		}
@@ -25,8 +25,8 @@ func TestDefaultDownloaderFetchesWithoutBearerToken(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	dl := DefaultDownloader()
-	got, err := dl.Download(context.Background(), srv.URL)
+	dl := localDownloader(t, srv)
+	got, err := dl.Download(context.Background(), testBlobURL)
 	if err != nil {
 		t.Fatalf("Download: %v", err)
 	}
@@ -38,14 +38,14 @@ func TestDefaultDownloaderFetchesWithoutBearerToken(t *testing.T) {
 // TestDefaultDownloaderNonOKStatus verifies a non-2xx response is surfaced
 // as an error rather than silently returning the error page's body as data.
 func TestDefaultDownloaderNonOKStatus(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte("AuthenticationFailed"))
 	}))
 	defer srv.Close()
 
-	dl := DefaultDownloader()
-	if _, err := dl.Download(context.Background(), srv.URL); err == nil {
+	dl := localDownloader(t, srv)
+	if _, err := dl.Download(context.Background(), testBlobURL); err == nil {
 		t.Fatal("Download with a 403 response: want an error, got nil")
 	}
 }
@@ -91,14 +91,15 @@ func TestDefaultDownloaderUsesPackageLocalTimeout(t *testing.T) {
 }
 
 func TestDownloaderStalledServerTimesOut(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	}))
 	defer srv.Close()
 
-	dl := &httpDownloader{client: &http.Client{Timeout: 25 * time.Millisecond}}
+	dl := localDownloader(t, srv)
+	dl.client.Timeout = 25 * time.Millisecond
 	start := time.Now()
-	_, err := dl.Download(context.Background(), srv.URL)
+	_, err := dl.Download(context.Background(), testBlobURL)
 	if err == nil || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Download error = %v, want timeout wrapping context.DeadlineExceeded", err)
 	}
@@ -111,7 +112,7 @@ func TestDownloaderStalledServerTimesOut(t *testing.T) {
 }
 
 func TestDownloaderProcessCancellationIsImmediate(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Fatal("canceled request reached server")
 	}))
 	defer srv.Close()
@@ -119,7 +120,7 @@ func TestDownloaderProcessCancellationIsImmediate(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	start := time.Now()
-	_, err := DefaultDownloader().Download(ctx, srv.URL)
+	_, err := localDownloader(t, srv).Download(ctx, testBlobURL)
 	if err == nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Download error = %v, want context.Canceled", err)
 	}

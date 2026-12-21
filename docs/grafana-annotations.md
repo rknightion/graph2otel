@@ -28,6 +28,10 @@ grafana_annotations:
   url: "https://grafana.example.com"
 ```
 
+The URL must use `https`, because every write carries the token. Plain `http` is accepted only for a
+loopback address such as `http://localhost:3000`. Redirects are not followed, so give the address
+Grafana serves directly.
+
 The token is a credential, so it comes from the environment or a mounted file, never committed
 YAML:
 
