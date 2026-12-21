@@ -47,8 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # create the GitHub Release + tag
-      pull-requests: write # open/maintain the release PR
+      contents: read # the release and its PR are written with the brokered App token below
       id-token: write # exchanged for a tailnet identity and an OpenBao token
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
