@@ -167,8 +167,9 @@ tenants:
   to keep all records eligible for mapping. See [Teams audit filtering](o365-management-api.md#teams-audit-filtering)
   for an example and the difference from Graph's server-side filtering.
 - `mdca.portal_url` opts into Cloud Discovery parse health over the legacy MDCA portal
-  API. `token_file` is required and contains the static portal token; the secret itself
-  must not appear in YAML or an environment variable.
+  API. It must use `https` (or `http` to a loopback address). `token_file` is required and
+  contains the static portal token; the secret itself must not appear in YAML or an
+  environment variable.
 - `exchange_online.enabled` opts into the Exchange Online admin collectors. It needs
   both `Exchange.ManageAsApp` and an Entra directory role on the service principal
   (Security Reader is the least-privileged verified role).
@@ -590,6 +591,8 @@ grafana_annotations:
     service_health: { enabled: true, rollup: false }
     license: { enabled: true, rollup: true }
 ```
+
+`url` must use `https` (or `http` to a loopback address), and redirects are not followed.
 
 The token needs exactly one Grafana action — `annotations:create` on
 `annotations:type:organization` — and graph2otel uses no other Grafana permission. The built-in

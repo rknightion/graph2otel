@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/rknightion/graph2otel/internal/secureurl"
 )
 
 // MDCAConfig points a tenant's Microsoft Defender for Cloud Apps (MDCA)
@@ -57,6 +59,9 @@ func (m MDCAConfig) validate() error {
 	u, err := url.Parse(m.PortalURL)
 	if err != nil || u.Host == "" || u.Scheme == "" {
 		return fmt.Errorf("portal_url %q is not a valid absolute URL", m.PortalURL)
+	}
+	if !secureurl.Allowed(u) {
+		return fmt.Errorf("portal_url %q must use https (http is accepted only for a loopback address)", m.PortalURL)
 	}
 	if strings.TrimSpace(m.TokenFile) == "" {
 		return fmt.Errorf("token_file is required when portal_url is set")

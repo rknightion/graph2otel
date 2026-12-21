@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/graphclient"
+	"github.com/rknightion/graph2otel/internal/secureurl"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 )
 
@@ -273,7 +274,8 @@ func newHTTPClient(opts Options, tenantID string) *http.Client {
 	base = &retryTransport{next: base, backoff: backoff, maxRetries: opts.MaxRetries}
 
 	return &http.Client{
-		Transport: base,
-		Timeout:   defaultHTTPClientTimeout,
+		Transport:     base,
+		Timeout:       defaultHTTPClientTimeout,
+		CheckRedirect: secureurl.RefuseRedirect,
 	}
 }

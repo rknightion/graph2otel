@@ -84,6 +84,7 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/policy"
 
 	"github.com/rknightion/graph2otel/internal/auth"
+	"github.com/rknightion/graph2otel/internal/secureurl"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 )
 
@@ -210,6 +211,7 @@ type Client struct {
 
 	baseURL     string
 	baseHost    string
+	baseScheme  string
 	scope       string
 	publisherID string
 	httpClient  *http.Client
@@ -241,6 +243,9 @@ func NewClient(ta *auth.TenantAuth, opts Options) (*Client, error) {
 	if parsed.Host == "" {
 		return nil, fmt.Errorf("o365activityclient: base URL %q has no host", baseURL)
 	}
+	if !secureurl.Allowed(parsed) {
+		return nil, fmt.Errorf("o365activityclient: base URL %q must use https", baseURL)
+	}
 
 	scope := opts.Scope
 	if scope == "" {
@@ -251,6 +256,7 @@ func NewClient(ta *auth.TenantAuth, opts Options) (*Client, error) {
 		TenantID:    ta.TenantID,
 		baseURL:     baseURL,
 		baseHost:    parsed.Host,
+		baseScheme:  parsed.Scheme,
 		scope:       scope,
 		publisherID: opts.PublisherIdentifier,
 		httpClient:  newHTTPClient(opts, ta.TenantID),
@@ -295,6 +301,9 @@ func (c *Client) checkHost(rawURL string) error {
 	}
 	if !strings.EqualFold(u.Host, c.baseHost) {
 		return fmt.Errorf("o365activityclient: refusing to send a token to host %q (expected %q)", u.Host, c.baseHost)
+	}
+	if u.Scheme != c.baseScheme {
+		return fmt.Errorf("o365activityclient: refusing to send a token over %q (expected %q)", u.Scheme, c.baseScheme)
 	}
 	return nil
 }

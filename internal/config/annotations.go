@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/rknightion/graph2otel/internal/secureurl"
 )
 
 // GrafanaAnnotationsConfig configures the opt-in Grafana annotation writer
@@ -156,6 +158,9 @@ func (a GrafanaAnnotationsConfig) validate() error {
 	u, err := url.Parse(a.URL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return fmt.Errorf("url %q is not a valid absolute URL", a.URL)
+	}
+	if !secureurl.Allowed(u) {
+		return fmt.Errorf("url %q must use https (http is accepted only for a loopback address)", a.URL)
 	}
 	if a.Token.Reveal() == "" && strings.TrimSpace(a.TokenFile) == "" {
 		return fmt.Errorf("token or token_file is required when url is set: the Grafana " +
