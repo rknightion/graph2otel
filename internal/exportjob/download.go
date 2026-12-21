@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -20,6 +21,9 @@ const (
 	// defaultDownloadTimeout bounds the Azure Blob request, including headers and
 	// body reads, independently of an export job's polling lifetime.
 	defaultDownloadTimeout = 5 * time.Minute
+	// blobHostSuffix is the Azure public cloud Blob Storage domain, matching the
+	// public Graph endpoint that export jobs are created on.
+	blobHostSuffix = ".blob.core.windows.net"
 )
 
 // httpDownloader is the production Downloader: it fetches the pre-signed
@@ -31,9 +35,13 @@ type httpDownloader struct {
 }
 
 // DefaultDownloader returns the production Downloader, built on a plain
-// *http.Client independent of any package-wide default client.
+// *http.Client independent of any package-wide default client. It does not
+// follow redirects: a pre-signed blob URL is served directly.
 func DefaultDownloader() Downloader {
-	return &httpDownloader{client: &http.Client{Timeout: defaultDownloadTimeout}}
+	return &httpDownloader{client: &http.Client{
+		Timeout:       defaultDownloadTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 // Download implements Downloader.
@@ -41,6 +49,9 @@ func (d *httpDownloader) Download(ctx context.Context, sasURL string) ([]byte, e
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sasURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("exportjob: build download request: %w", withoutURL(err))
+	}
+	if err := checkDownloadURL(req.URL); err != nil {
+		return nil, err
 	}
 
 	resp, err := d.client.Do(req)
@@ -74,6 +85,17 @@ func withoutURL(err error) error {
 		return urlErr.Err
 	}
 	return err
+}
+
+// checkDownloadURL accepts only HTTPS Blob Storage URLs: the URL comes from a
+// service response. The error names the host but never the query.
+func checkDownloadURL(u *url.URL) error {
+	host := strings.ToLower(u.Hostname())
+	if u.Scheme != "https" || u.User != nil || (u.Port() != "" && u.Port() != "443") ||
+		len(host) <= len(blobHostSuffix) || !strings.HasSuffix(host, blobHostSuffix) {
+		return fmt.Errorf("exportjob: download: refusing URL with scheme %q and host %q: want https on a *%s host", u.Scheme, u.Host, blobHostSuffix)
+	}
+	return nil
 }
 
 // readDownloadBody reads one byte past limit, so an exact-limit response is
