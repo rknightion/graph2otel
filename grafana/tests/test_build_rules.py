@@ -93,7 +93,7 @@ class TestRuleIdentity(unittest.TestCase):
         raw = by_uid["g2o-throttle-saturation"]["data"][0]["model"]["expr"]
         self.assertIn('workload!="intune-export"', raw)
         impact = by_uid["g2o-export-throttle-exhausted"]["data"][0]["model"]["expr"]
-        self.assertIn("graph2otel_export_throttle_exhausted", impact)
+        self.assertIn("graph2otel_report_job_throttle_exhausted", impact)
         self.assertIn("increase(", impact)
 
 
@@ -229,7 +229,7 @@ class TestCollectorStalenessIsIntervalAware(unittest.TestCase):
 
     def test_expr_groups_both_sides_by_tenant_and_collector_so_the_ratio_is_one_to_one(self):
         expr = self._expr()
-        self.assertEqual(expr.count("by (tenant_id, collector)"), 2)
+        self.assertEqual(expr.count("by (tenant_id, io_m7kni_exporter_collector_name)"), 2)
 
     def test_annotation_no_longer_claims_a_missing_series_means_the_process_died(self):
         """The issue's own evidence: 'the annotation ... misstates how Grafana
@@ -264,8 +264,8 @@ class TestCollectorStalenessRatioGrafanaSemantics(unittest.TestCase):
 
     @staticmethod
     def _ratio_rows(staleness, expected_interval):
-        """One-to-one vector match on (tenant_id, collector), mirroring what
-        `max by (tenant_id, collector) (A) / max by (tenant_id, collector) (B)`
+        """One-to-one vector match on (tenant_id, io_m7kni_exporter_collector_name), mirroring what
+        `max by (tenant_id, io_m7kni_exporter_collector_name) (A) / max by (tenant_id, io_m7kni_exporter_collector_name) (B)`
         does when both sides carry exactly those two labels: a row survives
         only where BOTH sides have a value for that exact key."""
         return {
@@ -385,7 +385,7 @@ class TestReverseValidation(unittest.TestCase):
         expr = rule["data"][0]["model"]["expr"]
         self.assertIn('outcome=~"dropped|errored"', expr)
         self.assertIn("increase(graph2otel_record_outcomes_total", expr)
-        self.assertIn("tenant_id, collector, ingest_transport", expr)
+        self.assertIn("tenant_id, io_m7kni_exporter_collector_name, ingest_transport", expr)
 
 
 class TestStaleness(unittest.TestCase):
@@ -890,7 +890,7 @@ class TestExportThrottleExhaustedFiresOnFirstEvent(unittest.TestCase):
     def test_series_born_at_one_fires(self):
         rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-export-throttle-exhausted")
         expr = rule["data"][0]["model"]["expr"]
-        metric = build_rules._m("graph2otel.export.throttle_exhausted")
+        metric = build_rules._m("graph2otel.report_job.throttle_exhausted")
         labels = 'tenant_id="fixture-tenant",report_name="FixtureReport"'
         test = {
             "evaluation_interval": "1m",
@@ -925,7 +925,7 @@ class TestExportThrottleExhaustedFiresOnFirstEvent(unittest.TestCase):
         eval time, the value promtool reports (None when no sample)."""
         rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-export-throttle-exhausted")
         expr = rule["data"][0]["model"]["expr"]
-        metric = build_rules._m("graph2otel.export.throttle_exhausted")
+        metric = build_rules._m("graph2otel.report_job.throttle_exhausted")
         labels = 'tenant_id="fixture-tenant",report_name="FixtureReport"'
         out = {}
         for at, want in eval_times:
@@ -992,7 +992,7 @@ class TestExportThrottleExhaustedFiresOnFirstEvent(unittest.TestCase):
         # makes a newly born series count: plain increase() reads a counter born at 1 as 0.
         rule = next(r for r in build_rules.RULES if r["uid"] == "g2o-export-throttle-exhausted")
         expr = rule["data"][0]["model"]["expr"]
-        metric = build_rules._m("graph2otel.export.throttle_exhausted")
+        metric = build_rules._m("graph2otel.report_job.throttle_exhausted")
         self.assertIn(f"unless {metric} offset", expr)
 
 

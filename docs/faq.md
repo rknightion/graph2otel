@@ -43,12 +43,12 @@ and no interactive login. See [Getting Started](getting-started.md#auth-setup).
 ### Why does graph2otel ask for a write scope?
 
 The Intune Reports Export API (`POST /deviceManagement/reports/exportJobs`) requires
-`DeviceManagementManagedDevices.ReadWrite.All` purely to *create* the export job — this
+`DeviceManagementManagedDevices.ReadWrite.All` purely to *create* the report job — this
 is documented Microsoft Graph behavior, not a graph2otel design choice. graph2otel never
 uses that scope to write Intune configuration or device state, and it never requests
 `DeviceManagementManagedDevices.PrivilegedOperations.All`. Only opt-in export-report
 collectors need it, so a default deployment never requests it. See
-[Permissions](permissions.md#4-the-export-job-readwrite-caveat-gotcha-3).
+[Permissions](permissions.md#4-the-report-job-readwrite-caveat-gotcha-3).
 
 ### `graph2otel check` says my permissions are fine but a collector still fails — why?
 

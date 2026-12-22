@@ -32,7 +32,7 @@ the [operator documentation](https://m7kni.io/graph2otel/), and the generated
 flowchart LR
     subgraph sources["Microsoft sources"]
         graph["Microsoft Graph REST"]
-        jobs["Async export jobs (Audit and Intune)"]
+        jobs["Async report jobs (Audit and Intune)"]
         blob["Azure Storage diagnostic blobs"]
         eh["Azure Event Hubs"]
         o365["O365 Management Activity, MDCA, EXO, XDR Hunt"]
@@ -78,7 +78,7 @@ The exporter uses the source that fits each Microsoft workload:
   when tenants already stream to a hub or need higher throughput;
 - the stable Office 365 Management Activity API for subscription/content-blob
   audit ingest;
-- async Graph audit queries and Intune report-export jobs where the service only
+- async Graph audit queries and Intune report jobs where the service only
   exposes a create/poll/download flow;
 - the Defender for Cloud Apps governance API, Exchange Online message trace, and
   Defender XDR advanced-hunting APIs for their specialist data.

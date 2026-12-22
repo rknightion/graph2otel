@@ -76,7 +76,9 @@ class TeamsHealthTests(unittest.TestCase):
         self.assertTrue(query["instant"] and not query["range"])
         expr = query["expr"].replace("$tenant", ".*")
         metric = "graph2otel_collector_expected_interval_seconds"
-        label = lambda tenant: '{tenant_id="' + tenant + '",collector="teams.call_records"}'
+        label = lambda tenant: (
+            '{tenant_id="' + tenant + '",io_m7kni_exporter_collector_name="teams.call_records"}'
+        )
         series = lambda t, instance: metric + label(t)[:-1] + ',instance="' + instance + '"}'
         sample = lambda tenant, value: {"labels": label(tenant), "value": value}
         test = {
@@ -140,7 +142,7 @@ class TeamsHealthTests(unittest.TestCase):
         ):
             fields = dict(
                 tenant_id=tenant,
-                collector=collector,
+                io_m7kni_exporter_collector_name=collector,
                 collector_transport=transport,
                 state=state,
                 reason=reason,

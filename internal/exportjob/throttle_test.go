@@ -230,7 +230,7 @@ func TestExportCapsConcurrentJobs(t *testing.T) {
 }
 
 // TestExportCountsExhaustedThrottleBudget: a 429 that outlasts the retry budget
-// is published as graph2otel.export.throttle_exhausted, and one the retry
+// is published as graph2otel.report_job.throttle_exhausted, and one the retry
 // absorbed is not (#709: the alert must fire on lost data, not absorbed 429s).
 func TestExportCountsExhaustedThrottleBudget(t *testing.T) {
 	throttled := &fakePoster{
@@ -245,7 +245,7 @@ func TestExportCountsExhaustedThrottleBudget(t *testing.T) {
 	if _, err := c.Export(context.Background(), Request{ReportName: "R"}, rec.Emitter()); err == nil {
 		t.Fatal("Export succeeded against a permanently throttled create")
 	}
-	pts := rec.MetricPoints("graph2otel.export.throttle_exhausted")
+	pts := rec.MetricPoints("graph2otel.report_job.throttle_exhausted")
 	if len(pts) != 1 || pts[0].Value != 1 || pts[0].Attrs["report_name"] != "R" {
 		t.Fatalf("exhausted points = %+v, want one point of 1 for report R", pts)
 	}
@@ -269,7 +269,7 @@ func TestExportCountsExhaustedThrottleBudget(t *testing.T) {
 	// The recorder sums adds, so the 0 and a later 1 read as one point of 1 in
 	// the first half of this test: the zero is only visible here, where it
 	// stays alone.
-	if pts := rec2.MetricPoints("graph2otel.export.throttle_exhausted"); len(pts) != 1 || pts[0].Value != 0 || pts[0].Attrs["report_name"] != "R" {
+	if pts := rec2.MetricPoints("graph2otel.report_job.throttle_exhausted"); len(pts) != 1 || pts[0].Value != 0 || pts[0].Attrs["report_name"] != "R" {
 		t.Fatalf("absorbed 429 then a 400: exhausted points = %+v, want one baseline point of 0 for report R", pts)
 	}
 }
@@ -295,7 +295,7 @@ func TestExportCountsExhaustedThrottleBudgetOnPoll(t *testing.T) {
 	if len(delays) != defaultThrottleRetries {
 		t.Fatalf("throttle waits = %d, want %d: the poll path did not exhaust its budget", len(delays), defaultThrottleRetries)
 	}
-	pts := rec.MetricPoints("graph2otel.export.throttle_exhausted")
+	pts := rec.MetricPoints("graph2otel.report_job.throttle_exhausted")
 	if len(pts) != 1 || pts[0].Value != 1 || pts[0].Attrs["report_name"] != "R" {
 		t.Fatalf("exhausted points = %+v, want one point of 1 for report R", pts)
 	}

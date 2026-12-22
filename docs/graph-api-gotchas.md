@@ -434,7 +434,7 @@ path is Exchange's own segment, **not** a Graph beta surface, so the
 
 ### Intune reports-export API
 
-- **Creating an export job needs a WRITE scope** (`DeviceManagement*.ReadWrite.All`)
+- **Creating a report job needs a WRITE scope** (`DeviceManagement*.ReadWrite.All`)
   `[live, M5]` even though the exporter only reads results — one of exactly two breaks in
   the read-only property (the other: O365 `POST /subscriptions/start`). Export collectors
   are `Experimental` and declare that one scope.

@@ -33,7 +33,7 @@ func TestEmitExpectedIntervalsReportsTheEffectiveIntervalPerCollector(t *testing
 	}
 
 	sort.Slice(points, func(i, j int) bool {
-		return points[i].Attrs["collector"] < points[j].Attrs["collector"]
+		return points[i].Attrs["io.m7kni.exporter.collector.name"] < points[j].Attrs["io.m7kni.exporter.collector.name"]
 	})
 
 	want := map[string]float64{
@@ -42,7 +42,7 @@ func TestEmitExpectedIntervalsReportsTheEffectiveIntervalPerCollector(t *testing
 		"devices":        (30 * time.Second).Seconds(),
 	}
 	for _, p := range points {
-		name := p.Attrs["collector"]
+		name := p.Attrs["io.m7kni.exporter.collector.name"]
 		wantValue, ok := want[name]
 		if !ok {
 			t.Fatalf("unexpected collector %q in points: %+v", name, points)

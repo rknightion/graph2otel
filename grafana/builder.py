@@ -677,8 +677,8 @@ class Builder:
         """
         metric = self.cat.metric("graph2otel.collector.availability")
         expr = (
-            "max by (tenant_id, collector, collector_transport, state, reason) "
-            f"({metric.prom}{{{TENANT_SEL},collector=~`{collector_pattern}`}})"
+            "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) "
+            f"({metric.prom}{{{TENANT_SEL},io_m7kni_exporter_collector_name=~`{collector_pattern}`}})"
         )
         guide = (
             "Current collector state from graph2otel.collector.availability. "
@@ -1011,12 +1011,10 @@ class Builder:
         """
         metric = self.cat.metric(TENANT_SOURCE_METRIC).prom
         if collector_pattern:
-            selector = (
-                f'{{{TENANT_SEL},collector=~`{collector_pattern}`,state!~"disabled|covered"}}'
-            )
+            selector = f'{{{TENANT_SEL},io_m7kni_exporter_collector_name=~`{collector_pattern}`,state!~"disabled|covered"}}'
         else:
             selector = f"{{{TENANT_SEL}}}"
-        query = f"label_values({metric}{selector}, collector)"
+        query = f"label_values({metric}{selector}, io_m7kni_exporter_collector_name)"
         existing = self._sentinels.get(name)
         if existing is not None and existing != query:
             raise ValueError(

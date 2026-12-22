@@ -162,11 +162,11 @@ func parseCount(v string) float64 {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("featureupdatesummary: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("featureupdatesummary: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("featureupdatesummary: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("featureupdatesummary: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("featureupdatesummary: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("featureupdatesummary: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

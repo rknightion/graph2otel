@@ -55,6 +55,9 @@ type Scheduler struct {
 	// collide. Empty keeps bare attrs/keys (single-tenant continuity, and
 	// keeps unit tests simple).
 	tenant string
+	// succeeded holds each collector's last successful run, by name. A collector
+	// that has never succeeded has no entry.
+	succeeded sync.Map
 }
 
 // SchedulerOption configures a Scheduler.
@@ -335,7 +338,7 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 	}
 	ctx, span := tr.Start(ctx, "scrape "+e.Collector.Name(),
 		trace.WithSpanKind(trace.SpanKindInternal),
-		trace.WithAttributes(telesemconv.CollectorKey.String(e.Collector.Name())))
+		trace.WithAttributes(telesemconv.IoM7kniExporterCollectorNameKey.String(e.Collector.Name())))
 	outcomes := recordoutcome.NewRecorder()
 	attribution := telemetry.Attribution{
 		TenantID:     s.tenant,
@@ -384,6 +387,13 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 
 		duration := time.Since(started)
 		finishedWall := s.now()
+		// The shared last success is a real success only. A declined permission
+		// keeps staleness quiet below but never claims one.
+		if healthy {
+			s.succeeded.Store(e.Collector.Name(), finishedWall)
+		}
+		succeededAt, _ := s.succeeded.Load(e.Collector.Name())
+		lastSucceeded, _ := succeededAt.(time.Time)
 		if healthy || declinedPermission(outcome, runErr, panicked) {
 			*lastSuccess = finishedWall
 		}
@@ -400,9 +410,11 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 				interval:   e.Interval,
 				finishedAt: finishedWall,
 				staleness:  staleness,
-				err:        runErr,
-				panicked:   panicked,
-				outcome:    outcome,
+
+				lastSuccess: lastSucceeded,
+				err:         runErr,
+				panicked:    panicked,
+				outcome:     outcome,
 			})
 			emitOutcomeMetrics(
 				s.emitter,

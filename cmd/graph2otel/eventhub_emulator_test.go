@@ -133,7 +133,7 @@ func TestAzureEventHubEmulatorCapturedDiagnosticsRestart(t *testing.T) {
 		"test-signin":           {"entra.signin", signinTime},
 	})
 	dropped := first.MetricPoints("graph2otel.eventhub.records_dropped")
-	if len(dropped) != 1 || dropped[0].Value != 1 || dropped[0].Attrs["collector"] != "entra.signins.microsoft_service_principal" {
+	if len(dropped) != 1 || dropped[0].Value != 1 || dropped[0].Attrs["io.m7kni.exporter.collector.name"] != "entra.signins.microsoft_service_principal" {
 		t.Fatal("the invalid sign-in clock was not counted once against its collector")
 	}
 

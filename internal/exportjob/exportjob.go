@@ -303,7 +303,7 @@ func (c *Client) VisitRows(ctx context.Context, req Request, e telemetry.Emitter
 }
 
 // exportRows runs the full adopt-or-create → poll → download → parse flow for req,
-// emitting the graph2otel.export.* self-observability metrics through e.
+// emitting the graph2otel.report_job.* self-observability metrics through e.
 //
 // When Options.Store is set, a job id created here is persisted BEFORE the poll
 // loop, so a process killed mid-poll resumes that job on its next tick instead of
@@ -632,8 +632,8 @@ func (r *throttleRetry) wait(ctx context.Context, err error) (bool, error) {
 // reset, so increase() reads it as no event (#711). Starting at 0 makes the
 // next exhaustion a 0 to 1 step that increase() counts. It adds no label.
 func (c *Client) baselineThrottleExhausted(e telemetry.Emitter, reportName string) {
-	e.Counter("graph2otel.export.throttle_exhausted", "{job}",
-		"Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted.", 0,
+	e.Counter("graph2otel.report_job.throttle_exhausted", "{job}",
+		"Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted.", 0,
 		telemetry.Attrs{"report_name": reportName})
 }
 
@@ -646,22 +646,22 @@ func (c *Client) noteThrottleExhausted(e telemetry.Emitter, reportName string, e
 	if !errors.As(err, &se) || se.StatusCode != http.StatusTooManyRequests {
 		return
 	}
-	e.Counter("graph2otel.export.throttle_exhausted", "{job}",
-		"Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted.", 1,
+	e.Counter("graph2otel.report_job.throttle_exhausted", "{job}",
+		"Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted.", 1,
 		telemetry.Attrs{"report_name": reportName})
 }
 
-// emitTerminal records the graph2otel.export.* self-obs metrics for one
+// emitTerminal records the graph2otel.report_job.* self-obs metrics for one
 // Export call's terminal outcome. bytesLen is 0 (and no bytes gauge is
 // emitted) when result != "completed".
 func (c *Client) emitTerminal(e telemetry.Emitter, reportName, result string, pollCount int, duration time.Duration, bytesLen int) {
 	attrs := telemetry.Attrs{"report_name": reportName}
-	e.Counter("graph2otel.export.jobs", "{job}", "Intune export jobs by terminal result.", 1,
+	e.Counter("graph2otel.report_job.jobs", "{job}", "Intune report jobs by terminal result.", 1,
 		telemetry.Attrs{"report_name": reportName, "result": result})
-	e.Gauge("graph2otel.export.poll_count", "{poll}", "Number of status polls the last export job needed to reach a terminal state.", float64(pollCount), attrs)
-	e.Gauge("graph2otel.export.duration_seconds", "s", "Wall-clock duration of the last export job from create to terminal state.", duration.Seconds(), attrs)
+	e.Gauge("graph2otel.report_job.poll_count", "{poll}", "Number of status polls the last report job needed to reach a terminal state.", float64(pollCount), attrs)
+	e.Gauge("graph2otel.report_job.duration", "s", "Wall-clock duration of the last report job from create to terminal state.", duration.Seconds(), attrs)
 	if result == "completed" {
-		e.Gauge("graph2otel.export.bytes", "By", "Size in bytes of the last downloaded export ZIP.", float64(bytesLen), attrs)
+		e.Gauge("graph2otel.report_job.bytes", "By", "Size in bytes of the last downloaded report ZIP.", float64(bytesLen), attrs)
 	}
 }
 

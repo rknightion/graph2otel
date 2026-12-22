@@ -108,7 +108,7 @@ func (p *Poll) LogTwin(ev telemetry.Event) {
 func (p *Poll) Complete(outcomes *recordoutcome.Recorder) {
 	p.emitter.LogEvent(telemetry.Event{
 		Name: CompletionEvent, Body: "Teams Phone inventory poll complete", Severity: telemetry.SeverityInfo,
-		Attrs: telemetry.Attrs{semconv.AttrCollector: p.name, semconv.AttrInventorySnapshotID: p.id,
+		Attrs: telemetry.Attrs{semconv.AttrLogCollector: p.name, semconv.AttrInventorySnapshotID: p.id,
 			semconv.AttrInventoryEntityCount: strconv.FormatUint(p.count, 10)},
 	})
 	outcomes.Add(recordoutcome.OutcomeMapped, p.count)

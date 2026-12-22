@@ -38,11 +38,6 @@ groups:
         stability: development
         brief: Bounded Grafana annotation category.
         examples: ["startup", "license"]
-      - id: collector
-        type: string
-        stability: development
-        brief: Logical name of the collector producing the signal.
-        examples: ["entra.signins", "intune.managed_devices"]
       - id: collector.transport
         type: string
         stability: development
@@ -154,7 +149,7 @@ groups:
               stability: development
             - id: report_export
               value: "report_export"
-              brief: Microsoft Intune reports-export async job engine.
+              brief: Microsoft Intune report job engine.
               stability: development
             - id: mdca
               value: "mdca"
@@ -253,12 +248,12 @@ groups:
       - id: report_name
         type: string
         stability: development
-        brief: Intune report-export job report name.
+        brief: Intune report job report name.
         examples: ["Devices"]
       - id: result
         type: string
         stability: development
-        brief: Bounded terminal result of a collector scrape run or Intune export job.
+        brief: Bounded terminal result of a collector scrape run or Intune report job.
         examples: ["success", "empty", "partial", "failure"]
       - id: signal
         type: string

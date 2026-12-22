@@ -28,12 +28,12 @@ spec:
     source: "graph2otel"
     pipeline: "graph2otel"
   annotations:
-    summary: "Collector {{ $labels.collector }} failing to persist its checkpoint (tenant {{ $labels.tenant_id }})"
+    summary: "Collector {{ $labels.io_m7kni_exporter_collector_name }} failing to persist its checkpoint (tenant {{ $labels.tenant_id }})"
     description: "Companion to g2o-collector-staleness: a WindowCollector's high-water mark isn't reaching disk, so a restart re-polls (or drops, depending on store) an already-processed window. Even one increment is worth knowing about, so the rule fires on the first failed persist with no `for` delay. Paused by default — enable once you've picked a notification channel for it."
     runbook_url: "https://m7kni.io/graph2otel/runbooks/#g2o-checkpoint-persist-errors"
     __dashboardUid__: "graph2otel"
-    __panelId__: "485"
-    dashboard_path: "/d/graph2otel?dtab=Self-obs&viewPanel=485"
+    __panelId__: "486"
+    dashboard_path: "/d/graph2otel?dtab=Self-obs&viewPanel=486"
   expressions:
     A:
       model:
@@ -41,7 +41,7 @@ spec:
           type: "prometheus"
           uid: "grafanacloud-prom"
         editorMode: "code"
-        expr: "sum by (tenant_id, collector) (increase(graph2otel_checkpoint_persist_errors_total[15m]))"
+        expr: "sum by (tenant_id, io_m7kni_exporter_collector_name) (increase(graph2otel_checkpoint_persist_errors_total[15m]))"
         instant: false
         range: true
         intervalMs: 1000

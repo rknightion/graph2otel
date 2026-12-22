@@ -74,7 +74,7 @@ style choice. See [the namespace rules](https://github.com/rknightion/graph2otel
   report shares of newly observed legs, not rates over the time when calls happened. See
   [VAAC configuration](configuration.md#teams-voice-application-analytics) for the opt-in and risk.
 - **`graph2otel.*`** — self-observability: collector success/duration/staleness,
-  export-job health, active series counts, build info, and
+  report-job health, active series counts, build info, and
   [`graph2otel.api.unexpected`](#graph2otelapiunexpected-when-microsoft-changes-something-under-us)
   (a Microsoft API response that no longer matches what a collector was built
   against). Not tenant domain data.
@@ -346,8 +346,8 @@ graph2otel emits **OTLP**; if your backend (Grafana Cloud, or any Prometheus-rem
 receiver) ingests it into Mimir/Prometheus, names get **normalized**: dots become
 underscores, and OTEL unit/type suffix rules may append `_total` (counters), `_seconds`,
 `_bytes`, `_ratio`, and similar. So a metric this project documents as `entra.devices.total`
-typically appears in PromQL as `entra_devices_total`; `graph2otel.scrape.errors` (a
-counter) may land as `graph2otel_scrape_errors_total`.
+typically appears in PromQL as `entra_devices_total`; `io.m7kni.exporter.collector.errors`
+(a counter) lands as `io_m7kni_exporter_collector_errors_total`.
 
 Exact normalization depends on your OTLP→Prometheus pipeline configuration — some
 setups preserve original names or omit the `_total` suffix. Treat the underscored form
@@ -356,11 +356,31 @@ adjust a query one clause if your pipeline normalizes differently. This is exact
 convention the shipped [dashboards](https://github.com/rknightion/graph2otel/tree/main/dashboards)
 are built against.
 
+## Collector runs and the shared exporter names
+
+Every collector run is reported under names that all the exporters share, so one query covers
+them. `io.m7kni.exporter.collector.name` (Prometheus `io_m7kni_exporter_collector_name`) names the collector
+on every metric that carries it.
+
+| Metric | Meaning |
+| --- | --- |
+| `io.m7kni.exporter.collector.duration` | Histogram of run time. A failed run's point also carries `error.type` |
+| `io.m7kni.exporter.collector.errors` | Counter of failed runs, by `error.type` |
+| `io.m7kni.exporter.collector.last_success.timestamp` | Unix time of the last successful run. Absent until the first success |
+
+`graph2otel.scrape.staleness` still counts from process start, so it covers a collector that has
+never succeeded.
+
+These names replace `graph2otel.scrape.duration`, `graph2otel.scrape.errors`, the attribute
+`collector` and the `graph2otel.export.*` report job metrics (now `graph2otel.report_job.*`).
+There is no period with both. Update your own queries, and push the reference dashboards and rules
+again, when you upgrade. Persisted checkpoints are unchanged.
+
 ## Collector availability
 
 `graph2otel.collector.availability` is a value-1 current-state gauge, normalized in the
 shipped PromQL dashboards as `graph2otel_collector_availability`. It has exactly one row
-per configured `tenant_id` and logical `collector`, with bounded `collector.transport`,
+per configured `tenant_id` and logical collector (label `io_m7kni_exporter_collector_name`), with bounded `collector.transport`,
 `state`, and `reason` labels. The complete generated state/reason contract and every
 allowed pair are in [the collector reference](collectors.md#collector-availability).
 
@@ -617,7 +637,7 @@ Find them, and the field that is too big, with:
 {service_name="graph2otel"} | attrs_truncated = "true"
 ```
 
-The rate is on `graph2otel_event_attrs_truncated_total`, sliced by `tenant_id`, `collector`
+The rate is on `graph2otel_event_attrs_truncated_total`, sliced by `tenant_id`, `io_m7kni_exporter_collector_name`
 and `ingest_transport` (Self-obs board, "Record size limit"). A collector that appears there
 consistently has a source field that genuinely does not fit, and wants a cap at its mapper —
 where the mapper can decide *what* to keep — rather than a blind byte cut at the boundary.
@@ -1192,10 +1212,10 @@ Four self-observability metrics expose the result:
 
 | Metric | Meaning |
 | --- | --- |
-| `graph2otel.record.outcomes{tenant_id,collector,ingest_transport,outcome}` | Source-record totals for `fetched`, `mapped`, `emitted`, `deduped`, `filtered`, `dropped`, and `errored` |
-| `graph2otel.scrape.outcomes{tenant_id,collector,ingest_transport,result}` | Run totals for `empty`, `success`, `partial`, and `failure`; a healthy empty collection is explicitly `empty`, not generic success |
-| `graph2otel.event.lag{tenant_id,collector,ingest_transport}` | Histogram of source-event timestamp to emitter time for timestamped log records; it does not measure OTLP delivery or backend acceptance |
-| `graph2otel.payload.type_mismatches{tenant_id,collector,ingest_transport,field,expected_type,actual_type}` | Report-only JSON shape drift on otherwise usable records. Types are restricted to `null`/`boolean`/`number`/`string`/`array`/`object`; field values are never labels |
+| `graph2otel.record.outcomes{tenant_id,io.m7kni.exporter.collector.name,ingest_transport,outcome}` | Source-record totals for `fetched`, `mapped`, `emitted`, `deduped`, `filtered`, `dropped`, and `errored` |
+| `graph2otel.scrape.outcomes{tenant_id,io.m7kni.exporter.collector.name,ingest_transport,result}` | Run totals for `empty`, `success`, `partial`, and `failure`; a healthy empty collection is explicitly `empty`, not generic success |
+| `graph2otel.event.lag{tenant_id,io.m7kni.exporter.collector.name,ingest_transport}` | Histogram of source-event timestamp to emitter time for timestamped log records; it does not measure OTLP delivery or backend acceptance |
+| `graph2otel.payload.type_mismatches{tenant_id,io.m7kni.exporter.collector.name,ingest_transport,field,expected_type,actual_type}` | Report-only JSON shape drift on otherwise usable records. Types are restricted to `null`/`boolean`/`number`/`string`/`array`/`object`; field values are never labels |
 
 `graph2otel.scrape.success` is `1` for `empty` and `success`, and `0` for
 `partial` and `failure`. A nonzero `dropped` or `errored` outcome means fetched source data
@@ -1218,8 +1238,8 @@ collector-level payload allocation is therefore an estimate, never a wire measur
 
 | Metric | Attributes | Meaning |
 | --- | --- | --- |
-| `graph2otel.ingest.source_records` (`{record}` counter) | `tenant_id`, `collector`, `ingest_transport`, `traffic_class` | Logical rows fetched by completed scheduler runs. It comes from the same immutable accounting snapshot as `graph2otel.record.outcomes{outcome="fetched"}`, so the two views reconcile without changing #269's frozen labels. |
-| `graph2otel.ingest.emitted_points` (`{point}` counter) | `tenant_id`, `collector`, `ingest_transport`, `signal`, `traffic_class` | Points which survived the central cardinality limiter and reached the OTel SDK. `signal` is `metric` or `log`: each synchronous metric emission counts once, each retained gauge-snapshot point counts once, and each log event counts once. |
+| `graph2otel.ingest.source_records` (`{record}` counter) | `tenant_id`, `io.m7kni.exporter.collector.name`, `ingest_transport`, `traffic_class` | Logical rows fetched by completed scheduler runs. It comes from the same immutable accounting snapshot as `graph2otel.record.outcomes{outcome="fetched"}`, so the two views reconcile without changing #269's frozen labels. |
+| `graph2otel.ingest.emitted_points` (`{point}` counter) | `tenant_id`, `io.m7kni.exporter.collector.name`, `ingest_transport`, `signal`, `traffic_class` | Points which survived the central cardinality limiter and reached the OTel SDK. `signal` is `metric` or `log`: each synchronous metric emission counts once, each retained gauge-snapshot point counts once, and each log event counts once. |
 
 A source record and an emitted point are deliberately different units. One fetched row
 may produce several metric points and a log twin; it still increments
@@ -1268,7 +1288,7 @@ log payload bytes over log points independently, using deterministic largest-rem
 allocation for each signal. A signal's bytes can therefore never move to a collector
 which emitted points only for the other signal. Bytes which have no same-signal
 collector point share remain visible as
-`collector="_unattributed", ingest_transport="process"`. Every row carries
+`io_m7kni_exporter_collector_name="_unattributed", ingest_transport="process"`. Every row carries
 `attribution="estimated"`, and the rows reconcile to the process interval estimate.
 
 The interval estimate retains `steady_state`, `cold_start_backfill`, and the reserved
@@ -1282,7 +1302,7 @@ This reduces the mismatch between collector handoffs, periodic metric export, an
 separate log batch schedule; the collector byte allocation remains estimated.
 
 When enabled, `graph2otel.ingest.cost.projected` is an estimated `{microunit}` gauge
-labelled by `tenant_id`, `collector`, `ingest_transport`, configured `currency`,
+labelled by `tenant_id`, `io.m7kni.exporter.collector.name`, `ingest_transport`, configured `currency`,
 configured `price_version`, and `attribution="estimated"`. It is a running projection
 from cumulative process-lifetime observations rather than a single export interval, so
 collector schedules longer than 60 seconds are not annualised from one active minute
@@ -1397,10 +1417,10 @@ cost, when the log twin already answers "which one" better and for free. The rul
 `graph2otel.api.unexpected` is the counter that breaks that silence.
 
 ```promql
-sum by (collector, field, kind) (increase(graph2otel_api_unexpected_total[1h])) > 0
+sum by (io_m7kni_exporter_collector_name, field, kind) (increase(graph2otel_api_unexpected_total[1h])) > 0
 ```
 
-Labels are `collector`, `field` and `kind` — every one a string from graph2otel's own
+Labels are `io_m7kni_exporter_collector_name`, `field` and `kind` — every one a string from graph2otel's own
 source, so the series count is fixed by this codebase and cannot grow with tenant size or
 with whatever Microsoft invents. **The offending VALUE is deliberately not a label**; it is
 unbounded by definition, so it goes to a `WARN` log line instead. That is this project's

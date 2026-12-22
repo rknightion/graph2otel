@@ -20,15 +20,19 @@ const (
 	// MetricCollectorAvailability is the complete tenant-scoped snapshot of
 	// bounded current state for every configured logical collector.
 	MetricCollectorAvailability = availability.MetricCollectorAvailability
-	// MetricScrapeDuration is a gauge of the wall-clock seconds a collector run
-	// took (the snapshot Collect or window CollectWindow call).
-	MetricScrapeDuration = telesemconv.ScrapeDurationName
+	// MetricCollectorDuration is the shared histogram of the wall-clock seconds
+	// a collector run took. A failed run's point carries "error.type".
+	MetricCollectorDuration = telesemconv.IoM7kniExporterCollectorDurationName
+	// MetricCollectorLastSuccess is the shared gauge of the unix time, in
+	// seconds, at which a collector last succeeded. Nothing is reported until
+	// the first success.
+	MetricCollectorLastSuccess = telesemconv.IoM7kniExporterCollectorLastSuccessTimestampName
 	// MetricScrapeSuccess is a gauge that is 1 for an empty or successful run,
 	// and 0 for a partial or failed run (including recovered panics).
 	MetricScrapeSuccess = telesemconv.ScrapeSuccessName
-	// MetricScrapeErrors is a monotonic counter incremented once per failed run,
-	// carrying an "error.type" attribute classifying the failure.
-	MetricScrapeErrors = telesemconv.ScrapeErrorsName
+	// MetricCollectorErrors is the shared monotonic counter incremented once per
+	// failed run, carrying an "error.type" attribute classifying the failure.
+	MetricCollectorErrors = telesemconv.IoM7kniExporterCollectorErrorsName
 	// MetricScrapeLastTimestamp is a gauge of the unix time, in seconds, at which
 	// the most recent run finished.
 	MetricScrapeLastTimestamp = telesemconv.ScrapeLastTimestampName
@@ -70,7 +74,7 @@ const (
 	MetricPayloadTypeMismatches = telesemconv.PayloadTypeMismatchesName
 )
 
-// error.type values for MetricScrapeErrors.
+// error.type values for MetricCollectorDuration and MetricCollectorErrors.
 const (
 	scrapeErrorTimeout = "timeout"
 	scrapeErrorPanic   = "panic"
@@ -79,7 +83,7 @@ const (
 
 // scrapeResult captures the outcome of a single collector run for self-obs
 // emission. outcome is the authoritative health classification; err and
-// panicked retain the legacy scrape.errors classification.
+// panicked give the error.type classification.
 type scrapeResult struct {
 	collector  string
 	tenant     string // empty when the Scheduler has no WithTenant configured
@@ -87,10 +91,16 @@ type scrapeResult struct {
 	interval   time.Duration
 	finishedAt time.Time
 	staleness  time.Duration
-	err        error
-	panicked   bool
-	outcome    recordoutcome.Summary
+	// lastSuccess is zero until the collector has succeeded once.
+	lastSuccess time.Time
+	err         error
+	panicked    bool
+	outcome     recordoutcome.Summary
 }
+
+// collectorDurationBounds spans a single cheap request up to a report job that
+// queues for the best part of an hour.
+var collectorDurationBounds = []float64{0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 900, 1800, 3600}
 
 // selfObsAttrs builds the bounded base attribute set shared by collector
 // self-observability points: the collector name, plus the tenant ID when
@@ -104,14 +114,10 @@ func selfObsAttrs(collector, tenant string) telemetry.Attrs {
 }
 
 // emitScrapeMetrics records the per-collector scrape metrics for one run using
-// the given emitter. It always emits the gauges; the errors counter is
-// incremented only when the run failed.
+// the given emitter. The errors counter is incremented only when the run
+// failed, and the last success is reported only once there has been one.
 func emitScrapeMetrics(e telemetry.Emitter, res scrapeResult) {
 	attrs := selfObsAttrs(res.collector, res.tenant)
-
-	e.Gauge(MetricScrapeDuration, semconv.UnitSeconds,
-		"Wall-clock duration of the last scrape, per collector.",
-		res.duration.Seconds(), attrs)
 
 	failed := res.outcome.Result != recordoutcome.ResultEmpty &&
 		res.outcome.Result != recordoutcome.ResultSuccess
@@ -137,12 +143,23 @@ func emitScrapeMetrics(e telemetry.Emitter, res scrapeResult) {
 			res.duration.Seconds()/res.interval.Seconds(), attrs)
 	}
 
-	if failed {
-		errAttrs := selfObsAttrs(res.collector, res.tenant)
-		errAttrs["error.type"] = scrapeErrorType(res.err, res.panicked)
-		e.Counter(MetricScrapeErrors, semconv.UnitDimensionless,
-			"Count of failed scrapes, per collector, classified by error.type.", 1, errAttrs)
+	if !res.lastSuccess.IsZero() {
+		e.Gauge(MetricCollectorLastSuccess, telesemconv.IoM7kniExporterCollectorLastSuccessTimestampUnit,
+			telesemconv.IoM7kniExporterCollectorLastSuccessTimestampDescription,
+			float64(res.lastSuccess.Unix()), attrs)
 	}
+
+	durationAttrs := attrs
+	if failed {
+		errorType := scrapeErrorType(res.err, res.panicked)
+		durationAttrs = cloneAttrs(attrs)
+		durationAttrs["error.type"] = errorType
+		e.Counter(MetricCollectorErrors, telesemconv.IoM7kniExporterCollectorErrorsUnit,
+			telesemconv.IoM7kniExporterCollectorErrorsDescription, 1, cloneAttrs(durationAttrs))
+	}
+	e.Histogram(MetricCollectorDuration, telesemconv.IoM7kniExporterCollectorDurationUnit,
+		telesemconv.IoM7kniExporterCollectorDurationDescription,
+		res.duration.Seconds(), collectorDurationBounds, durationAttrs)
 }
 
 func emitOutcomeMetrics(

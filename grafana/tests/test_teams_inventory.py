@@ -158,7 +158,7 @@ class TeamsInventoryTests(unittest.TestCase):
         # the failed finish at 120 has the previous success flag alongside it.
         fixtures = [
             {
-                "series": f'{metric}{{tenant_id="{tenant}",collector="{collector}"}}',
+                "series": f'{metric}{{tenant_id="{tenant}",io_m7kni_exporter_collector_name="{collector}"}}',
                 "values": values,
             }
             for tenant, collector, finished, results in (
@@ -186,7 +186,7 @@ class TeamsInventoryTests(unittest.TestCase):
                     "eval_time": "3m",
                     "exp_samples": [
                         {
-                            "labels": f'{{tenant_id="{tenant}",collector="{collector}"}}',
+                            "labels": f'{{tenant_id="{tenant}",io_m7kni_exporter_collector_name="{collector}"}}',
                             "value": 180000,
                         }
                         for tenant, collector in (

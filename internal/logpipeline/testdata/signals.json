@@ -6,7 +6,7 @@
       "Kind": "sum",
       "Description": "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).",
       "AttrKeys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     }

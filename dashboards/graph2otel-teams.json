@@ -90,7 +90,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)`}, tenant_id)",
+              "query": "label_values(graph2otel_collector_availability{io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)`}, tenant_id)",
               "refId": "tenant"
             }
           },
@@ -18351,7 +18351,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "((max_over_time(graph2otel_scrape_last_timestamp_seconds{tenant_id=~\"$tenant\",collector=~\"teams[.](phone_numbers|user_configuration)\"}[$__range])) * 1000) >= ${__from}",
+                        "expr": "((max_over_time(graph2otel_scrape_last_timestamp_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"teams[.](phone_numbers|user_configuration)\"}[$__range])) * 1000) >= ${__from}",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -18376,7 +18376,7 @@
                         "__name__": true
                       },
                       "renameByName": {
-                        "collector": "Collector"
+                        "io_m7kni_exporter_collector_name": "Collector"
                       }
                     }
                   }
@@ -20852,7 +20852,7 @@
                       },
                       "spec": {
                         "refId": "C",
-                        "expr": "(max by (tenant_id) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=\"m365.teams_usage\"})) unless on (tenant_id) (max by (tenant_id) (m365_teams_usage_names_concealed_ratio{tenant_id=~\"$tenant\"}))",
+                        "expr": "(max by (tenant_id) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=\"m365.teams_usage\"})) unless on (tenant_id) (max by (tenant_id) (m365_teams_usage_names_concealed_ratio{tenant_id=~\"$tenant\"}))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -23808,7 +23808,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "1000 * ((((max by (tenant_id, collector, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))) == on (tenant_id, collector, collector_transport) group_left () (max by (tenant_id, collector, collector_transport) (max by (tenant_id, collector, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))))) unless on (tenant_id, collector, collector_transport) (count by (tenant_id, collector, collector_transport) (((max by (tenant_id, collector, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))) == on (tenant_id, collector, collector_transport) group_left () (max by (tenant_id, collector, collector_transport) (max by (tenant_id, collector, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))))) > 1)) or label_replace(label_replace(((max by (tenant_id, collector, collector_transport) (max by (tenant_id, collector, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))) and on (tenant_id, collector, collector_transport) (count by (tenant_id, collector, collector_transport) (((max by (tenant_id, collector, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))) == on (tenant_id, collector, collector_transport) group_left () (max by (tenant_id, collector, collector_transport) (max by (tenant_id, collector, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))))) > 1)), \"state\", \"unknown\", \"state\", \"^$\"), \"reason\", \"timestamp_tie\", \"reason\", \"^$\"))",
+                        "expr": "1000 * ((((max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))) == on (tenant_id, io_m7kni_exporter_collector_name, collector_transport) group_left () (max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))))) unless on (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (count by (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (((max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))) == on (tenant_id, io_m7kni_exporter_collector_name, collector_transport) group_left () (max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))))) > 1)) or label_replace(label_replace(((max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))) and on (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (count by (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (((max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))) == on (tenant_id, io_m7kni_exporter_collector_name, collector_transport) group_left () (max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport) (max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (timestamp(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))))) > 1)), \"state\", \"unknown\", \"state\", \"^$\"), \"reason\", \"timestamp_tie\", \"reason\", \"^$\"))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -24062,7 +24062,7 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "collector"
+                      "options": "io_m7kni_exporter_collector_name"
                     },
                     "properties": [
                       {
@@ -24239,7 +24239,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector) ((graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`} and (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}) == on (tenant_id, collector) group_left () max by (tenant_id, collector) (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))))) == min by (tenant_id, collector) ((graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`} and (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}) == on (tenant_id, collector) group_left () max by (tenant_id, collector) (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))))",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name) ((graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`} and (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}) == on (tenant_id, io_m7kni_exporter_collector_name) group_left () max by (tenant_id, io_m7kni_exporter_collector_name) (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))))) == min by (tenant_id, io_m7kni_exporter_collector_name) ((graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`} and (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}) == on (tenant_id, io_m7kni_exporter_collector_name) group_left () max by (tenant_id, io_m7kni_exporter_collector_name) (timestamp(graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})))))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -24316,7 +24316,7 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "collector"
+                      "options": "io_m7kni_exporter_collector_name"
                     },
                     "properties": [
                       {
@@ -24384,11 +24384,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "time() - (max by (tenant_id, collector) (graph2otel_collector_watermark_timestamp_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))",
+                        "expr": "time() - (max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_collector_watermark_timestamp_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`}))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}}"
                       }
                     }
                   }
@@ -24474,11 +24474,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector) (graph2otel_scrape_staleness_seconds{tenant_id=~\"$tenant\",collector=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_scrape_staleness_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}}"
                       }
                     }
                   }

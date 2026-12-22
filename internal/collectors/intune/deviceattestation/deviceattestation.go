@@ -158,7 +158,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	// internal/exportjob creates/polls/downloads the job and hands rows back
 	// without ever calling LogEvent, so there is no engine seam to stamp from.
 	// Left unstamped, the Scheduler's "graph" baseline would be the only stamp
-	// these rows got — a confident lie. exportjob's own graph2otel.export.*
+	// these rows got — a confident lie. exportjob's own graph2otel.report_job.*
 	// self-obs metrics pass through untouched: the decorator is log-only.
 	e = telemetry.WithTransport(e, telemetry.TransportReportExport)
 
@@ -245,11 +245,11 @@ func deviceLogEvent(row exportjob.Row) telemetry.Event {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("deviceattestation: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("deviceattestation: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("deviceattestation: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("deviceattestation: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("deviceattestation: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("deviceattestation: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

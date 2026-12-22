@@ -5,11 +5,11 @@
       "id": "collector-availability",
       "kind": "promql",
       "datasource": "prometheus",
-      "query": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability)",
+      "query": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability)",
       "empty": "required_nonempty",
       "required_labels": [
         "tenant_id",
-        "collector",
+        "io_m7kni_exporter_collector_name",
         "collector_transport",
         "state",
         "reason"
@@ -19,11 +19,11 @@
       "id": "event-lag-histogram",
       "kind": "promql",
       "datasource": "prometheus",
-      "query": "histogram_quantile(0.95, sum by (le, tenant_id, collector, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket[5m])))",
+      "query": "histogram_quantile(0.95, sum by (le, tenant_id, io_m7kni_exporter_collector_name, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket[5m])))",
       "empty": "empty_allowed",
       "required_labels": [
         "tenant_id",
-        "collector",
+        "io_m7kni_exporter_collector_name",
         "ingest_transport"
       ]
     },
@@ -43,11 +43,11 @@
       "id": "collector-staleness-query",
       "kind": "promql",
       "datasource": "prometheus",
-      "query": "max by (tenant_id, collector) (graph2otel_scrape_staleness_seconds) / max by (tenant_id, collector) (graph2otel_collector_expected_interval_seconds)",
+      "query": "max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_scrape_staleness_seconds) / max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_collector_expected_interval_seconds)",
       "empty": "empty_allowed",
       "required_labels": [
         "tenant_id",
-        "collector"
+        "io_m7kni_exporter_collector_name"
       ]
     },
     {

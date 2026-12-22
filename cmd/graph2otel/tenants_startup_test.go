@@ -756,7 +756,7 @@ func decodeExpectedIntervalPoints(t *testing.T, raw []byte) map[string]stdoutMet
 				}
 				for _, dp := range m.Data.DataPoints {
 					point := stdoutMetricPoint{seconds: dp.Value, tenantID: dp.Attributes["tenant_id"]}
-					out[dp.Attributes["collector"]] = point
+					out[dp.Attributes["io.m7kni.exporter.collector.name"]] = point
 				}
 			}
 		}

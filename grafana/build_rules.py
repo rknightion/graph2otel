@@ -166,7 +166,10 @@ def _degraded_rule_exclusions() -> str:
         raise KeyError(
             f"DEGRADED_RULE_UNSUPPORTED_COLLECTORS names unknown collector(s): {unknown}"
         )
-    return ",".join(f'collector!="{name}"' for name in sorted(DEGRADED_RULE_UNSUPPORTED_COLLECTORS))
+    return ",".join(
+        f'io_m7kni_exporter_collector_name!="{name}"'
+        for name in sorted(DEGRADED_RULE_UNSUPPORTED_COLLECTORS)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -480,19 +483,19 @@ RULES = [
     _alert(
         "g2o-collector-staleness",
         "graph2otel collector scrape stale",
-        f"max by (tenant_id, collector) ({_m('graph2otel.scrape.staleness')}) / "
-        f"max by (tenant_id, collector) ({_m('graph2otel.collector.expected_interval')})",
+        f"max by (tenant_id, io_m7kni_exporter_collector_name) ({_m('graph2otel.scrape.staleness')}) / "
+        f"max by (tenant_id, io_m7kni_exporter_collector_name) ({_m('graph2otel.collector.expected_interval')})",
         "gt",
         [3],
         "10m",
         {"severity": "critical", "category": "self-observability", "source": "graph2otel"},
-        "Collector {{ $labels.collector }} is more than 3x its expected poll interval "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} is more than 3x its expected poll interval "
         "overdue (tenant {{ $labels.tenant_id }})",
         "graph2otel_scrape_staleness_seconds / graph2otel_collector_expected_interval_seconds "
-        "for collector={{ $labels.collector }}, tenant {{ $labels.tenant_id }} has exceeded 3 "
+        "for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant {{ $labels.tenant_id }} has exceeded 3 "
         "for 10m — i.e. it has been more than 3x that COLLECTOR'S OWN effective poll interval "
         "(not a fixed second count) since its last successful scrape. Both metrics carry "
-        "exactly (tenant_id, collector), so the division is a one-to-one vector match with no "
+        "exactly (tenant_id, io_m7kni_exporter_collector_name), so the division is a one-to-one vector match with no "
         "on()/ignoring() needed. 3x tolerates one missed poll plus backoff jitter without "
         "paging — several workloads have mandatory client-side rate limiters (reporting "
         "5/10s, Identity Protection 1/s, Intune export 48/min) that make an occasional missed "
@@ -500,7 +503,7 @@ RULES = [
         "The rule sets its no-data state to Alerting because the whole query returning zero "
         "rows means every collector's self-obs signal went dark at once — the exporter process died, or a "
         "tenant's only collector was removed. It does NOT mean one collector's series "
-        "disappearing: Grafana evaluates this rule per (tenant_id, collector) combination the "
+        "disappearing: Grafana evaluates this rule per (tenant_id, io_m7kni_exporter_collector_name) combination the "
         "query actually returns, so when ONE collector among several is deliberately "
         "removed (or disabled), its ratio series simply stops existing and its alert "
         "instance resolves silently — the other collectors' instances are unaffected and "
@@ -537,15 +540,15 @@ RULES = [
         # Known app-only-unsupported collectors are excluded by name — see
         # DEGRADED_RULE_UNSUPPORTED_COLLECTORS for the list and why it is never
         # a blanket state/cause exclusion.
-        f"max by (tenant_id, collector) "
+        f"max by (tenant_id, io_m7kni_exporter_collector_name) "
         f"(max_over_time({_m('graph2otel.scrape.success')}{{{_degraded_rule_exclusions()}}}[6h]))",
         "lt",
         [1],
         "30m",
         {"severity": "warning", "category": "self-observability", "source": "graph2otel"},
-        "Collector {{ $labels.collector }} has not had a single successful scrape in 6h "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} has not had a single successful scrape in 6h "
         "(tenant {{ $labels.tenant_id }})",
-        "graph2otel_scrape_success_ratio for collector={{ $labels.collector }}, tenant "
+        "graph2otel_scrape_success_ratio for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant "
         "{{ $labels.tenant_id }} has been 0 for every sample in a 6h window. The collector "
         "is running and reporting — this is not staleness — but every run is coming back "
         "degraded or failed. The two causes worth separating are a REVOKED Graph consent "
@@ -583,21 +586,21 @@ RULES = [
     # Normalized by expected_interval for the same reason g2o-collector-staleness
     # is: window collectors run anywhere from minutes to a day apart, so one
     # absolute second count is wrong for all but one of them. Both metrics carry
-    # exactly (tenant_id, collector), so this is a one-to-one vector match with
+    # exactly (tenant_id, io_m7kni_exporter_collector_name), so this is a one-to-one vector match with
     # no on()/ignoring().
     _alert(
         "g2o-collector-watermark-stalled",
         "graph2otel window watermark not advancing",
-        f"(time() - max by (tenant_id, collector) "
+        f"(time() - max by (tenant_id, io_m7kni_exporter_collector_name) "
         f"({_m('graph2otel.collector.watermark_timestamp')})) / "
-        f"max by (tenant_id, collector) ({_m('graph2otel.collector.expected_interval')})",
+        f"max by (tenant_id, io_m7kni_exporter_collector_name) ({_m('graph2otel.collector.expected_interval')})",
         "gt",
         [20],
         "30m",
         {"severity": "critical", "category": "self-observability", "source": "graph2otel"},
-        "Collector {{ $labels.collector }} has a window watermark more than 20x its poll "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} has a window watermark more than 20x its poll "
         "interval behind now (tenant {{ $labels.tenant_id }})",
-        "The durable checkpoint watermark for collector={{ $labels.collector }}, tenant "
+        "The durable checkpoint watermark for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant "
         "{{ $labels.tenant_id }} has stopped advancing: it is more than 20x that "
         "COLLECTOR'S OWN effective poll interval behind wall-clock. This is the #417 "
         "fingerprint — a livelocked window poller that re-fetches one frozen range every "
@@ -623,13 +626,13 @@ RULES = [
     _alert(
         "g2o-checkpoint-persist-errors",
         "graph2otel checkpoint persist failing",
-        f"sum by (tenant_id, collector) "
+        f"sum by (tenant_id, io_m7kni_exporter_collector_name) "
         f"(increase({_m('graph2otel.checkpoint.persist.errors')}[15m]))",
         "gt",
         [0],
         "0m",
         {"severity": "warning", "category": "self-observability", "source": "graph2otel"},
-        "Collector {{ $labels.collector }} failing to persist its checkpoint (tenant "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} failing to persist its checkpoint (tenant "
         "{{ $labels.tenant_id }})",
         "Companion to g2o-collector-staleness: a WindowCollector's high-water mark isn't "
         "reaching disk, so a restart re-polls (or drops, depending on store) an "
@@ -642,14 +645,14 @@ RULES = [
     _alert(
         "g2o-record-integrity-loss",
         "graph2otel dropped or errored source records",
-        f"sum by (tenant_id, collector, ingest_transport) "
+        f"sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) "
         f"(increase({_m('graph2otel.record.outcomes')}"
         f'{{outcome=~"dropped|errored"}}[15m]))',
         "gt",
         [0],
         "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
-        "Collector {{ $labels.collector }} lost source records on "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} lost source records on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
         "At least one source record was dropped or errored in the last 15m. `dropped` "
         "covers deliberate rejection such as an unparseable event timestamp; `errored` "
@@ -660,13 +663,13 @@ RULES = [
     _alert(
         "g2o-payload-type-mismatch",
         "graph2otel payload JSON type changed",
-        f"sum by (tenant_id, collector, ingest_transport, field, expected_type, actual_type) "
+        f"sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, field, expected_type, actual_type) "
         f"(increase({_m('graph2otel.payload.type_mismatches')}[15m]))",
         "gt",
         [0],
         "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
-        "Payload type changed for {{ $labels.collector }} field {{ $labels.field }} "
+        "Payload type changed for {{ $labels.io_m7kni_exporter_collector_name }} field {{ $labels.field }} "
         "(tenant {{ $labels.tenant_id }})",
         "A source-controlled optional field arrived with a different JSON type. The "
         "otherwise-usable record was still emitted. Paused initially until the tenant's "
@@ -700,15 +703,15 @@ RULES = [
     ),
     _alert(
         "g2o-export-throttle-exhausted",
-        "graph2otel Intune export lost a cycle to throttling",
+        "graph2otel Intune report job lost a cycle to throttling",
         f"sum by (tenant_id, report_name) "
-        f"({teams_quality.counter_increase(_m('graph2otel.export.throttle_exhausted'), '30m')})",
+        f"({teams_quality.counter_increase(_m('graph2otel.report_job.throttle_exhausted'), '30m')})",
         "gt",
         [0],
         "0m",
         {"severity": "warning", "category": "throttle", "source": "graph2otel"},
-        "Intune export {{ $labels.report_name }} ended on a 429 (tenant {{ $labels.tenant_id }})",
-        "An Intune report export call ran out of its in-tick throttle retry budget "
+        "Intune report job {{ $labels.report_name }} ended on a 429 (tenant {{ $labels.tenant_id }})",
+        "An Intune report job call ran out of its in-tick throttle retry budget "
         "(6 retries, 10 minutes) and ended on a 429 in the last 30m, so that tick's "
         "data was not fetched until the next one. 429s that the retry absorbed do not "
         "count: they are normal and the adaptive limiter lowers its rate on them "
@@ -790,13 +793,13 @@ RULES = [
     _alert(
         "g2o-record-attrs-truncated",
         "graph2otel clipped a record's attributes to fit the backend size limit",
-        f"sum by (tenant_id, collector, ingest_transport) "
+        f"sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) "
         f"(increase({_m('graph2otel.event.attrs_truncated')}[15m]))",
         "gt",
         [0],
         "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
-        "Collector {{ $labels.collector }} emitted an oversized record on "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} emitted an oversized record on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
         "At least one log record exceeded the backend's structured-metadata size limit in "
         "the last 15m and had its largest attribute values shortened to fit (#419). This is "
@@ -811,13 +814,13 @@ RULES = [
     _alert(
         "g2o-record-over-horizon",
         "graph2otel dropped records older than the backend accept window",
-        f"sum by (tenant_id, collector, ingest_transport) "
+        f"sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) "
         f"(increase({_m('graph2otel.event.over_horizon')}[15m]))",
         "gt",
         [0],
         "0m",
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
-        "Collector {{ $labels.collector }} dropped over-age records on "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} dropped over-age records on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
         "Records were dropped because their event time was older than the backend's 7-day "
         "accept window, so sending them would have been rejected per-entry and lost anyway "

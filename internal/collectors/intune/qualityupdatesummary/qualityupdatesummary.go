@@ -138,11 +138,11 @@ func gaugePoint(base telemetry.Attrs, state, rawCount string) telemetry.GaugePoi
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("qualityupdatesummary: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("qualityupdatesummary: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("qualityupdatesummary: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("qualityupdatesummary: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("qualityupdatesummary: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("qualityupdatesummary: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

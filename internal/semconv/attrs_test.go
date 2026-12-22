@@ -21,8 +21,11 @@ func TestSelfObsConstants(t *testing.T) {
 }
 
 func TestCollectorConstants(t *testing.T) {
-	if AttrCollector != "collector" {
-		t.Errorf("AttrCollector = %q, want %q", AttrCollector, "collector")
+	if AttrCollector != "io.m7kni.exporter.collector.name" {
+		t.Errorf("AttrCollector = %q, want %q", AttrCollector, "io.m7kni.exporter.collector.name")
+	}
+	if AttrLogCollector != "collector" {
+		t.Errorf("AttrLogCollector = %q, want %q", AttrLogCollector, "collector")
 	}
 	if AttrCollectorTransport != "collector.transport" {
 		t.Errorf("AttrCollectorTransport = %q, want %q", AttrCollectorTransport, "collector.transport")

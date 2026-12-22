@@ -151,11 +151,11 @@ func deviceLogEvent(row exportjob.Row) telemetry.Event {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("deviceswithoutcompliancepolicy: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("deviceswithoutcompliancepolicy: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("deviceswithoutcompliancepolicy: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("deviceswithoutcompliancepolicy: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("deviceswithoutcompliancepolicy: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("deviceswithoutcompliancepolicy: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

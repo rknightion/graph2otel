@@ -163,7 +163,7 @@ them to logs.
   violate the rule, but a display name would read better on a dashboard. Left as
   a post-1.0 polish item against the agreements collector, not fixed here.
 - The framework self-obs metrics carry `tenant_id` (bounded by configured tenant
-  count) and `collector` / `metric.name` / `report_name` / `tier` / `error.type`
+  count) and `io.m7kni.exporter.collector.name` / `metric.name` / `report_name` / `tier` / `error.type`
   (all bounded enums). Clean.
 
 ## Logs — PASS (per-entity data correctly confined to logs)
@@ -208,7 +208,7 @@ with exactly one documented exception: the Intune **export-report** collectors
 row in [`collectors.md`](./collectors.md) declaring the scope, which is generated
 from the registry and cannot go stale the way an enumeration here did) each
 require **one write-level scope**,
-`DeviceManagementManagedDevices.ReadWrite.All`, solely to *create* an export job
+`DeviceManagementManagedDevices.ReadWrite.All`, solely to *create* a report job
 (`POST /deviceManagement/reports/exportJobs`) — a documented Microsoft Graph
 requirement, not a graph2otel design choice. graph2otel only reads the exported
 result back; it never writes Intune configuration or device state. These
@@ -231,7 +231,7 @@ destructive actions) is explicitly in the never-request list.
 **Gate cleared.** Zero unresolved cardinality-boundary violations in metrics;
 per-entity data correctly confined to logs; the sensitivity documentation
 corrected against actual emission; permission scopes least-privilege with the one
-documented, opt-in export-job write exception, and its preflight record fixed.
+documented, opt-in report-job write exception, and its preflight record fixed.
 The one minor observation (agreements object-ID label) is bounded and tracked as
 post-1.0 polish, not a release blocker.
 

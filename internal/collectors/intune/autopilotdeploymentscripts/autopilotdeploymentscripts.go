@@ -152,11 +152,11 @@ func scriptLogEvent(row exportjob.Row) telemetry.Event {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("autopilotdeploymentscripts: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("autopilotdeploymentscripts: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("autopilotdeploymentscripts: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("autopilotdeploymentscripts: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("autopilotdeploymentscripts: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("autopilotdeploymentscripts: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

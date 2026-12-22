@@ -40,7 +40,7 @@ groups:
     instrument: counter
     unit: "1"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: field
         requirement_level: required
@@ -70,7 +70,7 @@ groups:
     instrument: gauge
     unit: "{path}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -83,7 +83,7 @@ groups:
     instrument: gauge
     unit: "s"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -96,7 +96,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -109,7 +109,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -122,7 +122,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -135,7 +135,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -160,7 +160,7 @@ groups:
     instrument: counter
     unit: "1"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -173,7 +173,7 @@ groups:
     instrument: gauge
     unit: "{collector}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: collector.transport
         requirement_level: required
@@ -192,7 +192,7 @@ groups:
     instrument: gauge
     unit: "s"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -205,7 +205,7 @@ groups:
     instrument: gauge
     unit: "s"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -218,7 +218,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: ingest_transport
         requirement_level: required
@@ -233,7 +233,7 @@ groups:
     instrument: histogram
     unit: "s"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: ingest_transport
         requirement_level: required
@@ -248,7 +248,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: ingest_transport
         requirement_level: required
@@ -263,7 +263,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -276,7 +276,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -356,11 +356,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.export.bytes
+  - id: metric.graph2otel.report_job.bytes
     type: metric
-    metric_name: graph2otel.export.bytes
+    metric_name: graph2otel.report_job.bytes
     stability: development
-    brief: "Size in bytes of the last downloaded export ZIP."
+    brief: "Size in bytes of the last downloaded report ZIP."
     instrument: gauge
     unit: "By"
     attributes:
@@ -369,11 +369,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.export.duration_seconds
+  - id: metric.graph2otel.report_job.duration
     type: metric
-    metric_name: graph2otel.export.duration_seconds
+    metric_name: graph2otel.report_job.duration
     stability: development
-    brief: "Wall-clock duration of the last export job from create to terminal state."
+    brief: "Wall-clock duration of the last report job from create to terminal state."
     instrument: gauge
     unit: "s"
     attributes:
@@ -382,11 +382,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.export.jobs
+  - id: metric.graph2otel.report_job.jobs
     type: metric
-    metric_name: graph2otel.export.jobs
+    metric_name: graph2otel.report_job.jobs
     stability: development
-    brief: "Intune export jobs by terminal result."
+    brief: "Intune report jobs by terminal result."
     instrument: counter
     unit: "{job}"
     attributes:
@@ -397,11 +397,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.export.poll_count
+  - id: metric.graph2otel.report_job.poll_count
     type: metric
-    metric_name: graph2otel.export.poll_count
+    metric_name: graph2otel.report_job.poll_count
     stability: development
-    brief: "Number of status polls the last export job needed to reach a terminal state."
+    brief: "Number of status polls the last report job needed to reach a terminal state."
     instrument: gauge
     unit: "{poll}"
     attributes:
@@ -410,11 +410,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.export.throttle_exhausted
+  - id: metric.graph2otel.report_job.throttle_exhausted
     type: metric
-    metric_name: graph2otel.export.throttle_exhausted
+    metric_name: graph2otel.report_job.throttle_exhausted
     stability: development
-    brief: "Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted."
+    brief: "Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted."
     instrument: counter
     unit: "{job}"
     attributes:
@@ -542,7 +542,7 @@ groups:
     attributes:
       - ref: attribution
         requirement_level: required
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: currency
         requirement_level: required
@@ -561,7 +561,7 @@ groups:
     instrument: counter
     unit: "{point}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: ingest_transport
         requirement_level: required
@@ -580,7 +580,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: ingest_transport
         requirement_level: required
@@ -597,7 +597,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -823,7 +823,7 @@ groups:
     attributes:
       - ref: actual_type
         requirement_level: required
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: expected_type
         requirement_level: required
@@ -842,7 +842,7 @@ groups:
     instrument: counter
     unit: "{record}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: ingest_transport
         requirement_level: required
@@ -859,35 +859,7 @@ groups:
     instrument: gauge
     unit: "1"
     attributes:
-      - ref: collector
-        requirement_level: required
-      - ref: tenant_id
-        requirement_level:
-          conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.scrape.duration
-    type: metric
-    metric_name: graph2otel.scrape.duration
-    stability: development
-    brief: "Wall-clock duration of the last scrape, per collector."
-    instrument: gauge
-    unit: "s"
-    attributes:
-      - ref: collector
-        requirement_level: required
-      - ref: tenant_id
-        requirement_level:
-          conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.scrape.errors
-    type: metric
-    metric_name: graph2otel.scrape.errors
-    stability: development
-    brief: "Count of failed scrapes, per collector, classified by error.type."
-    instrument: counter
-    unit: "1"
-    attributes:
-      - ref: collector
-        requirement_level: required
-      - ref: error.type
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -900,7 +872,7 @@ groups:
     instrument: gauge
     unit: "s"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -913,7 +885,7 @@ groups:
     instrument: counter
     unit: "{run}"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: ingest_transport
         requirement_level: required
@@ -930,7 +902,7 @@ groups:
     instrument: gauge
     unit: "s"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:
@@ -943,7 +915,7 @@ groups:
     instrument: gauge
     unit: "1"
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
       - ref: tenant_id
         requirement_level:

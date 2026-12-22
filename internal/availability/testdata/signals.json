@@ -6,8 +6,8 @@
       "Kind": "gauge",
       "Description": "Current bounded availability state for each logical collector.",
       "AttrKeys": [
-        "collector",
         "collector.transport",
+        "io.m7kni.exporter.collector.name",
         "reason",
         "state",
         "tenant_id"

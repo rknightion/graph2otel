@@ -17,34 +17,29 @@ attribute below is a bounded enum or a configured low-cardinality name, so each 
 | `graph2otel.annotation.degraded` | gauge | `1` |  | Whether the most recent Grafana annotation write failed and has not been recovered by a later success. |
 | `graph2otel.annotation.dropped` | counter | `{annotation}` | `reason`, `tenant_id` | Annotations that did not reach Grafana since process start, by bounded reason (duplicate is the steady state on a state-shaped source, not a fault). |
 | `graph2otel.annotation.published` | counter | `{annotation}` | `category`, `tenant_id` | Annotations accepted by the Grafana annotations API since process start. |
-| `graph2otel.api.unexpected` | counter | `1` | `collector`, `field`, `kind`, `tenant_id` | Microsoft API responses that did not match what this collector was built against, by kind. Non-zero means an assumption needs re-checking; see the WARN log for the offending value. |
+| `graph2otel.api.unexpected` | counter | `1` | `field`, `io.m7kni.exporter.collector.name`, `kind`, `tenant_id` | Microsoft API responses that did not match what this collector was built against, by kind. Non-zero means an assumption needs re-checking; see the WARN log for the offending value. |
 | `graph2otel.blob.categories` | gauge | `{category}` | `state`, `tenant_id` | Azure diagnostic-settings categories on the aadiam provider, by census state: consumed / enabled_unread (billed but read by no collector) / mapped_but_disabled (a collector polls a container that is never written) / disabled. |
-| `graph2otel.blob.endpoint_paths` | gauge | `{path}` | `collector`, `tenant_id` | Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap (#185). |
-| `graph2otel.blob.event_age` | gauge | `s` | `collector`, `tenant_id` | Freshest blob event age this tick - the metric propagation floor (#128). |
-| `graph2otel.blob.metric_emitted` | counter | `{record}` | `collector`, `tenant_id` | Blob records that reached the metrics path (#128). |
-| `graph2otel.blob.metric_gated` | counter | `{record}` | `collector`, `tenant_id` | Blob records too old for the metrics path, taken log-only (#128). |
-| `graph2otel.blob.records_dropped` | counter | `{record}` | `collector`, `tenant_id` | Blob records dropped because they had no parseable event time (#275). |
-| `graph2otel.blob.self_excluded` | counter | `{record}` | `collector`, `tenant_id` | Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154). |
+| `graph2otel.blob.endpoint_paths` | gauge | `{path}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap (#185). |
+| `graph2otel.blob.event_age` | gauge | `s` | `io.m7kni.exporter.collector.name`, `tenant_id` | Freshest blob event age this tick - the metric propagation floor (#128). |
+| `graph2otel.blob.metric_emitted` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Blob records that reached the metrics path (#128). |
+| `graph2otel.blob.metric_gated` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Blob records too old for the metrics path, taken log-only (#128). |
+| `graph2otel.blob.records_dropped` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Blob records dropped because they had no parseable event time (#275). |
+| `graph2otel.blob.self_excluded` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154). |
 | `graph2otel.build_info` | gauge | `1` | `go.version`, `version` | Constant 1 build-info gauge; carries the graph2otel version and Go runtime version as attributes. |
-| `graph2otel.checkpoint.persist.errors` | counter | `1` | `collector`, `tenant_id` | Count of failed checkpoint high-water-mark persists, per collector. |
-| `graph2otel.collector.availability` | gauge | `{collector}` | `collector`, `collector.transport`, `reason`, `state`, `tenant_id` | Current bounded availability state for each logical collector. |
-| `graph2otel.collector.expected_interval` | gauge | `s` | `collector`, `tenant_id` | Effective poll interval, in seconds, the scheduler uses for each registered collector - the value actually applied after a non-positive override fell back to the collector's own default, never the raw config value. |
-| `graph2otel.collector.watermark_timestamp` | gauge | `s` | `collector`, `tenant_id` | Unix epoch seconds of each window collector's durable checkpoint watermark - the last fully-processed event time, which advances every poll even when the window drained no records. A value that stops advancing is a stalled window, not a quiet tenant. |
-| `graph2otel.event.attrs_truncated` | counter | `{record}` | `collector`, `ingest_transport`, `tenant_id` | Log records whose attributes were clipped to fit the backend's structured-metadata size limit. The record was still delivered; some attribute content was not. |
-| `graph2otel.event.lag` | histogram | `s` | `collector`, `ingest_transport`, `tenant_id` | Age of a source event when graph2otel handed its log record to the telemetry emitter. |
-| `graph2otel.event.over_horizon` | counter | `{record}` | `collector`, `ingest_transport`, `tenant_id` | Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway. |
-| `graph2otel.eventhub.records_dropped` | counter | `{record}` | `collector`, `tenant_id` | Event Hub records dropped because they had no parseable event time. |
-| `graph2otel.eventhub.self_excluded` | counter | `{record}` | `collector`, `tenant_id` | Event Hub records dropped by exclude_self. |
+| `graph2otel.checkpoint.persist.errors` | counter | `1` | `io.m7kni.exporter.collector.name`, `tenant_id` | Count of failed checkpoint high-water-mark persists, per collector. |
+| `graph2otel.collector.availability` | gauge | `{collector}` | `collector.transport`, `io.m7kni.exporter.collector.name`, `reason`, `state`, `tenant_id` | Current bounded availability state for each logical collector. |
+| `graph2otel.collector.expected_interval` | gauge | `s` | `io.m7kni.exporter.collector.name`, `tenant_id` | Effective poll interval, in seconds, the scheduler uses for each registered collector - the value actually applied after a non-positive override fell back to the collector's own default, never the raw config value. |
+| `graph2otel.collector.watermark_timestamp` | gauge | `s` | `io.m7kni.exporter.collector.name`, `tenant_id` | Unix epoch seconds of each window collector's durable checkpoint watermark - the last fully-processed event time, which advances every poll even when the window drained no records. A value that stops advancing is a stalled window, not a quiet tenant. |
+| `graph2otel.event.attrs_truncated` | counter | `{record}` | `ingest_transport`, `io.m7kni.exporter.collector.name`, `tenant_id` | Log records whose attributes were clipped to fit the backend's structured-metadata size limit. The record was still delivered; some attribute content was not. |
+| `graph2otel.event.lag` | histogram | `s` | `ingest_transport`, `io.m7kni.exporter.collector.name`, `tenant_id` | Age of a source event when graph2otel handed its log record to the telemetry emitter. |
+| `graph2otel.event.over_horizon` | counter | `{record}` | `ingest_transport`, `io.m7kni.exporter.collector.name`, `tenant_id` | Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway. |
+| `graph2otel.eventhub.records_dropped` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Event Hub records dropped because they had no parseable event time. |
+| `graph2otel.eventhub.self_excluded` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Event Hub records dropped by exclude_self. |
 | `graph2otel.eventhub.unrouted` | counter | `{record}` | `reason`, `tenant_id` | Event Hub diagnostic objects not attributable to a selected collector. |
 | `graph2otel.exo.http.client.request.duration` | histogram | `s` | `exo.cmdlet`, `http.request.method`, `http.response.status_code`, `server.address`, `tenant_id` | Duration of an outbound Exchange Online admin API cmdlet invocation. |
 | `graph2otel.exo.http_4xx` | counter | `1` | `exo.cmdlet`, `http.response.status_code`, `tenant_id` | Count of 4xx responses graph2otel received from its own outbound Exchange Online admin API calls. |
 | `graph2otel.exo.http_5xx` | counter | `1` | `exo.cmdlet`, `http.response.status_code`, `tenant_id` | Count of 5xx responses graph2otel received from its own outbound Exchange Online admin API calls. |
 | `graph2otel.exo.throttle.count` | counter | `1` | `exo.cmdlet`, `tenant_id` | Count of 429 throttle responses observed from the Exchange Online admin API. |
-| `graph2otel.export.bytes` | gauge | `By` | `report_name`, `tenant_id` | Size in bytes of the last downloaded export ZIP. |
-| `graph2otel.export.duration_seconds` | gauge | `s` | `report_name`, `tenant_id` | Wall-clock duration of the last export job from create to terminal state. |
-| `graph2otel.export.jobs` | counter | `{job}` | `report_name`, `result`, `tenant_id` | Intune export jobs by terminal result. |
-| `graph2otel.export.poll_count` | gauge | `{poll}` | `report_name`, `tenant_id` | Number of status polls the last export job needed to reach a terminal state. |
-| `graph2otel.export.throttle_exhausted` | counter | `{job}` | `report_name`, `tenant_id` | Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted. |
 | `graph2otel.graphclient.http_4xx` | counter | `1` | `http.response.status_code`, `tenant_id`, `workload` | Count of 4xx responses graph2otel received from its own outbound Microsoft Graph calls. |
 | `graph2otel.graphclient.http_5xx` | counter | `1` | `http.response.status_code`, `tenant_id`, `workload` | Count of 5xx responses graph2otel received from its own outbound Microsoft Graph calls. |
 | `graph2otel.http.client.request.duration` | histogram | `s` | `http.request.method`, `http.response.status_code`, `server.address`, `tenant_id` | Duration of an outbound Microsoft Graph HTTP request. |
@@ -52,10 +47,10 @@ attribute below is a bounded enum or a configured low-cardinality name, so each 
 | `graph2otel.hunt.http_4xx` | counter | `1` | `http.response.status_code`, `hunt.query`, `tenant_id` | Count of 4xx responses graph2otel received from its own advanced-hunting queries. |
 | `graph2otel.hunt.http_5xx` | counter | `1` | `http.response.status_code`, `hunt.query`, `tenant_id` | Count of 5xx responses graph2otel received from its own advanced-hunting queries. |
 | `graph2otel.hunt.throttle.count` | counter | `1` | `hunt.query`, `tenant_id` | Count of 429 throttle responses observed from the advanced-hunting API. |
-| `graph2otel.ingest.cost.projected` | gauge | `{microunit}` | `attribution`, `collector`, `currency`, `ingest_transport`, `price_version`, `tenant_id` | Estimated recurring steady-state ingest cost projected from cumulative process-lifetime observations; payload-byte attribution is estimated, not an invoice. |
-| `graph2otel.ingest.emitted_points` | counter | `{point}` | `collector`, `ingest_transport`, `signal`, `tenant_id`, `traffic_class` | Exact metric and log points emitted after cardinality limiting and handed to the OpenTelemetry SDK. |
-| `graph2otel.ingest.source_records` | counter | `{record}` | `collector`, `ingest_transport`, `tenant_id`, `traffic_class` | Count of logical source records fetched by completed collector runs, classified by traffic phase. |
-| `graph2otel.logpipeline.self_excluded` | counter | `{record}` | `collector`, `tenant_id` | Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176). |
+| `graph2otel.ingest.cost.projected` | gauge | `{microunit}` | `attribution`, `currency`, `ingest_transport`, `io.m7kni.exporter.collector.name`, `price_version`, `tenant_id` | Estimated recurring steady-state ingest cost projected from cumulative process-lifetime observations; payload-byte attribution is estimated, not an invoice. |
+| `graph2otel.ingest.emitted_points` | counter | `{point}` | `ingest_transport`, `io.m7kni.exporter.collector.name`, `signal`, `tenant_id`, `traffic_class` | Exact metric and log points emitted after cardinality limiting and handed to the OpenTelemetry SDK. |
+| `graph2otel.ingest.source_records` | counter | `{record}` | `ingest_transport`, `io.m7kni.exporter.collector.name`, `tenant_id`, `traffic_class` | Count of logical source records fetched by completed collector runs, classified by traffic phase. |
+| `graph2otel.logpipeline.self_excluded` | counter | `{record}` | `io.m7kni.exporter.collector.name`, `tenant_id` | Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176). |
 | `graph2otel.mdca.http.client.request.duration` | histogram | `s` | `http.request.method`, `http.response.status_code`, `mdca.operation`, `server.address`, `tenant_id` | Duration of an outbound Microsoft Defender for Cloud Apps API HTTP request. |
 | `graph2otel.mdca.http_4xx` | counter | `1` | `http.response.status_code`, `mdca.operation`, `tenant_id` | Count of 4xx responses graph2otel received from its own outbound Microsoft Defender for Cloud Apps API calls. |
 | `graph2otel.mdca.http_5xx` | counter | `1` | `http.response.status_code`, `mdca.operation`, `tenant_id` | Count of 5xx responses graph2otel received from its own outbound Microsoft Defender for Cloud Apps API calls. |
@@ -73,15 +68,18 @@ attribute below is a bounded enum or a configured low-cardinality name, so each 
 | `graph2otel.otlp.logs.dropped_records` | counter | `{record}` |  | Log records dropped locally, rejected by the receiver, or unconfirmed after a failed export. |
 | `graph2otel.otlp.retry_attempts` | counter | `{retry}` | `signal` | Exact second-and-later exporter retry-loop attempts; excludes redirects and transparent connection retries. |
 | `graph2otel.otlp.transmitted_payload.bytes` | counter | `By` | `signal` | Exact post-compression OTLP payload bytes accepted by the client transport; excludes protocol and network framing. |
-| `graph2otel.payload.type_mismatches` | counter | `{record}` | `actual_type`, `collector`, `expected_type`, `field`, `ingest_transport`, `tenant_id` | Count of payload fields whose JSON type differed from the expected type. |
-| `graph2otel.record.outcomes` | counter | `{record}` | `collector`, `ingest_transport`, `outcome`, `tenant_id` | Count of source records by processing outcome. |
-| `graph2otel.scrape.budget` | gauge | `1` | `collector`, `tenant_id` | Last scrape's duration as a fraction of the collector's poll interval. |
-| `graph2otel.scrape.duration` | gauge | `s` | `collector`, `tenant_id` | Wall-clock duration of the last scrape, per collector. |
-| `graph2otel.scrape.errors` | counter | `1` | `collector`, `error.type`, `tenant_id` | Count of failed scrapes, per collector, classified by error.type. |
-| `graph2otel.scrape.last_timestamp` | gauge | `s` | `collector`, `tenant_id` | Unix time, in seconds, at which the most recent scrape finished. |
-| `graph2otel.scrape.outcomes` | counter | `{run}` | `collector`, `ingest_transport`, `result`, `tenant_id` | Count of collector runs by reconciled record outcome. |
-| `graph2otel.scrape.staleness` | gauge | `s` | `collector`, `tenant_id` | Seconds elapsed since this collector's last successful scrape. |
-| `graph2otel.scrape.success` | gauge | `1` | `collector`, `tenant_id` | 1 if the last scrape result was empty or success; 0 for partial or failure. |
+| `graph2otel.payload.type_mismatches` | counter | `{record}` | `actual_type`, `expected_type`, `field`, `ingest_transport`, `io.m7kni.exporter.collector.name`, `tenant_id` | Count of payload fields whose JSON type differed from the expected type. |
+| `graph2otel.record.outcomes` | counter | `{record}` | `ingest_transport`, `io.m7kni.exporter.collector.name`, `outcome`, `tenant_id` | Count of source records by processing outcome. |
+| `graph2otel.report_job.bytes` | gauge | `By` | `report_name`, `tenant_id` | Size in bytes of the last downloaded report ZIP. |
+| `graph2otel.report_job.duration` | gauge | `s` | `report_name`, `tenant_id` | Wall-clock duration of the last report job from create to terminal state. |
+| `graph2otel.report_job.jobs` | counter | `{job}` | `report_name`, `result`, `tenant_id` | Intune report jobs by terminal result. |
+| `graph2otel.report_job.poll_count` | gauge | `{poll}` | `report_name`, `tenant_id` | Number of status polls the last report job needed to reach a terminal state. |
+| `graph2otel.report_job.throttle_exhausted` | counter | `{job}` | `report_name`, `tenant_id` | Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted. |
+| `graph2otel.scrape.budget` | gauge | `1` | `io.m7kni.exporter.collector.name`, `tenant_id` | Last scrape's duration as a fraction of the collector's poll interval. |
+| `graph2otel.scrape.last_timestamp` | gauge | `s` | `io.m7kni.exporter.collector.name`, `tenant_id` | Unix time, in seconds, at which the most recent scrape finished. |
+| `graph2otel.scrape.outcomes` | counter | `{run}` | `ingest_transport`, `io.m7kni.exporter.collector.name`, `result`, `tenant_id` | Count of collector runs by reconciled record outcome. |
+| `graph2otel.scrape.staleness` | gauge | `s` | `io.m7kni.exporter.collector.name`, `tenant_id` | Seconds elapsed since this collector's last successful scrape. |
+| `graph2otel.scrape.success` | gauge | `1` | `io.m7kni.exporter.collector.name`, `tenant_id` | 1 if the last scrape result was empty or success; 0 for partial or failure. |
 | `graph2otel.series.active` | gauge | `{series}` | `metric.name` | Exact distinct active time series emitted for `metric.name` during the last export interval, AFTER cardinality limiting - the series actually billed. What was shed is graph2otel.series.clipped. |
 | `graph2otel.series.clipped` | gauge | `{series}` | `metric.name`, `mode` | Series clipped from `metric.name` during the last interval: `mode=folded` were summed into the `other` bucket, `mode=dropped` were discarded because the metric is not additive and a synthetic aggregate would be worse than the loss. |
 | `graph2otel.series.limit` | gauge | `{series}` |  | Configured per-metric active-series limit (cardinality.per_metric_limit): past it the top series by value are kept and the tail is folded into an `other` bucket or dropped. Emitted only when a positive limit is configured. |
@@ -94,6 +92,9 @@ attribute below is a bounded enum or a configured low-cardinality name, so each 
 | `graph2otel.throttle.count` | counter | `1` | `tenant_id`, `workload` | Count of throttle responses observed from Microsoft Graph. |
 | `graph2otel.throttle.effective_rate_per_minute` | gauge | `{request}/min` | `tenant_id`, `workload` | Current client-side request rate of an adaptive workload limiter, lowered on 429s and raised after runs of successful requests. |
 | `graph2otel.throttle.limit_percentage` | gauge | `%` | `tenant_id`, `workload` | Graph-reported throttle budget consumption at the time of a 429 (x-ms-throttle-limit-percentage). |
+| `io.m7kni.exporter.collector.duration` | histogram | `s` | `error.type`, `io.m7kni.exporter.collector.name` | Time one collection took, whether it succeeded or failed. |
+| `io.m7kni.exporter.collector.errors` | counter | `{error}` | `error.type`, `io.m7kni.exporter.collector.name` | Errors a collector met, including those that did not fail the whole collection. |
+| `io.m7kni.exporter.collector.last_success.timestamp` | gauge | `s` | `io.m7kni.exporter.collector.name` | Unix time at which the collector last finished a collection without failing. |
 
 ## Spans
 
@@ -103,7 +104,7 @@ One collector scrape cycle executed by internal/collector.Scheduler; runtime spa
 
 | Attribute | Requirement |
 | --- | --- |
-| `collector` | required |
+| `io.m7kni.exporter.collector.name` | required |
 
 ### `graph2otel.upstream.http` (client)
 
@@ -153,11 +154,6 @@ Type `string`, for example `command_line`.
 
 Bounded Grafana annotation category.
 Type `string`, for example `startup`.
-
-### `collector`
-
-Logical name of the collector producing the signal.
-Type `string`, for example `entra.signins`.
 
 ### `collector.transport`
 
@@ -231,11 +227,16 @@ Ingest transport that produced the signal.
 | `eventhub` | Azure Event Hubs diagnostic-log partition-offset consumer. |
 | `o365_activity` | Office 365 Management Activity API subscription feed. |
 | `audit_query` | Microsoft Graph async audit-query job engine. |
-| `report_export` | Microsoft Intune reports-export async job engine. |
+| `report_export` | Microsoft Intune report job engine. |
 | `mdca` | Microsoft Defender for Cloud Apps legacy portal API. |
 | `exchange_online` | Exchange Online admin API cmdlet transport. |
 | `vaac` | Teams voice analytics transport. |
 | `teams_admin` | Microsoft Teams admin REST API transport. |
+
+### `io.m7kni.exporter.collector.name`
+
+Name of the collector, the unit inside the exporter that fetches one area.
+Type `string`, for example `devices`.
 
 ### `kind`
 
@@ -292,12 +293,12 @@ Type `string`, for example `healthy`.
 
 ### `report_name`
 
-Intune report-export job report name.
+Intune report job report name.
 Type `string`, for example `Devices`.
 
 ### `result`
 
-Bounded terminal result of a collector scrape run or Intune export job.
+Bounded terminal result of a collector scrape run or Intune report job.
 Type `string`, for example `success`.
 
 ### `signal`

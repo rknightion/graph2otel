@@ -27,9 +27,6 @@ const AttrsTruncatedKeysKey = attribute.Key("attrs.truncated_keys")
 // CategoryKey is category: Bounded Grafana annotation category.
 const CategoryKey = attribute.Key("category")
 
-// CollectorKey is collector: Logical name of the collector producing the signal.
-const CollectorKey = attribute.Key("collector")
-
 // CollectorTransportKey is collector.transport: Resolved transport for a collector availability point.
 const CollectorTransportKey = attribute.Key("collector.transport")
 
@@ -97,7 +94,7 @@ var (
 	IngestTransportO365Activity = IngestTransportKey.String("o365_activity")
 	// IngestTransportAuditQuery is the value "audit_query": Microsoft Graph async audit-query job engine.
 	IngestTransportAuditQuery = IngestTransportKey.String("audit_query")
-	// IngestTransportReportExport is the value "report_export": Microsoft Intune reports-export async job engine.
+	// IngestTransportReportExport is the value "report_export": Microsoft Intune report job engine.
 	IngestTransportReportExport = IngestTransportKey.String("report_export")
 	// IngestTransportMdca is the value "mdca": Microsoft Defender for Cloud Apps legacy portal API.
 	IngestTransportMdca = IngestTransportKey.String("mdca")
@@ -108,6 +105,9 @@ var (
 	// IngestTransportTeamsAdmin is the value "teams_admin": Microsoft Teams admin REST API transport.
 	IngestTransportTeamsAdmin = IngestTransportKey.String("teams_admin")
 )
+
+// IoM7kniExporterCollectorNameKey is io.m7kni.exporter.collector.name: Name of the collector, the unit inside the exporter that fetches one area.
+const IoM7kniExporterCollectorNameKey = attribute.Key("io.m7kni.exporter.collector.name")
 
 // KindKey is kind: Bounded wirecheck finding classification.
 const KindKey = attribute.Key("kind")
@@ -159,10 +159,10 @@ const PriceVersionKey = attribute.Key("price_version")
 // ReasonKey is reason: Bounded explanation for collector availability state, dropped annotations or unrouted Event Hub objects.
 const ReasonKey = attribute.Key("reason")
 
-// ReportNameKey is report_name: Intune report-export job report name.
+// ReportNameKey is report_name: Intune report job report name.
 const ReportNameKey = attribute.Key("report_name")
 
-// ResultKey is result: Bounded terminal result of a collector scrape run or Intune export job.
+// ResultKey is result: Bounded terminal result of a collector scrape run or Intune report job.
 const ResultKey = attribute.Key("result")
 
 // SignalKey is signal: Telemetry signal kind for OTLP delivery, transport and emitted-point accounting.

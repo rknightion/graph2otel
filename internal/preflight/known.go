@@ -13,7 +13,7 @@ var ExpectedExceptionScopes = map[string]string{
 	// result back. This is documented Microsoft Graph behavior, not a
 	// graph2otel design choice. See the export-job write-scope note in
 	// docs/graph-api-gotchas.md.
-	"DeviceManagementManagedDevices.ReadWrite.All": "required only to CREATE an Intune reports-export job " +
+	"DeviceManagementManagedDevices.ReadWrite.All": "required only to CREATE an Intune report job " +
 		"(POST /deviceManagement/reports/exportJobs — used by the app-install, certificate-inventory, and " +
 		"Defender-agent report collectors); graph2otel only reads the exported result back, never writes any " +
 		"Intune configuration or device state. Any one of the three DeviceManagement*.ReadWrite.All scopes " +

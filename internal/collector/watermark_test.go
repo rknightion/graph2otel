@@ -44,7 +44,7 @@ func TestEmitWatermarkTimestampsReportsOneSeriesPerWindowCursor(t *testing.T) {
 		"entra.directory_audits":    float64(fresh.Unix()),
 	}
 	for _, p := range points {
-		name := p.Attrs["collector"]
+		name := p.Attrs["io.m7kni.exporter.collector.name"]
 		wantValue, ok := want[name]
 		if !ok {
 			t.Fatalf("unexpected collector %q: %+v", name, points)
@@ -108,7 +108,7 @@ func TestEmitWatermarkTimestampsSkipsWhatHasNoWatermark(t *testing.T) {
 		t.Fatalf("len(points) = %d, want 1 (only the drained window cursor): %+v",
 			len(points), points)
 	}
-	if got := points[0].Attrs["collector"]; got != "entra.directory_audits" {
+	if got := points[0].Attrs["io.m7kni.exporter.collector.name"]; got != "entra.directory_audits" {
 		t.Errorf("collector = %q, want entra.directory_audits", got)
 	}
 	if got := points[0].Value; got != float64(live.Unix()) {

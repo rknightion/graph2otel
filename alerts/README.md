@@ -243,7 +243,7 @@ collector — graph2otel's collectors range from minutes to 24h. It now fires on
 (`graph2otel.collector.expected_interval`, the scheduler's resolved value —
 reflecting a clamped or defaulted interval, never the raw config override), so a
 5-minute and a 24-hour collector each get a correct threshold with no manual rule
-edit. Both metrics carry exactly `(tenant_id, collector)`, so the division is a
+edit. Both metrics carry exactly `(tenant_id, io_m7kni_exporter_collector_name)`, so the division is a
 plain one-to-one vector match — no `on()`/`ignoring()` needed. The multiplier is
 `3`, not `2`: several workloads have mandatory client-side rate limiters
 (reporting 5/10s, Identity Protection 1/s per tenant, Intune export 48/min) that
@@ -286,7 +286,7 @@ staleness/expected-interval pair gone at once, meaning the exporter process
 died, or (the degenerate case) a tenant's only collector was removed. **It does
 NOT mean, and previously mis-stated, that one collector's series disappearing
 triggers it.** Grafana evaluates this multi-dimensional rule per
-`(tenant_id, collector)` combination the query actually returns: when a single
+`(tenant_id, io_m7kni_exporter_collector_name)` combination the query actually returns: when a single
 collector is deliberately removed (a code change) or disabled (a config change),
 its own ratio series simply stops existing on the next evaluation and that
 alert INSTANCE resolves silently — the surviving collectors' instances, and the

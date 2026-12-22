@@ -194,12 +194,12 @@ limiters that make an occasional missed poll routine.
 returning zero rows means every collector's self-observability signal went dark
 at once: the process died, or the only collector for a tenant was removed. It
 does **not** mean one collector disappearing. Grafana evaluates this rule per
-`(tenant_id, collector)` pair the query returns, so a deliberately removed or
+`(tenant_id, io_m7kni_exporter_collector_name)` pair the query returns, so a deliberately removed or
 disabled collector simply stops having a series and its instance resolves
 silently. That is the correct outcome, not a gap.
 
 **Evaluator error:** `Error`. A vector-match failure here would mean the two
-metrics stopped carrying the same `(tenant_id, collector)` label pair, which is a
+metrics stopped carrying the same `(tenant_id, io_m7kni_exporter_collector_name)` label pair, which is a
 graph2otel bug worth seeing rather than swallowing.
 
 **False positives:** a long-running Graph call near an interval boundary can push
@@ -370,7 +370,7 @@ graph2otel's side. Intentional filters and overlap dedupe are separate outcomes
 and do not fire this rule.
 
 **Remediation:** open **Self-obs → Record outcome accounting** and split by
-`outcome` and `collector`. `dropped` on a log-shaped collector usually means a
+`outcome` and `io_m7kni_exporter_collector_name`. `dropped` on a log-shaped collector usually means a
 timestamp field changed shape upstream — check
 `g2o-payload-type-mismatch` and the Microsoft API drift panel. Sustained
 `errored` on one collector is a mapper bug: capture the raw payload and open an
@@ -555,7 +555,7 @@ there is not an impact. `g2o-export-throttle-exhausted` covers it.
 An Intune report export call ran out of its in-tick throttle retry budget (6
 retries or 10 minutes) and ended on a 429, so that tick's data was not fetched
 until the next one. This is the impact signal for the `intune-export` workload.
-`graph2otel_export_throttle_exhausted_job_total` counts only exports that ended
+`graph2otel_report_job_throttle_exhausted_total` counts only exports that ended
 this way, never a 429 the retry absorbed.
 
 **No data:** `OK`. No exhausted exports is the healthy steady state.
@@ -574,7 +574,7 @@ halves on a 429 down to a floor of 4 a minute and recovers 2 a minute per 50
 successful requests with no 429 (idle time does not recover it), so a rate pinned at the floor means Microsoft's real ceiling is lower
 still. Lengthen the export collectors' intervals, or check whether another
 application in the tenant shares the export bucket. Panels:
-**Self-obs → Export jobs** and **Graph throttling and outbound HTTP**.
+**Self-obs → Report jobs** and **Graph throttling and outbound HTTP**.
 
 ### g2o-throttle-budget-consumption
 

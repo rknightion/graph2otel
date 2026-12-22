@@ -250,7 +250,7 @@ func TestScheduler_WindowCollectorAdvancesAndPersistsCheckpoint(t *testing.T) {
 
 // TestScheduler_SuccessfulTickEmitsScrapeSuccessAndDuration pins that a
 // successful tick sets graph2otel.scrape.success=1 and records
-// graph2otel.scrape.duration, both carrying collector+tenant_id attrs.
+// io.m7kni.exporter.collector.duration, both carrying collector+tenant_id attrs.
 func TestScheduler_SuccessfulTickEmitsScrapeSuccessAndDuration(t *testing.T) {
 	rec := telemetrytest.New()
 	s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithTenant("acme"))
@@ -265,12 +265,12 @@ func TestScheduler_SuccessfulTickEmitsScrapeSuccessAndDuration(t *testing.T) {
 		semconv.AttrCollector: "devices",
 		semconv.AttrTenantID:  "acme",
 	})
-	points := rec.MetricPoints(collector.MetricScrapeDuration)
+	points := rec.MetricPoints(collector.MetricCollectorDuration)
 	if len(points) != 1 {
-		t.Fatalf("MetricScrapeDuration points = %d, want 1", len(points))
+		t.Fatalf("MetricCollectorDuration points = %d, want 1", len(points))
 	}
 	if points[0].Attrs[semconv.AttrCollector] != "devices" || points[0].Attrs[semconv.AttrTenantID] != "acme" {
-		t.Errorf("MetricScrapeDuration attrs = %v, want collector=devices tenant_id=acme", points[0].Attrs)
+		t.Errorf("MetricCollectorDuration attrs = %v, want collector=devices tenant_id=acme", points[0].Attrs)
 	}
 }
 
@@ -370,12 +370,12 @@ func TestScheduler_FailedTickSetsSuccessZeroAndStalenessGrows(t *testing.T) {
 	}
 
 	// Errors counter must have incremented, classified as a generic error.
-	errPoints := rec.MetricPoints(collector.MetricScrapeErrors)
+	errPoints := rec.MetricPoints(collector.MetricCollectorErrors)
 	if len(errPoints) != 1 {
-		t.Fatalf("MetricScrapeErrors points = %d, want 1 (cumulative counter, one series)", len(errPoints))
+		t.Fatalf("MetricCollectorErrors points = %d, want 1 (cumulative counter, one series)", len(errPoints))
 	}
 	if errPoints[0].Value != 2 {
-		t.Fatalf("MetricScrapeErrors value = %v, want 2 (two failed ticks)", errPoints[0].Value)
+		t.Fatalf("MetricCollectorErrors value = %v, want 2 (two failed ticks)", errPoints[0].Value)
 	}
 }
 
@@ -1320,7 +1320,8 @@ func TestSelfObsMetrics_OnlyBoundedAttrs(t *testing.T) {
 
 	allowed := map[string]bool{semconv.AttrCollector: true, semconv.AttrTenantID: true, "error.type": true}
 	for _, name := range []string{
-		collector.MetricScrapeDuration, collector.MetricScrapeSuccess, collector.MetricScrapeErrors,
+		collector.MetricCollectorDuration, collector.MetricScrapeSuccess, collector.MetricCollectorErrors,
+		collector.MetricCollectorLastSuccess,
 		collector.MetricScrapeLastTimestamp, collector.MetricScrapeStaleness, collector.MetricScrapeBudget,
 	} {
 		for _, p := range rec.MetricPoints(name) {
@@ -1331,6 +1332,40 @@ func TestSelfObsMetrics_OnlyBoundedAttrs(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestScheduler_LastSuccessAbsentUntilFirstSuccess pins the shared last-success
+// gauge: no series before a success (never 0), and a later failure keeps the
+// earlier time while its duration point carries error.type.
+func TestScheduler_LastSuccessAbsentUntilFirstSuccess(t *testing.T) {
+	rec := telemetrytest.New()
+	now := time.Unix(1_000_000, 0).UTC()
+	s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithClock(func() time.Time { return now }))
+	fail := errors.New("boom")
+	e := collector.Entry{
+		Collector: snapFunc{name: "devices", def: time.Second, fn: func(context.Context, telemetry.Emitter, *recordoutcome.Recorder) error {
+			return fail
+		}},
+		Interval: time.Second,
+	}
+	var lastSuccess time.Time
+	s.RunTick(context.Background(), e, &lastSuccess)
+	if points := rec.MetricPoints(collector.MetricCollectorLastSuccess); len(points) != 0 {
+		t.Fatalf("last success before any success = %v, want no series", points)
+	}
+	failed := rec.MetricPoints(collector.MetricCollectorDuration)
+	if len(failed) != 1 || failed[0].Attrs["error.type"] != "error" {
+		t.Fatalf("failed duration points = %v, want one with error.type=error", failed)
+	}
+
+	fail = nil
+	s.RunTick(context.Background(), e, &lastSuccess)
+	assertGaugeAttrs(t, rec, collector.MetricCollectorLastSuccess, 1_000_000, map[string]string{semconv.AttrCollector: "devices"})
+
+	fail = errors.New("boom")
+	now = now.Add(time.Minute)
+	s.RunTick(context.Background(), e, &lastSuccess)
+	assertGaugeAttrs(t, rec, collector.MetricCollectorLastSuccess, 1_000_000, map[string]string{semconv.AttrCollector: "devices"})
 }
 
 // assertGaugeAttrs asserts that the single recorded point for name has the
