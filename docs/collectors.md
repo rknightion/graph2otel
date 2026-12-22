@@ -408,6 +408,12 @@ writes Intune configuration or device state through it. All six are opt-in (`bet
 [`permissions.md`](./permissions.md#4-the-export-job-readwrite-caveat-gotcha-3) for the full
 explanation.
 
+For Intune report downloads, allow outbound HTTPS to Azure public-cloud Blob Storage hosts
+under `*.blob.core.windows.net` on port 443. graph2otel rejects other download destinations,
+URLs containing user information, and redirects. A rejected URL or redirect fails the export
+instead of producing the report. Download errors include the HTTP status or cause, but omit the
+signed URL query and response body.
+
 ### Cardinality
 
 Every metric label above resolves to a bounded enum, a fixed threshold bucket, or an

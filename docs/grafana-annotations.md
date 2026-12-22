@@ -30,7 +30,9 @@ grafana_annotations:
 
 The URL must use `https`, because every write carries the token. Plain `http` is accepted only for a
 loopback address such as `http://localhost:3000`. Redirects are not followed, so give the address
-Grafana serves directly.
+Grafana serves directly. Before upgrading, change any non-loopback `http` URL to that direct HTTPS
+address; otherwise configuration validation prevents startup. A redirect on the startup annotation
+also prevents startup.
 
 The token is a credential, so it comes from the environment or a mounted file, never committed
 YAML:
