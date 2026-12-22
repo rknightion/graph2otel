@@ -169,7 +169,9 @@ tenants:
 - `mdca.portal_url` opts into Cloud Discovery parse health over the legacy MDCA portal
   API. It must use `https` (or `http` to a loopback address). `token_file` is required and
   contains the static portal token; the secret itself must not appear in YAML or an
-  environment variable.
+  environment variable. Before upgrading, change any non-loopback `http` URL to the
+  direct HTTPS portal URL; otherwise configuration validation prevents startup. The MDCA
+  client does not follow redirects, so a redirecting portal URL causes collection to fail.
 - `exchange_online.enabled` opts into the Exchange Online admin collectors. It needs
   both `Exchange.ManageAsApp` and an Entra directory role on the service principal
   (Security Reader is the least-privileged verified role).

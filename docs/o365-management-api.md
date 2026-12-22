@@ -9,6 +9,11 @@ beta-only on this tenant and 429s on rapid job creation (#100, #109). App roles:
 (`c5393580-f805-4401-95e8-94b7a6ef2fc2`); add `ActivityFeed.ReadDlp` only when the
 operator explicitly selects `DLP.All`.
 
+The client requires HTTPS for the service endpoint and does not follow redirects. Content and
+pagination URLs returned by the service must use the same scheme and host as that endpoint;
+otherwise the request fails and the content is not collected. HTTP is permitted only for a
+loopback endpoint.
+
 Everything below is live-measured (2026-07-16, #100) unless noted. The doc-vs-wire
 scorecard ran **6-0 against Microsoft's documentation** — treat the docs as hypotheses.
 
