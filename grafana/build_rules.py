@@ -482,8 +482,8 @@ RULES = [
     # change.
     _alert(
         "g2o-collector-staleness",
-        "graph2otel collector scrape stale",
-        f"max by (tenant_id, io_m7kni_exporter_collector_name) ({_m('graph2otel.scrape.staleness')}) / "
+        "graph2otel collector collection stale",
+        f"max by (tenant_id, io_m7kni_exporter_collector_name) ({_m('graph2otel.collection.staleness')}) / "
         f"max by (tenant_id, io_m7kni_exporter_collector_name) ({_m('graph2otel.collector.expected_interval')})",
         "gt",
         [3],
@@ -491,10 +491,10 @@ RULES = [
         {"severity": "critical", "category": "self-observability", "source": "graph2otel"},
         "Collector {{ $labels.io_m7kni_exporter_collector_name }} is more than 3x its expected poll interval "
         "overdue (tenant {{ $labels.tenant_id }})",
-        "graph2otel_scrape_staleness_seconds / graph2otel_collector_expected_interval_seconds "
+        "graph2otel_collection_staleness_seconds / graph2otel_collector_expected_interval_seconds "
         "for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant {{ $labels.tenant_id }} has exceeded 3 "
         "for 10m — i.e. it has been more than 3x that COLLECTOR'S OWN effective poll interval "
-        "(not a fixed second count) since its last successful scrape. Both metrics carry "
+        "(not a fixed second count) since its last successful collection. Both metrics carry "
         "exactly (tenant_id, io_m7kni_exporter_collector_name), so the division is a one-to-one vector match with no "
         "on()/ignoring() needed. 3x tolerates one missed poll plus backoff jitter without "
         "paging — several workloads have mandatory client-side rate limiters (reporting "
@@ -529,7 +529,7 @@ RULES = [
     # warning rather than critical — a collector that is down but not lying is
     # worth knowing about tomorrow morning, not at 3am.
     #
-    # scrape.success is level-triggered (re-exported every OTLP interval, not
+    # collection.success is level-triggered (re-exported every OTLP interval, not
     # only on a tick), so max_over_time works without any interval arithmetic:
     # a 24h-interval collector whose last tick succeeded holds 1 for the whole
     # window and never fires. That is why this rule needs no division by
@@ -541,14 +541,14 @@ RULES = [
         # DEGRADED_RULE_UNSUPPORTED_COLLECTORS for the list and why it is never
         # a blanket state/cause exclusion.
         f"max by (tenant_id, io_m7kni_exporter_collector_name) "
-        f"(max_over_time({_m('graph2otel.scrape.success')}{{{_degraded_rule_exclusions()}}}[6h]))",
+        f"(max_over_time({_m('graph2otel.collection.success')}{{{_degraded_rule_exclusions()}}}[6h]))",
         "lt",
         [1],
         "30m",
         {"severity": "warning", "category": "self-observability", "source": "graph2otel"},
-        "Collector {{ $labels.io_m7kni_exporter_collector_name }} has not had a single successful scrape in 6h "
+        "Collector {{ $labels.io_m7kni_exporter_collector_name }} has not had a single successful collection in 6h "
         "(tenant {{ $labels.tenant_id }})",
-        "graph2otel_scrape_success_ratio for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant "
+        "graph2otel_collection_success_ratio for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant "
         "{{ $labels.tenant_id }} has been 0 for every sample in a 6h window. The collector "
         "is running and reporting — this is not staleness — but every run is coming back "
         "degraded or failed. The two causes worth separating are a REVOKED Graph consent "
@@ -557,7 +557,7 @@ RULES = [
         "which is why g2o-collector-staleness deliberately stays silent for that case since "
         "#408). Collectors whose endpoint Microsoft does not support app-only at all "
         "(purview.retention_labels) are excluded by name in the rule source. Read cause= on the WARN 'collector completed with degraded outcome' line, or "
-        "graph2otel_scrape_outcomes_total, to tell them apart. Warning rather than critical "
+        "graph2otel_collection_outcomes_total, to tell them apart. Warning rather than critical "
         "because neither cause is a 3am page: the unlicensed one can never be actioned at "
         "all, and a revoked grant has already been broken for six hours by the time this "
         "fires. 6h with a 30m pending window tolerates the slowest collectors (24h "
@@ -568,7 +568,7 @@ RULES = [
     # for 11 days while g2o-collector-staleness peaked at 1.008, the 6h degraded
     # rule sat at exactly 1 every hour for 7 days, and record-integrity saw only
     # `deduped` — a normal outcome. All three were starved of input because the
-    # scrapes genuinely SUCCEEDED: the collector re-polled one frozen 15-minute
+    # collections genuinely SUCCEEDED: the collector re-polled one frozen 15-minute
     # window and deduped everything it fetched.
     #
     # #422 proposed an expression over record_outcomes (`fetched > 0 unless
@@ -604,8 +604,8 @@ RULES = [
         "{{ $labels.tenant_id }} has stopped advancing: it is more than 20x that "
         "COLLECTOR'S OWN effective poll interval behind wall-clock. This is the #417 "
         "fingerprint — a livelocked window poller that re-fetches one frozen range every "
-        "tick, dedupes it, and reports a perfectly healthy scrape. Expect "
-        "graph2otel_scrape_success_ratio to be 1, availability to read healthy, and "
+        "tick, dedupes it, and reports a perfectly healthy collection. Expect "
+        "graph2otel_collection_success_ratio to be 1, availability to read healthy, and "
         "graph2otel_record_outcomes_total to show fetched == mapped == deduped with NO "
         "emitted series at all; none of that is evidence against this alert, it is the "
         "shape of the fault. "
@@ -2451,8 +2451,11 @@ DASHBOARD_TARGETS = {
     "g2o-intune-cert-expiry-critical": ("Intune", "Certificate days until expiry"),
     "g2o-intune-compliance-ratio-low": ("Intune", "Compliance devices"),
     "g2o-intune-compliance-noncompliant-spike": ("Intune", "Compliance devices"),
-    "g2o-collector-staleness": ("Self-obs", "Scrape staleness (seconds since last healthy result)"),
-    "g2o-collector-degraded-sustained": ("Self-obs", "Scrape success by collector"),
+    "g2o-collector-staleness": (
+        "Self-obs",
+        "Collection staleness (seconds since last healthy result)",
+    ),
+    "g2o-collector-degraded-sustained": ("Self-obs", "Collection success by collector"),
     "g2o-collector-watermark-stalled": ("Self-obs", "Window watermark age (seconds behind now)"),
     "g2o-checkpoint-persist-errors": ("Self-obs", "Checkpoint persist error rate"),
     "g2o-record-integrity-loss": ("Self-obs", "Dropped / errored source-record rate"),

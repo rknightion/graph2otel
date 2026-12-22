@@ -115,7 +115,7 @@ func (t *Tracker) Emit(e telemetry.Emitter) {
 		points = append(points, telemetry.GaugePoint{
 			Value: 1,
 			Attrs: telemetry.Attrs{
-				semconv.AttrCollector:          point.Collector,
+				telemetry.AttrCollector:        point.Collector,
 				semconv.AttrCollectorTransport: string(point.Transport),
 				semconv.AttrState:              string(point.State),
 				semconv.AttrReason:             string(point.Reason),

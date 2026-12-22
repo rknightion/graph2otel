@@ -316,7 +316,7 @@ func TestCollectSkipsExchangeGracefullyOn501AndStillEmitsMTDAndNDES(t *testing.T
 	// HTTP 501 {"error":{"code":"NotSupported",...}} from
 	// GET /deviceManagement/exchangeConnectors, not an empty list. That must
 	// degrade like a 403/404 (graceful skip), not surface as a collector
-	// failure on every scrape for every tenant lacking an Exchange connector.
+	// failure on every collection for every tenant lacking an Exchange connector.
 	g := &fakeGraph{
 		bodies: map[string]string{
 			mtdURL:  `{"value":[{"partnerState":"enabled","lastHeartbeatDateTime":"2026-07-15T11:00:00Z","androidEnabled":true,"iosEnabled":true,"windowsEnabled":true}]}`,

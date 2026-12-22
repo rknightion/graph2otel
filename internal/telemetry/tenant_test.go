@@ -196,7 +196,7 @@ func TestWithTenantSnapshotDoesNotMutateCallerPoints(t *testing.T) {
 
 // TestWithTenantFirstStampWins keeps the decorator idempotent.
 //
-// collector/selfobs.go already puts tenant_id on every scrape.* metric via
+// collector/selfobs.go already puts tenant_id on every collection.* metric via
 // selfObsAttrs, and the Scheduler's emitter is wrapped, so those points reach
 // the decorator already stamped. They agree by construction (same tenant), but
 // making first-stamp-win means an explicit value is never silently rewritten —

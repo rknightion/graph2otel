@@ -151,8 +151,8 @@ class TeamsInventoryTests(unittest.TestCase):
     def test_last_reported_poll_finish_does_not_infer_success(self):
         cat = catalog.load()
         panels = inventory_panels(cat)
-        timestamp = cat.metric("graph2otel.scrape.last_timestamp").prom
-        success = cat.metric("graph2otel.scrape.success").prom
+        timestamp = cat.metric("graph2otel.collection.last_timestamp").prom
+        success = cat.metric("graph2otel.collection.success").prom
         numbers, users = "teams.phone_numbers", "teams.user_configuration"
         # Independently exported success and finish samples can be mixed:
         # the failed finish at 120 has the previous success flag alongside it.

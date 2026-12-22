@@ -368,11 +368,13 @@ on every metric that carries it.
 | `io.m7kni.exporter.collector.errors` | Counter of failed runs, by `error.type` |
 | `io.m7kni.exporter.collector.last_success.timestamp` | Unix time of the last successful run. Absent until the first success |
 
-`graph2otel.scrape.staleness` still counts from process start, so it covers a collector that has
+`graph2otel.collection.staleness` still counts from process start, so it covers a collector that has
 never succeeded.
 
 These names replace `graph2otel.scrape.duration`, `graph2otel.scrape.errors`, the attribute
-`collector` and the `graph2otel.export.*` report job metrics (now `graph2otel.report_job.*`).
+`collector`, the other `graph2otel.scrape.*` metrics (now `graph2otel.collection.*`), the span name
+`scrape <collector>` (now `collection <collector>`) and the `graph2otel.export.*` report job metrics
+(now `graph2otel.report_job.*`).
 There is no period with both. Update your own queries, and push the reference dashboards and rules
 again, when you upgrade. Persisted checkpoints are unchanged.
 
@@ -394,7 +396,7 @@ the collector's source answered, not that data was observed. `limited` with
 `reason="partial_license"` means an otherwise running collector has a documented reduced
 capability subset; it is non-alerting. `disabled` and `covered` are intentional absence;
 `degraded`, `failed`, and `startup_failed` are the failure-oriented states. This snapshot
-does not replace scrape freshness, lifetime readiness, or backend-delivery acceptance.
+does not replace collection freshness, lifetime readiness, or backend-delivery acceptance.
 
 ## Querying the logs in Loki — attributes are structured metadata, not stream labels
 
@@ -1213,11 +1215,11 @@ Four self-observability metrics expose the result:
 | Metric | Meaning |
 | --- | --- |
 | `graph2otel.record.outcomes{tenant_id,io.m7kni.exporter.collector.name,ingest_transport,outcome}` | Source-record totals for `fetched`, `mapped`, `emitted`, `deduped`, `filtered`, `dropped`, and `errored` |
-| `graph2otel.scrape.outcomes{tenant_id,io.m7kni.exporter.collector.name,ingest_transport,result}` | Run totals for `empty`, `success`, `partial`, and `failure`; a healthy empty collection is explicitly `empty`, not generic success |
+| `graph2otel.collection.outcomes{tenant_id,io.m7kni.exporter.collector.name,ingest_transport,result}` | Run totals for `empty`, `success`, `partial`, and `failure`; a healthy empty collection is explicitly `empty`, not generic success |
 | `graph2otel.event.lag{tenant_id,io.m7kni.exporter.collector.name,ingest_transport}` | Histogram of source-event timestamp to emitter time for timestamped log records; it does not measure OTLP delivery or backend acceptance |
 | `graph2otel.payload.type_mismatches{tenant_id,io.m7kni.exporter.collector.name,ingest_transport,field,expected_type,actual_type}` | Report-only JSON shape drift on otherwise usable records. Types are restricted to `null`/`boolean`/`number`/`string`/`array`/`object`; field values are never labels |
 
-`graph2otel.scrape.success` is `1` for `empty` and `success`, and `0` for
+`graph2otel.collection.success` is `1` for `empty` and `success`, and `0` for
 `partial` and `failure`. A nonzero `dropped` or `errored` outcome means fetched source data
 did not become useful telemetry and is default-alerted. A type mismatch keeps the usable
 record, emits the mismatch counter, and marks the run partial so drift cannot look fully

@@ -253,7 +253,7 @@ groups:
       - id: result
         type: string
         stability: development
-        brief: Bounded terminal result of a collector scrape run or Intune report job.
+        brief: Bounded terminal result of a collector collection run or Intune report job.
         examples: ["success", "empty", "partial", "failure"]
       - id: signal
         type: string

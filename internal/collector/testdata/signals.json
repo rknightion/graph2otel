@@ -21,6 +21,58 @@
       ]
     },
     {
+      "Name": "graph2otel.collection.budget",
+      "Unit": "1",
+      "Kind": "gauge",
+      "Description": "Last collection's duration as a fraction of the collector's poll interval.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.last_timestamp",
+      "Unit": "s",
+      "Kind": "gauge",
+      "Description": "Unix time, in seconds, at which the most recent collection finished.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.outcomes",
+      "Unit": "{run}",
+      "Kind": "sum",
+      "Description": "Count of collector runs by reconciled record outcome.",
+      "AttrKeys": [
+        "ingest_transport",
+        "io.m7kni.exporter.collector.name",
+        "result",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.staleness",
+      "Unit": "s",
+      "Kind": "gauge",
+      "Description": "Seconds elapsed since this collector's last successful collection.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.success",
+      "Unit": "1",
+      "Kind": "gauge",
+      "Description": "1 if the last collection result was empty or success; 0 for partial or failure.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
       "Name": "graph2otel.collector.expected_interval",
       "Unit": "s",
       "Kind": "gauge",
@@ -75,58 +127,6 @@
         "ingest_transport",
         "io.m7kni.exporter.collector.name",
         "outcome",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.budget",
-      "Unit": "1",
-      "Kind": "gauge",
-      "Description": "Last scrape's duration as a fraction of the collector's poll interval.",
-      "AttrKeys": [
-        "io.m7kni.exporter.collector.name",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.last_timestamp",
-      "Unit": "s",
-      "Kind": "gauge",
-      "Description": "Unix time, in seconds, at which the most recent scrape finished.",
-      "AttrKeys": [
-        "io.m7kni.exporter.collector.name",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.outcomes",
-      "Unit": "{run}",
-      "Kind": "sum",
-      "Description": "Count of collector runs by reconciled record outcome.",
-      "AttrKeys": [
-        "ingest_transport",
-        "io.m7kni.exporter.collector.name",
-        "result",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.staleness",
-      "Unit": "s",
-      "Kind": "gauge",
-      "Description": "Seconds elapsed since this collector's last successful scrape.",
-      "AttrKeys": [
-        "io.m7kni.exporter.collector.name",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.success",
-      "Unit": "1",
-      "Kind": "gauge",
-      "Description": "1 if the last scrape result was empty or success; 0 for partial or failure.",
-      "AttrKeys": [
-        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },

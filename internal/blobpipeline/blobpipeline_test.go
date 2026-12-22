@@ -479,7 +479,7 @@ func TestPollSkipsAMalformedLineAndKeepsGoing(t *testing.T) {
 }
 
 // A List failure is the collector's failure: the scheduler must see it (so
-// scrape.success drops) rather than a silent no-op tick.
+// collection.success drops) rather than a silent no-op tick.
 func TestPollReturnsListErrors(t *testing.T) {
 	src := &fakeSource{listErr: errors.New("boom")}
 	r := telemetrytest.New()
@@ -533,7 +533,7 @@ func TestPollReturnsDegradedErrorAfterMixedReadFailure(t *testing.T) {
 }
 
 // A tick where every listed blob is unreadable must surface every underlying
-// failure instead of looking like an idle successful scrape.
+// failure instead of looking like an idle successful collection.
 func TestPollReturnsDegradedErrorWhenAllReadsFail(t *testing.T) {
 	first := "tenantId=t1/y=2026/m=07/d=16/h=00/m=00/PT1H.json"
 	second := "tenantId=t1/y=2026/m=07/d=16/h=01/m=00/PT1H.json"
@@ -745,8 +745,8 @@ func TestPollCountsEverySelfExclusionPerCollector(t *testing.T) {
 	if p.Value != 2 {
 		t.Errorf("%s value = %v, want 2 (two self records dropped)", metricSelfExcluded, p.Value)
 	}
-	if p.Attrs[semconv.AttrCollector] != "entra.graph_activity" {
-		t.Errorf("collector attr = %q, want entra.graph_activity; attrs=%v", p.Attrs[semconv.AttrCollector], p.Attrs)
+	if p.Attrs[telemetry.AttrCollector] != "entra.graph_activity" {
+		t.Errorf("collector attr = %q, want entra.graph_activity; attrs=%v", p.Attrs[telemetry.AttrCollector], p.Attrs)
 	}
 }
 

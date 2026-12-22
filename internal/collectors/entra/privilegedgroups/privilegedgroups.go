@@ -148,7 +148,7 @@ func (c *Collector) RequiredPermissions() []string { return []string{"Group.Read
 // gauges plus one log twin per group. A per-group failure never drops that
 // group from metricAccessible (it is reported there as inaccessible) and never
 // fabricates a zero on metricMembers; every other group still emits normally.
-// The aggregated error is returned so a partial failure is visible in scrape
+// The aggregated error is returned so a partial failure is visible in collection
 // self-obs without hiding the data that did succeed.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	if len(c.allowlist) == 0 {

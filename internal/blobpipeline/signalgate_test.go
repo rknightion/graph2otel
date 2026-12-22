@@ -161,7 +161,7 @@ func captureEventHubMetrics(t *testing.T, cfg ContainerConfig, fresh time.Time) 
 	if got := len(recorder.LogRecords()); got != 0 {
 		t.Errorf("Event Hub emitted %d logs from undated or self-excluded records, want 0", got)
 	}
-	wantAttrs := map[string]string{semconv.AttrCollector: cfg.CollectorName, semconv.AttrTenantID: tenant}
+	wantAttrs := map[string]string{telemetry.AttrCollector: cfg.CollectorName, semconv.AttrTenantID: tenant}
 	for _, metric := range []string{"graph2otel.eventhub.records_dropped", "graph2otel.eventhub.self_excluded"} {
 		points := recorder.MetricPoints(metric)
 		if len(points) != 1 {

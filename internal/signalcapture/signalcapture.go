@@ -258,7 +258,7 @@ var perEntityKeys = map[string]string{
 }
 
 // selfObsPrefix marks the one metric namespace whose labels are exempt: the
-// scrape/self-observability signals are bounded by collector count and tenant
+// collection/self-observability signals are bounded by collector count and tenant
 // count, and tenant_id is deliberately a label there and ONLY there (#143).
 const selfObsPrefix = "graph2otel."
 

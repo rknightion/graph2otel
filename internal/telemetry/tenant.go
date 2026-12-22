@@ -80,7 +80,7 @@ func WithTenant(e Emitter, tenantID string) Emitter {
 // stamp returns a copy of attrs carrying the tenant.
 //
 // PRECEDENCE: the first stamp wins — an already-stamped record passes through
-// unchanged. collector/selfobs.go puts tenant_id on every scrape.* metric via
+// unchanged. collector/selfobs.go puts tenant_id on every collection.* metric via
 // selfObsAttrs and the Scheduler's emitter is wrapped, so those points arrive
 // here already stamped with the same value. First-wins means an explicit stamp
 // is never silently rewritten, matching WithTransport's rule.

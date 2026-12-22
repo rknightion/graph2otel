@@ -745,7 +745,7 @@
       <div class="rc"><span class="rv">{{if .Cardinality.PerMetricLimit}}{{.Cardinality.PerMetricLimit}}{{else}}&infin;{{end}}</span><span class="rk">per_metric_limit</span></div>
       <div class="rc"><span class="rv{{if .Cardinality.Offenders}} err{{end}}">{{len .Cardinality.Offenders}}</span><span class="rk">offenders</span></div>
     </div>
-    <p class="muted" style="margin:0 0 8px">Output-side active series (the series graph2otel is about to ship this export interval), after cardinality limiting — what actually gets billed. Push-based, so this is not a <code>/metrics</code> scrape.</p>
+    <p class="muted" style="margin:0 0 8px">Output-side active series (the series graph2otel is about to ship this export interval), after cardinality limiting — what actually gets billed. Push-based, so this is not a <code>/metrics</code> collection.</p>
 
     {{if .Cardinality.Offenders}}
     <div class="sub-h">High-cardinality offenders</div>

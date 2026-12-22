@@ -53,7 +53,7 @@ func (r *Registry) EmitExpectedIntervals(e telemetry.Emitter, tenantID string) {
 		points = append(points, telemetry.GaugePoint{
 			Value: entry.Interval.Seconds(),
 			Attrs: telemetry.Attrs{
-				semconv.AttrCollector: entry.Collector.Name(),
+				telemetry.AttrCollector: entry.Collector.Name(),
 			},
 		})
 	}

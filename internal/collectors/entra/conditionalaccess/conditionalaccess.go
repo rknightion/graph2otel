@@ -333,7 +333,7 @@ func (c *Collector) RequiredCapability() license.Capability { return license.Cap
 // logged and that resource's metric is left un-emitted this tick (the SDK's
 // observable-gauge, precomputed-last-value aggregation simply reports nothing
 // new for it), but the other resource still emits; the aggregated error is
-// returned so the partial failure is visible in scrape self-observability
+// returned so the partial failure is visible in collection self-observability
 // without hiding the data that did succeed.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	var errs []error

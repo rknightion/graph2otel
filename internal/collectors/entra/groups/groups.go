@@ -119,7 +119,7 @@ func (c *Collector) RequiredPermissions() []string { return []string{"Group.Read
 // count and emits them. A failure on one slice (or on the role-assignable
 // count) is logged and that series is dropped from its snapshot, but every
 // other series still emits; the aggregated error is returned so partial
-// failure is visible in scrape self-obs without hiding the data that did
+// failure is visible in collection self-obs without hiding the data that did
 // succeed.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	points := make([]telemetry.GaugePoint, 0, len(groupSlices))

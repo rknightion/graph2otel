@@ -261,7 +261,7 @@ type channel struct {
 // gauges, and emits one log twin per team.
 //
 // A 403 on the list is treated as "scopes not granted": the collector logs and
-// no-ops rather than erroring the whole scrape, exactly as entra/risk degrades
+// no-ops rather than erroring the whole collection, exactly as entra/risk degrades
 // when a capability is absent. That is the graceful path for a tenant that
 // enabled the collector before granting Team.ReadBasic.All.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {

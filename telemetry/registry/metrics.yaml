@@ -851,11 +851,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.scrape.budget
+  - id: metric.graph2otel.collection.budget
     type: metric
-    metric_name: graph2otel.scrape.budget
+    metric_name: graph2otel.collection.budget
     stability: development
-    brief: "Last scrape's duration as a fraction of the collector's poll interval."
+    brief: "Last collection's duration as a fraction of the collector's poll interval."
     instrument: gauge
     unit: "1"
     attributes:
@@ -864,11 +864,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.scrape.last_timestamp
+  - id: metric.graph2otel.collection.last_timestamp
     type: metric
-    metric_name: graph2otel.scrape.last_timestamp
+    metric_name: graph2otel.collection.last_timestamp
     stability: development
-    brief: "Unix time, in seconds, at which the most recent scrape finished."
+    brief: "Unix time, in seconds, at which the most recent collection finished."
     instrument: gauge
     unit: "s"
     attributes:
@@ -877,9 +877,9 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.scrape.outcomes
+  - id: metric.graph2otel.collection.outcomes
     type: metric
-    metric_name: graph2otel.scrape.outcomes
+    metric_name: graph2otel.collection.outcomes
     stability: development
     brief: "Count of collector runs by reconciled record outcome."
     instrument: counter
@@ -894,11 +894,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.scrape.staleness
+  - id: metric.graph2otel.collection.staleness
     type: metric
-    metric_name: graph2otel.scrape.staleness
+    metric_name: graph2otel.collection.staleness
     stability: development
-    brief: "Seconds elapsed since this collector's last successful scrape."
+    brief: "Seconds elapsed since this collector's last successful collection."
     instrument: gauge
     unit: "s"
     attributes:
@@ -907,11 +907,11 @@ groups:
       - ref: tenant_id
         requirement_level:
           conditionally_required: "when a tenant ID is configured"
-  - id: metric.graph2otel.scrape.success
+  - id: metric.graph2otel.collection.success
     type: metric
-    metric_name: graph2otel.scrape.success
+    metric_name: graph2otel.collection.success
     stability: development
-    brief: "1 if the last scrape result was empty or success; 0 for partial or failure."
+    brief: "1 if the last collection result was empty or success; 0 for partial or failure."
     instrument: gauge
     unit: "1"
     attributes:

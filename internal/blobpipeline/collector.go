@@ -25,7 +25,7 @@ import (
 // hour buckets, so blob progress is a byte offset per blob and never a
 // timestamp (see checkpoint.BlobCursor). SnapshotCollector's "here is a tick,
 // do your thing" contract is the exact fit, and it means the scheduler needs no
-// change to drive this: panic recovery, scrape self-obs, and the status page
+// change to drive this: panic recovery, collection self-obs, and the status page
 // all work as they do for every other collector.
 type BlobCollector struct {
 	// NameField is returned by Name() — the stable collector identifier used in

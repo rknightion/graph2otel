@@ -105,6 +105,46 @@ const (
 	CheckpointPersistErrorsDescription = "Count of failed checkpoint high-water-mark persists, per collector."
 )
 
+// CollectionBudget is the gauge graph2otel.collection.budget: Last collection's duration as a fraction of the collector's poll interval.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionBudgetName        = "graph2otel.collection.budget"
+	CollectionBudgetUnit        = "1"
+	CollectionBudgetDescription = "Last collection\u0027s duration as a fraction of the collector\u0027s poll interval."
+)
+
+// CollectionLastTimestamp is the gauge graph2otel.collection.last_timestamp: Unix time, in seconds, at which the most recent collection finished.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionLastTimestampName        = "graph2otel.collection.last_timestamp"
+	CollectionLastTimestampUnit        = "s"
+	CollectionLastTimestampDescription = "Unix time, in seconds, at which the most recent collection finished."
+)
+
+// CollectionOutcomes is the counter graph2otel.collection.outcomes: Count of collector runs by reconciled record outcome.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, result, tenant_id.
+const (
+	CollectionOutcomesName        = "graph2otel.collection.outcomes"
+	CollectionOutcomesUnit        = "{run}"
+	CollectionOutcomesDescription = "Count of collector runs by reconciled record outcome."
+)
+
+// CollectionStaleness is the gauge graph2otel.collection.staleness: Seconds elapsed since this collector's last successful collection.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionStalenessName        = "graph2otel.collection.staleness"
+	CollectionStalenessUnit        = "s"
+	CollectionStalenessDescription = "Seconds elapsed since this collector\u0027s last successful collection."
+)
+
+// CollectionSuccess is the gauge graph2otel.collection.success: 1 if the last collection result was empty or success; 0 for partial or failure.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionSuccessName        = "graph2otel.collection.success"
+	CollectionSuccessUnit        = "1"
+	CollectionSuccessDescription = "1 if the last collection result was empty or success; 0 for partial or failure."
+)
+
 // CollectorAvailability is the gauge graph2otel.collector.availability: Current bounded availability state for each logical collector.
 // Attributes: collector.transport, io.m7kni.exporter.collector.name, reason, state, tenant_id.
 const (
@@ -486,46 +526,6 @@ const (
 	ReportJobThrottleExhaustedName        = "graph2otel.report_job.throttle_exhausted"
 	ReportJobThrottleExhaustedUnit        = "{job}"
 	ReportJobThrottleExhaustedDescription = "Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted."
-)
-
-// ScrapeBudget is the gauge graph2otel.scrape.budget: Last scrape's duration as a fraction of the collector's poll interval.
-// Attributes: io.m7kni.exporter.collector.name, tenant_id.
-const (
-	ScrapeBudgetName        = "graph2otel.scrape.budget"
-	ScrapeBudgetUnit        = "1"
-	ScrapeBudgetDescription = "Last scrape\u0027s duration as a fraction of the collector\u0027s poll interval."
-)
-
-// ScrapeLastTimestamp is the gauge graph2otel.scrape.last_timestamp: Unix time, in seconds, at which the most recent scrape finished.
-// Attributes: io.m7kni.exporter.collector.name, tenant_id.
-const (
-	ScrapeLastTimestampName        = "graph2otel.scrape.last_timestamp"
-	ScrapeLastTimestampUnit        = "s"
-	ScrapeLastTimestampDescription = "Unix time, in seconds, at which the most recent scrape finished."
-)
-
-// ScrapeOutcomes is the counter graph2otel.scrape.outcomes: Count of collector runs by reconciled record outcome.
-// Attributes: ingest_transport, io.m7kni.exporter.collector.name, result, tenant_id.
-const (
-	ScrapeOutcomesName        = "graph2otel.scrape.outcomes"
-	ScrapeOutcomesUnit        = "{run}"
-	ScrapeOutcomesDescription = "Count of collector runs by reconciled record outcome."
-)
-
-// ScrapeStaleness is the gauge graph2otel.scrape.staleness: Seconds elapsed since this collector's last successful scrape.
-// Attributes: io.m7kni.exporter.collector.name, tenant_id.
-const (
-	ScrapeStalenessName        = "graph2otel.scrape.staleness"
-	ScrapeStalenessUnit        = "s"
-	ScrapeStalenessDescription = "Seconds elapsed since this collector\u0027s last successful scrape."
-)
-
-// ScrapeSuccess is the gauge graph2otel.scrape.success: 1 if the last scrape result was empty or success; 0 for partial or failure.
-// Attributes: io.m7kni.exporter.collector.name, tenant_id.
-const (
-	ScrapeSuccessName        = "graph2otel.scrape.success"
-	ScrapeSuccessUnit        = "1"
-	ScrapeSuccessDescription = "1 if the last scrape result was empty or success; 0 for partial or failure."
 )
 
 // SeriesActive is the gauge graph2otel.series.active: Exact distinct active time series emitted for `metric.name` during the last export interval, AFTER cardinality limiting - the series actually billed. What was shed is graph2otel.series.clipped.

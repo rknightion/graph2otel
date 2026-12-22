@@ -203,7 +203,7 @@ mapped  = emitted + deduped
 ```
 
 The scheduler snapshots that recorder once, derives `empty`, `success`,
-`partial`, or `failure`, and publishes bounded scrape/outcome telemetry and the
+`partial`, or `failure`, and publishes bounded collection/outcome telemetry and the
 admin status update from the same immutable summary. Mapping failures remain
 visible without hiding successfully emitted prefixes; shutdown cancellation is
 not misreported as a source failure.

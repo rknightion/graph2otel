@@ -156,7 +156,7 @@ func (c *Collector) RequiredPermissions() []string {
 // and per-config version. A failure to list the collection at all (including
 // a 403 from a missing scope) aborts before emitting anything, since there is
 // no partial data to report in that case - the wrapped error still lets
-// self-observability (graph2otel.scrape.success) reflect the failure rather
+// self-observability (graph2otel.collection.success) reflect the failure rather
 // than reporting an optimistic success. An entry that fails to decode is
 // logged and skipped (aggregated into the returned error) without discarding
 // the rest of the snapshot.

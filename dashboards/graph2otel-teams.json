@@ -18351,7 +18351,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "((max_over_time(graph2otel_scrape_last_timestamp_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"teams[.](phone_numbers|user_configuration)\"}[$__range])) * 1000) >= ${__from}",
+                        "expr": "((max_over_time(graph2otel_collection_last_timestamp_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"teams[.](phone_numbers|user_configuration)\"}[$__range])) * 1000) >= ${__from}",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -24449,7 +24449,7 @@
         "kind": "Panel",
         "spec": {
           "id": 131,
-          "title": "Time since last successful scrape",
+          "title": "Time since last successful collection",
           "description": "Compare with the scheduled collector interval.",
           "links": [],
           "data": {
@@ -24474,7 +24474,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_scrape_staleness_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_collection_staleness_seconds{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`teams[.](call_records|pstn_calls|direct_routing_calls|voice_apps|phone_numbers|user_configuration|auto_attendants|call_queues|network_topology|pstn_gateways|sip_device_policy|sip_devices)|m365[.](teams|teams_usage|servicehealth)|m365[.]collaboration_activity`})",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,

@@ -2303,6 +2303,88 @@
       ]
     },
     {
+      "name": "graph2otel.collection.budget",
+      "prometheus_name": "graph2otel_collection_budget_ratio",
+      "unit": "1",
+      "kind": "gauge",
+      "description": "Last collection's duration as a fraction of the collector's poll interval.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.last_timestamp",
+      "prometheus_name": "graph2otel_collection_last_timestamp_seconds",
+      "unit": "s",
+      "kind": "gauge",
+      "description": "Unix time, in seconds, at which the most recent collection finished.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.outcomes",
+      "prometheus_name": "graph2otel_collection_outcomes_total",
+      "unit": "{run}",
+      "kind": "sum",
+      "description": "Count of collector runs by reconciled record outcome.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "ingest_transport",
+        "io.m7kni.exporter.collector.name",
+        "result",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.staleness",
+      "prometheus_name": "graph2otel_collection_staleness_seconds",
+      "unit": "s",
+      "kind": "gauge",
+      "description": "Seconds elapsed since this collector's last successful collection.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.success",
+      "prometheus_name": "graph2otel_collection_success_ratio",
+      "unit": "1",
+      "kind": "gauge",
+      "description": "1 if the last collection result was empty or success; 0 for partial or failure.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
       "name": "graph2otel.collector.availability",
       "prometheus_name": "graph2otel_collector_availability",
       "unit": "{collector}",
@@ -3104,88 +3186,6 @@
       ],
       "packages": [
         "internal/exportjob"
-      ]
-    },
-    {
-      "name": "graph2otel.scrape.budget",
-      "prometheus_name": "graph2otel_scrape_budget_ratio",
-      "unit": "1",
-      "kind": "gauge",
-      "description": "Last scrape's duration as a fraction of the collector's poll interval.",
-      "additive": false,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "io.m7kni.exporter.collector.name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/collector"
-      ]
-    },
-    {
-      "name": "graph2otel.scrape.last_timestamp",
-      "prometheus_name": "graph2otel_scrape_last_timestamp_seconds",
-      "unit": "s",
-      "kind": "gauge",
-      "description": "Unix time, in seconds, at which the most recent scrape finished.",
-      "additive": false,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "io.m7kni.exporter.collector.name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/collector"
-      ]
-    },
-    {
-      "name": "graph2otel.scrape.outcomes",
-      "prometheus_name": "graph2otel_scrape_outcomes_total",
-      "unit": "{run}",
-      "kind": "sum",
-      "description": "Count of collector runs by reconciled record outcome.",
-      "additive": true,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "ingest_transport",
-        "io.m7kni.exporter.collector.name",
-        "result",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/collector"
-      ]
-    },
-    {
-      "name": "graph2otel.scrape.staleness",
-      "prometheus_name": "graph2otel_scrape_staleness_seconds",
-      "unit": "s",
-      "kind": "gauge",
-      "description": "Seconds elapsed since this collector's last successful scrape.",
-      "additive": false,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "io.m7kni.exporter.collector.name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/collector"
-      ]
-    },
-    {
-      "name": "graph2otel.scrape.success",
-      "prometheus_name": "graph2otel_scrape_success_ratio",
-      "unit": "1",
-      "kind": "gauge",
-      "description": "1 if the last scrape result was empty or success; 0 for partial or failure.",
-      "additive": false,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "io.m7kni.exporter.collector.name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/collector"
       ]
     },
     {

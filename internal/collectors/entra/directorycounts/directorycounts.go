@@ -81,7 +81,7 @@ func (c *Collector) RequiredPermissions() []string { return []string{"Directory.
 // Collect fetches each object type's count and emits them as one atomic gauge
 // snapshot. A failure on one type is logged and that type is dropped from the
 // snapshot, but the others still emit; the aggregated error is returned so the
-// partial failure is visible in scrape self-obs without hiding the data.
+// partial failure is visible in collection self-obs without hiding the data.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	points := make([]telemetry.GaugePoint, 0, len(objectTypes))
 	var errs []error

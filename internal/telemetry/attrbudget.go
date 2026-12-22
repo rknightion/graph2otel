@@ -129,7 +129,7 @@ func (e *attrBudgetEmitter) LogEvent(ev Event) {
 	e.Emitter.LogEvent(ev)
 
 	attrs := Attrs{
-		semconv.AttrCollector:       e.collector,
+		AttrCollector:               e.collector,
 		semconv.AttrIngestTransport: string(transport),
 	}
 	if e.tenant != "" {

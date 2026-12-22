@@ -58,7 +58,7 @@ It thresholds **four** metrics out of 331 panels. That restraint is the point.
 unacceptable" are policy judgements an operator makes, not facts this repository
 has evidence for, so they get neutral colouring and a log twin to query. A
 threshold is written here only where the *source* defines the operational state:
-a scrape consuming its whole poll interval, an exporter failure that has not
+a collection consuming its whole poll interval, an exporter failure that has not
 recovered, a Microsoft service-health level Microsoft itself calls degradation.
 
 Value mappings applied through a panel **override** rather than
@@ -239,12 +239,12 @@ ENTRIES: dict = {
     # UCUM "1" is dimensionless and the catalog is right to say so, but Grafana
     # renders it "short", i.e. 0.87 instead of 87%. Both of these are genuine
     # fractions, and their own descriptions say so.
-    "graph2otel.scrape.budget": Presentation(
+    "graph2otel.collection.budget": Presentation(
         unit="percentunit",
         thresholds=Thresholds(
             [("red", 1.0)],
             evidence=(
-                "1.0 is a scrape consuming its entire poll interval, so it "
+                "1.0 is a collection consuming its entire poll interval, so it "
                 "cannot finish before the next one is due. The boundary is "
                 "the configured poll interval itself, not a chosen number."
             ),
@@ -336,18 +336,18 @@ ENTRIES: dict = {
         mappings=_flag("Disabled", "Enabled")
     ),
     # --- self-observability states ------------------------------------------
-    "graph2otel.scrape.success": Presentation(
+    "graph2otel.collection.success": Presentation(
         mappings=Mappings(
             {0: "Partial or failed", 1: "Success or empty"},
             evidence=(
-                "the emitter's description states 1 if the last scrape "
+                "the emitter's description states 1 if the last collection "
                 "result was empty or success, 0 for partial or failure."
             ),
         ),
         thresholds=Thresholds(
             [("green", 1)],
             evidence=(
-                "0 is a partial or failed scrape, which is a completed "
+                "0 is a partial or failed collection, which is a completed "
                 "runtime failure the emitter defines. Green starts at 1 so "
                 "the failing state is the uncoloured one and cannot be "
                 "mistaken for a threshold this repository invented."

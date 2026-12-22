@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rknightion/graph2otel/internal/semconv"
+	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
 
@@ -126,8 +126,8 @@ func TestPollCountsEverySelfExclusionPerCollector(t *testing.T) {
 	if p.Value != 2 {
 		t.Errorf("%s value = %v, want 2 (two self records dropped)", metricSelfExcluded, p.Value)
 	}
-	if p.Attrs[semconv.AttrCollector] != "entra.signins.service_principal" {
-		t.Errorf("collector attr = %q, want entra.signins.service_principal", p.Attrs[semconv.AttrCollector])
+	if p.Attrs[telemetry.AttrCollector] != "entra.signins.service_principal" {
+		t.Errorf("collector attr = %q, want entra.signins.service_principal", p.Attrs[telemetry.AttrCollector])
 	}
 }
 

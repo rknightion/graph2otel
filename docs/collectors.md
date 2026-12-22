@@ -43,7 +43,7 @@ retunes them, see [`configuration.md`](./configuration.md).
   per-tenant) via the `collectors:` config block.
 - **Lag** — a window collector's `Lag()`: the trailing safety margin. The scheduler queries up to
   `now - Lag`, never to `now`, so records still arriving are not missed.
-- **Namespace** — the `graph2otel.*` self-observability metrics (scrape duration/success/errors/
+- **Namespace** — the `graph2otel.*` self-observability metrics (collection duration/success/errors/
   staleness, `build_info`, series cardinality, report job stats, tenant license tier) apply to every
   collector uniformly and aren't repeated per row.
 

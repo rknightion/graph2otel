@@ -273,11 +273,11 @@ func TestScheduler_ColdStartMarkerClearFailureRemainsCold(t *testing.T) {
 	if _, ok := base.Get("auditlogs"); !ok {
 		t.Fatal("failed marker clear discarded the successfully persisted main HWM")
 	}
-	assertGaugeAttrs(t, rec, collector.MetricScrapeSuccess, 0, map[string]string{
-		semconv.AttrCollector: "auditlogs",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 0, map[string]string{
+		telemetry.AttrCollector: "auditlogs",
 	})
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "auditlogs",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "auditlogs",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "failure",
 	})
@@ -292,8 +292,8 @@ func TestScheduler_ColdStartMarkerClearFailureRemainsCold(t *testing.T) {
 	if len(classes) != 1 || classes[0] != telemetry.TrafficClassColdStartBackfill {
 		t.Fatalf("classes after retry-clear failure = %v, want only first run cold", classes)
 	}
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 2, map[string]string{
-		semconv.AttrCollector:       "auditlogs",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 2, map[string]string{
+		telemetry.AttrCollector:     "auditlogs",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "failure",
 	})

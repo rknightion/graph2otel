@@ -160,7 +160,7 @@ func TestAClipIsCountedAndAttributed(t *testing.T) {
 		t.Errorf("clip count = %v, want 1", points[0].Value)
 	}
 	for key, want := range map[string]string{
-		semconv.AttrCollector:       "defender.device_event",
+		telemetry.AttrCollector:     "defender.device_event",
 		semconv.AttrTenantID:        "tenant-a",
 		semconv.AttrIngestTransport: "blob",
 	} {

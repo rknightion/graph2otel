@@ -5,6 +5,6 @@ package semconv
 // Names of the internal spans graph2otel starts. Client and server spans follow the
 // standard OpenTelemetry transport conventions instead.
 const (
-	// ScrapeSpan: One collector scrape cycle executed by internal/collector.Scheduler; runtime span name is `scrape <collector>`.
-	ScrapeSpan = "graph2otel.scrape"
+	// CollectionSpan: One collector collection cycle executed by internal/collector.Scheduler; runtime span name is `collection <collector>`.
+	CollectionSpan = "graph2otel.collection"
 )

@@ -217,7 +217,7 @@ func TestOwnerlessTwinIsWarn_ArchivedIsNot(t *testing.T) {
 }
 
 // TestCollectForbiddenDegradesGracefully pins that a 403 on the list (scopes not
-// granted) is a skip-and-log, not a scrape error.
+// granted) is a skip-and-log, not a collection error.
 func TestCollectForbiddenDegradesGracefully(t *testing.T) {
 	g := &fakeGraph{errs: map[string]error{
 		listURL: errors.New("graphclient: GET " + listURL + ": status 403: Forbidden"),
@@ -382,7 +382,7 @@ func TestChannelTwins(t *testing.T) {
 
 // TestForbiddenSubResourceSkipsGauge pins that a 403 on the beta sub-resources
 // (scope ungranted) SKIPS that gauge rather than emitting a misleading all-zero
-// grid — and never errors the scrape.
+// grid — and never errors the collection.
 func TestForbiddenSubResourceSkipsGauge(t *testing.T) {
 	g := appsChannelsSample()
 	g.errs = map[string]error{

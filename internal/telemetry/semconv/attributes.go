@@ -162,7 +162,7 @@ const ReasonKey = attribute.Key("reason")
 // ReportNameKey is report_name: Intune report job report name.
 const ReportNameKey = attribute.Key("report_name")
 
-// ResultKey is result: Bounded terminal result of a collector scrape run or Intune report job.
+// ResultKey is result: Bounded terminal result of a collector collection run or Intune report job.
 const ResultKey = attribute.Key("result")
 
 // SignalKey is signal: Telemetry signal kind for OTLP delivery, transport and emitted-point accounting.

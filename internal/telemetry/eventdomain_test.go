@@ -20,7 +20,7 @@ func TestEventDomainDerivesTheFirstNameSegment(t *testing.T) {
 		"purview.label":           "purview",
 		"defender.alert_evidence": "defender",
 		"mdca.discovery_parse":    "mdca",
-		"graph2otel.scrape":       "graph2otel",
+		"graph2otel.collection":   "graph2otel",
 	}
 	for name, want := range cases {
 		if got := EventDomain(name); got != want {

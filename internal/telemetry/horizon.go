@@ -114,7 +114,7 @@ func (e *horizonEmitter) LogEvent(ev Event) {
 		transport = Transport(stamped)
 	}
 	attrs := Attrs{
-		semconv.AttrCollector:       e.collector,
+		AttrCollector:               e.collector,
 		semconv.AttrIngestTransport: string(transport),
 	}
 	if e.tenant != "" {

@@ -394,7 +394,7 @@ class TestTenantPreservingQueries(unittest.TestCase):
             ),
         ]
         raw_panel = _domain_panels(DOMAIN_TAB_BY_TITLE["Self-obs"])[
-            "Scrape error rate by error type"
+            "Collection error rate by error type"
         ]
         panels.append(raw_panel)
 

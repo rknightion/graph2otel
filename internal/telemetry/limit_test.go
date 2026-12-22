@@ -155,9 +155,9 @@ func TestSelfObservabilityIsNeverClipped(t *testing.T) {
 	rec := telemetrytest.New()
 	lim := telemetry.WithCardinalityLimits(rec.Emitter(), telemetry.Limits{PerMetric: 5})
 
-	lim.GaugeSnapshot("graph2otel.scrape.success", "{scrape}", "d", snapshotOf(50))
+	lim.GaugeSnapshot("graph2otel.collection.success", "{collection}", "d", snapshotOf(50))
 
-	if got := pointsByAttr(t, rec, "graph2otel.scrape.success", "app_name"); len(got) != 50 {
+	if got := pointsByAttr(t, rec, "graph2otel.collection.success", "app_name"); len(got) != 50 {
 		t.Errorf("got %d self-obs series, want all 50 — graph2otel.* is never a clip candidate", len(got))
 	}
 }

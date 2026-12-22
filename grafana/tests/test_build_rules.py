@@ -213,7 +213,7 @@ class TestCollectorStalenessIsIntervalAware(unittest.TestCase):
 
     def test_expr_divides_staleness_by_the_scheduler_s_effective_interval(self):
         expr = self._expr()
-        self.assertIn(build_rules._m("graph2otel.scrape.staleness"), expr)
+        self.assertIn(build_rules._m("graph2otel.collection.staleness"), expr)
         self.assertIn(build_rules._m("graph2otel.collector.expected_interval"), expr)
         self.assertIn("/", expr)
 
@@ -287,7 +287,7 @@ class TestCollectorStalenessRatioGrafanaSemantics(unittest.TestCase):
         self.assertEqual(len(full), 2)
 
         # entra.domains is deregistered: BOTH of its series disappear (the
-        # scheduler no longer ticks it, so neither scrape.staleness nor
+        # scheduler no longer ticks it, so neither collection.staleness nor
         # expected_interval is emitted for it again) — the deliberately
         # removed collector's own explicit, non-accidental outcome.
         del staleness[("tenant-a", "entra.domains")]

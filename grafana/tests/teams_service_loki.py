@@ -605,7 +605,7 @@ class TeamsNavigationEvidenceQueries(unittest.TestCase):
                     poll_attempts="3",
                     source_success_sip_4xx="3",
                 ),
-                row(-7, "graph2otel.scrape", "a", version="not-a-start"),
+                row(-7, "graph2otel.collection", "a", version="not-a-start"),
             ]
             request(
                 "/loki/api/v1/push",

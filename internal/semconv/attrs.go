@@ -4,8 +4,6 @@
 // self-observability signals defined here.
 package semconv
 
-import telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
-
 // Self-observability attribute keys, used by the telemetry package's
 // cardinality tracker (internal/telemetry.CardinalityTracker) to label its
 // graph2otel.series.* gauges.
@@ -46,13 +44,11 @@ const (
 )
 
 // Collector self-observability attribute keys, used by internal/collector's
-// Scheduler to label its graph2otel.scrape.* and graph2otel.checkpoint.* metrics.
+// Scheduler to label its graph2otel.collection.* and graph2otel.checkpoint.* metrics.
 const (
-	// AttrCollector names the collector a metric point describes (e.g.
-	// "devices", "auditlogs"). It is the name every exporter shares.
-	AttrCollector = string(telesemconv.IoM7kniExporterCollectorNameKey)
 	// AttrLogCollector names the collector on a log record, such as the Teams
-	// Phone inventory completion marker. Only the metric attribute is shared.
+	// Phone inventory completion marker. The metric attribute is the shared
+	// name, telemetry.AttrCollector.
 	AttrLogCollector = "collector"
 	// AttrCollectorTransport names the resolved transport for a collector
 	// availability metric. It is distinct from AttrIngestTransport, which is
@@ -74,7 +70,7 @@ const (
 	// signal — self-obs and domain, metrics and logs (#143).
 	//
 	// Two writers set it, deliberately:
-	//   - collector/selfobs.go stamps it on scrape.*/checkpoint.* via selfObsAttrs.
+	//   - collector/selfobs.go stamps it on collection.*/checkpoint.* via selfObsAttrs.
 	//   - telemetry.WithTenant stamps everything else at the emitter boundary,
 	//     which is the seam that reaches every registered collector. First stamp wins, so
 	//     the self-obs value above passes through untouched.

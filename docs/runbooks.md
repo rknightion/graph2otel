@@ -182,8 +182,8 @@ how early it fires.
 ### g2o-collector-staleness
 
 A collector has gone more than 3x **its own** effective poll interval without a
-successful scrape. Interval-aware: the expression divides
-`graph2otel_scrape_staleness_seconds` by
+successful collection. Interval-aware: the expression divides
+`graph2otel_collection_staleness_seconds` by
 `graph2otel_collector_expected_interval_seconds` (the scheduler's resolved
 interval, not the raw config value), so a 5-minute and a 24-hour collector each
 get a correct threshold. The 3x multiplier tolerates one missed poll plus backoff
@@ -207,7 +207,7 @@ one cycle over 3x. The `for: 10m` window plus the 3x margin absorb one slow cycl
 not zero.
 
 **Remediation:** open
-**Self-obs → Collector health** and read the scrape error rate by error type for
+**Self-obs → Collector health** and read the collection error rate by error type for
 that collector. A throttled workload shows up on
 **Graph throttling and outbound HTTP** as well — if `g2o-throttle-saturation` is
 also firing, fix that first, since staleness is the symptom. Check the exporter's
@@ -224,10 +224,10 @@ authorization failure has not gone quiet.
 
 ### g2o-collector-degraded-sustained
 
-A collector has not had one successful scrape in six hours. It is running and
+A collector has not had one successful collection in six hours. It is running and
 reporting on schedule — this is not staleness — but every run comes back degraded
-or failed. `graph2otel_scrape_success_ratio` is level-triggered (re-exported on
-every OTLP interval, not only when a scrape finishes), so `max_over_time` over 6h
+or failed. `graph2otel_collection_success_ratio` is level-triggered (re-exported on
+every OTLP interval, not only when a collection finishes), so `max_over_time` over 6h
 needs no interval arithmetic: a 24-hour collector whose last run succeeded holds
 `1` across the whole window and never fires.
 
@@ -253,7 +253,7 @@ normal restart; a restart loop shows up here, which is arguably correct.
 
 **Remediation:** read `cause=` on the WARN `collector completed with degraded
 outcome` line for that collector, or split
-`graph2otel_scrape_outcomes_total` by `result`. `permission_denied` on an
+`graph2otel_collection_outcomes_total` by `result`. `permission_denied` on an
 endpoint that used to work means a consent grant was revoked — re-consent the app
 role named by the collector's `RequiredPermissions()`. `permission_denied` on a
 beta or preview endpoint usually means the tenant lost (or never had) the
@@ -273,13 +273,13 @@ Recognise it by what it does NOT look like. Over the 11-day #417 freeze on
 m7kni: `g2o-collector-staleness` peaked at **1.008** against a threshold of 3;
 `g2o-collector-degraded-sustained` sat at exactly **1** every hour for 7 days;
 `graph2otel_collector_availability` reported `state=healthy, reason=success`;
-and nothing was logged, because nothing errored. The scrapes genuinely
+and nothing was logged, because nothing errored. The collections genuinely
 succeeded — the collector re-polled one frozen 15-minute window, re-fetched
 records already in its `SeenIDs` set, and deduped them. In
 `graph2otel_record_outcomes_total` that shows as **`fetched == mapped ==
 deduped` with the `emitted` series entirely ABSENT** — `entra.signins.interactive`
 recorded 2013 / 2013 / 2013 over 7 days and no `emitted` series at all. A
-healthy scrape ratio is not evidence against this alert; it is part of the
+healthy collection ratio is not evidence against this alert; it is part of the
 fault's shape.
 
 **Why the watermark and not the outcome counters.** An expression over
@@ -523,7 +523,7 @@ set, not in the alert. Panel:
 
 Microsoft Graph returned 429s on a workload and was still doing so 15 minutes
 later. The client-side rate limiter counts these itself, so this is a purpose-built
-counter rather than an inference from scrape errors. None of the throttled
+counter rather than an inference from collection errors. None of the throttled
 workloads reliably send `Retry-After`, so silent throttling degrades data
 freshness before anything else visibly breaks.
 
@@ -754,7 +754,7 @@ process restart resets the counter series; it reappears at the next call. An
 arrival also counts when it creates a new counter series, because a new label
 combination starts at its first value and `increase()` reads that as zero.
 
-**Remediation:** Compare recent arrivals with the collector watermark, scrape
+**Remediation:** Compare recent arrivals with the collector watermark, collection
 outcomes and OTLP delivery failures. Then check whether calls actually took place.
 
 ### g2o-teams-service-incident-open

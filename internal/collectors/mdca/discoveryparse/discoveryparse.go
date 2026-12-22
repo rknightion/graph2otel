@@ -100,7 +100,7 @@ const (
 	// a failure counter cannot see this). Named without a `_seconds` suffix: the
 	// unit is UnitSeconds and OTLP→Prometheus normalization appends `_seconds`, so
 	// the Prom series is mdca_discovery_parse_last_success_age_seconds (matching
-	// graph2otel.scrape.staleness → graph2otel_scrape_staleness_seconds).
+	// graph2otel.collection.staleness → graph2otel_collection_staleness_seconds).
 	metricLastSuccessAge = "mdca.discovery.parse.last_success.age"
 	// metricTransactions / metricCloudServices are the last successful parse's
 	// discovered counts per stream. A collapse to zero is the "parsed fine,

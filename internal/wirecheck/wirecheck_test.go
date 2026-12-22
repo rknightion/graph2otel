@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/rknightion/graph2otel/internal/semconv"
+	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
@@ -32,9 +33,9 @@ func TestUnmappedValueCountsAndLogs(t *testing.T) {
 		t.Errorf("counter = %v, want 1", pts[0].Value)
 	}
 	want := map[string]string{
-		semconv.AttrCollector: "defender.quarantine",
-		semconv.AttrField:     "quarantine_type",
-		semconv.AttrKind:      wirecheck.KindUnmappedValue,
+		telemetry.AttrCollector: "defender.quarantine",
+		semconv.AttrField:       "quarantine_type",
+		semconv.AttrKind:        wirecheck.KindUnmappedValue,
 	}
 	for k, v := range want {
 		if got := pts[0].Attrs[k]; got != v {
