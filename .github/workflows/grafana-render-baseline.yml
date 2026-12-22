@@ -76,8 +76,8 @@ concurrency:
 
 env:
   # A local gcx context alias, distinct from grafana-canary.yml's for
-  # readability in logs — it authenticates against the SAME secrets
-  # (GRAFANA_CANARY_URL / GRAFANA_CANARY_TOKEN) and the SAME read-only
+  # readability in logs — it leases a token from the SAME OpenBao role, for
+  # the same GRAFANA_CANARY_URL and the SAME read-only
   # service account, per the #309 maintainer decision to reuse rather than
   # mint a second credential.
   GCX_CONTEXT: graph2otel-render-baseline
@@ -95,6 +95,9 @@ jobs:
     name: read-only render baseline
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # exchanged for a tailnet identity and an OpenBao token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,14 +140,24 @@ jobs:
           UV_NO_DEFAULT_GROUPS: '1'
         run: uv sync --locked
 
-      # Non-interactive login, reusing #308's read-only service account
-      # secrets verbatim. Never echo the secrets and never `set -x` in this
+      # A token of the read-only service account, for this job only.
+      - name: Lease a Grafana token
+        uses: rknightion/.github/.github/actions/bao-grafana@10c13a8cd215620006fdf5f9ce2cdc4a78fb5334 # v1.61.0
+        with:
+          role: grafana-graph2otel-canary
+          grafana-role: ci-graph2otel-canary
+          env-name: GRAFANA_CANARY_TOKEN
+          bao-addr: ${{ secrets.BAO_ADDR }}
+          tailscale-client-id: ${{ secrets.TS_WIF_CLIENT_ID }}
+          tailscale-audience: ${{ secrets.TS_WIF_AUDIENCE }}
+
+      # Non-interactive login with the leased token of #308's read-only
+      # service account. Never echo the secrets and never `set -x` in this
       # or any later step — GitHub masks secrets.* values in logs, but this
       # step still must not print them itself.
       - name: Authenticate gcx (read-only service account, reused from #308)
         env:
           GRAFANA_CANARY_URL: ${{ secrets.GRAFANA_CANARY_URL }}
-          GRAFANA_CANARY_TOKEN: ${{ secrets.GRAFANA_CANARY_TOKEN }}
         run: |
           gcx login --yes "$GCX_CONTEXT" --server "$GRAFANA_CANARY_URL" --token "$GRAFANA_CANARY_TOKEN"
 
@@ -174,6 +187,12 @@ jobs:
             cat render-baseline-stderr.log
           fi
           exit 0
+
+      - name: Revoke the Grafana token
+        if: always()
+        uses: rknightion/.github/.github/actions/bao-revoke@10c13a8cd215620006fdf5f9ce2cdc4a78fb5334 # v1.61.0
+        with:
+          token-file: ${{ runner.temp }}/bao-grafana-token
 
       - name: Upload render baseline receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
