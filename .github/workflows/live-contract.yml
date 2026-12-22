@@ -62,7 +62,7 @@ jobs:
           just-version: '1.60.0'
 
       - name: Read the poller credentials from OpenBao
-        uses: rknightion/.github/.github/actions/bao-secret@463f1ee55cb1cdbcdf7886999a6187634ded6312 # v1.53.0
+        uses: rknightion/.github/.github/actions/bao-secret@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
         with:
           role: live-contract-graph2otel
           path: graph2otel/live-contract
