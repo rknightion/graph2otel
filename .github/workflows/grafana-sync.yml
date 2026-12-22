@@ -128,6 +128,9 @@ jobs:
     name: publish alert rules
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # exchanged for a tailnet identity and an OpenBao token
     env:
       UV_NO_DEFAULT_GROUPS: '1'
       GCX_CONFIG: ${{ github.workspace }}/.gcx-ci.yaml
@@ -167,12 +170,21 @@ jobs:
         with:
           just-version: '1.60.0'
 
+      # A token of this repository's own service account, for this job only.
+      - name: Lease a Grafana token
+        uses: rknightion/.github/.github/actions/bao-grafana@81621dda098024bcc3b8ef6045fe8117327520ba # v1.58.0
+        with:
+          role: grafana-graph2otel
+          grafana-role: ci-graph2otel
+          bao-addr: ${{ secrets.BAO_ADDR }}
+          tailscale-client-id: ${{ secrets.TS_WIF_CLIENT_ID }}
+          tailscale-audience: ${{ secrets.TS_WIF_AUDIENCE }}
+
       # rules_deploy.py pins the context by NAME and refuses to run without one, so
       # env-var auth alone is not enough here — a real config file is required.
       - name: write the gcx context
         env:
           GRAFANA_SERVER: ${{ vars.GRAFANA_SERVER }}
-          GRAFANA_TOKEN: ${{ secrets.GRAFANA_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
@@ -254,3 +266,9 @@ jobs:
       - name: remove the credential file
         if: always()
         run: rm -f "${GCX_CONFIG}"
+
+      - name: Revoke the Grafana token
+        if: always()
+        uses: rknightion/.github/.github/actions/bao-revoke@81621dda098024bcc3b8ef6045fe8117327520ba # v1.58.0
+        with:
+          token-file: ${{ runner.temp }}/bao-grafana-token
