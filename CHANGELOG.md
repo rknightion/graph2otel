@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.2](https://github.com/rknightion/graph2otel/compare/v3.0.1...v3.0.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **graphactivity:** read durationMs as 100 ns ticks and log opt-in skips ([#1087](https://github.com/rknightion/graph2otel/issues/1087)) ([98d2b88](https://github.com/rknightion/graph2otel/commit/98d2b880db0cf789506185ef299ae3168ed276fb))
+
 ## [3.0.1](https://github.com/rknightion/graph2otel/compare/v3.0.0...v3.0.1) (2026-12-23)
 
 
