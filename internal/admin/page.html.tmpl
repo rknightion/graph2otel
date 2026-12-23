@@ -785,7 +785,6 @@
 </footer>
 <script>
 var SVGNS='http://www.w3.org/2000/svg';
-var lastOkMs=Date.now(), pollTimer=null, paused=false;
 
 function ic(id,cls){ var s=document.createElementNS(SVGNS,'svg'); s.setAttribute('class',cls||'gl'); s.setAttribute('aria-hidden','true'); var u=document.createElementNS(SVGNS,'use'); u.setAttribute('href','#'+id); s.appendChild(u); return s; }
 // Glyph ids match stateGlyphName / shapeName in template.go.
@@ -1154,21 +1153,47 @@ function setReadiness(d){
   var r=d.readiness||{};
   var b=document.getElementById('readinessBadge'); if(b){ setBadge(b,r.ready?'ok':'err',r.state||'','chip'); b.title=r.reason||''; }
 }
+var lastOkMs=Date.now(), updateTimers=[], issuedRefresh=0, settledRefresh=0;
 function setStale(on){ var b=document.getElementById('staleBanner'); if(!b) return; if(on){ b.className='show'; setText('staleMsg','Disconnected. Last successful update '+relMs(lastOkMs)+'.'); } else { b.className=''; } }
 
-function refresh(){
-  fetch('/api/status.json',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('status '+r.status); return r.json(); }).then(function(d){
+async function refresh(){
+  var id=++issuedRefresh;
+  try {
+    var r=await fetch('/api/status.json',{cache:'no-store'});
+    if(!r.ok) throw new Error('status '+r.status);
+    var d=await r.json();
+    if(id<=settledRefresh) return;
     lastOkMs=Date.now(); setStale(false);
     lastData=d;
     setHealth(d); setReadiness(d); updateRollup(d); updateTrends(d); updateDelivery(d); rebuildCapacity(d.capacity); redrawCharts();
     if(d.service) setText('uptime', d.service.uptime);
     setText('generatedAt', d.generated_at);
     rebuildThrottle(d.tenants); rebuildTenants(d.tenants);
-  }).catch(function(){ setStale(true); });
+  } catch(e){
+    if(id<=settledRefresh) return;
+    setStale(true);
+  }
+  settledRefresh=id;
 }
-function startPolling(){ if(pollTimer) clearInterval(pollTimer); var ms=(window.__refreshMs>0?window.__refreshMs:5000); pollTimer=setInterval(refresh,ms); }
-function togglePause(){ paused=!paused; var btn=document.getElementById('pauseBtn'); if(paused){ if(pollTimer){clearInterval(pollTimer); pollTimer=null;} if(btn) btn.textContent='Resume'; } else { if(btn) btn.textContent='Pause'; refresh(); startPolling(); } }
 function tickFreshness(){ setText('updatedAgo', relMs(lastOkMs)); var b=document.getElementById('staleBanner'); if(b && b.className.indexOf('show')>=0) setStale(true); }
+function startUpdates(){
+  var ms=(window.__refreshMs>0?window.__refreshMs:5000);
+  updateTimers=[setInterval(refresh,ms),setInterval(tickFreshness,1000)];
+  refresh();
+}
+function togglePause(){
+  var btn=document.getElementById('pauseBtn');
+  if(updateTimers.length){
+    updateTimers.forEach(function(timer){ clearInterval(timer); });
+    updateTimers=[];
+    // Discard pending results, but allow new requests from Refresh and Retry.
+    settledRefresh=issuedRefresh;
+    if(btn) btn.textContent='Resume';
+  } else {
+    if(btn) btn.textContent='Pause';
+    startUpdates();
+  }
+}
 
 function initCharts(){
   registerChart('chGoroutines', function(d){ return d&&d.runtime ? [{name:'goroutines', points:d.runtime.goroutines_series||[]}] : []; });
@@ -1188,7 +1213,7 @@ function initCharts(){
   var p=document.getElementById('pauseBtn'); if(p) p.addEventListener('click',togglePause);
   var rn=document.getElementById('refreshNow'); if(rn) rn.addEventListener('click',function(ev){ ev.preventDefault(); refresh(); });
   var rt=document.getElementById('retryNow'); if(rt) rt.addEventListener('click',function(){ refresh(); });
-  refresh(); startPolling(); setInterval(tickFreshness,1000);
+  startUpdates();
   window.addEventListener('resize',redrawCharts);
 })();
 </script>
