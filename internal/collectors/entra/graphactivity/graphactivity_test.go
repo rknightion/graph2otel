@@ -58,7 +58,7 @@ const realRecord = `{
     "C_Idtyp": "app",
     "ipAddress": "172.165.241.127",
     "userAgent": "DelphiAC-Mac",
-    "requestUri": "https://graph.microsoft.com/beta/users/rob@m7kni.io/informationProtection/batchClassifyAndEvaluate",
+    "requestUri": "https://graph.microsoft.com/beta/users/user@example.com/informationProtection/batchClassifyAndEvaluate",
     "policyEvaluated": false,
     "servicePrincipalId": "87d30957-9758-4040-949e-9e9fe9c7cfcf",
     "tokenIssuedAt": "2026-07-16T01:04:37.0000000Z"
@@ -125,11 +125,11 @@ func TestMapActivityCarriesTheRequestDetail(t *testing.T) {
 		{"correlation_id", "8a566ebb-77a1-4f60-9855-d4eb4019e562"},
 		{"client_request_id", "513747a0-3cdf-4806-ada0-ac1b8c36d1d1"},
 		{"request_method", "POST"},
-		{"request_uri", "https://graph.microsoft.com/beta/users/rob@m7kni.io/informationProtection/batchClassifyAndEvaluate"},
+		{"request_uri", "https://graph.microsoft.com/beta/users/user@example.com/informationProtection/batchClassifyAndEvaluate"},
 		{"api_version", "beta"},
 		{"response_status_code", 200},
 		{"response_size_bytes", 0},
-		{"duration_ms", 497815},
+		{"duration_ms", 50},
 		{"app_id", "c98e5057-edde-4666-b301-186a01b4dc58"},
 		{"service_principal_id", "87d30957-9758-4040-949e-9e9fe9c7cfcf"},
 		{"identity_type", "app"},
@@ -144,13 +144,17 @@ func TestMapActivityCarriesTheRequestDetail(t *testing.T) {
 	}
 }
 
+// The wire value is in ticks of 100 ns, not the milliseconds Microsoft documents
+// for DurationMs: live calls read 2,329,664 inside collector runs of 0.35 s. So
+// 497815 is 49.8 ms (live-measured 2026-12-23).
+//
 // durationMs is a STRING at the top level ("497815") and an INT inside
 // properties (497815) on the very same record. Binding to the top-level field
 // yields a string where a number is wanted, silently.
 func TestMapActivityTakesDurationFromPropertiesNotTheTopLevelString(t *testing.T) {
 	attrs := mapRealRecord(t).Attrs
-	if got, ok := attrs["duration_ms"].(int); !ok || got != 497815 {
-		t.Errorf("duration_ms = %#v (%T), want int 497815 — the top-level field is a string on the same record",
+	if got, ok := attrs["duration_ms"].(int); !ok || got != 50 {
+		t.Errorf("duration_ms = %#v (%T), want int 50 — the top-level field is a string on the same record",
 			attrs["duration_ms"], attrs["duration_ms"])
 	}
 }
@@ -211,7 +215,7 @@ func TestMapActivityDerivesSeverityFromStatusCodeNotLevel(t *testing.T) {
 
 func TestMapActivityBodySummarisesTheCall(t *testing.T) {
 	ev := mapRealRecord(t)
-	want := "POST /beta/users/rob@m7kni.io/informationProtection/batchClassifyAndEvaluate -> 200 (497815ms)"
+	want := "POST /beta/users/user@example.com/informationProtection/batchClassifyAndEvaluate -> 200 (50ms)"
 	if ev.Body != want {
 		t.Errorf("Body = %q, want %q", ev.Body, want)
 	}
@@ -446,6 +450,11 @@ func TestDeriveActivity_BoundedLabelsOnly(t *testing.T) {
 		if c.Attrs[k] != w {
 			t.Errorf("counter attr %q = %#v, want %#v", k, c.Attrs[k], w)
 		}
+	}
+
+	// The wire value is 497815 ticks of 100 ns; the metric is in milliseconds.
+	if got := byName["entra.graph_activity.request.duration"].Value; got != 49.7815 {
+		t.Errorf("request.duration = %v ms, want 49.7815", got)
 	}
 
 	// The two native histograms carry method ONLY — no per-entity label (#186).
