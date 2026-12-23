@@ -40,6 +40,10 @@ syft_version := "v1.58.0"
 # renovate: datasource=go depName=github.com/norwoodj/helm-docs
 helm_docs_version := "v1.16.1"
 
+# Held here by hand, with no Renovate marker: 3.17.0 parses dotted label names,
+# which Mimir rejects. grafana/tests/test_promql_parse.py fails on such a parser.
+promtool_version := "3.16.0"
+
 # show the task surface
 default:
     @just --list
@@ -180,10 +184,10 @@ forks-check:
 [group('check')]
 [no-exit-message]
 [working-directory('grafana')]
-grafana-check:
+grafana-check: _tools-promtool
     uv run --locked python build_dashboard.py --check
     uv run --locked python build_rules.py --check
-    uv run --locked python -m unittest discover -s tests -t . -q
+    PATH='{{ tools }}':"$PATH" uv run --locked python -m unittest discover -s tests -t . -q
 
 # fail if charts/graph2otel/README.md has drifted from values.yaml
 [group('check')]
@@ -343,6 +347,26 @@ _tools-licensing:
 _tools-sbom:
     @mkdir -p '{{ tools }}'
     @{ test -x '{{ tools }}/syft' && '{{ tools }}/syft' version >/dev/null 2>&1; } || GOBIN='{{ tools }}' go install github.com/anchore/syft/cmd/syft@{{ syft_version }}
+
+# promtool parses every dashboard and rule expression in grafana-check
+[private]
+[script('bash')]
+_tools-promtool:
+    set -euo pipefail
+    mkdir -p '{{ tools }}'
+    '{{ tools }}/promtool' --version 2>/dev/null | grep -qF 'version {{ promtool_version }} ' && exit 0
+    arch="$(uname -m)"
+    case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+    name="prometheus-{{ promtool_version }}.$(uname -s | tr '[:upper:]' '[:lower:]')-$arch"
+    url='https://github.com/prometheus/prometheus/releases/download/v{{ promtool_version }}'
+    scratch="$(mktemp -d)"
+    trap 'rm -rf "$scratch"' EXIT
+    cd "$scratch"
+    curl -sSfL --retry 3 --max-time 300 -O "$url/$name.tar.gz" -O "$url/sha256sums.txt"
+    grep -F " $name.tar.gz" sha256sums.txt > expected
+    if command -v sha256sum >/dev/null; then sha256sum -c expected; else shasum -a 256 -c expected; fi
+    tar -xzf "$name.tar.gz" "$name/promtool"
+    install -m 0755 "$name/promtool" '{{ tools }}/promtool'
 
 [private]
 _tools-helm-docs:
