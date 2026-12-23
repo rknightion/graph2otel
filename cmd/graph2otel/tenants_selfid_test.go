@@ -100,7 +100,7 @@ func TestResolveTenantSelfIdentityUsesProvedAppIDForBothPaths(t *testing.T) {
 	var logs bytes.Buffer
 
 	identity := resolveTenantSelfIdentity(
-		context.Background(), cfg, ta, selfIdentityLogger(&logs),
+		context.Background(), &cfg.Tenants[0], ta, selfIdentityLogger(&logs),
 	)
 
 	if credential.requests != 1 {
@@ -221,7 +221,7 @@ func TestResolveTenantSelfIdentityDisabledSkipsTokenRequestAndWarning(t *testing
 	var logs bytes.Buffer
 
 	identity := resolveTenantSelfIdentity(
-		context.Background(), cfg, ta, selfIdentityLogger(&logs),
+		context.Background(), &cfg.Tenants[0], ta, selfIdentityLogger(&logs),
 	)
 
 	if credential.requests != 0 {
@@ -288,7 +288,7 @@ func TestResolveTenantSelfIdentityProofFailuresAreBoundedAndRedacted(t *testing.
 			var logs bytes.Buffer
 
 			identity := resolveTenantSelfIdentity(
-				context.Background(), cfg, ta, selfIdentityLogger(&logs),
+				context.Background(), &cfg.Tenants[0], ta, selfIdentityLogger(&logs),
 			)
 
 			if tt.credential.requests != 1 {

@@ -87,7 +87,7 @@ func TestTeamsHighVolumeDefaultDoesNotBypassOtherGates(t *testing.T) {
 			if _, enabled, reason := collectorGate(c, cfg, "tenant-a", caps); enabled != test.want {
 				t.Errorf("runtime enabled = %v (%s), want %v", enabled, reason, test.want)
 			}
-			state := resolveAvailabilityStatic(cfg, "tenant-a", candidate, caps, true, false, false)
+			state := resolveAvailabilityStatic(cfg, "tenant-a", &config.TenantConfig{}, candidate, caps, true, false)
 			if availabilityStaticActive(state) != test.want {
 				t.Errorf("availability = %s/%s, want active = %v", state.State, state.Reason, test.want)
 			}

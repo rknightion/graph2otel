@@ -872,6 +872,7 @@ func TestConfiguredOptionalLaneConstructionFailuresAreBoundedAndSanitized(t *tes
 				}}}
 				return registerMDCACollectors(
 					cfg,
+					cfg.Tenants[0].MDCA,
 					startupTenantAuth("tenant-a"),
 					allAvailabilityTestCapabilities(),
 					checkpoint.NewStore(t.TempDir()),
@@ -901,6 +902,7 @@ func TestConfiguredOptionalLaneConstructionFailuresAreBoundedAndSanitized(t *tes
 				}}}
 				return registerEXOCollectors(
 					cfg,
+					&cfg.Tenants[0],
 					startupTenantAuth("tenant-a"),
 					allAvailabilityTestCapabilities(),
 					logger,
@@ -927,6 +929,7 @@ func TestConfiguredOptionalLaneConstructionFailuresAreBoundedAndSanitized(t *tes
 				}}}
 				return registerHuntCollectors(
 					cfg,
+					cfg.Tenants[0].Hunting,
 					startupTenantAuth("tenant-a"),
 					allAvailabilityTestCapabilities(),
 					logger,
@@ -1063,7 +1066,7 @@ func TestOptionalRuntimeFactoriesCannotSilentlyReturnNilWhenActive(t *testing.T)
 					BlobIngest: config.BlobIngestConfig{AccountURL: "https://example.blob.core.windows.net"},
 				}}}
 				_ = registerBlobCollectors(
-					cfg, ta, nil, store, logger, tenantSelfIdentity{},
+					cfg, cfg.Tenants[0].BlobIngest.AccountURL, ta, nil, store, logger, tenantSelfIdentity{},
 					registry, map[admin.SkipKey]string{}, nil,
 					[]collectors.BlobFactory{func(d collectors.BlobDeps) collector.SnapshotCollector {
 						if d.Source != nil {
@@ -1090,7 +1093,7 @@ func TestOptionalRuntimeFactoriesCannotSilentlyReturnNilWhenActive(t *testing.T)
 				registry *collector.Registry,
 			) {
 				_ = registerO365Collectors(
-					&config.Config{}, ta, nil, store, logger, emitter, registry,
+					&config.Config{}, config.O365ActivityConfig{}, ta, nil, store, logger, emitter, registry,
 					map[admin.SkipKey]string{},
 					[]collectors.O365Factory{func(d collectors.O365Deps) collectors.RegisteredWindow {
 						if d.Client != nil {
@@ -1128,7 +1131,7 @@ func TestOptionalRuntimeFactoriesCannotSilentlyReturnNilWhenActive(t *testing.T)
 					},
 				}}}
 				_ = registerMDCACollectors(
-					cfg, ta, nil, store, logger, emitter, registry, map[admin.SkipKey]string{},
+					cfg, cfg.Tenants[0].MDCA, ta, nil, store, logger, emitter, registry, map[admin.SkipKey]string{},
 					[]collectors.MDCAFactory{func(d collectors.MDCADeps) collectors.RegisteredWindow {
 						if d.Client != nil {
 							return collectors.RegisteredWindow{}
@@ -1158,7 +1161,7 @@ func TestOptionalRuntimeFactoriesCannotSilentlyReturnNilWhenActive(t *testing.T)
 					ExchangeOnline: config.ExchangeOnlineConfig{Enabled: true},
 				}}}
 				_ = registerEXOCollectors(
-					cfg, ta, nil, logger, inertEXO{}, nil, registry, map[admin.SkipKey]string{},
+					cfg, &cfg.Tenants[0], ta, nil, logger, inertEXO{}, nil, registry, map[admin.SkipKey]string{},
 					[]collectors.EXOFactory{func(d collectors.EXODeps) collector.SnapshotCollector {
 						if d.Client != nil {
 							return nil
@@ -1185,7 +1188,7 @@ func TestOptionalRuntimeFactoriesCannotSilentlyReturnNilWhenActive(t *testing.T)
 					Hunting:  config.HuntingConfig{Enabled: true},
 				}}}
 				_ = registerHuntCollectors(
-					cfg, ta, nil, logger, emitter, registry, map[admin.SkipKey]string{},
+					cfg, cfg.Tenants[0].Hunting, ta, nil, logger, emitter, registry, map[admin.SkipKey]string{},
 					[]collectors.HuntFactory{func(d collectors.HuntDeps) collector.SnapshotCollector {
 						if d.Client != nil {
 							return nil

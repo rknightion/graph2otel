@@ -207,14 +207,8 @@ func requiredCollectorPermissions(cfg *config.Config, tenantID string, caps lice
 	if cfg == nil {
 		return nil, errors.New("nil config")
 	}
-	var tenant *config.TenantConfig
-	for i := range cfg.Tenants {
-		if cfg.Tenants[i].TenantID == tenantID {
-			tenant = &cfg.Tenants[i]
-			break
-		}
-	}
-	if tenant == nil {
+	tenant, found := lookupTenantConfig(cfg, tenantID)
+	if !found {
 		return nil, fmt.Errorf("tenant %q is not configured", tenantID)
 	}
 
