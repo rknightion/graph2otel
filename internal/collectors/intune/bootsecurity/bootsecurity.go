@@ -150,7 +150,7 @@ type seriesKey struct {
 // Collect runs the WindowsDeviceHealthAttestationReport export job, counts devices
 // into the bounded (posture, status, os) gauge, and emits one posture twin per
 // device row. Any export failure is logged and swallowed rather than surfaced to
-// the scheduler — see logExportFailure and the package doc.
+// the scheduler — see exportlog.Failure and the package doc.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) (err error) {
 	defer func() { outcome.RecordError(outcomes, err) }()
 	// This collector names its own transport because no engine can (#141):

@@ -183,7 +183,7 @@ type seriesKey struct {
 // Collect runs the NoncompliantDevicesAndSettings export job, counts its rows
 // into the bounded os × setting_status gauge, and emits one log event per row
 // carrying the per-entity detail. Any export failure is logged and swallowed
-// rather than treated as a scheduler-visible error — see logExportFailure and
+// rather than treated as a scheduler-visible error — see exportlog.Failure and
 // the exportjob seam's sentinel errors.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) (err error) {
 	defer func() { outcome.RecordError(outcomes, err) }()
