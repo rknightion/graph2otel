@@ -108,13 +108,13 @@ type scaleEmitter struct {
 // Export-job metrics have their own golden in internal/exportjob. Keep them
 // out of the collector's capture while forwarding its metrics to TestMain.
 func (e *scaleEmitter) Counter(name, unit, description string, value float64, attrs telemetry.Attrs) {
-	if !strings.HasPrefix(name, "graph2otel.export.") {
+	if !strings.HasPrefix(name, "graph2otel.report_job.") {
 		e.Emitter.Counter(name, unit, description, value, attrs)
 	}
 }
 
 func (e *scaleEmitter) Gauge(name, unit, description string, value float64, attrs telemetry.Attrs) {
-	if !strings.HasPrefix(name, "graph2otel.export.") {
+	if !strings.HasPrefix(name, "graph2otel.report_job.") {
 		e.Emitter.Gauge(name, unit, description, value, attrs)
 	}
 }

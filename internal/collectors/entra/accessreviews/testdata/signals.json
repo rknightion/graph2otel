@@ -34,8 +34,8 @@
       "Kind": "sum",
       "Description": "Microsoft API responses that did not match what this collector was built against, by kind. Non-zero means an assumption needs re-checking; see the WARN log for the offending value.",
       "AttrKeys": [
-        "collector",
         "field",
+        "io.m7kni.exporter.collector.name",
         "kind"
       ]
     }

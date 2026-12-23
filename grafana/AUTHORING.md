@@ -143,7 +143,7 @@ the deliverable. "How many ownerless Teams is too many" and "what EPSS
 probability is unacceptable" are policy judgements an operator makes, not facts
 this repository has evidence for — they get neutral colouring and a log twin. A
 threshold belongs here only where the *source* defines the operational state: a
-scrape consuming its whole poll interval, an exporter failure that has not
+collection consuming its whole poll interval, an exporter failure that has not
 recovered, a level Microsoft itself calls degradation.
 
 ### Counters say and format a rate

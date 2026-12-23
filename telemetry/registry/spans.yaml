@@ -1,11 +1,11 @@
 groups:
-  - id: span.graph2otel.scrape
+  - id: span.graph2otel.collection
     type: span
     span_kind: internal
     stability: development
-    brief: "One collector scrape cycle executed by internal/collector.Scheduler; runtime span name is `scrape <collector>`."
+    brief: "One collector collection cycle executed by internal/collector.Scheduler; runtime span name is `collection <collector>`."
     attributes:
-      - ref: collector
+      - ref: io.m7kni.exporter.collector.name
         requirement_level: required
   - id: span.graph2otel.upstream.http
     type: span

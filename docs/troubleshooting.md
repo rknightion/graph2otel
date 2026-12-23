@@ -30,7 +30,7 @@ cannot detect every prerequisite. Two known gaps:
   API permission grant. See [Permissions](permissions.md#3-directory-role-gating-gotcha-2-partially-confirmed).
 - **A revoked consent grant on a collector that used to work.** Read `cause=` on the
   WARN `collector completed with degraded outcome` log line, or split
-  `graph2otel_scrape_outcomes_total` by `result`. `permission_denied` on a
+  `graph2otel_collection_outcomes_total` by `result`. `permission_denied` on a
   previously-working endpoint means re-consent the app role named by the collector's
   `RequiredPermissions()`. See
   [runbooks: g2o-collector-degraded-sustained](runbooks.md#g2o-collector-degraded-sustained).

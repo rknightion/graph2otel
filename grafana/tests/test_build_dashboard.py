@@ -394,7 +394,7 @@ class TestTenantPreservingQueries(unittest.TestCase):
             ),
         ]
         raw_panel = _domain_panels(DOMAIN_TAB_BY_TITLE["Self-obs"])[
-            "Scrape error rate by error type"
+            "Collection error rate by error type"
         ]
         panels.append(raw_panel)
 
@@ -484,10 +484,10 @@ class TestOutcomeAccountingPanels(unittest.TestCase):
 
     def test_outcome_panels_preserve_tenant_identity(self):
         expected_groupings = {
-            "Collector run rate by reconciled result": "sum by (tenant_id, collector, ingest_transport, result)",
-            "Source-record rate by outcome": "sum by (tenant_id, collector, ingest_transport, outcome)",
-            "Dropped / errored source-record rate": "sum by (tenant_id, collector, ingest_transport, outcome)",
-            "Payload type-mismatch rate": "sum by (tenant_id, collector, ingest_transport, field, "
+            "Collector run rate by reconciled result": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, result)",
+            "Source-record rate by outcome": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, outcome)",
+            "Dropped / errored source-record rate": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, outcome)",
+            "Payload type-mismatch rate": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, field, "
             "expected_type, actual_type)",
         }
         for title, grouping in expected_groupings.items():
@@ -503,7 +503,10 @@ class TestOutcomeAccountingPanels(unittest.TestCase):
         self.assertTrue(any("histogram_quantile(0.95" in expr for expr in exprs))
         self.assertTrue(all("graph2otel_event_lag_seconds_bucket" in expr for expr in exprs))
         self.assertTrue(
-            all("sum by (le, tenant_id, collector, ingest_transport)" in expr for expr in exprs)
+            all(
+                "sum by (le, tenant_id, io_m7kni_exporter_collector_name, ingest_transport)" in expr
+                for expr in exprs
+            )
         )
         self.assertTrue(
             all("{{tenant_id}}" in target["legendFormat"] for target in panel["targets"])
@@ -631,7 +634,7 @@ class TestCapacityAndCostPanels(unittest.TestCase):
     def test_exact_collector_volume_preserves_bounded_attribution(self):
         source = self.panels["Exact source-record rate by collector and traffic class"]
         self.assertIn(
-            "sum by (tenant_id, collector, ingest_transport, traffic_class)",
+            "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, traffic_class)",
             source["targets"][0]["expr"],
         )
         self.assertIn(
@@ -642,7 +645,7 @@ class TestCapacityAndCostPanels(unittest.TestCase):
 
         points = self.panels["Exact emitted-point rate by collector, signal and traffic class"]
         self.assertIn(
-            "sum by (tenant_id, collector, ingest_transport, signal, traffic_class)",
+            "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, signal, traffic_class)",
             points["targets"][0]["expr"],
         )
         self.assertIn(
@@ -680,7 +683,7 @@ class TestCapacityAndCostPanels(unittest.TestCase):
         self.assertIn("estimated", title.lower())
         self.assertIn("estimate, not invoice", panel["description"].lower())
         self.assertIn(
-            "max by (tenant_id, collector, ingest_transport, currency, price_version, attribution)",
+            "max by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, currency, price_version, attribution)",
             panel["targets"][0]["expr"],
         )
         self.assertIn(
@@ -716,7 +719,7 @@ class TestCollectorAvailabilityPanels(unittest.TestCase):
         collector = next(v for v in BUILDER.variables() if v["spec"]["name"] == "collector")
         self.assertEqual(
             collector["spec"]["query"]["spec"]["query"],
-            f'label_values({self.availability}{{tenant_id=~"$tenant"}}, collector)',
+            f'label_values({self.availability}{{tenant_id=~"$tenant"}}, io_m7kni_exporter_collector_name)',
         )
 
     def test_current_state_table_preserves_every_availability_dimension(self):
@@ -724,8 +727,8 @@ class TestCollectorAvailabilityPanels(unittest.TestCase):
         self.assertEqual(panel["type"], "table")
         self.assertEqual(
             panel["targets"][0]["expr"],
-            f"max by (tenant_id, collector, collector_transport, state, reason) "
-            f'({self.availability}{{tenant_id=~"$tenant",collector=~"$collector"}})',
+            f"max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) "
+            f'({self.availability}{{tenant_id=~"$tenant",io_m7kni_exporter_collector_name=~"$collector"}})',
         )
 
     def test_availability_state_counts_and_state_classes_are_visible(self):
@@ -926,7 +929,7 @@ class TestDomainAvailabilityPresentation(unittest.TestCase):
                 self.assertEqual(panel["type"], "table")
                 self.assertEqual(panel["gridPos"], {})
                 self.assertIn(
-                    "max by (tenant_id, collector, collector_transport, state, reason)",
+                    "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason)",
                     panel["targets"][0]["expr"],
                 )
                 self.assertIn(availability, panel["targets"][0]["expr"])
@@ -934,7 +937,7 @@ class TestDomainAvailabilityPresentation(unittest.TestCase):
                 # Backtick-quoted: a regex in a double-quoted PromQL string
                 # loses its backslashes and fails to parse.
                 self.assertIn(
-                    f"collector=~`{pattern}`",
+                    f"io_m7kni_exporter_collector_name=~`{pattern}`",
                     panel["targets"][0]["expr"],
                 )
                 no_value = panel["fieldConfig"]["defaults"]["noValue"].lower()

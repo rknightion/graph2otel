@@ -6,8 +6,8 @@
       "Kind": "sum",
       "Description": "Log records whose attributes were clipped to fit the backend's structured-metadata size limit. The record was still delivered; some attribute content was not.",
       "AttrKeys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
@@ -17,8 +17,8 @@
       "Kind": "histogram",
       "Description": "Age of a source event when graph2otel handed its log record to the telemetry emitter.",
       "AttrKeys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
@@ -28,8 +28,8 @@
       "Kind": "sum",
       "Description": "Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway.",
       "AttrKeys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
@@ -40,9 +40,9 @@
       "Description": "Estimated recurring steady-state ingest cost projected from cumulative process-lifetime observations; payload-byte attribution is estimated, not an invoice.",
       "AttrKeys": [
         "attribution",
-        "collector",
         "currency",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "price_version",
         "tenant_id"
       ]
@@ -53,8 +53,8 @@
       "Kind": "sum",
       "Description": "Exact metric and log points emitted after cardinality limiting and handed to the OpenTelemetry SDK.",
       "AttrKeys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "signal",
         "tenant_id",
         "traffic_class"

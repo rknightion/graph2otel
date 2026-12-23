@@ -260,7 +260,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	// without ever calling LogEvent, so there is no engine seam to stamp from.
 	// Left unstamped, the Scheduler's "graph" baseline would be the only stamp
 	// these rows got — a confident lie, which is the exact failure #141 exists
-	// to remove. exportjob's own graph2otel.export.* self-obs metrics pass
+	// to remove. exportjob's own graph2otel.report_job.* self-obs metrics pass
 	// through untouched: the decorator is log-only.
 	e = telemetry.WithTransport(e, telemetry.TransportReportExport)
 
@@ -387,11 +387,11 @@ func (c *Collector) parseCount(raw, appName, column string) float64 {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("appinstallreport: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("appinstallreport: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("appinstallreport: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("appinstallreport: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("appinstallreport: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("appinstallreport: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

@@ -160,7 +160,7 @@ func (c *Collector) RequiredCapability() license.Capability { return license.Cap
 // one agreement's acceptances is logged and that agreement is dropped from
 // the acceptances snapshot while every other agreement -- and the
 // agreements.total gauge -- still emits; the aggregated error is returned so
-// the partial failure is visible in scrape self-observability without hiding
+// the partial failure is visible in collection self-observability without hiding
 // the data that did succeed.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	rawAgreements, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/identityGovernance/termsOfUse/agreements", nil, outcomes)

@@ -66,8 +66,8 @@ graph2otel emits **OTLP** metrics. Grafana Cloud (Mimir) normalizes names on
 ingest: dots become underscores, and unit/type suffixes get appended
 (`_total` on counters, `_seconds`, `_ratio`, …). Every `expr` below queries
 the **normalized** form — e.g. `entra.credentials.expiring.total` becomes
-`entra_credentials_expiring_total`, `graph2otel.scrape.staleness` becomes
-`graph2otel_scrape_staleness_seconds` (a time-unit gauge gains `_seconds`; a
+`entra_credentials_expiring_total`, `graph2otel.collection.staleness` becomes
+`graph2otel_collection_staleness_seconds` (a time-unit gauge gains `_seconds`; a
 unit-`1` gauge gains `_ratio`; a percent gauge gains `_percent`). The exprs
 below were verified against a live Grafana Cloud Mimir. Exact normalization
 still depends on your OTLP→Prometheus pipeline config; some setups preserve
@@ -216,15 +216,15 @@ that tenant, or the collector is disabled.
 `g2o-collector-degraded-sustained`, `g2o-collector-watermark-stalled` and
 `g2o-checkpoint-persist-errors` (companions).
 
-**What/why:** `graph2otel_scrape_staleness_seconds` (from `#9`) is seconds since a
-collector's last *successful* scrape — it covers a collector going quiet because
+**What/why:** `graph2otel_collection_staleness_seconds` (from `#9`) is seconds since a
+collector's last *successful* collection — it covers a collector going quiet because
 its Graph calls are failing.
 
 **CORRECTION (#417/#422):** an earlier version of this block claimed the same
 signal also covered "a WindowCollector's watermark stalling". **That was WRONG,
-and it cost 11 days.** A stalled watermark does not make scrapes fail — in #417
+and it cost 11 days.** A stalled watermark does not make collections fail — in #417
 eight collectors re-polled one frozen 15-minute window, re-fetched records
-already in `SeenIDs`, deduped them, and reported a completely healthy scrape.
+already in `SeenIDs`, deduped them, and reported a completely healthy collection.
 Staleness peaked at **1.008** against its threshold of 3, the 6h degraded rule
 sat at exactly `1` every hour for 7 days, and availability read
 `state=healthy, reason=success` throughout. Watermark stalling needs its own
@@ -238,12 +238,12 @@ store.
 the primary used to fire at a hand-picked `> 3600` seconds ("3x a 20-minute
 default poll interval"), which was wrong for anything but a ~20-minute
 collector — graph2otel's collectors range from minutes to 24h. It now fires on
-`graph2otel_scrape_staleness_seconds / graph2otel_collector_expected_interval_seconds
+`graph2otel_collection_staleness_seconds / graph2otel_collector_expected_interval_seconds
 > 3`: each collector's own staleness divided by ITS OWN effective poll interval
 (`graph2otel.collector.expected_interval`, the scheduler's resolved value —
 reflecting a clamped or defaulted interval, never the raw config override), so a
 5-minute and a 24-hour collector each get a correct threshold with no manual rule
-edit. Both metrics carry exactly `(tenant_id, collector)`, so the division is a
+edit. Both metrics carry exactly `(tenant_id, io_m7kni_exporter_collector_name)`, so the division is a
 plain one-to-one vector match — no `on()`/`ignoring()` needed. The multiplier is
 `3`, not `2`: several workloads have mandatory client-side rate limiters
 (reporting 5/10s, Identity Protection 1/s per tenant, Intune export 48/min) that
@@ -268,14 +268,14 @@ the collector could not handle still returns an error and still climbs staleness
 so a hard authorization failure has not gone quiet. The gap that opened was a
 genuinely *revoked* consent grant, which produces the same declined outcome and
 is very much actionable; `g2o-collector-degraded-sustained` covers it at
-**warning** on `graph2otel_scrape_success_ratio` staying `0` across a 6h window.
+**warning** on `graph2otel_collection_success_ratio` staying `0` across a 6h window.
 Collectors whose endpoint Microsoft does not support app-only at all are
 excluded from it **by name**, through `DEGRADED_RULE_UNSUPPORTED_COLLECTORS` in
 `grafana/build_rules.py` (today only `purview.retention_labels`). It is never a
 blanket exclusion by cause or state: a revoked grant looks identical, and that is
 the case this rule is for.
 That metric is level-triggered — re-exported on every OTLP interval rather than
-only when a scrape finishes — so `max_over_time` over a fixed 6h window is
+only when a collection finishes — so `max_over_time` over a fixed 6h window is
 correct for a 24-hour collector without the interval division the primary needs.
 
 **Applicability and no-data semantics — corrected (#299):** self-obs metrics are
@@ -286,7 +286,7 @@ staleness/expected-interval pair gone at once, meaning the exporter process
 died, or (the degenerate case) a tenant's only collector was removed. **It does
 NOT mean, and previously mis-stated, that one collector's series disappearing
 triggers it.** Grafana evaluates this multi-dimensional rule per
-`(tenant_id, collector)` combination the query actually returns: when a single
+`(tenant_id, io_m7kni_exporter_collector_name)` combination the query actually returns: when a single
 collector is deliberately removed (a code change) or disabled (a config change),
 its own ratio series simply stops existing on the next evaluation and that
 alert INSTANCE resolves silently — the surviving collectors' instances, and the
@@ -349,8 +349,8 @@ already let through more than the server wanted, and silent throttling
 degrades data freshness before anything else visibly breaks.
 `graph2otel_throttle_count_total` is a dedicated counter of observed 429s per
 workload (`internal/graphclient/ratelimit_transport.go`), which is a cleaner
-throttle signal than inferring it from generic scrape errors — this issue's
-own acceptance text expected a "best-effort" signal via `scrape.errors`, but
+throttle signal than inferring it from generic collection errors — this issue's
+own acceptance text expected a "best-effort" signal via `collection.errors`, but
 the rate-limiter transport already emits a purpose-built counter, so the
 primary rule keys on that instead.
 

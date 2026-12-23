@@ -107,7 +107,7 @@ func TestStreamMediaReplay(t *testing.T) {
 			}
 			var unexpected float64
 			for _, p := range rec.MetricPoints("graph2otel.api.unexpected") {
-				if p.Attrs["collector"] == "teams.call_records" && p.Attrs["field"] == "media.label" && p.Attrs["kind"] == "unmapped_value" {
+				if p.Attrs["io.m7kni.exporter.collector.name"] == "teams.call_records" && p.Attrs["field"] == "media.label" && p.Attrs["kind"] == "unmapped_value" {
 					unexpected += p.Value
 				}
 			}

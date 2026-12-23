@@ -203,26 +203,26 @@ func assertAvailabilityMetric(
 			t.Errorf("availability point instrument = name %q unit %q kind %q value %v", point.Name, point.Unit, point.Kind, point.Value)
 		}
 		if len(point.Attrs) != 5 {
-			t.Errorf("%s attrs = %v, want exactly five attributes", point.Attrs[semconv.AttrCollector], point.Attrs)
+			t.Errorf("%s attrs = %v, want exactly five attributes", point.Attrs[telemetry.AttrCollector], point.Attrs)
 		}
 		for _, key := range []string{
 			semconv.AttrTenantID,
-			semconv.AttrCollector,
+			telemetry.AttrCollector,
 			semconv.AttrCollectorTransport,
 			semconv.AttrState,
 			semconv.AttrReason,
 		} {
 			if _, ok := point.Attrs[key]; !ok {
-				t.Errorf("%s attrs = %v, missing %q", point.Attrs[semconv.AttrCollector], point.Attrs, key)
+				t.Errorf("%s attrs = %v, missing %q", point.Attrs[telemetry.AttrCollector], point.Attrs, key)
 			}
 		}
 		if point.Attrs[semconv.AttrTenantID] != "tenant-a" {
-			t.Errorf("%s tenant_id = %q, want tenant-a", point.Attrs[semconv.AttrCollector], point.Attrs[semconv.AttrTenantID])
+			t.Errorf("%s tenant_id = %q, want tenant-a", point.Attrs[telemetry.AttrCollector], point.Attrs[semconv.AttrTenantID])
 		}
 		if point.Attrs[semconv.AttrCollectorTransport] != string(telemetry.TransportGraph) {
-			t.Errorf("%s collector.transport = %q, want graph", point.Attrs[semconv.AttrCollector], point.Attrs[semconv.AttrCollectorTransport])
+			t.Errorf("%s collector.transport = %q, want graph", point.Attrs[telemetry.AttrCollector], point.Attrs[semconv.AttrCollectorTransport])
 		}
-		name := point.Attrs[semconv.AttrCollector]
+		name := point.Attrs[telemetry.AttrCollector]
 		stateReason, ok := want[name]
 		if !ok {
 			t.Errorf("unexpected collector point %q: %v", name, point.Attrs)

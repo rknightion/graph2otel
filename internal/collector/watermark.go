@@ -26,7 +26,7 @@ import (
 //
 // #417 livelocked eight collectors for 11 days while every health signal read
 // green: the collector re-polled one frozen 15-minute window, re-fetched
-// records already in SeenIDs, and deduped them. Scrapes genuinely succeeded, so
+// records already in SeenIDs, and deduped them. Collections genuinely succeeded, so
 // staleness never climbed and availability stayed healthy. The proposed
 // counter-based detector — `fetched > 0 unless emitted > 0` — works on that
 // incident but cannot separate it from a genuinely quiet tenant re-polling its
@@ -95,7 +95,7 @@ func (r *Registry) EmitWatermarkTimestamps(e telemetry.Emitter, tenantID string)
 		points = append(points, telemetry.GaugePoint{
 			Value: float64(state.Watermark.Unix()),
 			Attrs: telemetry.Attrs{
-				semconv.AttrCollector: entry.Collector.Name(),
+				telemetry.AttrCollector: entry.Collector.Name(),
 			},
 		})
 	}

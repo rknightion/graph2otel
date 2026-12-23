@@ -38,7 +38,7 @@ func TestWithEventLagRecordsEventTimeToEmissionTime(t *testing.T) {
 	}
 	wantAttrs := map[string]string{
 		semconv.AttrTenantID:        "tenant-a",
-		semconv.AttrCollector:       "entra.signins",
+		telemetry.AttrCollector:     "entra.signins",
 		semconv.AttrIngestTransport: string(telemetry.TransportBlob),
 	}
 	for key, want := range wantAttrs {

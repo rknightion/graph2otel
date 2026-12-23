@@ -248,10 +248,10 @@ func TestScheduler_WindowCollectorAdvancesAndPersistsCheckpoint(t *testing.T) {
 
 // --- self-observability (#9) ---
 
-// TestScheduler_SuccessfulTickEmitsScrapeSuccessAndDuration pins that a
-// successful tick sets graph2otel.scrape.success=1 and records
-// graph2otel.scrape.duration, both carrying collector+tenant_id attrs.
-func TestScheduler_SuccessfulTickEmitsScrapeSuccessAndDuration(t *testing.T) {
+// TestScheduler_SuccessfulTickEmitsCollectionSuccessAndDuration pins that a
+// successful tick sets graph2otel.collection.success=1 and records
+// io.m7kni.exporter.collector.duration, both carrying collector+tenant_id attrs.
+func TestScheduler_SuccessfulTickEmitsCollectionSuccessAndDuration(t *testing.T) {
 	rec := telemetrytest.New()
 	s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithTenant("acme"))
 	e := collector.Entry{
@@ -261,16 +261,16 @@ func TestScheduler_SuccessfulTickEmitsScrapeSuccessAndDuration(t *testing.T) {
 	var lastSuccess time.Time
 	s.RunTick(context.Background(), e, &lastSuccess)
 
-	assertGaugeAttrs(t, rec, collector.MetricScrapeSuccess, 1, map[string]string{
-		semconv.AttrCollector: "devices",
-		semconv.AttrTenantID:  "acme",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 1, map[string]string{
+		telemetry.AttrCollector: "devices",
+		semconv.AttrTenantID:    "acme",
 	})
-	points := rec.MetricPoints(collector.MetricScrapeDuration)
+	points := rec.MetricPoints(collector.MetricCollectorDuration)
 	if len(points) != 1 {
-		t.Fatalf("MetricScrapeDuration points = %d, want 1", len(points))
+		t.Fatalf("MetricCollectorDuration points = %d, want 1", len(points))
 	}
-	if points[0].Attrs[semconv.AttrCollector] != "devices" || points[0].Attrs[semconv.AttrTenantID] != "acme" {
-		t.Errorf("MetricScrapeDuration attrs = %v, want collector=devices tenant_id=acme", points[0].Attrs)
+	if points[0].Attrs[telemetry.AttrCollector] != "devices" || points[0].Attrs[semconv.AttrTenantID] != "acme" {
+		t.Errorf("MetricCollectorDuration attrs = %v, want collector=devices tenant_id=acme", points[0].Attrs)
 	}
 }
 
@@ -315,7 +315,7 @@ func TestScheduler_RecordsEventLagWithCollectorAndActualTransport(t *testing.T) 
 		t.Errorf("event lag = %v, want 120", points[0].Value)
 	}
 	wantAttrs := map[string]string{
-		semconv.AttrCollector:       "activity",
+		telemetry.AttrCollector:     "activity",
 		semconv.AttrTenantID:        "acme",
 		semconv.AttrIngestTransport: string(telemetry.TransportBlob),
 	}
@@ -327,8 +327,8 @@ func TestScheduler_RecordsEventLagWithCollectorAndActualTransport(t *testing.T) 
 }
 
 // TestScheduler_FailedTickSetsSuccessZeroAndStalenessGrows pins that a failing
-// tick sets graph2otel.scrape.success=0 and does NOT reset last-success, so
-// graph2otel.scrape.staleness keeps increasing across subsequent failures.
+// tick sets graph2otel.collection.success=0 and does NOT reset last-success, so
+// graph2otel.collection.staleness keeps increasing across subsequent failures.
 func TestScheduler_FailedTickSetsSuccessZeroAndStalenessGrows(t *testing.T) {
 	rec := telemetrytest.New()
 	now := time.Unix(1_000_000, 0).UTC()
@@ -341,13 +341,13 @@ func TestScheduler_FailedTickSetsSuccessZeroAndStalenessGrows(t *testing.T) {
 	}
 	lastSuccess := now
 	s.RunTick(context.Background(), e, &lastSuccess)
-	assertGaugeAttrs(t, rec, collector.MetricScrapeSuccess, 0, map[string]string{semconv.AttrCollector: "devices"})
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "devices",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 0, map[string]string{telemetry.AttrCollector: "devices"})
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "failure",
 	})
-	staleness1 := rec.MetricPoints(collector.MetricScrapeStaleness)[0].Value
+	staleness1 := rec.MetricPoints(collector.MetricCollectionStaleness)[0].Value
 	if staleness1 != 0 {
 		t.Fatalf("first-failure staleness = %v, want 0 (clock unchanged since lastSuccess)", staleness1)
 	}
@@ -359,23 +359,23 @@ func TestScheduler_FailedTickSetsSuccessZeroAndStalenessGrows(t *testing.T) {
 	// lastSuccess was never reset by the earlier failure.
 	now = now.Add(30 * time.Second)
 	s.RunTick(context.Background(), e, &lastSuccess)
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 2, map[string]string{
-		semconv.AttrCollector:       "devices",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 2, map[string]string{
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "failure",
 	})
-	staleness2 := rec.MetricPoints(collector.MetricScrapeStaleness)[0].Value
+	staleness2 := rec.MetricPoints(collector.MetricCollectionStaleness)[0].Value
 	if staleness2 != 30 {
 		t.Fatalf("second-failure staleness = %v, want 30 (seconds elapsed since last success)", staleness2)
 	}
 
 	// Errors counter must have incremented, classified as a generic error.
-	errPoints := rec.MetricPoints(collector.MetricScrapeErrors)
+	errPoints := rec.MetricPoints(collector.MetricCollectorErrors)
 	if len(errPoints) != 1 {
-		t.Fatalf("MetricScrapeErrors points = %d, want 1 (cumulative counter, one series)", len(errPoints))
+		t.Fatalf("MetricCollectorErrors points = %d, want 1 (cumulative counter, one series)", len(errPoints))
 	}
 	if errPoints[0].Value != 2 {
-		t.Fatalf("MetricScrapeErrors value = %v, want 2 (two failed ticks)", errPoints[0].Value)
+		t.Fatalf("MetricCollectorErrors value = %v, want 2 (two failed ticks)", errPoints[0].Value)
 	}
 }
 
@@ -406,11 +406,11 @@ func TestScheduler_DeclinedPermissionDoesNotRatchetStaleness(t *testing.T) {
 	s.RunTick(context.Background(), e, &lastSuccess)
 
 	// The degradation is still fully reported.
-	assertGaugeAttrs(t, rec, collector.MetricScrapeSuccess, 0, map[string]string{
-		semconv.AttrCollector: "risky_agents",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 0, map[string]string{
+		telemetry.AttrCollector: "risky_agents",
 	})
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "risky_agents",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "risky_agents",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "failure",
 	})
@@ -418,7 +418,7 @@ func TestScheduler_DeclinedPermissionDoesNotRatchetStaleness(t *testing.T) {
 	// But staleness does not climb: advance well past the interval and re-run.
 	now = now.Add(30 * time.Second)
 	s.RunTick(context.Background(), e, &lastSuccess)
-	staleness := rec.MetricPoints(collector.MetricScrapeStaleness)[0].Value
+	staleness := rec.MetricPoints(collector.MetricCollectionStaleness)[0].Value
 	if staleness != 0 {
 		t.Fatalf("staleness after a declined-permission run = %v, want 0", staleness)
 	}
@@ -454,7 +454,7 @@ func TestScheduler_ErroredPermissionStillRatchetsStaleness(t *testing.T) {
 	now = now.Add(30 * time.Second)
 	s.RunTick(context.Background(), e, &lastSuccess)
 
-	staleness := rec.MetricPoints(collector.MetricScrapeStaleness)[0].Value
+	staleness := rec.MetricPoints(collector.MetricCollectionStaleness)[0].Value
 	if staleness != 30 {
 		t.Fatalf("staleness after two errored 403 runs = %v, want 30", staleness)
 	}
@@ -484,19 +484,19 @@ func TestScheduler_EmptyRunIsHealthyAndEmitsExplicitOutcome(t *testing.T) {
 
 	s.RunTick(context.Background(), entry, &lastSuccess)
 
-	assertGaugeAttrs(t, rec, collector.MetricScrapeSuccess, 1, map[string]string{
-		semconv.AttrCollector: "devices",
-		semconv.AttrTenantID:  "acme",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 1, map[string]string{
+		telemetry.AttrCollector: "devices",
+		semconv.AttrTenantID:    "acme",
 	})
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "devices",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrTenantID:        "acme",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "empty",
 	})
 }
 
-func TestScheduler_BalancedRunEmitsRecordAndScrapeOutcomes(t *testing.T) {
+func TestScheduler_BalancedRunEmitsRecordAndCollectionOutcomes(t *testing.T) {
 	rec := telemetrytest.New()
 	s := collector.NewScheduler(
 		rec.Emitter(),
@@ -528,21 +528,21 @@ func TestScheduler_BalancedRunEmitsRecordAndScrapeOutcomes(t *testing.T) {
 		"deduped": 1,
 	} {
 		assertMetricSeries(t, rec, collector.MetricRecordOutcomes, want, map[string]string{
-			semconv.AttrCollector:       "devices",
+			telemetry.AttrCollector:     "devices",
 			semconv.AttrTenantID:        "acme",
 			semconv.AttrIngestTransport: "graph",
 			"outcome":                   outcome,
 		})
 	}
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "devices",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrTenantID:        "acme",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "success",
 	})
-	assertGaugeAttrs(t, rec, collector.MetricScrapeSuccess, 1, map[string]string{
-		semconv.AttrCollector: "devices",
-		semconv.AttrTenantID:  "acme",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 1, map[string]string{
+		telemetry.AttrCollector: "devices",
+		semconv.AttrTenantID:    "acme",
 	})
 }
 
@@ -570,12 +570,12 @@ func TestScheduler_OutcomeMetricsUseCollectorsDeclaredTransport(t *testing.T) {
 	s.RunTick(context.Background(), entry, &lastSuccess)
 
 	assertMetricSeries(t, rec, collector.MetricRecordOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "blob.devices",
+		telemetry.AttrCollector:     "blob.devices",
 		semconv.AttrIngestTransport: "blob",
 		"outcome":                   "fetched",
 	})
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "blob.devices",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "blob.devices",
 		semconv.AttrIngestTransport: "blob",
 		"result":                    "success",
 	})
@@ -608,16 +608,16 @@ func TestScheduler_PartialRunIsUnhealthyAndDoesNotResetStaleness(t *testing.T) {
 
 	s.RunTick(context.Background(), entry, &lastSuccess)
 
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "devices",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "partial",
 	})
-	assertGaugeAttrs(t, rec, collector.MetricScrapeSuccess, 0, map[string]string{
-		semconv.AttrCollector: "devices",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 0, map[string]string{
+		telemetry.AttrCollector: "devices",
 	})
-	assertGaugeAttrs(t, rec, collector.MetricScrapeStaleness, 30, map[string]string{
-		semconv.AttrCollector: "devices",
+	assertGaugeAttrs(t, rec, collector.MetricCollectionStaleness, 30, map[string]string{
+		telemetry.AttrCollector: "devices",
 	})
 	if got := lastSuccess; !got.Equal(now.Add(-30 * time.Second)) {
 		t.Fatalf("lastSuccess = %v, want unchanged after partial run", got)
@@ -657,12 +657,12 @@ func TestScheduler_PanicRetainsRecordedProgress(t *testing.T) {
 	s.RunTick(context.Background(), entry, &lastSuccess)
 
 	assertMetricSeries(t, rec, collector.MetricRecordOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "devices",
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 		"outcome":                   "emitted",
 	})
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "devices",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "partial",
 	})
@@ -751,8 +751,8 @@ func TestScheduler_AccountingMismatchBecomesFailure(t *testing.T) {
 
 	s.RunTick(context.Background(), entry, &lastSuccess)
 
-	assertMetricSeries(t, rec, collector.MetricScrapeOutcomes, 1, map[string]string{
-		semconv.AttrCollector:       "devices",
+	assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 		"result":                    "failure",
 	})
@@ -783,7 +783,7 @@ func TestScheduler_EmitsBoundedPayloadTypeMismatch(t *testing.T) {
 	s.RunTick(context.Background(), entry, &lastSuccess)
 
 	assertMetricSeries(t, rec, collector.MetricPayloadTypeMismatches, 2, map[string]string{
-		semconv.AttrCollector:       "devices",
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 		"field":                     "operatingSystem",
 		"expected_type":             "string",
@@ -820,7 +820,7 @@ func TestScheduler_WithTenantStampsEventLagWithoutCallerEmitterDecorator(t *test
 
 	assertMetricSeries(t, rec, "graph2otel.event.lag", 30, map[string]string{
 		semconv.AttrTenantID:        "tenant-a",
-		semconv.AttrCollector:       "devices",
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "graph",
 	})
 }
@@ -1041,13 +1041,13 @@ func TestScheduler_SnapshotBindsSteadyStateEmitterAndReconcilesSourceRecords(t *
 	}
 	assertMetricSeries(t, selfObs, collector.MetricSourceRecords, 2, map[string]string{
 		semconv.AttrTenantID:        "acme",
-		semconv.AttrCollector:       "devices",
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "report_export",
 		semconv.AttrTrafficClass:    "steady_state",
 	})
 	assertMetricSeries(t, selfObs, collector.MetricRecordOutcomes, 2, map[string]string{
 		semconv.AttrTenantID:        "acme",
-		semconv.AttrCollector:       "devices",
+		telemetry.AttrCollector:     "devices",
 		semconv.AttrIngestTransport: "report_export",
 		"outcome":                   "fetched",
 	})
@@ -1113,7 +1113,7 @@ func TestScheduler_WindowTrafficClassComesFromTheSameCheckpointRead(t *testing.T
 				t.Fatalf("main checkpoint reads = %d, want exactly 1 for class and window", store.gets["auditlogs"])
 			}
 			assertMetricSeries(t, selfObs, collector.MetricSourceRecords, 1, map[string]string{
-				semconv.AttrCollector:    "auditlogs",
+				telemetry.AttrCollector:  "auditlogs",
 				semconv.AttrTrafficClass: string(tc.want),
 			})
 		})
@@ -1150,7 +1150,7 @@ func TestScheduler_ZeroRowRunEmitsClassifiedSourceRecordPoint(t *testing.T) {
 	s.RunTick(context.Background(), entry, &lastSuccess)
 
 	assertMetricSeries(t, rec, collector.MetricSourceRecords, 0, map[string]string{
-		semconv.AttrCollector:    "empty",
+		telemetry.AttrCollector:  "empty",
 		semconv.AttrTrafficClass: "steady_state",
 	})
 	if callbackCalls != 1 || callbackFetched != 0 {
@@ -1229,7 +1229,7 @@ func TestScheduler_PartialRunRetainsBoundEmitterHandoffAndSourceRecords(t *testi
 
 	assertMetricSeries(t, data, "entra.partial.records", 1, nil)
 	assertMetricSeries(t, selfObs, collector.MetricSourceRecords, 2, map[string]string{
-		semconv.AttrCollector:    "partial",
+		telemetry.AttrCollector:  "partial",
 		semconv.AttrTrafficClass: "steady_state",
 	})
 	if sourceRecordCalls != 1 {
@@ -1318,10 +1318,11 @@ func TestSelfObsMetrics_OnlyBoundedAttrs(t *testing.T) {
 	var lastSuccess time.Time
 	s.RunTick(context.Background(), e, &lastSuccess)
 
-	allowed := map[string]bool{semconv.AttrCollector: true, semconv.AttrTenantID: true, "error.type": true}
+	allowed := map[string]bool{telemetry.AttrCollector: true, semconv.AttrTenantID: true, "error.type": true}
 	for _, name := range []string{
-		collector.MetricScrapeDuration, collector.MetricScrapeSuccess, collector.MetricScrapeErrors,
-		collector.MetricScrapeLastTimestamp, collector.MetricScrapeStaleness, collector.MetricScrapeBudget,
+		collector.MetricCollectorDuration, collector.MetricCollectionSuccess, collector.MetricCollectorErrors,
+		collector.MetricCollectorLastSuccess,
+		collector.MetricCollectionLastTimestamp, collector.MetricCollectionStaleness, collector.MetricCollectionBudget,
 	} {
 		for _, p := range rec.MetricPoints(name) {
 			for k := range p.Attrs {
@@ -1331,6 +1332,40 @@ func TestSelfObsMetrics_OnlyBoundedAttrs(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestScheduler_LastSuccessAbsentUntilFirstSuccess pins the shared last-success
+// gauge: no series before a success (never 0), and a later failure keeps the
+// earlier time while its duration point carries error.type.
+func TestScheduler_LastSuccessAbsentUntilFirstSuccess(t *testing.T) {
+	rec := telemetrytest.New()
+	now := time.Unix(1_000_000, 0).UTC()
+	s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithClock(func() time.Time { return now }))
+	fail := errors.New("boom")
+	e := collector.Entry{
+		Collector: snapFunc{name: "devices", def: time.Second, fn: func(context.Context, telemetry.Emitter, *recordoutcome.Recorder) error {
+			return fail
+		}},
+		Interval: time.Second,
+	}
+	var lastSuccess time.Time
+	s.RunTick(context.Background(), e, &lastSuccess)
+	if points := rec.MetricPoints(collector.MetricCollectorLastSuccess); len(points) != 0 {
+		t.Fatalf("last success before any success = %v, want no series", points)
+	}
+	failed := rec.MetricPoints(collector.MetricCollectorDuration)
+	if len(failed) != 1 || failed[0].Attrs["error.type"] != "error" {
+		t.Fatalf("failed duration points = %v, want one with error.type=error", failed)
+	}
+
+	fail = nil
+	s.RunTick(context.Background(), e, &lastSuccess)
+	assertGaugeAttrs(t, rec, collector.MetricCollectorLastSuccess, 1_000_000, map[string]string{telemetry.AttrCollector: "devices"})
+
+	fail = errors.New("boom")
+	now = now.Add(time.Minute)
+	s.RunTick(context.Background(), e, &lastSuccess)
+	assertGaugeAttrs(t, rec, collector.MetricCollectorLastSuccess, 1_000_000, map[string]string{telemetry.AttrCollector: "devices"})
 }
 
 // assertGaugeAttrs asserts that the single recorded point for name has the
@@ -1415,7 +1450,7 @@ func TestScheduler_ClipsOversizedRecordAttributes(t *testing.T) {
 		t.Fatalf("record reaching the exporter carries %d bytes of attributes; Loki refuses at 65536", size)
 	}
 	assertGaugeAttrs(t, rec, "graph2otel.event.attrs_truncated", 1, map[string]string{
-		semconv.AttrCollector: "defender.device_event",
-		semconv.AttrTenantID:  "acme",
+		telemetry.AttrCollector: "defender.device_event",
+		semconv.AttrTenantID:    "acme",
 	})
 }

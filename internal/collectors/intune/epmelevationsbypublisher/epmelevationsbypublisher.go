@@ -169,11 +169,11 @@ func publisherLogEvent(row exportjob.Row) telemetry.Event {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("epmelevationsbypublisher: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("epmelevationsbypublisher: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("epmelevationsbypublisher: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("epmelevationsbypublisher: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("epmelevationsbypublisher: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("epmelevationsbypublisher: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

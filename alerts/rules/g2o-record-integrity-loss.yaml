@@ -28,12 +28,12 @@ spec:
     source: "graph2otel"
     pipeline: "graph2otel"
   annotations:
-    summary: "Collector {{ $labels.collector }} lost source records on {{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})"
+    summary: "Collector {{ $labels.io_m7kni_exporter_collector_name }} lost source records on {{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})"
     description: "At least one source record was dropped or errored in the last 15m. `dropped` covers deliberate rejection such as an unparseable event timestamp; `errored` covers decode or processing failure. This is default-enabled because either outcome means fetched source data did not become useful telemetry."
     runbook_url: "https://m7kni.io/graph2otel/runbooks/#g2o-record-integrity-loss"
     __dashboardUid__: "graph2otel"
-    __panelId__: "489"
-    dashboard_path: "/d/graph2otel?dtab=Self-obs&viewPanel=489"
+    __panelId__: "490"
+    dashboard_path: "/d/graph2otel?dtab=Self-obs&viewPanel=490"
   expressions:
     A:
       model:
@@ -41,7 +41,7 @@ spec:
           type: "prometheus"
           uid: "grafanacloud-prom"
         editorMode: "code"
-        expr: "sum by (tenant_id, collector, ingest_transport) (increase(graph2otel_record_outcomes_total{outcome=~\"dropped|errored\"}[15m]))"
+        expr: "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) (increase(graph2otel_record_outcomes_total{outcome=~\"dropped|errored\"}[15m]))"
         instant: false
         range: true
         intervalMs: 1000

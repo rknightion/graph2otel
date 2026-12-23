@@ -186,7 +186,7 @@ func (c *Collector) RequiredPermissions() []string {
 // a given connector type (verified live — a missing Exchange connector
 // returns 501 NotSupported, not an empty list) yields no points for that
 // type and no entry in the returned error, rather than "collector failed" on
-// every scrape. Only a genuine error (5xx other than 501, auth failure, bad
+// every collection. Only a genuine error (5xx other than 501, auth failure, bad
 // JSON at the transport level, ...) is logged at WARN and joined into the
 // returned error.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) (err error) {
@@ -548,7 +548,7 @@ func agePointOrNil(connectorType string, age float64, have bool) *telemetry.Gaug
 // live: GET /deviceManagement/exchangeConnectors returns 501 on a tenant with
 // no Exchange connector configured, not an empty list). Applied to all three
 // connector fetches so a tenant simply missing a connector type degrades to
-// "no points for that type" instead of "collector failed" on every scrape.
+// "no points for that type" instead of "collector failed" on every collection.
 // Mirrors entra/recommendations' isUnavailable, the precedent for a beta
 // collector degrading cleanly.
 func isUnavailable(err error) bool {

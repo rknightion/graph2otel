@@ -155,10 +155,38 @@ func TestSelfObservabilityIsNeverClipped(t *testing.T) {
 	rec := telemetrytest.New()
 	lim := telemetry.WithCardinalityLimits(rec.Emitter(), telemetry.Limits{PerMetric: 5})
 
-	lim.GaugeSnapshot("graph2otel.scrape.success", "{scrape}", "d", snapshotOf(50))
+	lim.GaugeSnapshot("graph2otel.collection.success", "{collection}", "d", snapshotOf(50))
 
-	if got := pointsByAttr(t, rec, "graph2otel.scrape.success", "app_name"); len(got) != 50 {
+	if got := pointsByAttr(t, rec, "graph2otel.collection.success", "app_name"); len(got) != 50 {
 		t.Errorf("got %d self-obs series, want all 50 — graph2otel.* is never a clip candidate", len(got))
+	}
+}
+
+// TestSharedCollectorMetricsAreNeverClipped: the metrics every exporter shares
+// about its own collectors are self-observability too. Losing their namespace
+// must not fold one collector's health into another's.
+func TestSharedCollectorMetricsAreNeverClipped(t *testing.T) {
+	rec := telemetrytest.New()
+	lim := telemetry.WithCardinalityLimits(rec.Emitter(), telemetry.Limits{PerMetric: 5})
+
+	const (
+		duration    = "io.m7kni.exporter.collector.duration"
+		errs        = "io.m7kni.exporter.collector.errors"
+		lastSuccess = "io.m7kni.exporter.collector.last_success.timestamp"
+	)
+	for i := range 50 {
+		attrs := func() telemetry.Attrs {
+			return telemetry.Attrs{telemetry.AttrCollector: "c" + strconv.Itoa(i)}
+		}
+		lim.Histogram(duration, "s", "d", 1, []float64{1, 10}, attrs())
+		lim.Counter(errs, "{error}", "d", 1, attrs())
+		lim.Gauge(lastSuccess, "s", "d", 1, attrs())
+	}
+
+	for _, name := range []string{duration, errs, lastSuccess} {
+		if got := pointsByAttr(t, rec, name, telemetry.AttrCollector); len(got) != 50 {
+			t.Errorf("%s: got %d collector series, want all 50", name, len(got))
+		}
 	}
 }
 

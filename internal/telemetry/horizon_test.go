@@ -93,7 +93,7 @@ func TestADropIsCountedAndAttributed(t *testing.T) {
 		t.Errorf("drop count = %v, want 1", points[0].Value)
 	}
 	for key, want := range map[string]string{
-		semconv.AttrCollector:       "intune.compliance_alert",
+		telemetry.AttrCollector:     "intune.compliance_alert",
 		semconv.AttrTenantID:        "tenant-a",
 		semconv.AttrIngestTransport: "blob",
 	} {

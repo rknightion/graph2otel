@@ -146,7 +146,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\"}, collector)",
+              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\"}, io_m7kni_exporter_collector_name)",
               "refId": "collector"
             }
           },
@@ -268,7 +268,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`entra\\..+`,state!~\"disabled|covered\"}, collector)",
+              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`entra\\..+`,state!~\"disabled|covered\"}, io_m7kni_exporter_collector_name)",
               "refId": "has_entra"
             }
           },
@@ -300,7 +300,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\"}, collector)",
+              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\"}, io_m7kni_exporter_collector_name)",
               "refId": "census_present"
             }
           },
@@ -332,7 +332,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`intune\\..+`,state!~\"disabled|covered\"}, collector)",
+              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`intune\\..+`,state!~\"disabled|covered\"}, io_m7kni_exporter_collector_name)",
               "refId": "has_intune"
             }
           },
@@ -364,7 +364,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`(?:defender|mdca)\\..+`,state!~\"disabled|covered\"}, collector)",
+              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`(?:defender|mdca)\\..+`,state!~\"disabled|covered\"}, io_m7kni_exporter_collector_name)",
               "refId": "has_defender"
             }
           },
@@ -396,7 +396,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`(?:m365|teams)\\..+`,state!~\"disabled|covered\"}, collector)",
+              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`(?:m365|teams)\\..+`,state!~\"disabled|covered\"}, io_m7kni_exporter_collector_name)",
               "refId": "has_m365"
             }
           },
@@ -428,7 +428,7 @@
               "name": "${datasource}"
             },
             "spec": {
-              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`purview\\..+`,state!~\"disabled|covered\"}, collector)",
+              "query": "label_values(graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`purview\\..+`,state!~\"disabled|covered\"}, io_m7kni_exporter_collector_name)",
               "refId": "has_purview"
             }
           },
@@ -505,7 +505,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`entra\\..+`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`entra\\..+`})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -10800,7 +10800,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`intune\\..+`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`intune\\..+`})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -22517,7 +22517,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`(?:defender|mdca)\\..+`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`(?:defender|mdca)\\..+`})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -26672,7 +26672,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`(?:m365|teams)\\..+`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`(?:m365|teams)\\..+`})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -35085,7 +35085,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`purview\\..+`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`purview\\..+`})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -37140,7 +37140,7 @@
             "spec": {
               "options": {
                 "mode": "markdown",
-                "content": "Is graph2otel itself healthy: scrape and record outcomes, event lag, payload drift, checkpoint persistence, OTLP delivery, export-job outcomes, the cardinality limiter, Graph throttling and outbound HTTP. Generated by grafana/build_dashboard.py \u2014 edit grafana/boards/selfobs.py, not this JSON."
+                "content": "Is graph2otel itself healthy: collection and record outcomes, event lag, payload drift, checkpoint persistence, OTLP delivery, report-job outcomes, the cardinality limiter, Graph throttling and outbound HTTP. Generated by grafana/build_dashboard.py \u2014 edit grafana/boards/selfobs.py, not this JSON."
               }
             }
           }
@@ -37203,7 +37203,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~\"$collector\",state=~\"degraded|failed|startup_failed\"} or graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~\"$collector\",state=\"blocked\",reason=\"permission_denied\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",state=~\"degraded|failed|startup_failed\"} or graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",state=\"blocked\",reason=\"permission_denied\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -37302,7 +37302,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id) (increase(graph2otel_record_outcomes_total{tenant_id=~\"$tenant\",collector=~\"$collector\",outcome=~\"dropped|errored\"}[$__range]))",
+                        "expr": "sum by (tenant_id) (increase(graph2otel_record_outcomes_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\",outcome=~\"dropped|errored\"}[$__range]))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -37361,7 +37361,7 @@
                   "links": [
                     {
                       "title": "Open Dropped / errored source-record rate",
-                      "url": "/d/graph2otel?viewPanel=489&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=490&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37519,7 +37519,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id) (increase(graph2otel_checkpoint_persist_errors_total{tenant_id=~\"$tenant\",collector=~\"$collector\"}[$__range]))",
+                        "expr": "sum by (tenant_id) (increase(graph2otel_checkpoint_persist_errors_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}[$__range]))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -37578,7 +37578,7 @@
                   "links": [
                     {
                       "title": "Open Checkpoint persist error rate",
-                      "url": "/d/graph2otel?viewPanel=485&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=486&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37618,7 +37618,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "histogram_quantile(0.95, sum by (le, tenant_id, collector, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.95, sum by (le, tenant_id, io_m7kni_exporter_collector_name, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval])))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -37677,7 +37677,7 @@
                   "links": [
                     {
                       "title": "Open Source-event lag at emission",
-                      "url": "/d/graph2otel?viewPanel=490&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=491&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37776,7 +37776,7 @@
                   "links": [
                     {
                       "title": "Open Series clipped, by mode (process-wide)",
-                      "url": "/d/graph2otel?viewPanel=507&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=508&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37816,7 +37816,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id) (increase(graph2otel_api_unexpected_total{tenant_id=~\"$tenant\",collector=~\"$collector\"}[$__range]))",
+                        "expr": "sum by (tenant_id) (increase(graph2otel_api_unexpected_total{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"}[$__range]))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -37875,7 +37875,7 @@
                   "links": [
                     {
                       "title": "Open Microsoft API drift rate \u2014 a response no longer matches what a collector expects",
-                      "url": "/d/graph2otel?viewPanel=528&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=529&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -37974,7 +37974,7 @@
                   "links": [
                     {
                       "title": "Open Graph-reported throttle budget consumed",
-                      "url": "/d/graph2otel?viewPanel=513&from=${__from}&to=${__to}&${__all_variables}",
+                      "url": "/d/graph2otel?viewPanel=514&from=${__from}&to=${__to}&${__all_variables}",
                       "targetBlank": false
                     }
                   ]
@@ -38718,7 +38718,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~\"$collector\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -38786,7 +38786,7 @@
         "spec": {
           "id": 472,
           "title": "Collector availability by state",
-          "description": "Current logical-collector counts by bounded availability state. This is a snapshot, not a scrape-success or record-throughput count.",
+          "description": "Current logical-collector counts by bounded availability state. This is a snapshot, not a collection-success or record-throughput count.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -38810,7 +38810,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "count by (tenant_id, state) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~\"$collector\"})",
+                        "expr": "count by (tenant_id, state) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~\"$collector\"})",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
@@ -38891,7 +38891,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", collector=~\"$collector\", state=~\"disabled|covered\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\", state=~\"disabled|covered\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -38983,7 +38983,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", collector=~\"$collector\", state=~\"degraded|failed|startup_failed\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\", state=~\"degraded|failed|startup_failed\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -39010,7 +39010,7 @@
                       },
                       "spec": {
                         "refId": "B",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", collector=~\"$collector\", state=\"blocked\", reason=\"permission_denied\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\", state=\"blocked\", reason=\"permission_denied\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -39102,7 +39102,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", collector=~\"$collector\", state=\"limited\", reason=\"partial_license\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\", state=\"limited\", reason=\"partial_license\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -39129,7 +39129,7 @@
                       },
                       "spec": {
                         "refId": "B",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", collector=~\"$collector\", state=\"blocked\", reason=\"license_unavailable\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\", state=\"blocked\", reason=\"license_unavailable\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -39196,8 +39196,8 @@
         "kind": "Panel",
         "spec": {
           "id": 477,
-          "title": "Scrape success by collector",
-          "description": "1 when the last reconciled run was empty or successful; 0 when it was partial or failed (including a recovered panic). A green tick is not evidence of data: several collectors succeed on an empty collection by design.\n\nColour meaning: the emitter's description states 1 if the last scrape result was empty or success, 0 for partial or failure. 0 is a partial or failed scrape, which is a completed runtime failure the emitter defines. Green starts at 1 so the failing state is the uncoloured one and cannot be mistaken for a threshold this repository invented.",
+          "title": "Collection success by collector",
+          "description": "1 when the last reconciled run was empty or successful; 0 when it was partial or failed (including a recovered panic). A green tick is not evidence of data: several collectors succeed on an empty collection by design.\n\nColour meaning: the emitter's description states 1 if the last collection result was empty or success, 0 for partial or failure. 0 is a partial or failed collection, which is a completed runtime failure the emitter defines. Green starts at 1 so the failing state is the uncoloured one and cannot be mistaken for a threshold this repository invented.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -39221,11 +39221,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_scrape_success_ratio{tenant_id=~\"$tenant\", collector=~\"$collector\"}",
+                        "expr": "graph2otel_collection_success_ratio{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}}"
                       }
                     }
                   }
@@ -39305,8 +39305,8 @@
         "kind": "Panel",
         "spec": {
           "id": 478,
-          "title": "Scrape duration by collector",
-          "description": "",
+          "title": "Mean collection duration by collector (1h)",
+          "description": "Mean run time over the last hour, failed runs included. A collector that did not run in that hour has no point.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -39330,11 +39330,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_scrape_duration_seconds{tenant_id=~\"$tenant\", collector=~\"$collector\"}",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name) (increase(io_m7kni_exporter_collector_duration_seconds_sum{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[1h])) / sum by (tenant_id, io_m7kni_exporter_collector_name) (increase(io_m7kni_exporter_collector_duration_seconds_count{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[1h]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}}"
                       }
                     }
                   }
@@ -39395,7 +39395,97 @@
         "kind": "Panel",
         "spec": {
           "id": 479,
-          "title": "Scrape staleness (seconds since last healthy result)",
+          "title": "Age of the last successful collection",
+          "description": "No series until a collector has succeeded once; the staleness table covers one that never has.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "${datasource}"
+                    },
+                    "query": {
+                      "kind": "DataQuery",
+                      "version": "v0",
+                      "group": "prometheus",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "refId": "A",
+                        "expr": "time() - io_m7kni_exporter_collector_last_success_timestamp_seconds{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}",
+                        "editorMode": "code",
+                        "range": true,
+                        "instant": false,
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}}"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "v11.5.0",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "text",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-480": {
+        "kind": "Panel",
+        "spec": {
+          "id": 480,
+          "title": "Collection staleness (seconds since last healthy result)",
           "description": "Counts up from process start until the first empty or successful result, so a collector that has never been healthy shows a growing value rather than no series.",
           "links": [],
           "data": {
@@ -39420,7 +39510,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_scrape_staleness_seconds{tenant_id=~\"$tenant\", collector=~\"$collector\"}",
+                        "expr": "graph2otel_collection_staleness_seconds{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -39483,11 +39573,11 @@
           }
         }
       },
-      "panel-480": {
+      "panel-481": {
         "kind": "Panel",
         "spec": {
-          "id": 480,
-          "title": "Age of the latest completed scrape",
+          "id": 481,
+          "title": "Age of the latest completed collection",
           "description": "Wall-clock age of the latest completed run, whether it succeeded or failed.",
           "links": [],
           "data": {
@@ -39512,11 +39602,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "time() - graph2otel_scrape_last_timestamp_seconds{tenant_id=~\"$tenant\", collector=~\"$collector\"}",
+                        "expr": "time() - graph2otel_collection_last_timestamp_seconds{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}}"
                       }
                     }
                   }
@@ -39573,12 +39663,12 @@
           }
         }
       },
-      "panel-481": {
+      "panel-482": {
         "kind": "Panel",
         "spec": {
-          "id": 481,
-          "title": "Scrape budget (duration / interval)",
-          "description": "At or above 1 a scrape takes as long as its own poll interval \u2014 no headroom, risk of overrun.\n\nColour meaning: 1.0 is a scrape consuming its entire poll interval, so it cannot finish before the next one is due. The boundary is the configured poll interval itself, not a chosen number.",
+          "id": 482,
+          "title": "Collection budget (duration / interval)",
+          "description": "At or above 1 a collection takes as long as its own poll interval \u2014 no headroom, risk of overrun.\n\nColour meaning: 1.0 is a collection consuming its entire poll interval, so it cannot finish before the next one is due. The boundary is the configured poll interval itself, not a chosen number.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -39602,11 +39692,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_scrape_budget_ratio{tenant_id=~\"$tenant\", collector=~\"$collector\"}",
+                        "expr": "graph2otel_collection_budget_ratio{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}}"
                       }
                     }
                   }
@@ -39667,10 +39757,10 @@
           }
         }
       },
-      "panel-482": {
+      "panel-483": {
         "kind": "Panel",
         "spec": {
-          "id": 482,
+          "id": 483,
           "title": "Effective expected poll interval per collector",
           "description": "The scheduler's EFFECTIVE interval per collector (#299) \u2014 a clamped or defaulted value, never the raw config override. This is exactly what the collector-staleness alert's staleness/expected-interval ratio compares against, so a collector with a short or long interval gets its own correct multiple instead of one placeholder threshold.",
           "links": [],
@@ -39696,99 +39786,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\", collector=~\"$collector\"}",
-                        "editorMode": "code",
-                        "range": false,
-                        "instant": true,
-                        "format": "table"
-                      }
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": [
-                {
-                  "kind": "Transformation",
-                  "group": "organize",
-                  "spec": {
-                    "options": {
-                      "excludeByName": {
-                        "Time": true
-                      }
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "v11.5.0",
-            "spec": {
-              "options": {
-                "showHeader": true,
-                "cellHeight": "sm",
-                "footer": {
-                  "show": false,
-                  "reducer": [
-                    "sum"
-                  ],
-                  "fields": ""
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "s",
-                  "custom": {},
-                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "text",
-                        "value": null
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-483": {
-        "kind": "Panel",
-        "spec": {
-          "id": 483,
-          "title": "Window watermark age (seconds behind now)",
-          "description": "How far behind the clock each window collector's durable cursor sits (#422). This is the direct read of the #417 fault, which every success/staleness signal missed for 11 days: a livelocked collector re-polls one frozen window, dedupes everything it fetches, and reports a healthy scrape forever while this value climbs without bound. A QUIET tenant does NOT climb \u2014 logpipeline advances the watermark to (window end - safety lag) even when the window drained zero records \u2014 so a rising value here means the window itself stopped moving, not that nothing happened. Only window cursors appear: blob consumers track a byte offset with no timestamp, and a collector that has not yet drained a window is absent rather than shown as infinitely stale.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "refId": "A",
-                    "hidden": false,
-                    "datasource": {
-                      "type": "prometheus",
-                      "uid": "${datasource}"
-                    },
-                    "query": {
-                      "kind": "DataQuery",
-                      "version": "v0",
-                      "group": "prometheus",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "refId": "A",
-                        "expr": "time() - graph2otel_collector_watermark_timestamp_seconds{tenant_id=~\"$tenant\", collector=~\"$collector\"}",
+                        "expr": "graph2otel_collector_expected_interval_seconds{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -39855,7 +39853,99 @@
         "kind": "Panel",
         "spec": {
           "id": 484,
-          "title": "Scrape error rate by error type",
+          "title": "Window watermark age (seconds behind now)",
+          "description": "How far behind the clock each window collector's durable cursor sits (#422). This is the direct read of the #417 fault, which every success/staleness signal missed for 11 days: a livelocked collector re-polls one frozen window, dedupes everything it fetches, and reports a healthy collection forever while this value climbs without bound. A QUIET tenant does NOT climb \u2014 logpipeline advances the watermark to (window end - safety lag) even when the window drained zero records \u2014 so a rising value here means the window itself stopped moving, not that nothing happened. Only window cursors appear: blob consumers track a byte offset with no timestamp, and a collector that has not yet drained a window is absent rather than shown as infinitely stale.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "${datasource}"
+                    },
+                    "query": {
+                      "kind": "DataQuery",
+                      "version": "v0",
+                      "group": "prometheus",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "refId": "A",
+                        "expr": "time() - graph2otel_collector_watermark_timestamp_seconds{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}",
+                        "editorMode": "code",
+                        "range": false,
+                        "instant": true,
+                        "format": "table"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": {
+                        "Time": true
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "v11.5.0",
+            "spec": {
+              "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "footer": {
+                  "show": false,
+                  "reducer": [
+                    "sum"
+                  ],
+                  "fields": ""
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "custom": {},
+                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "text",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-485": {
+        "kind": "Panel",
+        "spec": {
+          "id": 485,
+          "title": "Collection error rate by error type",
           "description": "",
           "links": [],
           "data": {
@@ -39880,11 +39970,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector, error_type) (rate(graph2otel_scrape_errors_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, error_type) (rate(io_m7kni_exporter_collector_errors_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{error_type}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{error_type}}"
                       }
                     }
                   }
@@ -39941,10 +40031,10 @@
           }
         }
       },
-      "panel-485": {
+      "panel-486": {
         "kind": "Panel",
         "spec": {
-          "id": 485,
+          "id": 486,
           "title": "Checkpoint persist error rate",
           "description": "The window succeeded but its high-water mark did not reach disk. The next tick still advances; the window is only re-polled after a restart.",
           "links": [],
@@ -39970,101 +40060,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector) (rate(graph2otel_checkpoint_persist_errors_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name) (rate(graph2otel_checkpoint_persist_errors_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}}"
-                      }
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "v11.5.0",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "cps",
-                  "custom": {
-                    "drawStyle": "line",
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "text",
-                        "value": null
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-487": {
-        "kind": "Panel",
-        "spec": {
-          "id": 487,
-          "title": "Collector run rate by reconciled result",
-          "description": "Separates healthy-empty polls from successful data-bearing polls and from partial or failed runs.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "refId": "A",
-                    "hidden": false,
-                    "datasource": {
-                      "type": "prometheus",
-                      "uid": "${datasource}"
-                    },
-                    "query": {
-                      "kind": "DataQuery",
-                      "version": "v0",
-                      "group": "prometheus",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport, result) (rate(graph2otel_scrape_outcomes_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
-                        "editorMode": "code",
-                        "range": true,
-                        "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}} {{result}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}}"
                       }
                     }
                   }
@@ -40125,8 +40125,8 @@
         "kind": "Panel",
         "spec": {
           "id": 488,
-          "title": "Source-record rate by outcome",
-          "description": "One source row counts once at each lifecycle boundary; fetched, mapped, and terminal outcomes overlap and are deliberately unstacked. This is not the number of OTEL metric points or log records.",
+          "title": "Collector run rate by reconciled result",
+          "description": "Separates healthy-empty polls from successful data-bearing polls and from partial or failed runs.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -40150,11 +40150,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport, outcome) (rate(graph2otel_record_outcomes_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, result) (rate(graph2otel_collection_outcomes_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}} {{outcome}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}} {{result}}"
                       }
                     }
                   }
@@ -40215,8 +40215,8 @@
         "kind": "Panel",
         "spec": {
           "id": 489,
-          "title": "Dropped / errored source-record rate",
-          "description": "Any nonzero value is record loss. `dropped` is a deliberate rejection such as a missing event timestamp; `errored` is decode or processing failure.",
+          "title": "Source-record rate by outcome",
+          "description": "One source row counts once at each lifecycle boundary; fetched, mapped, and terminal outcomes overlap and are deliberately unstacked. This is not the number of OTEL metric points or log records.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -40240,11 +40240,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport, outcome) (rate(graph2otel_record_outcomes_total{tenant_id=~\"$tenant\", collector=~\"$collector\", outcome=~\"dropped|errored\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, outcome) (rate(graph2otel_record_outcomes_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}} {{outcome}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}} {{outcome}}"
                       }
                     }
                   }
@@ -40305,6 +40305,96 @@
         "kind": "Panel",
         "spec": {
           "id": 490,
+          "title": "Dropped / errored source-record rate",
+          "description": "Any nonzero value is record loss. `dropped` is a deliberate rejection such as a missing event timestamp; `errored` is decode or processing failure.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "${datasource}"
+                    },
+                    "query": {
+                      "kind": "DataQuery",
+                      "version": "v0",
+                      "group": "prometheus",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "refId": "A",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, outcome) (rate(graph2otel_record_outcomes_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\", outcome=~\"dropped|errored\"}[$__rate_interval]))",
+                        "editorMode": "code",
+                        "range": true,
+                        "instant": false,
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}} {{outcome}}"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "v11.5.0",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "cps",
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "text",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-491": {
+        "kind": "Panel",
+        "spec": {
+          "id": 491,
           "title": "Source-event lag at emission",
           "description": "Source timestamp to graph2otel emission. It does not measure backend acceptance or OTLP delivery latency.",
           "links": [],
@@ -40330,11 +40420,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "histogram_quantile(0.50, sum by (le, tenant_id, collector, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.50, sum by (le, tenant_id, io_m7kni_exporter_collector_name, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval])))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "p50 {{tenant_id}} {{collector}} {{ingest_transport}}"
+                        "legendFormat": "p50 {{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}}"
                       }
                     }
                   }
@@ -40357,11 +40447,11 @@
                       },
                       "spec": {
                         "refId": "B",
-                        "expr": "histogram_quantile(0.95, sum by (le, tenant_id, collector, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.95, sum by (le, tenant_id, io_m7kni_exporter_collector_name, ingest_transport) (rate(graph2otel_event_lag_seconds_bucket{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval])))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "p95 {{tenant_id}} {{collector}} {{ingest_transport}}"
+                        "legendFormat": "p95 {{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}}"
                       }
                     }
                   }
@@ -40418,10 +40508,10 @@
           }
         }
       },
-      "panel-491": {
+      "panel-492": {
         "kind": "Panel",
         "spec": {
-          "id": 491,
+          "id": 492,
           "title": "Payload type-mismatch rate",
           "description": "Report-only payload drift. Labels contain only source-controlled field names and closed JSON types, never field values.",
           "links": [],
@@ -40447,7 +40537,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport, field, expected_type, actual_type) (rate(graph2otel_payload_type_mismatches_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, field, expected_type, actual_type) (rate(graph2otel_payload_type_mismatches_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -40510,10 +40600,10 @@
           }
         }
       },
-      "panel-493": {
+      "panel-494": {
         "kind": "Panel",
         "spec": {
-          "id": 493,
+          "id": 494,
           "title": "Exact source-record rate by collector and traffic class",
           "description": "Exact logical source records fetched by completed collector runs. This traffic-class view comes from the same immutable snapshot as record.outcomes{outcome=\"fetched\"}. Normal runtime emits steady_state and cold_start_backfill; manual_replay is reserved and not emitted here.",
           "links": [],
@@ -40539,101 +40629,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport, traffic_class) (rate(graph2otel_ingest_source_records_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, traffic_class) (rate(graph2otel_ingest_source_records_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}} {{traffic_class}}"
-                      }
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "v11.5.0",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "cps",
-                  "custom": {
-                    "drawStyle": "line",
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "text",
-                        "value": null
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-494": {
-        "kind": "Panel",
-        "spec": {
-          "id": 494,
-          "title": "Exact emitted-point rate by collector, signal and traffic class",
-          "description": "Exact metric and log points after the central limiter and handed to the OpenTelemetry SDK. This is not backend acceptance or retention.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "refId": "A",
-                    "hidden": false,
-                    "datasource": {
-                      "type": "prometheus",
-                      "uid": "${datasource}"
-                    },
-                    "query": {
-                      "kind": "DataQuery",
-                      "version": "v0",
-                      "group": "prometheus",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport, signal, traffic_class) (rate(graph2otel_ingest_emitted_points_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
-                        "editorMode": "code",
-                        "range": true,
-                        "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}} {{signal}} {{traffic_class}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}} {{traffic_class}}"
                       }
                     }
                   }
@@ -40694,6 +40694,96 @@
         "kind": "Panel",
         "spec": {
           "id": 495,
+          "title": "Exact emitted-point rate by collector, signal and traffic class",
+          "description": "Exact metric and log points after the central limiter and handed to the OpenTelemetry SDK. This is not backend acceptance or retention.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "${datasource}"
+                    },
+                    "query": {
+                      "kind": "DataQuery",
+                      "version": "v0",
+                      "group": "prometheus",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "refId": "A",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, signal, traffic_class) (rate(graph2otel_ingest_emitted_points_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
+                        "editorMode": "code",
+                        "range": true,
+                        "instant": false,
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}} {{signal}} {{traffic_class}}"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "v11.5.0",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "cps",
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "text",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-496": {
+        "kind": "Panel",
+        "spec": {
+          "id": 496,
           "title": "Estimated projected collector cost (configured period)",
           "description": "Estimate, not invoice. Present only when cost.enabled is true, using the operator-supplied rates and configured projection period. This projects recurring steady_state rows from cumulative process-lifetime observations; exceptional interval cost remains in the admin view. Logical record and point components are exact; the collector payload-byte allocation is estimated. A configured budget is display-only and never changes collector behavior.",
           "links": [],
@@ -40719,11 +40809,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, ingest_transport, currency, price_version, attribution) (graph2otel_ingest_cost_projected{tenant_id=~\"$tenant\", collector=~\"$collector\", attribution=\"estimated\"})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport, currency, price_version, attribution) (graph2otel_ingest_cost_projected{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\", attribution=\"estimated\"})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}} {{currency}} {{price_version}} {{attribution}}",
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}} {{currency}} {{price_version}} {{attribution}}",
                         "format": "table"
                       }
                     }
@@ -40783,10 +40873,10 @@
           }
         }
       },
-      "panel-497": {
+      "panel-498": {
         "kind": "Panel",
         "spec": {
-          "id": 497,
+          "id": 498,
           "title": "Build info (process-wide)",
           "description": "One series for the graph2otel process. Tenant selection does not apply: duplicating build identity per tenant would create misleading copies of the same process fact.",
           "links": [],
@@ -40875,10 +40965,10 @@
           }
         }
       },
-      "panel-498": {
+      "panel-499": {
         "kind": "Panel",
         "spec": {
-          "id": 498,
+          "id": 499,
           "title": "Detected license tier by tenant",
           "description": "",
           "links": [],
@@ -40967,11 +41057,11 @@
           }
         }
       },
-      "panel-500": {
+      "panel-501": {
         "kind": "Panel",
         "spec": {
-          "id": 500,
-          "title": "Export job rate by result",
+          "id": 501,
+          "title": "Report job rate by result",
           "description": "",
           "links": [],
           "data": {
@@ -40996,7 +41086,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, report_name, result) (rate(graph2otel_export_jobs_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, report_name, result) (rate(graph2otel_report_job_jobs_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
@@ -41057,11 +41147,11 @@
           }
         }
       },
-      "panel-501": {
+      "panel-502": {
         "kind": "Panel",
         "spec": {
-          "id": 501,
-          "title": "Export job duration",
+          "id": 502,
+          "title": "Report job duration",
           "description": "",
           "links": [],
           "data": {
@@ -41086,7 +41176,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_export_duration_seconds{tenant_id=~\"$tenant\"}",
+                        "expr": "graph2otel_report_job_duration_seconds{tenant_id=~\"$tenant\"}",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
@@ -41147,10 +41237,10 @@
           }
         }
       },
-      "panel-502": {
+      "panel-503": {
         "kind": "Panel",
         "spec": {
-          "id": 502,
+          "id": 503,
           "title": "Export polls to terminal state",
           "description": "",
           "links": [],
@@ -41176,7 +41266,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_export_poll_count{tenant_id=~\"$tenant\"}",
+                        "expr": "graph2otel_report_job_poll_count{tenant_id=~\"$tenant\"}",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
@@ -41237,11 +41327,11 @@
           }
         }
       },
-      "panel-503": {
+      "panel-504": {
         "kind": "Panel",
         "spec": {
-          "id": 503,
-          "title": "Downloaded export size",
+          "id": 504,
+          "title": "Downloaded report size",
           "description": "",
           "links": [],
           "data": {
@@ -41266,7 +41356,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "graph2otel_export_bytes{tenant_id=~\"$tenant\"}",
+                        "expr": "graph2otel_report_job_bytes{tenant_id=~\"$tenant\"}",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
@@ -41327,10 +41417,10 @@
           }
         }
       },
-      "panel-504": {
+      "panel-505": {
         "kind": "Panel",
         "spec": {
-          "id": 504,
+          "id": 505,
           "title": "Exports ended by exhausted throttle budget",
           "description": "Export calls that ended on a 429 because the in-tick retry budget ran out, so that tick's data was not fetched. Absorbed 429s do not count here; they are in the Throttle (429) rate panel. The g2o-export-throttle-exhausted alert fires on this.",
           "links": [],
@@ -41356,7 +41446,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, report_name) (((increase(graph2otel_export_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval]) or 0 * max_over_time(graph2otel_export_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval])) + ((min_over_time(graph2otel_export_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval]) unless graph2otel_export_throttle_exhausted_total{tenant_id=~\"$tenant\"} offset $__rate_interval) or 0 * max_over_time(graph2otel_export_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval]))))",
+                        "expr": "sum by (tenant_id, report_name) (((increase(graph2otel_report_job_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval]) or 0 * max_over_time(graph2otel_report_job_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval])) + ((min_over_time(graph2otel_report_job_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval]) unless graph2otel_report_job_throttle_exhausted_total{tenant_id=~\"$tenant\"} offset $__rate_interval) or 0 * max_over_time(graph2otel_report_job_throttle_exhausted_total{tenant_id=~\"$tenant\"}[$__rate_interval]))))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
@@ -41417,10 +41507,10 @@
           }
         }
       },
-      "panel-506": {
+      "panel-507": {
         "kind": "Panel",
         "spec": {
-          "id": 506,
+          "id": 507,
           "title": "Active series by source metric (process-wide)",
           "description": "Distinct series emitted per source metric across the shared process AFTER limiting \u2014 the series actually billed. Tenant selection does not apply.",
           "links": [],
@@ -41509,10 +41599,10 @@
           }
         }
       },
-      "panel-507": {
+      "panel-508": {
         "kind": "Panel",
         "spec": {
-          "id": 507,
+          "id": 508,
           "title": "Series clipped, by mode (process-wide)",
           "description": "mode=folded were summed into the `other` bucket; mode=dropped were discarded because the metric is not additive and a synthetic aggregate would be worse than the loss. Counts cover the shared process; tenant selection does not apply.",
           "links": [],
@@ -41598,10 +41688,10 @@
           }
         }
       },
-      "panel-508": {
+      "panel-509": {
         "kind": "Panel",
         "spec": {
-          "id": 508,
+          "id": 509,
           "title": "Total active series (process-wide)",
           "description": "Total distinct active series across the shared process during the last export interval. Tenant selection does not apply.",
           "links": [],
@@ -41680,10 +41770,10 @@
           }
         }
       },
-      "panel-509": {
+      "panel-510": {
         "kind": "Panel",
         "spec": {
-          "id": 509,
+          "id": 510,
           "title": "Configured per-metric series limit (process-wide)",
           "description": "One process-wide cardinality policy. Tenant selection does not apply.",
           "links": [],
@@ -41762,10 +41852,10 @@
           }
         }
       },
-      "panel-511": {
+      "panel-512": {
         "kind": "Panel",
         "spec": {
-          "id": 511,
+          "id": 512,
           "title": "Throttle (429) rate by workload",
           "description": "",
           "links": [],
@@ -41852,10 +41942,10 @@
           }
         }
       },
-      "panel-512": {
+      "panel-513": {
         "kind": "Panel",
         "spec": {
-          "id": 512,
+          "id": 513,
           "title": "Adaptive limiter effective rate (requests per minute)",
           "description": "Current client-side request rate of an adaptive workload limiter (intune-export only). It halves on a 429 down to a floor, and recovers in steps after a quiet period.",
           "links": [],
@@ -41942,10 +42032,10 @@
           }
         }
       },
-      "panel-513": {
+      "panel-514": {
         "kind": "Panel",
         "spec": {
-          "id": 513,
+          "id": 514,
           "title": "Graph-reported throttle budget consumed",
           "description": "From the x-ms-throttle-limit-percentage response header, which is not sent on every 429 or every workload \u2014 an absent series does NOT mean the budget is healthy.",
           "links": [],
@@ -42032,10 +42122,10 @@
           }
         }
       },
-      "panel-514": {
+      "panel-515": {
         "kind": "Panel",
         "spec": {
-          "id": 514,
+          "id": 515,
           "title": "Outbound Graph request latency (p95)",
           "description": "",
           "links": [],
@@ -42122,10 +42212,10 @@
           }
         }
       },
-      "panel-515": {
+      "panel-516": {
         "kind": "Panel",
         "spec": {
-          "id": 515,
+          "id": 516,
           "title": "Outbound Graph 4xx / 5xx rate by workload",
           "description": "",
           "links": [],
@@ -42239,10 +42329,10 @@
           }
         }
       },
-      "panel-517": {
+      "panel-518": {
         "kind": "Panel",
         "spec": {
-          "id": 517,
+          "id": 518,
           "title": "Exchange Online request latency (p95)",
           "description": "",
           "links": [],
@@ -42329,10 +42419,10 @@
           }
         }
       },
-      "panel-518": {
+      "panel-519": {
         "kind": "Panel",
         "spec": {
-          "id": 518,
+          "id": 519,
           "title": "Exchange Online error and throttle rate",
           "description": "",
           "links": [],
@@ -42473,10 +42563,10 @@
           }
         }
       },
-      "panel-519": {
+      "panel-520": {
         "kind": "Panel",
         "spec": {
-          "id": 519,
+          "id": 520,
           "title": "Teams admin API request latency (p95)",
           "description": "",
           "links": [],
@@ -42563,10 +42653,10 @@
           }
         }
       },
-      "panel-520": {
+      "panel-521": {
         "kind": "Panel",
         "spec": {
-          "id": 520,
+          "id": 521,
           "title": "Teams admin API error and throttle rate",
           "description": "",
           "links": [],
@@ -42707,10 +42797,10 @@
           }
         }
       },
-      "panel-521": {
+      "panel-522": {
         "kind": "Panel",
         "spec": {
-          "id": 521,
+          "id": 522,
           "title": "Advanced hunting request latency (p95)",
           "description": "",
           "links": [],
@@ -42797,10 +42887,10 @@
           }
         }
       },
-      "panel-522": {
+      "panel-523": {
         "kind": "Panel",
         "spec": {
-          "id": 522,
+          "id": 523,
           "title": "Advanced hunting error and throttle rate",
           "description": "",
           "links": [],
@@ -42941,10 +43031,10 @@
           }
         }
       },
-      "panel-523": {
+      "panel-524": {
         "kind": "Panel",
         "spec": {
-          "id": 523,
+          "id": 524,
           "title": "MDCA request latency (p95)",
           "description": "",
           "links": [],
@@ -43031,10 +43121,10 @@
           }
         }
       },
-      "panel-524": {
+      "panel-525": {
         "kind": "Panel",
         "spec": {
-          "id": 524,
+          "id": 525,
           "title": "MDCA error and throttle rate",
           "description": "",
           "links": [],
@@ -43175,10 +43265,10 @@
           }
         }
       },
-      "panel-525": {
+      "panel-526": {
         "kind": "Panel",
         "spec": {
-          "id": 525,
+          "id": 526,
           "title": "O365 Activity request latency (p95)",
           "description": "",
           "links": [],
@@ -43265,10 +43355,10 @@
           }
         }
       },
-      "panel-526": {
+      "panel-527": {
         "kind": "Panel",
         "spec": {
-          "id": 526,
+          "id": 527,
           "title": "O365 Activity error and throttle rate",
           "description": "",
           "links": [],
@@ -43409,10 +43499,10 @@
           }
         }
       },
-      "panel-528": {
+      "panel-529": {
         "kind": "Panel",
         "spec": {
-          "id": 528,
+          "id": 529,
           "title": "Microsoft API drift rate \u2014 a response no longer matches what a collector expects",
           "description": "Report-only wire values outside a collector's mapped assumptions. Unexpected values do not drop records.",
           "links": [],
@@ -43438,11 +43528,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (collector, field, kind, tenant_id) (rate(graph2otel_api_unexpected_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (field, io.m7kni.exporter.collector.name, kind, tenant_id) (rate(graph2otel_api_unexpected_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}} {{field}} {{kind}} {{tenant_id}}"
+                        "legendFormat": "{{field}} {{io.m7kni.exporter.collector.name}} {{kind}} {{tenant_id}}"
                       }
                     }
                   }
@@ -43499,10 +43589,10 @@
           }
         }
       },
-      "panel-530": {
+      "panel-531": {
         "kind": "Panel",
         "spec": {
-          "id": 530,
+          "id": 531,
           "title": "Records dropped as older than the backend accept window",
           "description": "Any nonzero value is data loss, and it is EXPECTED on a blob-derived stream: those replay historical records, so a record can age past the backend's 7-day accept window before it is ever read (#401). graph2otel drops it rather than sending a record the gateway rejects per-entry, because the loss is identical either way and only this way is it countable. Pair with 'Source-event lag at emission' above: a rising p95 there is the leading indicator of this counter starting to move. Note that record_outcomes counts these as emitted, so this counter \u2014 not that one \u2014 is the authoritative statement that they did not land.",
           "links": [],
@@ -43528,11 +43618,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport) (increase(graph2otel_event_over_horizon_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) (increase(graph2otel_event_over_horizon_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}}"
                       }
                     }
                   }
@@ -43589,10 +43679,10 @@
           }
         }
       },
-      "panel-532": {
+      "panel-533": {
         "kind": "Panel",
         "spec": {
-          "id": 532,
+          "id": 533,
           "title": "Records whose attributes were clipped to fit the backend size limit",
           "description": "A nonzero value is CONTENT loss, not record loss: the record landed, but one or more attribute values were shortened to keep the entry under Loki's 64 KiB structured-metadata limit, which refuses an oversized entry per-entry and loses it outright (#419). The record itself carries attrs_truncated=\"true\", attrs_truncated_bytes, and attrs_truncated_keys naming the fields that were shortened \u2014 query '{service_name=\"graph2otel\"} | attrs_truncated = \"true\"' to see which shape is oversized. A collector appearing here consistently is one whose source field genuinely does not fit and may want a cap at the mapper instead.",
           "links": [],
@@ -43618,11 +43708,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, collector, ingest_transport) (increase(graph2otel_event_attrs_truncated_total{tenant_id=~\"$tenant\", collector=~\"$collector\"}[$__rate_interval]))",
+                        "expr": "sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) (increase(graph2otel_event_attrs_truncated_total{tenant_id=~\"$tenant\", io_m7kni_exporter_collector_name=~\"$collector\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{tenant_id}} {{collector}} {{ingest_transport}}"
+                        "legendFormat": "{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}}"
                       }
                     }
                   }
@@ -43679,10 +43769,10 @@
           }
         }
       },
-      "panel-534": {
+      "panel-535": {
         "kind": "Panel",
         "spec": {
-          "id": 534,
+          "id": 535,
           "title": "Blob categories",
           "description": "Azure diagnostic-settings categories on the aadiam provider, by census state: consumed / enabled_unread (billed but read by no collector) / mapped_but_disabled (a collector polls a container that is never written) / disabled.",
           "links": [],
@@ -43769,10 +43859,10 @@
           }
         }
       },
-      "panel-535": {
+      "panel-536": {
         "kind": "Panel",
         "spec": {
-          "id": 535,
+          "id": 536,
           "title": "Blob endpoint paths",
           "description": "Distinct normalized Graph endpoint paths seen by this collector \u2014 headroom against the path cap (#185).",
           "links": [],
@@ -43798,11 +43888,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (collector, tenant_id) (graph2otel_blob_endpoint_paths{tenant_id=~\"$tenant\"})",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (graph2otel_blob_endpoint_paths{tenant_id=~\"$tenant\"})",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}} {{tenant_id}}"
+                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -43859,10 +43949,10 @@
           }
         }
       },
-      "panel-536": {
+      "panel-537": {
         "kind": "Panel",
         "spec": {
-          "id": 536,
+          "id": 537,
           "title": "Blob event age",
           "description": "Freshest blob event age this tick \u2014 the metric propagation floor (#128).",
           "links": [],
@@ -43888,11 +43978,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "avg by (collector, tenant_id) (graph2otel_blob_event_age_seconds{tenant_id=~\"$tenant\"})",
+                        "expr": "avg by (io.m7kni.exporter.collector.name, tenant_id) (graph2otel_blob_event_age_seconds{tenant_id=~\"$tenant\"})",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}} {{tenant_id}}"
+                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -43949,10 +44039,10 @@
           }
         }
       },
-      "panel-537": {
+      "panel-538": {
         "kind": "Panel",
         "spec": {
-          "id": 537,
+          "id": 538,
           "title": "Blob records dropped rate",
           "description": "Blob records dropped because they had no parseable event time (#275).",
           "links": [],
@@ -43978,101 +44068,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (collector, tenant_id) (rate(graph2otel_blob_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}} {{tenant_id}}"
-                      }
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "v11.5.0",
-            "spec": {
-              "options": {
-                "legend": {
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true,
-                  "calcs": [
-                    "lastNotNull",
-                    "max"
-                  ]
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "cps",
-                  "custom": {
-                    "drawStyle": "line",
-                    "lineWidth": 1,
-                    "fillOpacity": 10,
-                    "showPoints": "never",
-                    "spanNulls": true
-                  },
-                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "text",
-                        "value": null
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-538": {
-        "kind": "Panel",
-        "spec": {
-          "id": 538,
-          "title": "Blob self excluded rate",
-          "description": "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "refId": "A",
-                    "hidden": false,
-                    "datasource": {
-                      "type": "prometheus",
-                      "uid": "${datasource}"
-                    },
-                    "query": {
-                      "kind": "DataQuery",
-                      "version": "v0",
-                      "group": "prometheus",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "refId": "A",
-                        "expr": "sum by (collector, tenant_id) (rate(graph2otel_blob_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
-                        "editorMode": "code",
-                        "range": true,
-                        "instant": false,
-                        "legendFormat": "{{collector}} {{tenant_id}}"
+                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44133,8 +44133,8 @@
         "kind": "Panel",
         "spec": {
           "id": 539,
-          "title": "Blob record rate: emitted as metrics vs gated",
-          "description": "",
+          "title": "Blob self excluded rate",
+          "description": "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -44158,38 +44158,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (collector, tenant_id) (rate(graph2otel_blob_metric_emitted_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "Blob metric emitted {{collector}} {{tenant_id}}"
-                      }
-                    }
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "refId": "B",
-                    "hidden": false,
-                    "datasource": {
-                      "type": "prometheus",
-                      "uid": "${datasource}"
-                    },
-                    "query": {
-                      "kind": "DataQuery",
-                      "version": "v0",
-                      "group": "prometheus",
-                      "datasource": {
-                        "name": "${datasource}"
-                      },
-                      "spec": {
-                        "refId": "B",
-                        "expr": "sum by (collector, tenant_id) (rate(graph2otel_blob_metric_gated_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
-                        "editorMode": "code",
-                        "range": true,
-                        "instant": false,
-                        "legendFormat": "Blob metric gated {{collector}} {{tenant_id}}"
+                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44250,8 +44223,8 @@
         "kind": "Panel",
         "spec": {
           "id": 540,
-          "title": "Logpipeline self excluded rate",
-          "description": "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).",
+          "title": "Blob record rate: emitted as metrics vs gated",
+          "description": "",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -44275,11 +44248,38 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (collector, tenant_id) (rate(graph2otel_logpipeline_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_metric_emitted_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}} {{tenant_id}}"
+                        "legendFormat": "Blob metric emitted {{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "B",
+                    "hidden": false,
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "${datasource}"
+                    },
+                    "query": {
+                      "kind": "DataQuery",
+                      "version": "v0",
+                      "group": "prometheus",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "refId": "B",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_metric_gated_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "editorMode": "code",
+                        "range": true,
+                        "instant": false,
+                        "legendFormat": "Blob metric gated {{io.m7kni.exporter.collector.name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44336,12 +44336,12 @@
           }
         }
       },
-      "panel-542": {
+      "panel-541": {
         "kind": "Panel",
         "spec": {
-          "id": 542,
-          "title": "Eventhub records dropped rate",
-          "description": "Event Hub records dropped because they had no parseable event time.",
+          "id": 541,
+          "title": "Logpipeline self excluded rate",
+          "description": "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -44365,11 +44365,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (collector, tenant_id) (rate(graph2otel_eventhub_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_logpipeline_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}} {{tenant_id}}"
+                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44430,8 +44430,8 @@
         "kind": "Panel",
         "spec": {
           "id": 543,
-          "title": "Eventhub self excluded rate",
-          "description": "Event Hub records dropped by exclude_self.",
+          "title": "Eventhub records dropped rate",
+          "description": "Event Hub records dropped because they had no parseable event time.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -44455,11 +44455,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (collector, tenant_id) (rate(graph2otel_eventhub_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_eventhub_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{collector}} {{tenant_id}}"
+                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44520,6 +44520,96 @@
         "kind": "Panel",
         "spec": {
           "id": 544,
+          "title": "Eventhub self excluded rate",
+          "description": "Event Hub records dropped by exclude_self.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "A",
+                    "hidden": false,
+                    "datasource": {
+                      "type": "prometheus",
+                      "uid": "${datasource}"
+                    },
+                    "query": {
+                      "kind": "DataQuery",
+                      "version": "v0",
+                      "group": "prometheus",
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "spec": {
+                        "refId": "A",
+                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_eventhub_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "editorMode": "code",
+                        "range": true,
+                        "instant": false,
+                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "v11.5.0",
+            "spec": {
+              "options": {
+                "legend": {
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true,
+                  "calcs": [
+                    "lastNotNull",
+                    "max"
+                  ]
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "cps",
+                  "custom": {
+                    "drawStyle": "line",
+                    "lineWidth": 1,
+                    "fillOpacity": 10,
+                    "showPoints": "never",
+                    "spanNulls": true
+                  },
+                  "noValue": "No metric rows. Check Signal availability above: this result alone is not evidence that the collector is disabled, healthy, or failed. A datasource or query error is shown separately.",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "text",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-545": {
+        "kind": "Panel",
+        "spec": {
+          "id": 545,
           "title": "Eventhub unrouted rate",
           "description": "Event Hub diagnostic objects not attributable to a selected collector.",
           "links": [],
@@ -44606,10 +44696,10 @@
           }
         }
       },
-      "panel-546": {
+      "panel-547": {
         "kind": "Panel",
         "spec": {
-          "id": 546,
+          "id": 547,
           "title": "Annotation degraded",
           "description": "Whether the most recent Grafana annotation write failed and has not been recovered by a later success.",
           "links": [],
@@ -44688,10 +44778,10 @@
           }
         }
       },
-      "panel-547": {
+      "panel-548": {
         "kind": "Panel",
         "spec": {
-          "id": 547,
+          "id": 548,
           "title": "Annotation outcome rate: published vs dropped",
           "description": "",
           "links": [],
@@ -44805,10 +44895,10 @@
           }
         }
       },
-      "panel-549": {
+      "panel-550": {
         "kind": "Panel",
         "spec": {
-          "id": 549,
+          "id": 550,
           "title": "Blob diagnostic categories \u2014 which container, mapped or not",
           "description": "One record per diagnostic category found in the storage account, saying whether graph2otel has a mapper for it. An unmapped category is data arriving that nothing reads.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -44878,10 +44968,10 @@
           }
         }
       },
-      "panel-550": {
+      "panel-551": {
         "kind": "Panel",
         "spec": {
-          "id": 550,
+          "id": 551,
           "title": "Starts, versions and configuration fingerprints",
           "description": "One record per configured tenant on every process start, carrying the version, the Go runtime version and a one-way configuration fingerprint. This is the detail behind the deploy annotations on every time axis. A configuration change is two consecutive records whose config.fingerprint differs \u2014 the fingerprint is a hash, so it says THAT the configuration changed and never what it changed to. It is deliberately over-sensitive: it covers the whole configuration, so a change that does not alter behaviour can still move it. A rotated credential does not, because credentials are redacted by type before hashing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -44951,10 +45041,10 @@
           }
         }
       },
-      "panel-552": {
+      "panel-553": {
         "kind": "Panel",
         "spec": {
-          "id": 552,
+          "id": 553,
           "title": "Signal availability",
           "description": "Current collector state from graph2otel.collector.availability. Intentional absence is disabled (transport_not_configured, experimental_not_enabled, high_volume_not_enabled, disabled_by_config, profile_not_selected) or covered (covered_by_alternative). healthy_empty/empty is a successful zero-row source response. limited/partial_license is non-failure; blocked/license_unavailable identifies a missing entitlement, while blocked/permission_denied requires access. degraded and failed (including source_error) describe completed runtime outcomes; startup_failed describes initialization failure. An empty table is unknown, never evidence of disabled.",
           "links": [],
@@ -44980,7 +45070,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "max by (tenant_id, collector, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",collector=~`.+`})",
+                        "expr": "max by (tenant_id, io_m7kni_exporter_collector_name, collector_transport, state, reason) (graph2otel_collector_availability{tenant_id=~\"$tenant\",io_m7kni_exporter_collector_name=~`.+`})",
                         "editorMode": "code",
                         "range": false,
                         "instant": true,
@@ -45185,10 +45275,10 @@
           }
         }
       },
-      "panel-553": {
+      "panel-554": {
         "kind": "Panel",
         "spec": {
-          "id": 553,
+          "id": 554,
           "title": "Read this before writing your own query",
           "description": "",
           "links": [
@@ -45218,10 +45308,10 @@
           }
         }
       },
-      "panel-554": {
+      "panel-555": {
         "kind": "Panel",
         "spec": {
-          "id": 554,
+          "id": 555,
           "title": "Investigate one entity",
           "description": "",
           "links": [],
@@ -45246,10 +45336,10 @@
           }
         }
       },
-      "panel-555": {
+      "panel-556": {
         "kind": "Panel",
         "spec": {
-          "id": 555,
+          "id": 556,
           "title": "Which signals name this device",
           "description": "**Which of graph2otel's log signals name it, and how often.** This device's compliance, configuration, certificate, encryption, startup, logon and vulnerability records.\n\n**Identifier:** the device the record is ABOUT \u2014 the managed or onboarded device the source system names, never the device that observed the event.\n\n**Queried keys:** `device_id` (44 log events), `device_name` (38 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `aad_device_id`, `serial_number`, `device_serial_number`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** `device_id` is source-scoped. On `intune.*` it is Intune's managed-device id; on `defender.*` it is Defender's machine id. They are different id namespaces for the same physical machine and graph2otel does not map between them, so pivoting on an Intune id will not reach Defender rows. `device_name` is usually what bridges the two, and is usually what an alert quotes.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45364,10 +45454,10 @@
           }
         }
       },
-      "panel-556": {
+      "panel-557": {
         "kind": "Panel",
         "spec": {
-          "id": 556,
+          "id": 557,
           "title": "Every record naming this device",
           "description": "**Every record that names it, newest first.** This device's compliance, configuration, certificate, encryption, startup, logon and vulnerability records.\n\n**Identifier:** the device the record is ABOUT \u2014 the managed or onboarded device the source system names, never the device that observed the event.\n\n**Queried keys:** `device_id` (44 log events), `device_name` (38 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `aad_device_id`, `serial_number`, `device_serial_number`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** `device_id` is source-scoped. On `intune.*` it is Intune's managed-device id; on `defender.*` it is Defender's machine id. They are different id namespaces for the same physical machine and graph2otel does not map between them, so pivoting on an Intune id will not reach Defender rows. `device_name` is usually what bridges the two, and is usually what an alert quotes.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45462,10 +45552,10 @@
           }
         }
       },
-      "panel-557": {
+      "panel-558": {
         "kind": "Panel",
         "spec": {
-          "id": 557,
+          "id": 558,
           "title": "Which signals name this application or service principal",
           "description": "**Which of graph2otel's log signals name it, and how often.** This app's sign-ins, credential and federated-credential state, consent and permission grants, risk detections and graph activity.\n\n**Identifier:** the application the record is about. `app_id` is the Entra application (client) id, `service_principal_id` the directory object id of its service principal, and `application_id` the same app as other products name it. One app registration has all three and they are different values.\n\n**Queried keys:** `app_id` (15 log events), `service_principal_id` (5 log events), `application_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `app_display_name`, `app_object_id`, `oauth_app_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45606,10 +45696,10 @@
           }
         }
       },
-      "panel-558": {
+      "panel-559": {
         "kind": "Panel",
         "spec": {
-          "id": 558,
+          "id": 559,
           "title": "Every record naming this application or service principal",
           "description": "**Every record that names it, newest first.** This app's sign-ins, credential and federated-credential state, consent and permission grants, risk detections and graph activity.\n\n**Identifier:** the application the record is about. `app_id` is the Entra application (client) id, `service_principal_id` the directory object id of its service principal, and `application_id` the same app as other products name it. One app registration has all three and they are different values.\n\n**Queried keys:** `app_id` (15 log events), `service_principal_id` (5 log events), `application_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `app_display_name`, `app_object_id`, `oauth_app_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45729,10 +45819,10 @@
           }
         }
       },
-      "panel-559": {
+      "panel-560": {
         "kind": "Panel",
         "spec": {
-          "id": 559,
+          "id": 560,
           "title": "Which signals name this account",
           "description": "**Which of graph2otel's log signals name it, and how often.** This account's sign-ins, risk detections, registration state, privilege elevations, certificates and mailbox records.\n\n**Identifier:** the account named on the record, as a user principal name. Three attribute names carry the same UPN value \u2014 Entra writes `user_principal_name`, Intune writes `upn`, Defender writes `account_upn` \u2014 so all three are queried and one input covers them.\n\n**Queried keys:** `user_principal_name` (21 log events), `upn` (13 log events), `account_upn` (6 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `user_id`, `account_object_id`, `account_name`, `user_display_name`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** Object-id keys are a different value shape from a UPN, so they are not folded into this input: pasting a UPN into an object-id filter would match nothing and the empty result would look like a verdict.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45873,10 +45963,10 @@
           }
         }
       },
-      "panel-560": {
+      "panel-561": {
         "kind": "Panel",
         "spec": {
-          "id": 560,
+          "id": 561,
           "title": "Every record naming this account",
           "description": "**Every record that names it, newest first.** This account's sign-ins, risk detections, registration state, privilege elevations, certificates and mailbox records.\n\n**Identifier:** the account named on the record, as a user principal name. Three attribute names carry the same UPN value \u2014 Entra writes `user_principal_name`, Intune writes `upn`, Defender writes `account_upn` \u2014 so all three are queried and one input covers them.\n\n**Queried keys:** `user_principal_name` (21 log events), `upn` (13 log events), `account_upn` (6 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `user_id`, `account_object_id`, `account_name`, `user_display_name`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\n**Read this first:** Object-id keys are a different value shape from a UPN, so they are not folded into this input: pasting a UPN into an object-id filter would match nothing and the empty result would look like a verdict.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -45996,10 +46086,10 @@
           }
         }
       },
-      "panel-561": {
+      "panel-562": {
         "kind": "Panel",
         "spec": {
-          "id": 561,
+          "id": 562,
           "title": "Which signals name this email message",
           "description": "**Which of graph2otel's log signals name it, and how often.** This message's delivery verdict, attachments, urls and clicks, quarantine state and transport trace.\n\n**Identifier:** the message the record is about. `network_message_id` is Microsoft's per-tenant id used across the Defender for Office 365 tables; `internet_message_id` is the RFC 5322 Message-ID from the header \u2014 the one an end user or an external system can quote.\n\n**Queried keys:** `network_message_id` (7 log events), `internet_message_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `message_trace_id`, `email_cluster_id`, `message_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46114,10 +46204,10 @@
           }
         }
       },
-      "panel-562": {
+      "panel-563": {
         "kind": "Panel",
         "spec": {
-          "id": 562,
+          "id": 563,
           "title": "Every record naming this email message",
           "description": "**Every record that names it, newest first.** This message's delivery verdict, attachments, urls and clicks, quarantine state and transport trace.\n\n**Identifier:** the message the record is about. `network_message_id` is Microsoft's per-tenant id used across the Defender for Office 365 tables; `internet_message_id` is the RFC 5322 Message-ID from the header \u2014 the one an end user or an external system can quote.\n\n**Queried keys:** `network_message_id` (7 log events), `internet_message_id` (4 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Deliberately not queried:** `message_trace_id`, `email_cluster_id`, `message_id`. They name the same entity in a different value shape or a narrower namespace, and folding them into one input would make an empty result ambiguous \u2014 query them directly when you hold one.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46212,10 +46302,10 @@
           }
         }
       },
-      "panel-563": {
+      "panel-564": {
         "kind": "Panel",
         "spec": {
-          "id": 563,
+          "id": 564,
           "title": "Which signals name this security alert",
           "description": "**Which of graph2otel's log signals name it, and how often.** This alert's evidence rows and the graph security-alert record that reports it.\n\n**Identifier:** the alert the record is about. `alert_id` is the source product's own alert id \u2014 Defender XDR's on the advanced-hunting alert tables, PIM's on its own alerts, which are different namespaces \u2014 and `provider_alert_id` is the originating provider's id carried on the Graph security alert.\n\n**Queried keys:** `alert_id` (3 log events), `provider_alert_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [
@@ -46336,10 +46426,10 @@
           }
         }
       },
-      "panel-564": {
+      "panel-565": {
         "kind": "Panel",
         "spec": {
-          "id": 564,
+          "id": 565,
           "title": "Every record naming this security alert",
           "description": "**Every record that names it, newest first.** This alert's evidence rows and the graph security-alert record that reports it.\n\n**Identifier:** the alert the record is about. `alert_id` is the source product's own alert id \u2014 Defender XDR's on the advanced-hunting alert tables, PIM's on its own alerts, which are different namespaces \u2014 and `provider_alert_id` is the originating provider's id carried on the Graph security alert.\n\n**Queried keys:** `alert_id` (3 log events), `provider_alert_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [
@@ -46440,10 +46530,10 @@
           }
         }
       },
-      "panel-565": {
+      "panel-566": {
         "kind": "Panel",
         "spec": {
-          "id": 565,
+          "id": 566,
           "title": "Which signals name this security incident",
           "description": "**Which of graph2otel's log signals name it, and how often.** Every alert graph2otel has recorded under this incident.\n\n**Identifier:** the incident that groups one or more alerts, as Microsoft's Graph security API reports it on each alert it contains.\n\n**Queried keys:** `incident_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Read this first:** Exactly one cataloged log signal carries `incident_id` today (`entra.security_alert`), so this pivot lists the alerts in the incident and nothing else. Pivot from each alert id for its evidence.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46532,10 +46622,10 @@
           }
         }
       },
-      "panel-566": {
+      "panel-567": {
         "kind": "Panel",
         "spec": {
-          "id": 566,
+          "id": 567,
           "title": "Every record naming this security incident",
           "description": "**Every record that names it, newest first.** Every alert graph2otel has recorded under this incident.\n\n**Identifier:** the incident that groups one or more alerts, as Microsoft's Graph security API reports it on each alert it contains.\n\n**Queried keys:** `incident_id` (1 log events). An input matching any one of them matches; an empty input matches nothing.\n\n**Read this first:** Exactly one cataloged log signal carries `incident_id` today (`entra.security_alert`), so this pivot lists the alerts in the incident and nothing else. Pivot from each alert id for its evidence.\n\nThis is navigation, **not a join** and not a correlation verdict: rows here are records that name the same identifier, which is not proof they describe the same real-world thing.\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki *structured metadata*, not stream labels: filter with `| event_name=\u2026` after `{service_name=\"graph2otel\"}`. A stream selector on an attribute matches zero rows silently (#90).",
           "links": [],
@@ -46636,7 +46726,7 @@
                                   "height": 8,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-552"
+                                    "name": "panel-553"
                                   }
                                 }
                               },
@@ -46649,7 +46739,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-553"
+                                    "name": "panel-554"
                                   }
                                 }
                               },
@@ -46662,7 +46752,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-554"
+                                    "name": "panel-555"
                                   }
                                 }
                               }
@@ -46690,7 +46780,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-555"
+                                    "name": "panel-556"
                                   }
                                 }
                               },
@@ -46703,7 +46793,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-556"
+                                    "name": "panel-557"
                                   }
                                 }
                               }
@@ -46730,7 +46820,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-557"
+                                    "name": "panel-558"
                                   }
                                 }
                               },
@@ -46743,7 +46833,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-558"
+                                    "name": "panel-559"
                                   }
                                 }
                               }
@@ -46770,7 +46860,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-559"
+                                    "name": "panel-560"
                                   }
                                 }
                               },
@@ -46783,7 +46873,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-560"
+                                    "name": "panel-561"
                                   }
                                 }
                               }
@@ -46810,7 +46900,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-561"
+                                    "name": "panel-562"
                                   }
                                 }
                               },
@@ -46823,7 +46913,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-562"
+                                    "name": "panel-563"
                                   }
                                 }
                               }
@@ -46850,7 +46940,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-563"
+                                    "name": "panel-564"
                                   }
                                 }
                               },
@@ -46863,7 +46953,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-564"
+                                    "name": "panel-565"
                                   }
                                 }
                               }
@@ -46890,7 +46980,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-565"
+                                    "name": "panel-566"
                                   }
                                 }
                               },
@@ -46903,7 +46993,7 @@
                                   "height": 10,
                                   "element": {
                                     "kind": "ElementReference",
-                                    "name": "panel-566"
+                                    "name": "panel-567"
                                   }
                                 }
                               }
@@ -54349,6 +54439,19 @@
                                               "name": "panel-485"
                                             }
                                           }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
+                                            "x": 12,
+                                            "y": 32,
+                                            "width": 12,
+                                            "height": 8,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-486"
+                                            }
+                                          }
                                         }
                                       ]
                                     }
@@ -54387,7 +54490,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-487"
+                                              "name": "panel-488"
                                             }
                                           }
                                         },
@@ -54400,19 +54503,6 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-488"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 8,
-                                            "width": 12,
-                                            "height": 8,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-489"
                                             }
                                           }
@@ -54420,7 +54510,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 8,
                                             "width": 12,
                                             "height": 8,
@@ -54433,13 +54523,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 8,
+                                            "width": 12,
+                                            "height": 8,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-491"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 16,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-491"
+                                              "name": "panel-492"
                                             }
                                           }
                                         }
@@ -54480,7 +54583,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-493"
+                                              "name": "panel-494"
                                             }
                                           }
                                         },
@@ -54493,7 +54596,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-494"
+                                              "name": "panel-495"
                                             }
                                           }
                                         },
@@ -54506,7 +54609,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-495"
+                                              "name": "panel-496"
                                             }
                                           }
                                         }
@@ -54547,7 +54650,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-497"
+                                              "name": "panel-498"
                                             }
                                           }
                                         },
@@ -54560,7 +54663,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-498"
+                                              "name": "panel-499"
                                             }
                                           }
                                         }
@@ -54578,7 +54681,7 @@
                     {
                       "kind": "TabsLayoutTab",
                       "spec": {
-                        "title": "Export jobs (Intune report exports, M365 audit query)",
+                        "title": "Report jobs (Intune report jobs, M365 audit query)",
                         "layout": {
                           "kind": "RowsLayout",
                           "spec": {
@@ -54601,7 +54704,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-500"
+                                              "name": "panel-501"
                                             }
                                           }
                                         },
@@ -54614,7 +54717,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-501"
+                                              "name": "panel-502"
                                             }
                                           }
                                         },
@@ -54627,7 +54730,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-502"
+                                              "name": "panel-503"
                                             }
                                           }
                                         },
@@ -54640,7 +54743,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-503"
+                                              "name": "panel-504"
                                             }
                                           }
                                         },
@@ -54653,7 +54756,7 @@
                                             "height": 6,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-504"
+                                              "name": "panel-505"
                                             }
                                           }
                                         }
@@ -54694,7 +54797,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-506"
+                                              "name": "panel-507"
                                             }
                                           }
                                         },
@@ -54707,7 +54810,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-507"
+                                              "name": "panel-508"
                                             }
                                           }
                                         },
@@ -54720,7 +54823,7 @@
                                             "height": 4,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-508"
+                                              "name": "panel-509"
                                             }
                                           }
                                         },
@@ -54733,7 +54836,7 @@
                                             "height": 4,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-509"
+                                              "name": "panel-510"
                                             }
                                           }
                                         }
@@ -54774,7 +54877,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-511"
+                                              "name": "panel-512"
                                             }
                                           }
                                         },
@@ -54787,7 +54890,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-512"
+                                              "name": "panel-513"
                                             }
                                           }
                                         },
@@ -54800,7 +54903,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-513"
+                                              "name": "panel-514"
                                             }
                                           }
                                         },
@@ -54813,7 +54916,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-514"
+                                              "name": "panel-515"
                                             }
                                           }
                                         },
@@ -54826,7 +54929,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-515"
+                                              "name": "panel-516"
                                             }
                                           }
                                         }
@@ -54867,7 +54970,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-517"
+                                              "name": "panel-518"
                                             }
                                           }
                                         },
@@ -54880,19 +54983,6 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-518"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 7,
-                                            "width": 12,
-                                            "height": 7,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-519"
                                             }
                                           }
@@ -54900,7 +54990,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 7,
                                             "width": 12,
                                             "height": 7,
@@ -54913,8 +55003,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 14,
+                                            "x": 12,
+                                            "y": 7,
                                             "width": 12,
                                             "height": 7,
                                             "element": {
@@ -54926,7 +55016,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 14,
                                             "width": 12,
                                             "height": 7,
@@ -54939,8 +55029,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 21,
+                                            "x": 12,
+                                            "y": 14,
                                             "width": 12,
                                             "height": 7,
                                             "element": {
@@ -54952,7 +55042,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 21,
                                             "width": 12,
                                             "height": 7,
@@ -54965,13 +55055,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 21,
+                                            "width": 12,
+                                            "height": 7,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-525"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 28,
                                             "width": 12,
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-525"
+                                              "name": "panel-526"
                                             }
                                           }
                                         },
@@ -54984,7 +55087,7 @@
                                             "height": 7,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-526"
+                                              "name": "panel-527"
                                             }
                                           }
                                         }
@@ -55025,7 +55128,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-528"
+                                              "name": "panel-529"
                                             }
                                           }
                                         }
@@ -55066,7 +55169,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-530"
+                                              "name": "panel-531"
                                             }
                                           }
                                         }
@@ -55107,7 +55210,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-532"
+                                              "name": "panel-533"
                                             }
                                           }
                                         }
@@ -55148,7 +55251,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-534"
+                                              "name": "panel-535"
                                             }
                                           }
                                         },
@@ -55161,19 +55264,6 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-535"
-                                            }
-                                          }
-                                        },
-                                        {
-                                          "kind": "GridLayoutItem",
-                                          "spec": {
-                                            "x": 0,
-                                            "y": 8,
-                                            "width": 12,
-                                            "height": 8,
-                                            "element": {
-                                              "kind": "ElementReference",
                                               "name": "panel-536"
                                             }
                                           }
@@ -55181,7 +55271,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 8,
                                             "width": 12,
                                             "height": 8,
@@ -55194,8 +55284,8 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 0,
-                                            "y": 16,
+                                            "x": 12,
+                                            "y": 8,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
@@ -55207,7 +55297,7 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
-                                            "x": 12,
+                                            "x": 0,
                                             "y": 16,
                                             "width": 12,
                                             "height": 8,
@@ -55220,13 +55310,26 @@
                                         {
                                           "kind": "GridLayoutItem",
                                           "spec": {
+                                            "x": 12,
+                                            "y": 16,
+                                            "width": 12,
+                                            "height": 8,
+                                            "element": {
+                                              "kind": "ElementReference",
+                                              "name": "panel-540"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "GridLayoutItem",
+                                          "spec": {
                                             "x": 0,
                                             "y": 24,
                                             "width": 12,
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-540"
+                                              "name": "panel-541"
                                             }
                                           }
                                         }
@@ -55267,7 +55370,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-542"
+                                              "name": "panel-543"
                                             }
                                           }
                                         },
@@ -55280,7 +55383,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-543"
+                                              "name": "panel-544"
                                             }
                                           }
                                         },
@@ -55293,7 +55396,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-544"
+                                              "name": "panel-545"
                                             }
                                           }
                                         }
@@ -55334,7 +55437,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-546"
+                                              "name": "panel-547"
                                             }
                                           }
                                         },
@@ -55347,7 +55450,7 @@
                                             "height": 8,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-547"
+                                              "name": "panel-548"
                                             }
                                           }
                                         }
@@ -55388,7 +55491,7 @@
                                             "height": 10,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-549"
+                                              "name": "panel-550"
                                             }
                                           }
                                         },
@@ -55401,7 +55504,7 @@
                                             "height": 10,
                                             "element": {
                                               "kind": "ElementReference",
-                                              "name": "panel-550"
+                                              "name": "panel-551"
                                             }
                                           }
                                         }

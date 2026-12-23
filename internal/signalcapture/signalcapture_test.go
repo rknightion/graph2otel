@@ -233,7 +233,7 @@ func TestBoundedMetricLabelIsNotAViolation(t *testing.T) {
 // denylist must not break the one place it is correct.
 func TestSelfObsTenantIDIsNotAViolation(t *testing.T) {
 	r := telemetrytest.New()
-	r.Emitter().Gauge("graph2otel.scrape.success", "1", "d", 1, telemetry.Attrs{
+	r.Emitter().Gauge("graph2otel.collection.success", "1", "d", 1, telemetry.Attrs{
 		"collector": "entra.risk", "tenant_id": "t1",
 	})
 

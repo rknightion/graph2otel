@@ -1,6 +1,6 @@
 // Package availability defines the bounded current availability contract for a
 // logical collector. It is shared by the OTLP and admin surfaces so they cannot
-// reconstruct different meanings from scrape counters or free-form errors.
+// reconstruct different meanings from collection counters or free-form errors.
 package availability
 
 import (

@@ -177,9 +177,9 @@ func (r *Reporter) report(e telemetry.Emitter, kind, field, value, msg string) {
 		e.Counter(MetricUnexpected, semconv.UnitDimensionless,
 			"Microsoft API responses that did not match what this collector was built against, by kind. Non-zero means an assumption needs re-checking; see the WARN log for the offending value.",
 			1, telemetry.Attrs{
-				semconv.AttrCollector: r.collector,
-				semconv.AttrField:     field,
-				semconv.AttrKind:      kind,
+				telemetry.AttrCollector: r.collector,
+				semconv.AttrField:       field,
+				semconv.AttrKind:        kind,
 			})
 	}
 

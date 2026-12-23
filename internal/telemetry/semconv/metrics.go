@@ -26,7 +26,7 @@ const (
 )
 
 // APIUnexpected is the counter graph2otel.api.unexpected: Microsoft API responses that did not match what this collector was built against, by kind. Non-zero means an assumption needs re-checking; see the WARN log for the offending value.
-// Attributes: collector, field, kind, tenant_id.
+// Attributes: field, io.m7kni.exporter.collector.name, kind, tenant_id.
 const (
 	APIUnexpectedName        = "graph2otel.api.unexpected"
 	APIUnexpectedUnit        = "1"
@@ -42,7 +42,7 @@ const (
 )
 
 // BlobEndpointPaths is the gauge graph2otel.blob.endpoint_paths: Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap (#185).
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobEndpointPathsName        = "graph2otel.blob.endpoint_paths"
 	BlobEndpointPathsUnit        = "{path}"
@@ -50,7 +50,7 @@ const (
 )
 
 // BlobEventAge is the gauge graph2otel.blob.event_age: Freshest blob event age this tick - the metric propagation floor (#128).
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobEventAgeName        = "graph2otel.blob.event_age"
 	BlobEventAgeUnit        = "s"
@@ -58,7 +58,7 @@ const (
 )
 
 // BlobMetricEmitted is the counter graph2otel.blob.metric_emitted: Blob records that reached the metrics path (#128).
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobMetricEmittedName        = "graph2otel.blob.metric_emitted"
 	BlobMetricEmittedUnit        = "{record}"
@@ -66,7 +66,7 @@ const (
 )
 
 // BlobMetricGated is the counter graph2otel.blob.metric_gated: Blob records too old for the metrics path, taken log-only (#128).
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobMetricGatedName        = "graph2otel.blob.metric_gated"
 	BlobMetricGatedUnit        = "{record}"
@@ -74,7 +74,7 @@ const (
 )
 
 // BlobRecordsDropped is the counter graph2otel.blob.records_dropped: Blob records dropped because they had no parseable event time (#275).
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobRecordsDroppedName        = "graph2otel.blob.records_dropped"
 	BlobRecordsDroppedUnit        = "{record}"
@@ -82,7 +82,7 @@ const (
 )
 
 // BlobSelfExcluded is the counter graph2otel.blob.self_excluded: Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobSelfExcludedName        = "graph2otel.blob.self_excluded"
 	BlobSelfExcludedUnit        = "{record}"
@@ -98,15 +98,55 @@ const (
 )
 
 // CheckpointPersistErrors is the counter graph2otel.checkpoint.persist.errors: Count of failed checkpoint high-water-mark persists, per collector.
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	CheckpointPersistErrorsName        = "graph2otel.checkpoint.persist.errors"
 	CheckpointPersistErrorsUnit        = "1"
 	CheckpointPersistErrorsDescription = "Count of failed checkpoint high-water-mark persists, per collector."
 )
 
+// CollectionBudget is the gauge graph2otel.collection.budget: Last collection's duration as a fraction of the collector's poll interval.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionBudgetName        = "graph2otel.collection.budget"
+	CollectionBudgetUnit        = "1"
+	CollectionBudgetDescription = "Last collection\u0027s duration as a fraction of the collector\u0027s poll interval."
+)
+
+// CollectionLastTimestamp is the gauge graph2otel.collection.last_timestamp: Unix time, in seconds, at which the most recent collection finished.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionLastTimestampName        = "graph2otel.collection.last_timestamp"
+	CollectionLastTimestampUnit        = "s"
+	CollectionLastTimestampDescription = "Unix time, in seconds, at which the most recent collection finished."
+)
+
+// CollectionOutcomes is the counter graph2otel.collection.outcomes: Count of collector runs by reconciled record outcome.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, result, tenant_id.
+const (
+	CollectionOutcomesName        = "graph2otel.collection.outcomes"
+	CollectionOutcomesUnit        = "{run}"
+	CollectionOutcomesDescription = "Count of collector runs by reconciled record outcome."
+)
+
+// CollectionStaleness is the gauge graph2otel.collection.staleness: Seconds elapsed since this collector's last successful collection.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionStalenessName        = "graph2otel.collection.staleness"
+	CollectionStalenessUnit        = "s"
+	CollectionStalenessDescription = "Seconds elapsed since this collector\u0027s last successful collection."
+)
+
+// CollectionSuccess is the gauge graph2otel.collection.success: 1 if the last collection result was empty or success; 0 for partial or failure.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
+const (
+	CollectionSuccessName        = "graph2otel.collection.success"
+	CollectionSuccessUnit        = "1"
+	CollectionSuccessDescription = "1 if the last collection result was empty or success; 0 for partial or failure."
+)
+
 // CollectorAvailability is the gauge graph2otel.collector.availability: Current bounded availability state for each logical collector.
-// Attributes: collector, collector.transport, reason, state, tenant_id.
+// Attributes: collector.transport, io.m7kni.exporter.collector.name, reason, state, tenant_id.
 const (
 	CollectorAvailabilityName        = "graph2otel.collector.availability"
 	CollectorAvailabilityUnit        = "{collector}"
@@ -114,7 +154,7 @@ const (
 )
 
 // CollectorExpectedInterval is the gauge graph2otel.collector.expected_interval: Effective poll interval, in seconds, the scheduler uses for each registered collector - the value actually applied after a non-positive override fell back to the collector's own default, never the raw config value.
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	CollectorExpectedIntervalName        = "graph2otel.collector.expected_interval"
 	CollectorExpectedIntervalUnit        = "s"
@@ -122,7 +162,7 @@ const (
 )
 
 // CollectorWatermarkTimestamp is the gauge graph2otel.collector.watermark_timestamp: Unix epoch seconds of each window collector's durable checkpoint watermark - the last fully-processed event time, which advances every poll even when the window drained no records. A value that stops advancing is a stalled window, not a quiet tenant.
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	CollectorWatermarkTimestampName        = "graph2otel.collector.watermark_timestamp"
 	CollectorWatermarkTimestampUnit        = "s"
@@ -130,7 +170,7 @@ const (
 )
 
 // EventAttrsTruncated is the counter graph2otel.event.attrs_truncated: Log records whose attributes were clipped to fit the backend's structured-metadata size limit. The record was still delivered; some attribute content was not.
-// Attributes: collector, ingest_transport, tenant_id.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, tenant_id.
 const (
 	EventAttrsTruncatedName        = "graph2otel.event.attrs_truncated"
 	EventAttrsTruncatedUnit        = "{record}"
@@ -138,7 +178,7 @@ const (
 )
 
 // EventLag is the histogram graph2otel.event.lag: Age of a source event when graph2otel handed its log record to the telemetry emitter.
-// Attributes: collector, ingest_transport, tenant_id.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, tenant_id.
 const (
 	EventLagName        = "graph2otel.event.lag"
 	EventLagUnit        = "s"
@@ -146,7 +186,7 @@ const (
 )
 
 // EventOverHorizon is the counter graph2otel.event.over_horizon: Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway.
-// Attributes: collector, ingest_transport, tenant_id.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, tenant_id.
 const (
 	EventOverHorizonName        = "graph2otel.event.over_horizon"
 	EventOverHorizonUnit        = "{record}"
@@ -154,7 +194,7 @@ const (
 )
 
 // EventhubRecordsDropped is the counter graph2otel.eventhub.records_dropped: Event Hub records dropped because they had no parseable event time.
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	EventhubRecordsDroppedName        = "graph2otel.eventhub.records_dropped"
 	EventhubRecordsDroppedUnit        = "{record}"
@@ -162,7 +202,7 @@ const (
 )
 
 // EventhubSelfExcluded is the counter graph2otel.eventhub.self_excluded: Event Hub records dropped by exclude_self.
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	EventhubSelfExcludedName        = "graph2otel.eventhub.self_excluded"
 	EventhubSelfExcludedUnit        = "{record}"
@@ -207,46 +247,6 @@ const (
 	ExoThrottleCountName        = "graph2otel.exo.throttle.count"
 	ExoThrottleCountUnit        = "1"
 	ExoThrottleCountDescription = "Count of 429 throttle responses observed from the Exchange Online admin API."
-)
-
-// ExportBytes is the gauge graph2otel.export.bytes: Size in bytes of the last downloaded export ZIP.
-// Attributes: report_name, tenant_id.
-const (
-	ExportBytesName        = "graph2otel.export.bytes"
-	ExportBytesUnit        = "By"
-	ExportBytesDescription = "Size in bytes of the last downloaded export ZIP."
-)
-
-// ExportDurationSeconds is the gauge graph2otel.export.duration_seconds: Wall-clock duration of the last export job from create to terminal state.
-// Attributes: report_name, tenant_id.
-const (
-	ExportDurationSecondsName        = "graph2otel.export.duration_seconds"
-	ExportDurationSecondsUnit        = "s"
-	ExportDurationSecondsDescription = "Wall-clock duration of the last export job from create to terminal state."
-)
-
-// ExportJobs is the counter graph2otel.export.jobs: Intune export jobs by terminal result.
-// Attributes: report_name, result, tenant_id.
-const (
-	ExportJobsName        = "graph2otel.export.jobs"
-	ExportJobsUnit        = "{job}"
-	ExportJobsDescription = "Intune export jobs by terminal result."
-)
-
-// ExportPollCount is the gauge graph2otel.export.poll_count: Number of status polls the last export job needed to reach a terminal state.
-// Attributes: report_name, tenant_id.
-const (
-	ExportPollCountName        = "graph2otel.export.poll_count"
-	ExportPollCountUnit        = "{poll}"
-	ExportPollCountDescription = "Number of status polls the last export job needed to reach a terminal state."
-)
-
-// ExportThrottleExhausted is the counter graph2otel.export.throttle_exhausted: Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted.
-// Attributes: report_name, tenant_id.
-const (
-	ExportThrottleExhaustedName        = "graph2otel.export.throttle_exhausted"
-	ExportThrottleExhaustedUnit        = "{job}"
-	ExportThrottleExhaustedDescription = "Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted."
 )
 
 // GraphclientHTTP4xx is the counter graph2otel.graphclient.http_4xx: Count of 4xx responses graph2otel received from its own outbound Microsoft Graph calls.
@@ -306,7 +306,7 @@ const (
 )
 
 // IngestCostProjected is the gauge graph2otel.ingest.cost.projected: Estimated recurring steady-state ingest cost projected from cumulative process-lifetime observations; payload-byte attribution is estimated, not an invoice.
-// Attributes: attribution, collector, currency, ingest_transport, price_version, tenant_id.
+// Attributes: attribution, currency, ingest_transport, io.m7kni.exporter.collector.name, price_version, tenant_id.
 const (
 	IngestCostProjectedName        = "graph2otel.ingest.cost.projected"
 	IngestCostProjectedUnit        = "{microunit}"
@@ -314,7 +314,7 @@ const (
 )
 
 // IngestEmittedPoints is the counter graph2otel.ingest.emitted_points: Exact metric and log points emitted after cardinality limiting and handed to the OpenTelemetry SDK.
-// Attributes: collector, ingest_transport, signal, tenant_id, traffic_class.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, signal, tenant_id, traffic_class.
 const (
 	IngestEmittedPointsName        = "graph2otel.ingest.emitted_points"
 	IngestEmittedPointsUnit        = "{point}"
@@ -322,7 +322,7 @@ const (
 )
 
 // IngestSourceRecords is the counter graph2otel.ingest.source_records: Count of logical source records fetched by completed collector runs, classified by traffic phase.
-// Attributes: collector, ingest_transport, tenant_id, traffic_class.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, tenant_id, traffic_class.
 const (
 	IngestSourceRecordsName        = "graph2otel.ingest.source_records"
 	IngestSourceRecordsUnit        = "{record}"
@@ -330,7 +330,7 @@ const (
 )
 
 // LogpipelineSelfExcluded is the counter graph2otel.logpipeline.self_excluded: Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).
-// Attributes: collector, tenant_id.
+// Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	LogpipelineSelfExcludedName        = "graph2otel.logpipeline.self_excluded"
 	LogpipelineSelfExcludedUnit        = "{record}"
@@ -473,7 +473,7 @@ const (
 )
 
 // PayloadTypeMismatches is the counter graph2otel.payload.type_mismatches: Count of payload fields whose JSON type differed from the expected type.
-// Attributes: actual_type, collector, expected_type, field, ingest_transport, tenant_id.
+// Attributes: actual_type, expected_type, field, ingest_transport, io.m7kni.exporter.collector.name, tenant_id.
 const (
 	PayloadTypeMismatchesName        = "graph2otel.payload.type_mismatches"
 	PayloadTypeMismatchesUnit        = "{record}"
@@ -481,67 +481,51 @@ const (
 )
 
 // RecordOutcomes is the counter graph2otel.record.outcomes: Count of source records by processing outcome.
-// Attributes: collector, ingest_transport, outcome, tenant_id.
+// Attributes: ingest_transport, io.m7kni.exporter.collector.name, outcome, tenant_id.
 const (
 	RecordOutcomesName        = "graph2otel.record.outcomes"
 	RecordOutcomesUnit        = "{record}"
 	RecordOutcomesDescription = "Count of source records by processing outcome."
 )
 
-// ScrapeBudget is the gauge graph2otel.scrape.budget: Last scrape's duration as a fraction of the collector's poll interval.
-// Attributes: collector, tenant_id.
+// ReportJobBytes is the gauge graph2otel.report_job.bytes: Size in bytes of the last downloaded report ZIP.
+// Attributes: report_name, tenant_id.
 const (
-	ScrapeBudgetName        = "graph2otel.scrape.budget"
-	ScrapeBudgetUnit        = "1"
-	ScrapeBudgetDescription = "Last scrape\u0027s duration as a fraction of the collector\u0027s poll interval."
+	ReportJobBytesName        = "graph2otel.report_job.bytes"
+	ReportJobBytesUnit        = "By"
+	ReportJobBytesDescription = "Size in bytes of the last downloaded report ZIP."
 )
 
-// ScrapeDuration is the gauge graph2otel.scrape.duration: Wall-clock duration of the last scrape, per collector.
-// Attributes: collector, tenant_id.
+// ReportJobDuration is the gauge graph2otel.report_job.duration: Wall-clock duration of the last report job from create to terminal state.
+// Attributes: report_name, tenant_id.
 const (
-	ScrapeDurationName        = "graph2otel.scrape.duration"
-	ScrapeDurationUnit        = "s"
-	ScrapeDurationDescription = "Wall-clock duration of the last scrape, per collector."
+	ReportJobDurationName        = "graph2otel.report_job.duration"
+	ReportJobDurationUnit        = "s"
+	ReportJobDurationDescription = "Wall-clock duration of the last report job from create to terminal state."
 )
 
-// ScrapeErrors is the counter graph2otel.scrape.errors: Count of failed scrapes, per collector, classified by error.type.
-// Attributes: collector, error.type, tenant_id.
+// ReportJobJobs is the counter graph2otel.report_job.jobs: Intune report jobs by terminal result.
+// Attributes: report_name, result, tenant_id.
 const (
-	ScrapeErrorsName        = "graph2otel.scrape.errors"
-	ScrapeErrorsUnit        = "1"
-	ScrapeErrorsDescription = "Count of failed scrapes, per collector, classified by error.type."
+	ReportJobJobsName        = "graph2otel.report_job.jobs"
+	ReportJobJobsUnit        = "{job}"
+	ReportJobJobsDescription = "Intune report jobs by terminal result."
 )
 
-// ScrapeLastTimestamp is the gauge graph2otel.scrape.last_timestamp: Unix time, in seconds, at which the most recent scrape finished.
-// Attributes: collector, tenant_id.
+// ReportJobPollCount is the gauge graph2otel.report_job.poll_count: Number of status polls the last report job needed to reach a terminal state.
+// Attributes: report_name, tenant_id.
 const (
-	ScrapeLastTimestampName        = "graph2otel.scrape.last_timestamp"
-	ScrapeLastTimestampUnit        = "s"
-	ScrapeLastTimestampDescription = "Unix time, in seconds, at which the most recent scrape finished."
+	ReportJobPollCountName        = "graph2otel.report_job.poll_count"
+	ReportJobPollCountUnit        = "{poll}"
+	ReportJobPollCountDescription = "Number of status polls the last report job needed to reach a terminal state."
 )
 
-// ScrapeOutcomes is the counter graph2otel.scrape.outcomes: Count of collector runs by reconciled record outcome.
-// Attributes: collector, ingest_transport, result, tenant_id.
+// ReportJobThrottleExhausted is the counter graph2otel.report_job.throttle_exhausted: Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted.
+// Attributes: report_name, tenant_id.
 const (
-	ScrapeOutcomesName        = "graph2otel.scrape.outcomes"
-	ScrapeOutcomesUnit        = "{run}"
-	ScrapeOutcomesDescription = "Count of collector runs by reconciled record outcome."
-)
-
-// ScrapeStaleness is the gauge graph2otel.scrape.staleness: Seconds elapsed since this collector's last successful scrape.
-// Attributes: collector, tenant_id.
-const (
-	ScrapeStalenessName        = "graph2otel.scrape.staleness"
-	ScrapeStalenessUnit        = "s"
-	ScrapeStalenessDescription = "Seconds elapsed since this collector\u0027s last successful scrape."
-)
-
-// ScrapeSuccess is the gauge graph2otel.scrape.success: 1 if the last scrape result was empty or success; 0 for partial or failure.
-// Attributes: collector, tenant_id.
-const (
-	ScrapeSuccessName        = "graph2otel.scrape.success"
-	ScrapeSuccessUnit        = "1"
-	ScrapeSuccessDescription = "1 if the last scrape result was empty or success; 0 for partial or failure."
+	ReportJobThrottleExhaustedName        = "graph2otel.report_job.throttle_exhausted"
+	ReportJobThrottleExhaustedUnit        = "{job}"
+	ReportJobThrottleExhaustedDescription = "Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted."
 )
 
 // SeriesActive is the gauge graph2otel.series.active: Exact distinct active time series emitted for `metric.name` during the last export interval, AFTER cardinality limiting - the series actually billed. What was shed is graph2otel.series.clipped.
@@ -636,4 +620,28 @@ const (
 	ThrottleLimitPercentageName        = "graph2otel.throttle.limit_percentage"
 	ThrottleLimitPercentageUnit        = "%"
 	ThrottleLimitPercentageDescription = "Graph-reported throttle budget consumption at the time of a 429 (x-ms-throttle-limit-percentage)."
+)
+
+// IoM7kniExporterCollectorDuration is the histogram io.m7kni.exporter.collector.duration: Time one collection took, whether it succeeded or failed.
+// Attributes: error.type, io.m7kni.exporter.collector.name.
+const (
+	IoM7kniExporterCollectorDurationName        = "io.m7kni.exporter.collector.duration"
+	IoM7kniExporterCollectorDurationUnit        = "s"
+	IoM7kniExporterCollectorDurationDescription = "Time one collection took, whether it succeeded or failed."
+)
+
+// IoM7kniExporterCollectorErrors is the counter io.m7kni.exporter.collector.errors: Errors a collector met, including those that did not fail the whole collection.
+// Attributes: error.type, io.m7kni.exporter.collector.name.
+const (
+	IoM7kniExporterCollectorErrorsName        = "io.m7kni.exporter.collector.errors"
+	IoM7kniExporterCollectorErrorsUnit        = "{error}"
+	IoM7kniExporterCollectorErrorsDescription = "Errors a collector met, including those that did not fail the whole collection."
+)
+
+// IoM7kniExporterCollectorLastSuccessTimestamp is the gauge io.m7kni.exporter.collector.last_success.timestamp: Unix time at which the collector last finished a collection without failing.
+// Attributes: io.m7kni.exporter.collector.name.
+const (
+	IoM7kniExporterCollectorLastSuccessTimestampName        = "io.m7kni.exporter.collector.last_success.timestamp"
+	IoM7kniExporterCollectorLastSuccessTimestampUnit        = "s"
+	IoM7kniExporterCollectorLastSuccessTimestampDescription = "Unix time at which the collector last finished a collection without failing."
 )

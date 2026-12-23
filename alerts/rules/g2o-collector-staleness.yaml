@@ -16,7 +16,7 @@ metadata:
     grafana.com/group: "graph2otel-alerts"
     grafana.com/group-index: "6"
 spec:
-  title: "graph2otel collector scrape stale"
+  title: "graph2otel collector collection stale"
   paused: false
   for: "10m0s"
   noDataState: "Alerting"
@@ -29,12 +29,12 @@ spec:
     source: "graph2otel"
     pipeline: "graph2otel"
   annotations:
-    summary: "Collector {{ $labels.collector }} is more than 3x its expected poll interval overdue (tenant {{ $labels.tenant_id }})"
-    description: "graph2otel_scrape_staleness_seconds / graph2otel_collector_expected_interval_seconds for collector={{ $labels.collector }}, tenant {{ $labels.tenant_id }} has exceeded 3 for 10m — i.e. it has been more than 3x that COLLECTOR'S OWN effective poll interval (not a fixed second count) since its last successful scrape. Both metrics carry exactly (tenant_id, collector), so the division is a one-to-one vector match with no on()/ignoring() needed. 3x tolerates one missed poll plus backoff jitter without paging — several workloads have mandatory client-side rate limiters (reporting 5/10s, Identity Protection 1/s, Intune export 48/min) that make an occasional missed poll routine rather than a fault; a tighter 2x was rejected for exactly that reason. The rule sets its no-data state to Alerting because the whole query returning zero rows means every collector's self-obs signal went dark at once — the exporter process died, or a tenant's only collector was removed. It does NOT mean one collector's series disappearing: Grafana evaluates this rule per (tenant_id, collector) combination the query actually returns, so when ONE collector among several is deliberately removed (or disabled), its ratio series simply stops existing and its alert instance resolves silently — the other collectors' instances are unaffected and noDataState never applies to it. That silent, clean disappearance is the deliberately removed collector's correct outcome, not an accident. The pending window is 10m rather than 5m — two evaluations at the 5m interval, not one — because that same noDataState cannot distinguish a dead exporter from the network between a healthy exporter and Grafana going away. Where the site firewall is that network, rebooting it takes 10-15 minutes and every minute of it looks identical to total signal loss from here."
+    summary: "Collector {{ $labels.io_m7kni_exporter_collector_name }} is more than 3x its expected poll interval overdue (tenant {{ $labels.tenant_id }})"
+    description: "graph2otel_collection_staleness_seconds / graph2otel_collector_expected_interval_seconds for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant {{ $labels.tenant_id }} has exceeded 3 for 10m — i.e. it has been more than 3x that COLLECTOR'S OWN effective poll interval (not a fixed second count) since its last successful collection. Both metrics carry exactly (tenant_id, io_m7kni_exporter_collector_name), so the division is a one-to-one vector match with no on()/ignoring() needed. 3x tolerates one missed poll plus backoff jitter without paging — several workloads have mandatory client-side rate limiters (reporting 5/10s, Identity Protection 1/s, Intune export 48/min) that make an occasional missed poll routine rather than a fault; a tighter 2x was rejected for exactly that reason. The rule sets its no-data state to Alerting because the whole query returning zero rows means every collector's self-obs signal went dark at once — the exporter process died, or a tenant's only collector was removed. It does NOT mean one collector's series disappearing: Grafana evaluates this rule per (tenant_id, io_m7kni_exporter_collector_name) combination the query actually returns, so when ONE collector among several is deliberately removed (or disabled), its ratio series simply stops existing and its alert instance resolves silently — the other collectors' instances are unaffected and noDataState never applies to it. That silent, clean disappearance is the deliberately removed collector's correct outcome, not an accident. The pending window is 10m rather than 5m — two evaluations at the 5m interval, not one — because that same noDataState cannot distinguish a dead exporter from the network between a healthy exporter and Grafana going away. Where the site firewall is that network, rebooting it takes 10-15 minutes and every minute of it looks identical to total signal loss from here."
     runbook_url: "https://m7kni.io/graph2otel/runbooks/#g2o-collector-staleness"
     __dashboardUid__: "graph2otel"
-    __panelId__: "479"
-    dashboard_path: "/d/graph2otel?dtab=Self-obs&viewPanel=479"
+    __panelId__: "480"
+    dashboard_path: "/d/graph2otel?dtab=Self-obs&viewPanel=480"
   expressions:
     A:
       model:
@@ -42,7 +42,7 @@ spec:
           type: "prometheus"
           uid: "grafanacloud-prom"
         editorMode: "code"
-        expr: "max by (tenant_id, collector) (graph2otel_scrape_staleness_seconds) / max by (tenant_id, collector) (graph2otel_collector_expected_interval_seconds)"
+        expr: "max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_collection_staleness_seconds) / max by (tenant_id, io_m7kni_exporter_collector_name) (graph2otel_collector_expected_interval_seconds)"
         instant: false
         range: true
         intervalMs: 1000

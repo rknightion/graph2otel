@@ -36,4 +36,4 @@ to your OTLP endpoint ({{ .Values.config.otlp.endpoint }}) for
 {{- end }}
 
 3. In Grafana Cloud Explore, look for metrics like entra_devices_total,
-   intune_compliance_devices, and graph2otel_scrape_success.
+   intune_compliance_devices, and graph2otel_collection_success.

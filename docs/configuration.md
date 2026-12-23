@@ -180,7 +180,7 @@ tenants:
   Defender portal queries.
 
 These blocks do not map one-to-one to ingest engines. The 5 ingest engine shapes are
-Graph window polling, async export jobs, Azure diagnostic blobs, Azure Event Hubs,
+Graph window polling, async report jobs, Azure diagnostic blobs, Azure Event Hubs,
 and the O365 Management Activity subscription/content-blob flow. Snapshot, MDCA,
 Exchange Online, and Hunt collectors retain their direct API shapes.
 

@@ -18,7 +18,7 @@
       "Kind": "gauge",
       "Description": "Freshest blob event age this tick — the metric propagation floor (#128).",
       "AttrKeys": [
-        "collector"
+        "io.m7kni.exporter.collector.name"
       ]
     },
     {
@@ -27,7 +27,7 @@
       "Kind": "sum",
       "Description": "Blob records that reached the metrics path (#128).",
       "AttrKeys": [
-        "collector"
+        "io.m7kni.exporter.collector.name"
       ]
     },
     {
@@ -36,7 +36,7 @@
       "Kind": "sum",
       "Description": "Blob records too old for the metrics path, taken log-only (#128).",
       "AttrKeys": [
-        "collector"
+        "io.m7kni.exporter.collector.name"
       ]
     },
     {
@@ -45,7 +45,7 @@
       "Kind": "sum",
       "Description": "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).",
       "AttrKeys": [
-        "collector"
+        "io.m7kni.exporter.collector.name"
       ]
     }
   ],

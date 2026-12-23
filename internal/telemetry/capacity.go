@@ -65,7 +65,7 @@ func (p *Provider) reportCapacity() {
 		const emittedPointsDescription = "Exact metric and log points emitted after cardinality limiting and handed to the OpenTelemetry SDK."
 		base := Attrs{
 			semconv.AttrTenantID:        row.TenantID,
-			semconv.AttrCollector:       row.Collector,
+			AttrCollector:               row.Collector,
 			semconv.AttrIngestTransport: string(row.Transport),
 			semconv.AttrTrafficClass:    string(row.TrafficClass),
 		}
@@ -129,7 +129,7 @@ func (p *Provider) reportCapacity() {
 			float64(row.ProjectedMicrounits),
 			Attrs{
 				semconv.AttrTenantID:        row.TenantID,
-				semconv.AttrCollector:       row.Collector,
+				AttrCollector:               row.Collector,
 				semconv.AttrIngestTransport: row.IngestTransport,
 				"currency":                  p.cost.Currency,
 				"price_version":             p.cost.PriceVersion,

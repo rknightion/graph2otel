@@ -16,7 +16,59 @@
       "Kind": "sum",
       "Description": "Count of failed checkpoint high-water-mark persists, per collector.",
       "AttrKeys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.budget",
+      "Unit": "1",
+      "Kind": "gauge",
+      "Description": "Last collection's duration as a fraction of the collector's poll interval.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.last_timestamp",
+      "Unit": "s",
+      "Kind": "gauge",
+      "Description": "Unix time, in seconds, at which the most recent collection finished.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.outcomes",
+      "Unit": "{run}",
+      "Kind": "sum",
+      "Description": "Count of collector runs by reconciled record outcome.",
+      "AttrKeys": [
+        "ingest_transport",
+        "io.m7kni.exporter.collector.name",
+        "result",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.staleness",
+      "Unit": "s",
+      "Kind": "gauge",
+      "Description": "Seconds elapsed since this collector's last successful collection.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ]
+    },
+    {
+      "Name": "graph2otel.collection.success",
+      "Unit": "1",
+      "Kind": "gauge",
+      "Description": "1 if the last collection result was empty or success; 0 for partial or failure.",
+      "AttrKeys": [
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
@@ -26,7 +78,7 @@
       "Kind": "gauge",
       "Description": "Effective poll interval, in seconds, the scheduler uses for each registered collector — the value actually applied after a non-positive override fell back to the collector's own default, never the raw config value.",
       "AttrKeys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
@@ -36,7 +88,7 @@
       "Kind": "gauge",
       "Description": "Unix epoch seconds of each window collector's durable checkpoint watermark — the last fully-processed event time, which advances every poll even when the window drained no records. A value that stops advancing is a stalled window, not a quiet tenant.",
       "AttrKeys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
@@ -46,8 +98,8 @@
       "Kind": "sum",
       "Description": "Count of logical source records fetched by completed collector runs, classified by traffic phase.",
       "AttrKeys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id",
         "traffic_class"
       ]
@@ -59,10 +111,10 @@
       "Description": "Count of payload fields whose JSON type differed from the expected type.",
       "AttrKeys": [
         "actual_type",
-        "collector",
         "expected_type",
         "field",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
@@ -72,82 +124,41 @@
       "Kind": "sum",
       "Description": "Count of source records by processing outcome.",
       "AttrKeys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "outcome",
         "tenant_id"
       ]
     },
     {
-      "Name": "graph2otel.scrape.budget",
-      "Unit": "1",
-      "Kind": "gauge",
-      "Description": "Last scrape's duration as a fraction of the collector's poll interval.",
-      "AttrKeys": [
-        "collector",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.duration",
+      "Name": "io.m7kni.exporter.collector.duration",
       "Unit": "s",
-      "Kind": "gauge",
-      "Description": "Wall-clock duration of the last scrape, per collector.",
+      "Kind": "histogram",
+      "Description": "Time one collection took, whether it succeeded or failed.",
       "AttrKeys": [
-        "collector",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.errors",
-      "Unit": "1",
-      "Kind": "sum",
-      "Description": "Count of failed scrapes, per collector, classified by error.type.",
-      "AttrKeys": [
-        "collector",
         "error.type",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
     {
-      "Name": "graph2otel.scrape.last_timestamp",
-      "Unit": "s",
-      "Kind": "gauge",
-      "Description": "Unix time, in seconds, at which the most recent scrape finished.",
-      "AttrKeys": [
-        "collector",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.outcomes",
-      "Unit": "{run}",
+      "Name": "io.m7kni.exporter.collector.errors",
+      "Unit": "{error}",
       "Kind": "sum",
-      "Description": "Count of collector runs by reconciled record outcome.",
+      "Description": "Errors a collector met, including those that did not fail the whole collection.",
       "AttrKeys": [
-        "collector",
-        "ingest_transport",
-        "result",
+        "error.type",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     },
     {
-      "Name": "graph2otel.scrape.staleness",
+      "Name": "io.m7kni.exporter.collector.last_success.timestamp",
       "Unit": "s",
       "Kind": "gauge",
-      "Description": "Seconds elapsed since this collector's last successful scrape.",
+      "Description": "Unix time at which the collector last finished a collection without failing.",
       "AttrKeys": [
-        "collector",
-        "tenant_id"
-      ]
-    },
-    {
-      "Name": "graph2otel.scrape.success",
-      "Unit": "1",
-      "Kind": "gauge",
-      "Description": "1 if the last scrape result was empty or success; 0 for partial or failure.",
-      "AttrKeys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ]
     }

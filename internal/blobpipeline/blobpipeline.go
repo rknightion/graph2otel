@@ -29,7 +29,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/checkpoint"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
-	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
@@ -347,7 +346,7 @@ const undatedMarker = "\x00undated"
 func reportGate(e telemetry.Emitter, log *slog.Logger, cfg ContainerConfig, stats gateStats) {
 	if stats.dropped > 0 {
 		e.Counter(metricRecordsDropped, "{record}", "Blob records dropped because they had no parseable event time (#275).",
-			float64(stats.dropped), telemetry.Attrs{semconv.AttrCollector: cfg.CollectorName})
+			float64(stats.dropped), telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 	}
 	if cfg.Derive == nil {
 		return
@@ -356,13 +355,13 @@ func reportGate(e telemetry.Emitter, log *slog.Logger, cfg ContainerConfig, stat
 	window := cfg.RecencyWindow
 	if stats.emitted > 0 {
 		e.Counter(metricEmitted, "{record}", "Blob records that reached the metrics path (#128).",
-			float64(stats.emitted), telemetry.Attrs{semconv.AttrCollector: cat})
+			float64(stats.emitted), telemetry.Attrs{telemetry.AttrCollector: cat})
 		e.Gauge(metricEventAge, "s", "Freshest blob event age this tick — the metric propagation floor (#128).",
-			stats.freshestAge.Seconds(), telemetry.Attrs{semconv.AttrCollector: cat})
+			stats.freshestAge.Seconds(), telemetry.Attrs{telemetry.AttrCollector: cat})
 	}
 	if stats.gated > 0 {
 		e.Counter(metricGated, "{record}", "Blob records too old for the metrics path, taken log-only (#128).",
-			float64(stats.gated), telemetry.Attrs{semconv.AttrCollector: cat})
+			float64(stats.gated), telemetry.Attrs{telemetry.AttrCollector: cat})
 	}
 	if stats.gated > 0 || stats.freshestSet {
 		log.Info("blob metric gate",
@@ -493,7 +492,7 @@ func EmitEventHubRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emi
 	emitRecord(rec, cfg, e, &stats, log, "", outcomes, telemetry.TransportEventHub)
 	if stats.dropped != 0 {
 		e.Counter("graph2otel.eventhub.records_dropped", "{record}", "Event Hub records dropped because they had no parseable event time.",
-			float64(stats.dropped), telemetry.Attrs{semconv.AttrCollector: cfg.CollectorName})
+			float64(stats.dropped), telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 	}
 }
 
@@ -509,11 +508,11 @@ func emitRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emitter, st
 		// untouched — a third party's records are never filtered.
 		if transport == telemetry.TransportEventHub {
 			e.Counter("graph2otel.eventhub.self_excluded", "{record}", "Event Hub records dropped by exclude_self.",
-				1, telemetry.Attrs{semconv.AttrCollector: cfg.CollectorName})
+				1, telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 		} else {
 			e.Counter(metricSelfExcluded, "{record}",
 				"Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
-				1, telemetry.Attrs{semconv.AttrCollector: cfg.CollectorName})
+				1, telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 		}
 		outcomes.Add(recordoutcome.OutcomeFiltered, 1)
 		return

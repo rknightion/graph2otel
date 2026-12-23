@@ -152,7 +152,7 @@ func (a *activityDeriver) derive(rec map[string]any, ev telemetry.Event) []blobp
 		Unit:  "{path}",
 		Desc:  "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap (#185).",
 		Value: float64(n),
-		Attrs: telemetry.Attrs{semconv.AttrCollector: collectorName},
+		Attrs: telemetry.Attrs{telemetry.AttrCollector: collectorName},
 	})
 	return pts
 }

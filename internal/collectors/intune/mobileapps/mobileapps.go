@@ -181,7 +181,7 @@ func (c *Collector) RequiredPermissions() []string {
 // suppresses the other. A 403 (missing scope, or Intune not licensed on the
 // tenant) is skipped-and-logged, not treated as a failure; any other error
 // is logged, aggregated via errors.Join, and returned so partial failure
-// stays visible in scrape self-observability.
+// stays visible in collection self-observability.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) (err error) {
 	defer func() { outcome.RecordError(outcomes, err) }()
 	local := *c

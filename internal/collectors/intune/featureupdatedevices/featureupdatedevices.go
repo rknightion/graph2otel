@@ -337,7 +337,7 @@ func (c *Collector) collectProfileDevices(
 		if isForbidden(err) {
 			outcome.RecordError(outcomes, err)
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
-			c.logger.Info("featureupdatedevices: export job creation forbidden (missing write scope?); skipping profile",
+			c.logger.Info("featureupdatedevices: report job creation forbidden (missing write scope?); skipping profile",
 				"collector", collectorName, "report_name", reportName, "policy_name", p.name, "error", err)
 			return nil
 		}
@@ -473,7 +473,7 @@ func metricDescription(name string) string {
 func logExportFailure(logger *slog.Logger, policyName string, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("featureupdatedevices: export job failed", "collector", collectorName, "report_name", reportName, "policy_name", policyName, "error", err)
+		logger.Warn("featureupdatedevices: report job failed", "collector", collectorName, "report_name", reportName, "policy_name", policyName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("featureupdatedevices: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "policy_name", policyName, "error", err)
 	default:

@@ -238,11 +238,11 @@ func rowLogEvent(row exportjob.Row) telemetry.Event {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("configassignments: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("configassignments: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("configassignments: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("configassignments: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("configassignments: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("configassignments: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

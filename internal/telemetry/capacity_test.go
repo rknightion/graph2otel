@@ -204,7 +204,7 @@ func TestProviderReportCapacityEmitsExactDeltasAndSteadyCostOnce(t *testing.T) {
 
 	common := Attrs{
 		semconv.AttrTenantID:        "tenant-a",
-		semconv.AttrCollector:       "entra.signins",
+		AttrCollector:               "entra.signins",
 		semconv.AttrIngestTransport: "graph",
 		semconv.AttrTrafficClass:    "steady_state",
 	}
@@ -236,7 +236,7 @@ func TestProviderReportCapacityEmitsExactDeltasAndSteadyCostOnce(t *testing.T) {
 
 	costAttrs := Attrs{
 		semconv.AttrTenantID:        "tenant-a",
-		semconv.AttrCollector:       "entra.signins",
+		AttrCollector:               "entra.signins",
 		semconv.AttrIngestTransport: "graph",
 		"currency":                  "GBP",
 		"price_version":             "ops-2026-07",

@@ -305,11 +305,11 @@ func clean(s string) string {
 func logExportFailure(logger *slog.Logger, err error) {
 	switch {
 	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("epmelevationevents: export job failed", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Warn("epmelevationevents: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
 	case errors.Is(err, exportjob.ErrSASExpired):
 		logger.Warn("epmelevationevents: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
 	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("epmelevationevents: export job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
+		logger.Info("epmelevationevents: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
 	default:
 		logger.Warn("epmelevationevents: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}

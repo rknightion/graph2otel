@@ -114,8 +114,8 @@ func (c *collectorImpl) Experimental() bool { return true }
 // a tenant may simply not be licensed for — m7kni lost the entitlement on
 // 2026-07-31 and the endpoint has answered
 // `403 "Your tenant is not licensed for this feature."` on every poll since.
-// That is a permanent tenant fact, not a fault: erroring on it made every scrape
-// fail forever, which ratcheted scrape.staleness into a critical page (#408).
+// That is a permanent tenant fact, not a fault: erroring on it made every collection
+// fail forever, which ratcheted collection.staleness into a critical page (#408).
 // The sibling entra.risky_agents collector already treats the identical 403 on
 // the identical tenant as an info-skip; this makes the pair consistent.
 //

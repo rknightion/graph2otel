@@ -90,7 +90,7 @@
 //
 // What is lost, honestly: the gauge publishes the latest COMPLETE bucket, so
 // its value describes a window ending at most one aggregation interval (30
-// minutes) ago, not the instant it was scraped. A reader who needs the exact
+// minutes) ago, not the instant it was collected. A reader who needs the exact
 // window has no attribute to read it from — Prometheus's own sample
 // timestamp is the closest available proxy, and it is a lag bound, not the
 // bucket's real start.

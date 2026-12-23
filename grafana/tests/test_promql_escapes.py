@@ -1,7 +1,7 @@
 """Every generated Prometheus target must be parseable PromQL.
 
 A regex written into a double-quoted PromQL string literal has its
-backslashes consumed by the string layer, so ``collector=~"entra\\..+"``
+backslashes consumed by the string layer, so ``io_m7kni_exporter_collector_name=~"entra\\..+"``
 reaches the parser as ``entra\\..+`` and fails with
 ``unknown escape sequence U+002E '.'``. The LogQL side of this dashboard
 already avoids that by quoting regexes with backticks; these tests hold

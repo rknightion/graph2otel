@@ -835,7 +835,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// the three exportjob collectors stamp themselves (exportjob emits no logs, so
 	// report_export has no engine seam — see appinstallreport.Collect).
 	//
-	// Self-obs is unaffected by the transport stamp: emitScrapeMetrics and
+	// Self-obs is unaffected by the transport stamp: emitCollectionMetrics and
 	// emitCheckpointPersistError emit metrics only, and that decorator is
 	// log-only by design (#82).
 	//

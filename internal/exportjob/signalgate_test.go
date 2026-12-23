@@ -96,7 +96,7 @@ func TestSignalGolden(t *testing.T) {
 	if _, err := exhaustedClient.Export(context.Background(), Request{ReportName: "DeviceInstallStatusByApp"}, exhaustedEmitter); err == nil {
 		t.Fatal("Export succeeded against a permanently throttled create")
 	}
-	if pts := exhausted.MetricPoints("graph2otel.export.throttle_exhausted"); len(pts) != 1 || pts[0].Attrs["tenant_id"] != "fixture-tenant" {
+	if pts := exhausted.MetricPoints("graph2otel.report_job.throttle_exhausted"); len(pts) != 1 || pts[0].Attrs["tenant_id"] != "fixture-tenant" {
 		t.Fatalf("exhausted points = %+v, want one stamped fixture-tenant", pts)
 	}
 
@@ -123,7 +123,7 @@ func assertTerminalFixture(
 ) {
 	t.Helper()
 
-	jobs := rec.MetricPoints("graph2otel.export.jobs")
+	jobs := rec.MetricPoints("graph2otel.report_job.jobs")
 	if len(jobs) != 1 {
 		t.Fatalf("%s jobs points = %d, want one", result, len(jobs))
 	}
@@ -137,21 +137,21 @@ func assertTerminalFixture(
 		t.Errorf("%s jobs value = %v, want 1", result, got)
 	}
 
-	polls := rec.MetricPoints("graph2otel.export.poll_count")
+	polls := rec.MetricPoints("graph2otel.report_job.poll_count")
 	if len(polls) != 1 {
 		t.Errorf("%s poll_count points = %d, want one", result, len(polls))
 	} else if polls[0].Value != 1 {
 		t.Errorf("%s poll_count = %v, want 1", result, polls[0].Value)
 	}
 
-	durations := rec.MetricPoints("graph2otel.export.duration_seconds")
+	durations := rec.MetricPoints("graph2otel.report_job.duration")
 	if len(durations) != 1 {
 		t.Errorf("%s duration_seconds points = %d, want one", result, len(durations))
 	} else if durations[0].Value != wantDuration {
 		t.Errorf("%s duration_seconds = %v, want %v", result, durations[0].Value, wantDuration)
 	}
 
-	bytesPoints := rec.MetricPoints("graph2otel.export.bytes")
+	bytesPoints := rec.MetricPoints("graph2otel.report_job.bytes")
 	if wantBytes == 0 {
 		if len(bytesPoints) != 0 {
 			t.Errorf("%s bytes points = %d, want none", result, len(bytesPoints))

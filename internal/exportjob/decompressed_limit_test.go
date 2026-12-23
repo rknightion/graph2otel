@@ -59,7 +59,7 @@ func TestExportRejectsOversizedDecompressedZIP(t *testing.T) {
 	if len(rows) != 0 {
 		t.Fatalf("oversized report returned %d rows; want none", len(rows))
 	}
-	jobs := rec.MetricPoints("graph2otel.export.jobs")
+	jobs := rec.MetricPoints("graph2otel.report_job.jobs")
 	if len(jobs) != 1 || jobs[0].Attrs["result"] != "failed" {
 		t.Fatalf("export jobs = %+v; want one failed result", jobs)
 	}

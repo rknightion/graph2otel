@@ -177,13 +177,13 @@ type limiterEmitter struct {
 // limitFor returns the effective per-metric limit, or 0 when this metric is not
 // a clip candidate at all.
 //
-// graph2otel.* is never a candidate. Self-observability is bounded by collector
+// graph2otel.* and io.m7kni.exporter.* are never candidates. Self-observability is bounded by collector
 // count and tenant count by construction, and silently dropping our own health
 // signals under load would remove the evidence at exactly the moment it is
 // needed. Those series still COUNT toward the reported total; they are simply
 // never the ones given up.
 func (l *Limiter) limitFor(name string) int {
-	if strings.HasPrefix(name, selfObsPrefix) {
+	if strings.HasPrefix(name, selfObsPrefix) || strings.HasPrefix(name, sharedSelfObsPrefix) {
 		return 0
 	}
 	l.mu.Lock()
@@ -198,6 +198,10 @@ func (l *Limiter) limitFor(name string) int {
 // graph2otel.* family, not just graph2otel.series.*, because every self-obs
 // signal is bounded by design.
 const selfObsPrefix = "graph2otel."
+
+// sharedSelfObsPrefix is the namespace of the self-observability names every
+// exporter shares, exempt for the same reason.
+const sharedSelfObsPrefix = "io.m7kni.exporter."
 
 func (l *Limiter) state(name, tenant string) *metricState {
 	key := name + "\x00" + tenant

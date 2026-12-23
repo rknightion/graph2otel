@@ -144,7 +144,7 @@ func (c *Collector) RequiredPermissions() []string { return []string{"Device.Rea
 // leftover point is omitted too, since it can no longer be computed
 // correctly) but every other bucket and every other metric still emits. All
 // per-bucket errors are aggregated via errors.Join and returned so partial
-// failure stays visible in scrape self-obs without hiding the data that did
+// failure stays visible in collection self-obs without hiding the data that did
 // succeed.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	var errs []error

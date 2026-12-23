@@ -46,15 +46,18 @@ type Scheduler struct {
 	selfObs           bool
 	status            *StatusTracker // optional; records per-collector run outcomes for the status page
 	availability      *availability.Tracker
-	tracer            trace.Tracer // optional; emits one root span per scrape cycle
+	tracer            trace.Tracer // optional; emits one root span per collection cycle
 	// tenant, when non-empty, is the tenant ID this Scheduler instance polls.
 	// graph2otel runs one Scheduler per configured tenant, so this both (a)
 	// labels every self-obs metric with semconv.AttrTenantID alongside
-	// semconv.AttrCollector, and (b) namespaces every checkpoint store key
+	// telemetry.AttrCollector, and (b) namespaces every checkpoint store key
 	// with tenant+"/" so multiple tenants sharing a CheckpointStore don't
 	// collide. Empty keeps bare attrs/keys (single-tenant continuity, and
 	// keeps unit tests simple).
 	tenant string
+	// succeeded holds each collector's last successful run, by name. A collector
+	// that has never succeeded has no entry.
+	succeeded sync.Map
 }
 
 // SchedulerOption configures a Scheduler.
@@ -87,14 +90,14 @@ func WithClock(now func() time.Time) SchedulerOption { return func(s *Scheduler)
 // WithLogger sets the logger used for collector errors.
 func WithLogger(l *slog.Logger) SchedulerOption { return func(s *Scheduler) { s.logger = l } }
 
-// WithSelfObs toggles per-collector self-observability scrape metrics
-// (graph2otel.scrape.*). It defaults to enabled; passing false suppresses
-// all scrape metric emission, leaving behavior identical to having no self-obs.
+// WithSelfObs toggles per-collector self-observability collection metrics
+// (graph2otel.collection.*). It defaults to enabled; passing false suppresses
+// all collection metric emission, leaving behavior identical to having no self-obs.
 func WithSelfObs(enabled bool) SchedulerOption { return func(s *Scheduler) { s.selfObs = enabled } }
 
 // WithEmitterFactory binds each collector run to an emitter carrying its
 // tenant, collector, transport, and traffic class. It applies only to collector
-// data handoffs; scrape/outcome/source-record self-observability stays on the
+// data handoffs; collection/outcome/source-record self-observability stays on the
 // Scheduler's un-attributed emitter.
 func WithEmitterFactory(factory func(telemetry.Attribution) telemetry.Emitter) SchedulerOption {
 	return func(s *Scheduler) { s.emitterFactory = factory }
@@ -111,7 +114,7 @@ func WithSourceRecordRecorder(record func(telemetry.Attribution, uint64)) Schedu
 // WithStatusTracker records each collector's latest run outcome into t for
 // in-process introspection (e.g. the admin status page). Recording happens on
 // every tick regardless of WithSelfObs, so the status page works even when
-// scrape metrics are suppressed.
+// collection metrics are suppressed.
 func WithStatusTracker(t *StatusTracker) SchedulerOption { return func(s *Scheduler) { s.status = t } }
 
 // WithAvailabilityTracker records every completed non-shutdown collector run
@@ -121,13 +124,13 @@ func WithAvailabilityTracker(t *availability.Tracker) SchedulerOption {
 	return func(s *Scheduler) { s.availability = t }
 }
 
-// WithTracer sets the tracer used to emit one root span per scrape cycle. A nil
+// WithTracer sets the tracer used to emit one root span per collection cycle. A nil
 // tracer (the default) disables span emission via a package-level no-op tracer,
 // so callers and the tick path never need a nil check.
 func WithTracer(tr trace.Tracer) SchedulerOption { return func(s *Scheduler) { s.tracer = tr } }
 
 // WithTenant sets the tenant ID this Scheduler polls. It is added as
-// semconv.AttrTenantID to every self-obs metric alongside semconv.AttrCollector,
+// semconv.AttrTenantID to every self-obs metric alongside telemetry.AttrCollector,
 // and used to namespace checkpoint store keys (tenant+"/"+collector) so
 // multiple tenants sharing a CheckpointStore don't collide. Empty (the
 // default) omits the tenant attribute and keeps bare checkpoint keys.
@@ -201,7 +204,7 @@ func (s *Scheduler) coldStartTargetKey(name string) string {
 }
 
 func (s *Scheduler) runLoop(ctx context.Context, e Entry) {
-	// Baseline for scrape.staleness: until the first successful run, staleness
+	// Baseline for collection.staleness: until the first successful run, staleness
 	// counts up from here (loop start), so a collector that never succeeds shows
 	// a growing — and therefore alertable — value.
 	lastSuccess := s.now()
@@ -294,11 +297,11 @@ func isShutdownCancellation(ctx context.Context, err error) bool {
 // not own), so their collectors deliberately record permission_denied and return
 // nil rather than erroring; see riskyagents and retentionlabels.
 //
-// Such a run stamps last-success, because scrape.staleness answers "is this
+// Such a run stamps last-success, because collection.staleness answers "is this
 // collector still running" and the answer is yes — it ran, and the tenant said
 // no. Ratcheting staleness instead pages g2o-collector-staleness at critical
 // forever over a permanent condition no operator action can clear (#408).
-// Nothing else is softened: the run is still unhealthy, so scrape.success is 0,
+// Nothing else is softened: the run is still unhealthy, so collection.success is 0,
 // the outcome is still result=failure with cause=permission_denied, the
 // availability tracker and status page still show it degraded, and the WARN
 // "degraded outcome" line is still logged every tick.
@@ -314,18 +317,18 @@ func declinedPermission(outcome recordoutcome.Summary, runErr error, panicked bo
 // The caller recovers any panic and gives the callback the final run result.
 // Each collection recovers from panics so a single bad
 // collector run never crashes the scheduler. The whole run is timed and, when
-// self-obs is enabled, the per-collector scrape.* and record-outcome metrics are
+// self-obs is enabled, the per-collector collection.* and record-outcome metrics are
 // emitted — even on the panic-recovery path, which preserves recorder progress
 // and records success=0 plus an errors{panic} count.
 // A run interrupted purely by shutdown cancellation (see isShutdownCancellation)
 // is treated as neither success nor failure: it is skipped entirely from
-// scrape.* metrics, the StatusTracker, and WARN logging, so a routine shutdown
+// collection.* metrics, the StatusTracker, and WARN logging, so a routine shutdown
 // never leaves behind a false "collector failed" final sample.
 func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Time) (context.Context, *recordoutcome.Recorder, *telemetry.Attribution, func(error, any)) {
 	started := time.Now()  // monotonic: used for duration only
 	startedWall := s.now() // wall-clock: for the status page's LastStarted
 
-	// Start a root span for this scrape cycle. API child spans nest under this
+	// Start a root span for this collection cycle. API child spans nest under this
 	// automatically because the span-bearing ctx is threaded down through
 	// Collect / runWindow. When tracing is disabled, tr resolves to the
 	// package-level no-op tracer — zero allocation cost per tick.
@@ -333,9 +336,9 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 	if tr == nil {
 		tr = noopSchedulerTracer
 	}
-	ctx, span := tr.Start(ctx, "scrape "+e.Collector.Name(),
+	ctx, span := tr.Start(ctx, "collection "+e.Collector.Name(),
 		trace.WithSpanKind(trace.SpanKindInternal),
-		trace.WithAttributes(telesemconv.CollectorKey.String(e.Collector.Name())))
+		trace.WithAttributes(telesemconv.IoM7kniExporterCollectorNameKey.String(e.Collector.Name())))
 	outcomes := recordoutcome.NewRecorder()
 	attribution := telemetry.Attribution{
 		TenantID:     s.tenant,
@@ -353,8 +356,8 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 		outcome := outcomeSnapshot.Summarize(runErr, panicked)
 		healthy := outcome.Result == recordoutcome.ResultEmpty ||
 			outcome.Result == recordoutcome.ResultSuccess
-		// Finalize the scrape span before emitting metrics so the span is ended
-		// (and therefore visible to any span processor) prior to the scrape metrics.
+		// Finalize the collection span before emitting metrics so the span is ended
+		// (and therefore visible to any span processor) prior to the collection metrics.
 		switch {
 		case panicked:
 			span.SetStatus(codes.Error, fmt.Sprintf("panic: %v", panicVal))
@@ -367,7 +370,7 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 		span.End()
 
 		if !panicked && isShutdownCancellation(ctx, runErr) {
-			// Shutdown, not a real failure: skip scrape metrics, status
+			// Shutdown, not a real failure: skip collection metrics, status
 			// tracking, and WARN logging entirely (the tracing span above is
 			// still recorded, since that's a per-run trace rather than a
 			// persisted last-sample metric).
@@ -384,6 +387,13 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 
 		duration := time.Since(started)
 		finishedWall := s.now()
+		// The shared last success is a real success only. A declined permission
+		// keeps staleness quiet below but never claims one.
+		if healthy {
+			s.succeeded.Store(e.Collector.Name(), finishedWall)
+		}
+		succeededAt, _ := s.succeeded.Load(e.Collector.Name())
+		lastSucceeded, _ := succeededAt.(time.Time)
 		if healthy || declinedPermission(outcome, runErr, panicked) {
 			*lastSuccess = finishedWall
 		}
@@ -393,16 +403,18 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 		}
 		if s.selfObs {
 			emitSourceRecordMetric(s.emitter, attribution, outcomeSnapshot.Counts.Fetched)
-			emitScrapeMetrics(s.emitter, scrapeResult{
+			emitCollectionMetrics(s.emitter, collectionResult{
 				collector:  e.Collector.Name(),
 				tenant:     s.tenant,
 				duration:   duration,
 				interval:   e.Interval,
 				finishedAt: finishedWall,
 				staleness:  staleness,
-				err:        runErr,
-				panicked:   panicked,
-				outcome:    outcome,
+
+				lastSuccess: lastSucceeded,
+				err:         runErr,
+				panicked:    panicked,
+				outcome:     outcome,
 			})
 			emitOutcomeMetrics(
 				s.emitter,
@@ -587,7 +599,7 @@ func (s *Scheduler) reportCheckpointPersistError(collectorName, message string, 
 
 // runWindow polls a window collector's next [from, to] range and advances the
 // checkpoint on success. It returns the collector's error (nil on success or
-// when there is no new window to poll) so the caller can record scrape metrics.
+// when there is no new window to poll) so the caller can record collection metrics.
 func (s *Scheduler) runWindow(
 	ctx context.Context,
 	c WindowCollector,

@@ -21,8 +21,8 @@ func TestSelfObsConstants(t *testing.T) {
 }
 
 func TestCollectorConstants(t *testing.T) {
-	if AttrCollector != "collector" {
-		t.Errorf("AttrCollector = %q, want %q", AttrCollector, "collector")
+	if AttrLogCollector != "collector" {
+		t.Errorf("AttrLogCollector = %q, want %q", AttrLogCollector, "collector")
 	}
 	if AttrCollectorTransport != "collector.transport" {
 		t.Errorf("AttrCollectorTransport = %q, want %q", AttrCollectorTransport, "collector.transport")

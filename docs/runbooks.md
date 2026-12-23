@@ -182,8 +182,8 @@ how early it fires.
 ### g2o-collector-staleness
 
 A collector has gone more than 3x **its own** effective poll interval without a
-successful scrape. Interval-aware: the expression divides
-`graph2otel_scrape_staleness_seconds` by
+successful collection. Interval-aware: the expression divides
+`graph2otel_collection_staleness_seconds` by
 `graph2otel_collector_expected_interval_seconds` (the scheduler's resolved
 interval, not the raw config value), so a 5-minute and a 24-hour collector each
 get a correct threshold. The 3x multiplier tolerates one missed poll plus backoff
@@ -194,12 +194,12 @@ limiters that make an occasional missed poll routine.
 returning zero rows means every collector's self-observability signal went dark
 at once: the process died, or the only collector for a tenant was removed. It
 does **not** mean one collector disappearing. Grafana evaluates this rule per
-`(tenant_id, collector)` pair the query returns, so a deliberately removed or
+`(tenant_id, io_m7kni_exporter_collector_name)` pair the query returns, so a deliberately removed or
 disabled collector simply stops having a series and its instance resolves
 silently. That is the correct outcome, not a gap.
 
 **Evaluator error:** `Error`. A vector-match failure here would mean the two
-metrics stopped carrying the same `(tenant_id, collector)` label pair, which is a
+metrics stopped carrying the same `(tenant_id, io_m7kni_exporter_collector_name)` label pair, which is a
 graph2otel bug worth seeing rather than swallowing.
 
 **False positives:** a long-running Graph call near an interval boundary can push
@@ -207,7 +207,7 @@ one cycle over 3x. The `for: 10m` window plus the 3x margin absorb one slow cycl
 not zero.
 
 **Remediation:** open
-**Self-obs → Collector health** and read the scrape error rate by error type for
+**Self-obs → Collector health** and read the collection error rate by error type for
 that collector. A throttled workload shows up on
 **Graph throttling and outbound HTTP** as well — if `g2o-throttle-saturation` is
 also firing, fix that first, since staleness is the symptom. Check the exporter's
@@ -224,10 +224,10 @@ authorization failure has not gone quiet.
 
 ### g2o-collector-degraded-sustained
 
-A collector has not had one successful scrape in six hours. It is running and
+A collector has not had one successful collection in six hours. It is running and
 reporting on schedule — this is not staleness — but every run comes back degraded
-or failed. `graph2otel_scrape_success_ratio` is level-triggered (re-exported on
-every OTLP interval, not only when a scrape finishes), so `max_over_time` over 6h
+or failed. `graph2otel_collection_success_ratio` is level-triggered (re-exported on
+every OTLP interval, not only when a collection finishes), so `max_over_time` over 6h
 needs no interval arithmetic: a 24-hour collector whose last run succeeded holds
 `1` across the whole window and never fires.
 
@@ -253,7 +253,7 @@ normal restart; a restart loop shows up here, which is arguably correct.
 
 **Remediation:** read `cause=` on the WARN `collector completed with degraded
 outcome` line for that collector, or split
-`graph2otel_scrape_outcomes_total` by `result`. `permission_denied` on an
+`graph2otel_collection_outcomes_total` by `result`. `permission_denied` on an
 endpoint that used to work means a consent grant was revoked — re-consent the app
 role named by the collector's `RequiredPermissions()`. `permission_denied` on a
 beta or preview endpoint usually means the tenant lost (or never had) the
@@ -273,13 +273,13 @@ Recognise it by what it does NOT look like. Over the 11-day #417 freeze on
 m7kni: `g2o-collector-staleness` peaked at **1.008** against a threshold of 3;
 `g2o-collector-degraded-sustained` sat at exactly **1** every hour for 7 days;
 `graph2otel_collector_availability` reported `state=healthy, reason=success`;
-and nothing was logged, because nothing errored. The scrapes genuinely
+and nothing was logged, because nothing errored. The collections genuinely
 succeeded — the collector re-polled one frozen 15-minute window, re-fetched
 records already in its `SeenIDs` set, and deduped them. In
 `graph2otel_record_outcomes_total` that shows as **`fetched == mapped ==
 deduped` with the `emitted` series entirely ABSENT** — `entra.signins.interactive`
 recorded 2013 / 2013 / 2013 over 7 days and no `emitted` series at all. A
-healthy scrape ratio is not evidence against this alert; it is part of the
+healthy collection ratio is not evidence against this alert; it is part of the
 fault's shape.
 
 **Why the watermark and not the outcome counters.** An expression over
@@ -370,7 +370,7 @@ graph2otel's side. Intentional filters and overlap dedupe are separate outcomes
 and do not fire this rule.
 
 **Remediation:** open **Self-obs → Record outcome accounting** and split by
-`outcome` and `collector`. `dropped` on a log-shaped collector usually means a
+`outcome` and `io_m7kni_exporter_collector_name`. `dropped` on a log-shaped collector usually means a
 timestamp field changed shape upstream — check
 `g2o-payload-type-mismatch` and the Microsoft API drift panel. Sustained
 `errored` on one collector is a mapper bug: capture the raw payload and open an
@@ -523,7 +523,7 @@ set, not in the alert. Panel:
 
 Microsoft Graph returned 429s on a workload and was still doing so 15 minutes
 later. The client-side rate limiter counts these itself, so this is a purpose-built
-counter rather than an inference from scrape errors. None of the throttled
+counter rather than an inference from collection errors. None of the throttled
 workloads reliably send `Retry-After`, so silent throttling degrades data
 freshness before anything else visibly breaks.
 
@@ -555,7 +555,7 @@ there is not an impact. `g2o-export-throttle-exhausted` covers it.
 An Intune report export call ran out of its in-tick throttle retry budget (6
 retries or 10 minutes) and ended on a 429, so that tick's data was not fetched
 until the next one. This is the impact signal for the `intune-export` workload.
-`graph2otel_export_throttle_exhausted_job_total` counts only exports that ended
+`graph2otel_report_job_throttle_exhausted_total` counts only exports that ended
 this way, never a 429 the retry absorbed.
 
 **No data:** `OK`. No exhausted exports is the healthy steady state.
@@ -574,7 +574,7 @@ halves on a 429 down to a floor of 4 a minute and recovers 2 a minute per 50
 successful requests with no 429 (idle time does not recover it), so a rate pinned at the floor means Microsoft's real ceiling is lower
 still. Lengthen the export collectors' intervals, or check whether another
 application in the tenant shares the export bucket. Panels:
-**Self-obs → Export jobs** and **Graph throttling and outbound HTTP**.
+**Self-obs → Report jobs** and **Graph throttling and outbound HTTP**.
 
 ### g2o-throttle-budget-consumption
 
@@ -754,7 +754,7 @@ process restart resets the counter series; it reappears at the next call. An
 arrival also counts when it creates a new counter series, because a new label
 combination starts at its first value and `increase()` reads that as zero.
 
-**Remediation:** Compare recent arrivals with the collector watermark, scrape
+**Remediation:** Compare recent arrivals with the collector watermark, collection
 outcomes and OTLP delivery failures. Then check whether calls actually took place.
 
 ### g2o-teams-service-incident-open

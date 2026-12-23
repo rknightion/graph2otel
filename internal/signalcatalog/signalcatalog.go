@@ -222,7 +222,12 @@ func packageOf(root, goldenPath string) string {
 	return filepath.ToSlash(rel)
 }
 
+// domainOf returns the leading namespace segment. The names every exporter shares
+// are graph2otel's own self-observability, so they file under it.
 func domainOf(name string) string {
+	if strings.HasPrefix(name, "io.m7kni.exporter.") {
+		return "graph2otel"
+	}
 	if i := strings.IndexByte(name, '.'); i > 0 {
 		return name[:i]
 	}

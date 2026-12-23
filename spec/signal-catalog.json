@@ -2103,8 +2103,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "field",
+        "io.m7kni.exporter.collector.name",
         "kind",
         "tenant_id"
       ],
@@ -2177,7 +2177,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2193,7 +2193,7 @@
       "additive": false,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2211,7 +2211,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2229,7 +2229,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2247,7 +2247,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2263,7 +2263,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2295,7 +2295,89 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.budget",
+      "prometheus_name": "graph2otel_collection_budget_ratio",
+      "unit": "1",
+      "kind": "gauge",
+      "description": "Last collection's duration as a fraction of the collector's poll interval.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.last_timestamp",
+      "prometheus_name": "graph2otel_collection_last_timestamp_seconds",
+      "unit": "s",
+      "kind": "gauge",
+      "description": "Unix time, in seconds, at which the most recent collection finished.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.outcomes",
+      "prometheus_name": "graph2otel_collection_outcomes_total",
+      "unit": "{run}",
+      "kind": "sum",
+      "description": "Count of collector runs by reconciled record outcome.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "ingest_transport",
+        "io.m7kni.exporter.collector.name",
+        "result",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.staleness",
+      "prometheus_name": "graph2otel_collection_staleness_seconds",
+      "unit": "s",
+      "kind": "gauge",
+      "description": "Seconds elapsed since this collector's last successful collection.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "graph2otel.collection.success",
+      "prometheus_name": "graph2otel_collection_success_ratio",
+      "unit": "1",
+      "kind": "gauge",
+      "description": "1 if the last collection result was empty or success; 0 for partial or failure.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2311,8 +2393,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "collector.transport",
+        "io.m7kni.exporter.collector.name",
         "reason",
         "state",
         "tenant_id"
@@ -2330,7 +2412,7 @@
       "additive": false,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2346,7 +2428,7 @@
       "additive": false,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2362,8 +2444,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2379,8 +2461,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2396,8 +2478,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2413,7 +2495,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2429,7 +2511,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -2519,87 +2601,6 @@
       ],
       "packages": [
         "internal/exoclient"
-      ]
-    },
-    {
-      "name": "graph2otel.export.bytes",
-      "prometheus_name": "graph2otel_export_bytes",
-      "unit": "By",
-      "kind": "gauge",
-      "description": "Size in bytes of the last downloaded export ZIP.",
-      "additive": true,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "report_name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/exportjob"
-      ]
-    },
-    {
-      "name": "graph2otel.export.duration_seconds",
-      "prometheus_name": "graph2otel_export_duration_seconds",
-      "unit": "s",
-      "kind": "gauge",
-      "description": "Wall-clock duration of the last export job from create to terminal state.",
-      "additive": false,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "report_name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/exportjob"
-      ]
-    },
-    {
-      "name": "graph2otel.export.jobs",
-      "prometheus_name": "graph2otel_export_jobs_total",
-      "unit": "{job}",
-      "kind": "sum",
-      "description": "Intune export jobs by terminal result.",
-      "additive": true,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "report_name",
-        "result",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/exportjob"
-      ]
-    },
-    {
-      "name": "graph2otel.export.poll_count",
-      "prometheus_name": "graph2otel_export_poll_count",
-      "unit": "{poll}",
-      "kind": "gauge",
-      "description": "Number of status polls the last export job needed to reach a terminal state.",
-      "additive": true,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "report_name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/exportjob"
-      ]
-    },
-    {
-      "name": "graph2otel.export.throttle_exhausted",
-      "prometheus_name": "graph2otel_export_throttle_exhausted_total",
-      "unit": "{job}",
-      "kind": "sum",
-      "description": "Intune export calls that ended on a 429 because the in-tick throttle retry budget was exhausted.",
-      "additive": true,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "report_name",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/exportjob"
       ]
     },
     {
@@ -2733,9 +2734,9 @@
       "domain": "graph2otel",
       "attr_keys": [
         "attribution",
-        "collector",
         "currency",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "price_version",
         "tenant_id"
       ],
@@ -2752,8 +2753,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "signal",
         "tenant_id",
         "traffic_class"
@@ -2771,8 +2772,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id",
         "traffic_class"
       ],
@@ -2789,7 +2790,7 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -3078,10 +3079,10 @@
       "domain": "graph2otel",
       "attr_keys": [
         "actual_type",
-        "collector",
         "expected_type",
         "field",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "tenant_id"
       ],
       "packages": [
@@ -3097,8 +3098,8 @@
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
         "ingest_transport",
+        "io.m7kni.exporter.collector.name",
         "outcome",
         "tenant_id"
       ],
@@ -3107,118 +3108,84 @@
       ]
     },
     {
-      "name": "graph2otel.scrape.budget",
-      "prometheus_name": "graph2otel_scrape_budget_ratio",
-      "unit": "1",
+      "name": "graph2otel.report_job.bytes",
+      "prometheus_name": "graph2otel_report_job_bytes",
+      "unit": "By",
       "kind": "gauge",
-      "description": "Last scrape's duration as a fraction of the collector's poll interval.",
-      "additive": false,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "collector",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/collector"
-      ]
-    },
-    {
-      "name": "graph2otel.scrape.duration",
-      "prometheus_name": "graph2otel_scrape_duration_seconds",
-      "unit": "s",
-      "kind": "gauge",
-      "description": "Wall-clock duration of the last scrape, per collector.",
-      "additive": false,
-      "domain": "graph2otel",
-      "attr_keys": [
-        "collector",
-        "tenant_id"
-      ],
-      "packages": [
-        "internal/collector"
-      ]
-    },
-    {
-      "name": "graph2otel.scrape.errors",
-      "prometheus_name": "graph2otel_scrape_errors_total",
-      "unit": "1",
-      "kind": "sum",
-      "description": "Count of failed scrapes, per collector, classified by error.type.",
+      "description": "Size in bytes of the last downloaded report ZIP.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
-        "error.type",
+        "report_name",
         "tenant_id"
       ],
       "packages": [
-        "internal/collector"
+        "internal/exportjob"
       ]
     },
     {
-      "name": "graph2otel.scrape.last_timestamp",
-      "prometheus_name": "graph2otel_scrape_last_timestamp_seconds",
+      "name": "graph2otel.report_job.duration",
+      "prometheus_name": "graph2otel_report_job_duration_seconds",
       "unit": "s",
       "kind": "gauge",
-      "description": "Unix time, in seconds, at which the most recent scrape finished.",
+      "description": "Wall-clock duration of the last report job from create to terminal state.",
       "additive": false,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "report_name",
         "tenant_id"
       ],
       "packages": [
-        "internal/collector"
+        "internal/exportjob"
       ]
     },
     {
-      "name": "graph2otel.scrape.outcomes",
-      "prometheus_name": "graph2otel_scrape_outcomes_total",
-      "unit": "{run}",
+      "name": "graph2otel.report_job.jobs",
+      "prometheus_name": "graph2otel_report_job_jobs_total",
+      "unit": "{job}",
       "kind": "sum",
-      "description": "Count of collector runs by reconciled record outcome.",
+      "description": "Intune report jobs by terminal result.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
-        "ingest_transport",
+        "report_name",
         "result",
         "tenant_id"
       ],
       "packages": [
-        "internal/collector"
+        "internal/exportjob"
       ]
     },
     {
-      "name": "graph2otel.scrape.staleness",
-      "prometheus_name": "graph2otel_scrape_staleness_seconds",
-      "unit": "s",
+      "name": "graph2otel.report_job.poll_count",
+      "prometheus_name": "graph2otel_report_job_poll_count",
+      "unit": "{poll}",
       "kind": "gauge",
-      "description": "Seconds elapsed since this collector's last successful scrape.",
-      "additive": false,
+      "description": "Number of status polls the last report job needed to reach a terminal state.",
+      "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "report_name",
         "tenant_id"
       ],
       "packages": [
-        "internal/collector"
+        "internal/exportjob"
       ]
     },
     {
-      "name": "graph2otel.scrape.success",
-      "prometheus_name": "graph2otel_scrape_success_ratio",
-      "unit": "1",
-      "kind": "gauge",
-      "description": "1 if the last scrape result was empty or success; 0 for partial or failure.",
-      "additive": false,
+      "name": "graph2otel.report_job.throttle_exhausted",
+      "prometheus_name": "graph2otel_report_job_throttle_exhausted_total",
+      "unit": "{job}",
+      "kind": "sum",
+      "description": "Intune report job calls that ended on a 429 because the in-tick throttle retry budget was exhausted.",
+      "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
-        "collector",
+        "report_name",
         "tenant_id"
       ],
       "packages": [
-        "internal/collector"
+        "internal/exportjob"
       ]
     },
     {
@@ -5360,6 +5327,56 @@
       ],
       "packages": [
         "internal/collectors/intune/appprotection"
+      ]
+    },
+    {
+      "name": "io.m7kni.exporter.collector.duration",
+      "prometheus_name": "io_m7kni_exporter_collector_duration_seconds",
+      "unit": "s",
+      "kind": "histogram",
+      "description": "Time one collection took, whether it succeeded or failed.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "error.type",
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "io.m7kni.exporter.collector.errors",
+      "prometheus_name": "io_m7kni_exporter_collector_errors_total",
+      "unit": "{error}",
+      "kind": "sum",
+      "description": "Errors a collector met, including those that did not fail the whole collection.",
+      "additive": true,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "error.type",
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
+      ]
+    },
+    {
+      "name": "io.m7kni.exporter.collector.last_success.timestamp",
+      "prometheus_name": "io_m7kni_exporter_collector_last_success_timestamp_seconds",
+      "unit": "s",
+      "kind": "gauge",
+      "description": "Unix time at which the collector last finished a collection without failing.",
+      "additive": false,
+      "domain": "graph2otel",
+      "attr_keys": [
+        "io.m7kni.exporter.collector.name",
+        "tenant_id"
+      ],
+      "packages": [
+        "internal/collector"
       ]
     },
     {

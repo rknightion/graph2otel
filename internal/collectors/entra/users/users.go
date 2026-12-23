@@ -166,7 +166,7 @@ func (c *Collector) RequiredPermissions() []string {
 // gauge only when the tenant holds Entra ID P1 or P2. A per-bucket count
 // failure is logged and that bucket is dropped from its snapshot, but the
 // others still emit; the aggregated error is returned so the partial failure
-// is visible in scrape self-observability without hiding the data.
+// is visible in collection self-observability without hiding the data.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	var errs []error
 

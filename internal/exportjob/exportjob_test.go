@@ -253,12 +253,12 @@ func TestExportFailedJobNoDownload(t *testing.T) {
 		t.Fatalf("err = %v, want wrapping ErrJobFailed", err)
 	}
 
-	jobs := rec.MetricPoints("graph2otel.export.jobs")
+	jobs := rec.MetricPoints("graph2otel.report_job.jobs")
 	if len(jobs) != 1 || jobs[0].Attrs["result"] != "failed" {
-		t.Fatalf("graph2otel.export.jobs = %+v, want one point with result=failed", jobs)
+		t.Fatalf("graph2otel.report_job.jobs = %+v, want one point with result=failed", jobs)
 	}
-	if bytesPoints := rec.MetricPoints("graph2otel.export.bytes"); len(bytesPoints) != 0 {
-		t.Fatalf("graph2otel.export.bytes = %+v, want none on a failed job", bytesPoints)
+	if bytesPoints := rec.MetricPoints("graph2otel.report_job.bytes"); len(bytesPoints) != 0 {
+		t.Fatalf("graph2otel.report_job.bytes = %+v, want none on a failed job", bytesPoints)
 	}
 }
 
@@ -409,24 +409,24 @@ func TestExportEmitsSelfObsMetrics(t *testing.T) {
 		t.Fatalf("Export: %v", err)
 	}
 
-	jobs := rec.MetricPoints("graph2otel.export.jobs")
+	jobs := rec.MetricPoints("graph2otel.report_job.jobs")
 	if len(jobs) != 1 || jobs[0].Attrs["report_name"] != "DeviceInstallStatusByApp" || jobs[0].Attrs["result"] != "completed" {
-		t.Fatalf("graph2otel.export.jobs = %+v, want one completed point for DeviceInstallStatusByApp", jobs)
+		t.Fatalf("graph2otel.report_job.jobs = %+v, want one completed point for DeviceInstallStatusByApp", jobs)
 	}
 
-	pollCount := rec.MetricPoints("graph2otel.export.poll_count")
+	pollCount := rec.MetricPoints("graph2otel.report_job.poll_count")
 	if len(pollCount) != 1 || pollCount[0].Value != 1 {
-		t.Fatalf("graph2otel.export.poll_count = %+v, want one point with value 1", pollCount)
+		t.Fatalf("graph2otel.report_job.poll_count = %+v, want one point with value 1", pollCount)
 	}
 
-	duration := rec.MetricPoints("graph2otel.export.duration_seconds")
+	duration := rec.MetricPoints("graph2otel.report_job.duration")
 	if len(duration) != 1 {
-		t.Fatalf("graph2otel.export.duration_seconds = %+v, want one point", duration)
+		t.Fatalf("graph2otel.report_job.duration = %+v, want one point", duration)
 	}
 
-	bytesPoints := rec.MetricPoints("graph2otel.export.bytes")
+	bytesPoints := rec.MetricPoints("graph2otel.report_job.bytes")
 	if len(bytesPoints) != 1 || bytesPoints[0].Value != float64(len(zipBytes)) {
-		t.Fatalf("graph2otel.export.bytes = %+v, want one point with value %d", bytesPoints, len(zipBytes))
+		t.Fatalf("graph2otel.report_job.bytes = %+v, want one point with value %d", bytesPoints, len(zipBytes))
 	}
 }
 

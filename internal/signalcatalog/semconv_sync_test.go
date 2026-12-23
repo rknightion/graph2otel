@@ -22,7 +22,7 @@ var upstreamSemconvAttrs = map[string]bool{
 
 // TestWeaverRegistryMatchesEmittedSelfObsMetrics keeps telemetry/registry/metrics.yaml
 // (and its Weaver-generated internal/telemetry/semconv/metrics.go) in 1:1 sync with
-// every graph2otel.* metric emitted by the codebase.
+// every graph2otel.* and shared exporter metric emitted by the codebase.
 func TestWeaverRegistryMatchesEmittedSelfObsMetrics(t *testing.T) {
 	cat, err := Load(repoRoot)
 	if err != nil {
@@ -58,7 +58,7 @@ func TestWeaverRegistryMatchesEmittedSelfObsMetrics(t *testing.T) {
 				continue
 			}
 			if !weaverAttrs[attr] {
-				t.Errorf("metric %q attribute %q is missing from telemetry/registry/attributes.yaml", m.Name, attr)
+				t.Errorf("metric %q attribute %q is missing from the telemetry registry", m.Name, attr)
 			}
 		}
 	}

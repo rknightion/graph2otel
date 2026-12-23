@@ -67,5 +67,5 @@ class TeamsUsageDashboardTests(unittest.TestCase):
             self.assertTrue(by_state[state]["expr"].endswith(f"== {value}"))
         unknown = by_state["Unknown"]["expr"]
         self.assertIn("unless on (tenant_id)", unknown)
-        self.assertIn('collector="m365.teams_usage"', unknown)
+        self.assertIn('io_m7kni_exporter_collector_name="m365.teams_usage"', unknown)
         self.assertTrue(all(q["instant"] and not q["range"] for q in by_state.values()))

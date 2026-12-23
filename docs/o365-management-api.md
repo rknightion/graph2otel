@@ -45,7 +45,7 @@ scorecard ran **6-0 against Microsoft's documentation** — treat the docs as hy
   The test fake reproduces the 400 — a fake returning 200 unconditionally is kinder than
   the wire and proves nothing.
 - **`POST /subscriptions/start` is a WRITE operation** — the second break in graph2otel's
-  read-only property (after the Intune reports-export job).
+  read-only property (after the Intune report job).
 - **No server-side filtering exists.** Subscribe only to content types actually mapped —
   never `Audit.General` by default (it is the catch-all, including Teams; opt-in only).
 

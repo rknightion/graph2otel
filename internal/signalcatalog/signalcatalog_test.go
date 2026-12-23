@@ -74,7 +74,8 @@ func TestLoadAggregatesEveryGolden(t *testing.T) {
 		if len(m.Packages) == 0 {
 			t.Errorf("metric %q names no package", m.Name)
 		}
-		if m.Domain == "" || !strings.HasPrefix(m.Name, m.Domain+".") {
+		shared := m.Domain == "graph2otel" && strings.HasPrefix(m.Name, "io.m7kni.exporter.")
+		if m.Domain == "" || (!shared && !strings.HasPrefix(m.Name, m.Domain+".")) {
 			t.Errorf("metric %q has domain %q", m.Name, m.Domain)
 		}
 		if m.PrometheusName == "" {
@@ -198,7 +199,7 @@ func TestCollectorAvailabilityCatalogContract(t *testing.T) {
 			!metric.Additive {
 			t.Errorf("availability metric contract = %+v", metric)
 		}
-		wantAttrs := []string{"collector", "collector.transport", "reason", "state", "tenant_id"}
+		wantAttrs := []string{"collector.transport", "io.m7kni.exporter.collector.name", "reason", "state", "tenant_id"}
 		if !slices.Equal(metric.AttrKeys, wantAttrs) {
 			t.Errorf("availability attr keys = %v, want %v", metric.AttrKeys, wantAttrs)
 		}

@@ -2,7 +2,7 @@
 //
 // A Ring remembers the most recent N values it has been given. Once it is full,
 // each new value overwrites the oldest in FIFO order. It is intended for tiny,
-// bounded in-process histories (e.g. the last N scrape durations) that feed the
+// bounded in-process histories (e.g. the last N collection durations) that feed the
 // admin status page's sparklines — never as durable storage.
 package ringbuf
 

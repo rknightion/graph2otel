@@ -466,6 +466,12 @@ func loadTelemetrySemconvConsts(dir string) (map[string]string, error) {
 	return out, nil
 }
 
+// isSelfObsName reports whether a metric describes the exporter itself, under
+// its own prefix or the names every exporter shares.
+func isSelfObsName(name string) bool {
+	return strings.HasPrefix(name, "graph2otel.") || strings.HasPrefix(name, "io.m7kni.exporter.")
+}
+
 func packageSelfObsMetrics(files []string, semconvConsts map[string]string) ([]string, error) {
 	type parsedFile struct {
 		file    *ast.File
@@ -556,7 +562,7 @@ func packageSelfObsMetrics(files []string, semconvConsts map[string]string) ([]s
 			continue
 		}
 		if name, ok := resolveExpr(binding.expr, binding.aliases, map[string]bool{}); ok &&
-			strings.HasPrefix(name, "graph2otel.") &&
+			isSelfObsName(name) &&
 			!strings.HasSuffix(name, ".") {
 			names[name] = true
 		}
@@ -577,7 +583,7 @@ func packageSelfObsMetrics(files []string, semconvConsts map[string]string) ([]s
 				return true
 			}
 			name, ok := resolveExpr(call.Args[0], pf.aliases, map[string]bool{})
-			if ok && strings.HasPrefix(name, "graph2otel.") {
+			if ok && isSelfObsName(name) {
 				names[name] = true
 			}
 			return true

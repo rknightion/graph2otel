@@ -98,7 +98,7 @@ func TestVisitRowsRejectsJSONWithMissingClosingBracket(t *testing.T) {
 	if err == nil || n != 1 || !reflect.DeepEqual(prefix, []Row{{"id": "1", "name": "a"}}) {
 		t.Fatalf("rows=%v visited=%d err=%v; want a valid prefix and a parse failure", prefix, n, err)
 	}
-	if pts := rec.MetricPoints("graph2otel.export.jobs"); len(pts) != 0 {
+	if pts := rec.MetricPoints("graph2otel.report_job.jobs"); len(pts) != 0 {
 		t.Fatalf("export jobs = %+v; want no successful job for incomplete JSON", pts)
 	}
 }

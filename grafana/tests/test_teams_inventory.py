@@ -151,14 +151,14 @@ class TeamsInventoryTests(unittest.TestCase):
     def test_last_reported_poll_finish_does_not_infer_success(self):
         cat = catalog.load()
         panels = inventory_panels(cat)
-        timestamp = cat.metric("graph2otel.scrape.last_timestamp").prom
-        success = cat.metric("graph2otel.scrape.success").prom
+        timestamp = cat.metric("graph2otel.collection.last_timestamp").prom
+        success = cat.metric("graph2otel.collection.success").prom
         numbers, users = "teams.phone_numbers", "teams.user_configuration"
         # Independently exported success and finish samples can be mixed:
         # the failed finish at 120 has the previous success flag alongside it.
         fixtures = [
             {
-                "series": f'{metric}{{tenant_id="{tenant}",collector="{collector}"}}',
+                "series": f'{metric}{{tenant_id="{tenant}",io_m7kni_exporter_collector_name="{collector}"}}',
                 "values": values,
             }
             for tenant, collector, finished, results in (
@@ -186,7 +186,7 @@ class TeamsInventoryTests(unittest.TestCase):
                     "eval_time": "3m",
                     "exp_samples": [
                         {
-                            "labels": f'{{tenant_id="{tenant}",collector="{collector}"}}',
+                            "labels": f'{{tenant_id="{tenant}",io_m7kni_exporter_collector_name="{collector}"}}',
                             "value": 180000,
                         }
                         for tenant, collector in (

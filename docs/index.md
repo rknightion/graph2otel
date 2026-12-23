@@ -35,8 +35,8 @@ behind the same collector and telemetry interfaces:
 1. **Graph REST polling** reads current-state snapshots and watermark-window log
    endpoints. The window pollers use overlap plus seen-ID dedupe because those endpoints
    have no delta cursor.
-2. **Asynchronous export jobs** create, poll, and download Microsoft 365 audit-query and
-   Intune report-export jobs.
+2. **Asynchronous report jobs** create, poll, and download Microsoft 365 audit-query and
+   Intune report jobs.
 3. **Azure Storage blob ingest** consumes diagnostic-settings append blobs by byte
    offset. It covers signals with no Graph endpoint and can replace selected Graph log
    pollers with a more scalable transport. It is opt-in per tenant; see

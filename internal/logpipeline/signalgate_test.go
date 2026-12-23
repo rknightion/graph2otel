@@ -40,7 +40,7 @@ func TestSignalGolden(t *testing.T) {
 	if points[0].Value != 2 {
 		t.Errorf("%s value = %v, want 2", metricSelfExcluded, points[0].Value)
 	}
-	if got := points[0].Attrs[semconv.AttrCollector]; got != "entra.signins.service_principal" {
+	if got := points[0].Attrs[telemetry.AttrCollector]; got != "entra.signins.service_principal" {
 		t.Errorf("collector = %q, want entra.signins.service_principal", got)
 	}
 	if got := points[0].Attrs[semconv.AttrTenantID]; got != "fixture-tenant" {

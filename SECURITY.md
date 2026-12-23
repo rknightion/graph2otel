@@ -128,7 +128,7 @@ graph2otel is read-only with exactly two exceptions. Both are documented here ra
 left as folklore, because "graph2otel only reads" is otherwise a claim an operator would
 reasonably audit against and find false.
 
-1. **Intune reports-export job creation** — `intune.app_install_status`,
+1. **Intune report job creation** — `intune.app_install_status`,
    `intune.defender_agents`, `intune.cert_inventory`, `intune.config_assignment_status`,
    `intune.noncompliant_settings`, `intune.device_attestation`. The export API has no read-only form:
    a report is produced by POSTing a job, polling it, and downloading the result. The write

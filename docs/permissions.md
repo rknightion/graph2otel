@@ -107,7 +107,7 @@ graph2otel bug.
 has no way to enumerate a service principal's directory-role assignments, so it cannot detect this
 failure mode. Its own help text calls this limitation out explicitly.
 
-## 4. The export-job ReadWrite caveat (gotcha #3)
+## 4. The report-job ReadWrite caveat (gotcha #3)
 
 A group of opt-in Intune collectors — **22** as of this writing, `intune.app_install_status`,
 `intune.cert_inventory` and `intune.defender_agents` among them — read their data via the **Intune
@@ -118,11 +118,11 @@ result). The authoritative, always-current list is the generated table in
 twice — three collectors, then six — so the list now lives only where it is generated.) That API
 requires
 **`DeviceManagementManagedDevices.ReadWrite.All`**, a write-level scope, purely to **create** the
-export job. This is documented Microsoft Graph behavior, not a graph2otel design choice.
+report job. This is documented Microsoft Graph behavior, not a graph2otel design choice.
 
 If you're setting these collectors up and notice a read-only telemetry exporter asking for a
 `ReadWrite` scope, this is why: graph2otel never uses that scope to write any Intune configuration
-or device state — it creates the export job, polls its status, and reads the exported result back.
+or device state — it creates the report job, polls its status, and reads the exported result back.
 No collector ever touches `DeviceManagementManagedDevices.PrivilegedOperations.All` (remote wipe and
 other destructive actions) or any other write scope; this one `ReadWrite` grant, needed only by these
 opt-in export collectors, is the sole exception to graph2otel's read-only posture. Because

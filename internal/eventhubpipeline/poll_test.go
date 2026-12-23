@@ -89,7 +89,7 @@ func TestEventHubPostDeliveryWirecheck(t *testing.T) {
 				t.Fatalf("got %d watchdog counter points, want one for %s/%s", len(points), tc.kind, tc.field)
 			}
 			p := points[0]
-			if p.Kind != "sum" || !p.Monotonic || p.Value != 1 || p.Attrs[semconv.AttrCollector] != name ||
+			if p.Kind != "sum" || !p.Monotonic || p.Value != 1 || p.Attrs[telemetry.AttrCollector] != name ||
 				p.Attrs[semconv.AttrKind] != tc.kind || p.Attrs[semconv.AttrField] != tc.field || p.Attrs[semconv.AttrTenantID] != tenant {
 				t.Errorf("watchdog point = %+v, want one increment attributed to %s for %s/%s", p, name, tc.kind, tc.field)
 			}

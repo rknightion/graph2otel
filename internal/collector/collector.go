@@ -69,7 +69,7 @@ func NewRegistry() *Registry { return &Registry{} }
 // The parameter is the typed SnapshotCollector (not the base Collector) so a
 // collector that fails to implement Collect — wrong receiver, missing method —
 // is a COMPILE error here rather than a silent no-op that still reports
-// scrape.success=1 every tick. This mirrors RegisterWindow's WindowCollector
+// collection.success=1 every tick. This mirrors RegisterWindow's WindowCollector
 // guarantee and makes the scheduler's "neither interface" branch defensive-only
 // (#58).
 func (r *Registry) Register(c SnapshotCollector, interval time.Duration) {
