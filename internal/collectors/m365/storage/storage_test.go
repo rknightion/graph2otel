@@ -1,8 +1,10 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -276,6 +278,57 @@ func TestConcealmentDetectedHeuristicallyWhenSettingUnreadable(t *testing.T) {
 	}
 	if !saw {
 		t.Fatal("no twins emitted")
+	}
+}
+
+func TestCollectNamesConcealed(t *testing.T) {
+	const (
+		header    = "Site Id,Storage Used (Byte),Storage Allocated (Byte)\n"
+		concealed = "00000000-0000-0000-0000-000000000000,1,10\n"
+		visible   = "example-site,1,10\n"
+	)
+	for _, tc := range []struct {
+		name, spRows, odRows, settings string
+		wantTwins                      int
+		wantConcealed                  string
+	}{
+		{"SharePointOnly", concealed, "", "", 1, "true"},
+		{"OneDriveOnly", "", concealed, "", 1, "true"},
+		{"BothEmpty", "", "", "", 0, ""},
+		{"MixedSharePointIDs", concealed + visible, concealed, "", 3, "false"},
+		{"MixedOneDriveIDs", concealed, concealed + visible, "", 3, "false"},
+		{"ExplicitFalseOverridesZeroIDs", concealed, concealed, unconcealedSettings, 2, "false"},
+		{"ExplicitTrueOverridesVisibleIDs", visible, visible, concealedSettings, 2, "true"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeGraph{spDetail: header + tc.spRows, odDetail: header + tc.odRows, reportSettings: tc.settings}
+			if tc.settings == "" {
+				f.reportSettingsErr = errors.New("report settings unavailable")
+			}
+			var warnings bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&warnings, &slog.HandlerOptions{Level: slog.LevelWarn}))
+			rec := telemetrytest.New()
+			if err := New(f, logger).Collect(t.Context(), rec.Emitter(), nil); err != nil {
+				t.Fatalf("Collect: %v", err)
+			}
+			twins := 0
+			for _, l := range rec.LogRecords() {
+				if l.EventName != eventName {
+					continue
+				}
+				twins++
+				if got := l.Attrs[semconv.AttrNamesConcealed]; got != tc.wantConcealed {
+					t.Errorf("%s twin names_concealed = %q, want %q", l.Attrs[semconv.AttrDriveType], got, tc.wantConcealed)
+				}
+			}
+			if twins != tc.wantTwins {
+				t.Errorf("emitted %d %s twins, want %d", twins, eventName, tc.wantTwins)
+			}
+			// With no twins, the concealment warning is the only observable verdict.
+			if tc.wantTwins == 0 && warnings.Len() != 0 {
+				t.Errorf("empty detail reports produced an unexpected warning: %s", warnings.String())
+			}
+		})
 	}
 }
 
