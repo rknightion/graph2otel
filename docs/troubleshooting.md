@@ -1,6 +1,8 @@
 ---
 title: Troubleshooting
 description: Symptom-first entry point for graph2otel failures, routing to the Graph API gotchas and alert runbooks that cover the detail.
+kind: guide
+reader: operator
 ---
 
 # Troubleshooting

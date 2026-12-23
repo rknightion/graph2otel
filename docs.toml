@@ -66,6 +66,7 @@ Operations = [
     { "Scale & Soak Validation" = "scale-validation.md" },
     { "PII & Cardinality Audit" = "pii-cardinality-audit.md" },
     { "Deploying Observability" = "deploying-observability.md" },
+    { "Live Grafana Checks" = "grafana-live-checks.md" },
     { Runbooks = "runbooks.md" },
     { "Hunting Queries" = "hunting.md" },
     { Troubleshooting = "troubleshooting.md" },

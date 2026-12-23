@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: contributor
+---
+
 # Scale & soak validation
 
 Validates the polling model against the two failure modes a paper analysis can't

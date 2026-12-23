@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: contributor
+---
+
 # O365 Management Activity API — how `m365.activity` actually works
 
 The Office 365 Management Activity API (`manage.office.com`) feeds `m365.activity`

@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: contributor
+---
+
 # Teams admin API (`teams_admin`)
 
 The `teams_admin` transport reads Teams voice configuration that has no Microsoft

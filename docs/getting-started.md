@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Getting started
 
 `graph2otel` is available as a signed GHCR image, an OCI Helm chart, and release binaries.

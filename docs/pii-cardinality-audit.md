@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: contributor
+---
+
 # PII & cardinality audit (pre-1.0 release gate)
 
 Audits every metric label set and every log attribute emitted by every shipped

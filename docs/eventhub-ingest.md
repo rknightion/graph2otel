@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Azure Event Hub ingest
 
 Choose Event Hub when a large tenant's diagnostic logs outpace Graph polling,

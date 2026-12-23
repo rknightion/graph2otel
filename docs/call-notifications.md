@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Teams call-record notifications
 
 The optional HTTPS listener reduces the time between Graph publishing a call

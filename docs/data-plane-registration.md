@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Non-Graph data-plane registration — when a Graph scope is only half the permission
 
 A few Microsoft Graph endpoints are a front end over a data plane that keeps **its own

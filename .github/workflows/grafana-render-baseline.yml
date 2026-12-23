@@ -18,7 +18,7 @@ name: Grafana render baseline
 # independent of tab navigation). Neither can select a `dtab`. So this lane
 # measures the one thing that command CAN measure: the whole-dashboard
 # render, which is the default (first) top-level tab's cost end to end. See
-# docs/deploying-observability.md for the full investigation and the exact
+# docs/grafana-live-checks.md for the full investigation and the exact
 # `--help` evidence.
 #
 # THE BUDGET BELOW IS A BREAKAGE TRIPWIRE, NOT A TUNED PERFORMANCE THRESHOLD.

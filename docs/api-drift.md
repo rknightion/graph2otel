@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: contributor
+---
+
 # Upstream API drift canary
 
 graph2otel decodes Microsoft Graph responses into fixed Go structs. When Graph renames

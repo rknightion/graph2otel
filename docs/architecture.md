@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: contributor
+---
+
 # Architecture
 
 `graph2otel` is one multi-tenant process that polls several Microsoft control

@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Grafana annotations
 
 graph2otel can publish a curated, closed set of Microsoft domain events into Grafana as

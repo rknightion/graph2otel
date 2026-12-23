@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: user
+---
+
 # Signals
 
 graph2otel exports every domain signal under a bounded OTLP dot-notation
