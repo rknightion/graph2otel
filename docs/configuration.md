@@ -15,6 +15,11 @@ No config file is required at all — with no `--config` flag, graph2otel runs f
 built-in defaults plus whatever `G2O_*` environment variables are set, which is the
 container-friendly path (see [Getting Started](getting-started.md)).
 
+Normal startup and `graph2otel check` reject unexpected positional arguments, print a
+usage message to stderr and exit with code `2` before loading configuration. Update
+scripts that pass a config path without a flag to use `--config path.yaml`, and remove
+any other extra arguments. Otherwise the command will not run.
+
 ## Strict validation
 
 Configuration mistakes stop the process. Normal startup and `graph2otel check` run the
