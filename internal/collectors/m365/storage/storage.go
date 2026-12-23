@@ -167,10 +167,10 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	recordDetailOutcomes(spRows, outcomes)
 	recordDetailOutcomes(odRows, outcomes)
 
-	// Heuristic concealment detection when the setting itself is unreadable: if
-	// every detail row has the zeroed Site Id, names are concealed.
+	// When the setting is unreadable, require at least one detail row across
+	// the reports and a zeroed Site Id on every row.
 	if !settingKnown {
-		concealed = allConcealed(spRows) && allConcealed(odRows) && (len(spRows)+len(odRows) > 0)
+		concealed = len(spRows)+len(odRows) > 0 && allConcealed(spRows) && allConcealed(odRows)
 	}
 	if concealed {
 		c.logger.Warn("m365.storage: report name concealment is ON — owner/site columns are hashed; storage bytes are unaffected",
@@ -451,11 +451,8 @@ func sumAllocated(rows []map[string]string) (float64, bool) {
 }
 
 // allConcealed reports whether every row has the zeroed Site Id Microsoft
-// substitutes under report concealment. False for an empty set.
+// substitutes under report concealment. An empty report does not veto concealment.
 func allConcealed(rows []map[string]string) bool {
-	if len(rows) == 0 {
-		return false
-	}
 	for _, r := range rows {
 		if r["Site Id"] != concealedSiteID {
 			return false
