@@ -162,6 +162,34 @@ func TestSelfObservabilityIsNeverClipped(t *testing.T) {
 	}
 }
 
+// TestSharedCollectorMetricsAreNeverClipped: the metrics every exporter shares
+// about its own collectors are self-observability too. Losing their namespace
+// must not fold one collector's health into another's.
+func TestSharedCollectorMetricsAreNeverClipped(t *testing.T) {
+	rec := telemetrytest.New()
+	lim := telemetry.WithCardinalityLimits(rec.Emitter(), telemetry.Limits{PerMetric: 5})
+
+	const (
+		duration    = "io.m7kni.exporter.collector.duration"
+		errs        = "io.m7kni.exporter.collector.errors"
+		lastSuccess = "io.m7kni.exporter.collector.last_success.timestamp"
+	)
+	for i := range 50 {
+		attrs := func() telemetry.Attrs {
+			return telemetry.Attrs{telemetry.AttrCollector: "c" + strconv.Itoa(i)}
+		}
+		lim.Histogram(duration, "s", "d", 1, []float64{1, 10}, attrs())
+		lim.Counter(errs, "{error}", "d", 1, attrs())
+		lim.Gauge(lastSuccess, "s", "d", 1, attrs())
+	}
+
+	for _, name := range []string{duration, errs, lastSuccess} {
+		if got := pointsByAttr(t, rec, name, telemetry.AttrCollector); len(got) != 50 {
+			t.Errorf("%s: got %d collector series, want all 50", name, len(got))
+		}
+	}
+}
+
 // TestZeroLimitIsUnlimited is the self-hosted Prometheus/Mimir escape hatch: an
 // operator who does not pay per active series turns the whole mechanism off.
 func TestZeroLimitIsUnlimited(t *testing.T) {
