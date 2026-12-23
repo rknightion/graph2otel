@@ -51,9 +51,7 @@
 package mailboxusage
 
 import (
-	"bytes"
 	"context"
-	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -64,6 +62,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/m365/internal/reportcsv"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -333,7 +332,7 @@ func (c *Collector) fetch(ctx context.Context, r report) ([]map[string]string, e
 			"collector", collectorName, "report", r.fn, "error", err)
 		return nil, err
 	}
-	rows, err := parseCSV(raw)
+	rows, err := reportcsv.Parse(raw)
 	if err != nil {
 		c.logger.Warn("m365.mailbox_usage: report parse failed, skipping",
 			"collector", collectorName, "report", r.fn, "error", err)
@@ -401,41 +400,6 @@ func recordDetailOutcomes(rows []map[string]string, outcomes *recordoutcome.Reco
 	outcomes.Add(recordoutcome.OutcomeFetched, n)
 	outcomes.Add(recordoutcome.OutcomeMapped, n)
 	outcomes.Add(recordoutcome.OutcomeEmitted, n)
-}
-
-// parseCSV parses a usage-report CSV into header-keyed rows. It strips a
-// leading UTF-8 BOM (which would corrupt the first header) and runs the
-// reader with LazyQuotes + a variable field count. Copied from
-// internal/collectors/m365/storage's parseCSV (unexported there; not edited
-// per this package's one-file-one-owner rule) — behavior is intentionally
-// identical.
-func parseCSV(data []byte) ([]map[string]string, error) {
-	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
-	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, nil
-	}
-	rd := csv.NewReader(bytes.NewReader(data))
-	rd.LazyQuotes = true
-	rd.FieldsPerRecord = -1
-	records, err := rd.ReadAll()
-	if err != nil {
-		return nil, fmt.Errorf("parse csv: %w", err)
-	}
-	if len(records) < 1 {
-		return nil, nil
-	}
-	header := records[0]
-	rows := make([]map[string]string, 0, len(records)-1)
-	for _, rec := range records[1:] {
-		row := make(map[string]string, len(header))
-		for i, h := range header {
-			if i < len(rec) {
-				row[h] = rec[i]
-			}
-		}
-		rows = append(rows, row)
-	}
-	return rows, nil
 }
 
 // optionalNum is the result of parsing a possibly-blank numeric CSV cell. A
