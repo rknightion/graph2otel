@@ -215,7 +215,7 @@ docker run --rm \
   -e AZURE_TENANT_ID -e AZURE_CLIENT_ID -e AZURE_CLIENT_SECRET \
   -e G2O_OTLP__GRAFANA_CLOUD__TOKEN \
   --mount type=bind,src="$(pwd)/config.yaml",dst=/etc/graph2otel/config.yaml,readonly \
-  ghcr.io/rknightion/graph2otel:2.5.1 \
+  ghcr.io/rknightion/graph2otel:3.0.0 \
   check --config /etc/graph2otel/config.yaml
 ```
 <!-- x-release-please-end -->
@@ -233,7 +233,7 @@ docker run --rm \
   -e G2O_OTLP__GRAFANA_CLOUD__TOKEN \
   --mount type=volume,src=graph2otel-checkpoints,dst=/var/lib/graph2otel \
   --mount type=bind,src="$(pwd)/config.yaml",dst=/etc/graph2otel/config.yaml,readonly \
-  ghcr.io/rknightion/graph2otel:2.5.1 \
+  ghcr.io/rknightion/graph2otel:3.0.0 \
   --config /etc/graph2otel/config.yaml
 ```
 <!-- x-release-please-end -->
@@ -258,7 +258,7 @@ kubectl create secret generic graph2otel-credentials \
   --from-literal=G2O_OTLP__GRAFANA_CLOUD__TOKEN="<your-otlp-token>"
 
 helm install g2o oci://ghcr.io/rknightion/charts/graph2otel \
-  --version 2.5.1 \
+  --version 3.0.0 \
   --set "config.tenants[0].tenant_id=<your-tenant-guid>" \
   --set "config.otlp.grafana_cloud.instance_id=<your-instance-id>" \
   --set existingSecret=graph2otel-credentials \
@@ -281,7 +281,7 @@ source instead:
 
 <!-- x-release-please-start-version -->
 ```sh
-go install github.com/rknightion/graph2otel/cmd/graph2otel@v2.5.1
+go install github.com/rknightion/graph2otel/cmd/graph2otel@v3.0.0
 ```
 <!-- x-release-please-end -->
 

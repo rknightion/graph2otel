@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.0.0](https://github.com/rknightion/graph2otel/compare/v2.5.1...v3.0.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* take the exporter's shared names from the Weaver registry ([#1069](https://github.com/rknightion/graph2otel/issues/1069))
+
+### Features
+
+* take the exporter's shared names from the Weaver registry ([#1069](https://github.com/rknightion/graph2otel/issues/1069)) ([c5efa3e](https://github.com/rknightion/graph2otel/commit/c5efa3e8666da84de62be2e97a609fbf8ac71918))
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/oschwald/maxminddb-golang/v2 to v2.10.1 ([#1056](https://github.com/rknightion/graph2otel/issues/1056)) ([eea13ba](https://github.com/rknightion/graph2otel/commit/eea13baaf13804801bafca5728f548558e28620d))
+
 ## [2.5.1](https://github.com/rknightion/graph2otel/compare/v2.5.0...v2.5.1) (2026-12-21)
 
 
