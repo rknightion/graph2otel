@@ -73,7 +73,7 @@ style choice. See [the namespace rules](https://github.com/rknightion/graph2otel
   `vaac` transport, which requires explicit opt-in and a separate user credential. Queue metrics
   report shares of newly observed legs, not rates over the time when calls happened. See
   [VAAC configuration](configuration.md#teams-voice-application-analytics) for the opt-in and risk.
-- **`graph2otel.*`** — self-observability: collector success/duration/staleness,
+- **`graph2otel.*` and `io.m7kni.exporter.*`** - self-observability: collector success, duration and staleness,
   report-job health, active series counts, build info, and
   [`graph2otel.api.unexpected`](#graph2otelapiunexpected-when-microsoft-changes-something-under-us)
   (a Microsoft API response that no longer matches what a collector was built
@@ -368,15 +368,20 @@ on every metric that carries it.
 | `io.m7kni.exporter.collector.errors` | Counter of failed runs, by `error.type` |
 | `io.m7kni.exporter.collector.last_success.timestamp` | Unix time of the last successful run. Absent until the first success |
 
-`graph2otel.collection.staleness` still counts from process start, so it covers a collector that has
-never succeeded.
+`graph2otel.collection.staleness` counts from process start until a collector succeeds, so it
+covers a collector that has never succeeded. A handled permission denial also resets staleness,
+but does not update the last-success timestamp. See the [staleness runbook](runbooks.md#g2o-collector-staleness).
 
 These names replace `graph2otel.scrape.duration`, `graph2otel.scrape.errors`, the attribute
 `collector`, the other `graph2otel.scrape.*` metrics (now `graph2otel.collection.*`), the span name
 `scrape <collector>` (now `collection <collector>`) and the `graph2otel.export.*` report job metrics
 (now `graph2otel.report_job.*`).
-There is no period with both. Update your own queries, and push the reference dashboards and rules
-again, when you upgrade. Persisted checkpoints are unchanged.
+There is no period with both. Update your own queries, alerts and span filters, and push the reference
+dashboards and rules again when you upgrade. Otherwise they will stop matching the emitted signals.
+The duration is now a histogram rather than a last-run gauge; update queries to use histogram
+buckets, sum or count as appropriate. The error attribute is `error.type` (Prometheus `error_type`).
+The collector attribute change applies to metrics and collection spans; log attributes such as the
+phone inventory marker's `collector` remain unchanged. Persisted checkpoints are unchanged.
 
 ## Collector availability
 
