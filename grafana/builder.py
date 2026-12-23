@@ -73,6 +73,11 @@ CENSUS_SENTINEL = "census_present"
 # every signal, metric and log alike (#143).
 TENANT_SEL = 'tenant_id=~"$tenant"'
 RATE = "$__rate_interval"
+
+# Mirrors nativeHistogramInstruments in internal/telemetry/provider.go. These have no _bucket series.
+NATIVE_HISTOGRAMS = frozenset(
+    {"entra.graph_activity.request.duration", "entra.graph_activity.response.size"}
+)
 # An instant table's evaluation time is the same on every row.
 HIDE_TABLE_TIME = {"id": "organize", "options": {"excludeByName": {"Time": True}}}
 
@@ -550,6 +555,9 @@ class Builder:
         sel = "" if m.scope == "process" else f"{{{TENANT_SEL}}}"
         keys = [prom_label(key) for key in keys]
         if m.kind == "histogram":
+            if m.name in NATIVE_HISTOGRAMS:
+                grp = f" by ({', '.join(keys)})" if keys else ""
+                return f"histogram_quantile({quantile}, sum{grp} (rate({m.prom}{sel}[{RATE}])))"
             grp = ", ".join(["le"] + keys)
             return (
                 f"histogram_quantile({quantile}, sum by ({grp}) "
