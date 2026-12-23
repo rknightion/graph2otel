@@ -162,14 +162,27 @@ func resolveAvailabilityInventory(
 	caps license.Capabilities,
 	licenseKnown bool,
 ) []availability.Static {
+	return buildAvailabilityInventory(cfg, tenantID, caps, licenseKnown, nil)
+}
+
+// buildAvailabilityInventory resolves one row per logical collector in name
+// order. Startup policy sees the raw rows so failed alternatives cannot cover
+// their peers, and previously covered peers can recover their original state.
+func buildAvailabilityInventory(
+	cfg *config.Config,
+	tenantID string,
+	caps license.Capabilities,
+	licenseKnown bool,
+	startupFailure func(availabilityCandidate, availability.Static) (availability.Reason, bool),
+) []availability.Static {
 	if cfg == nil {
 		cfg = &config.Config{}
 	}
 	candidates := availabilityCandidates()
 	tenant, _ := lookupTenantConfig(cfg, tenantID)
 	blobConfigured := tenant.BlobIngest.AccountURL != ""
-	statics := make([]availability.Static, 0, 148)
-	selectedCandidates := make([]availabilityCandidate, 0, 148)
+	statics := make([]availability.Static, 0, len(candidates))
+	selectedCandidates := make([]availabilityCandidate, 0, len(candidates))
 
 	for start := 0; start < len(candidates); {
 		end := start + 1
@@ -186,10 +199,16 @@ func resolveAvailabilityInventory(
 		start = end
 	}
 
+	if startupFailure != nil {
+		for i, candidate := range selectedCandidates {
+			if reason, failed := startupFailure(candidate, statics[i]); failed {
+				statics[i].State = availability.StateStartupFailed
+				statics[i].Reason = reason
+				statics[i].Limitations = nil
+			}
+		}
+	}
 	applyAvailabilityCoverage(statics, selectedCandidates)
-	slices.SortFunc(statics, func(a, b availability.Static) int {
-		return cmp.Compare(a.Collector, b.Collector)
-	})
 	return statics
 }
 
