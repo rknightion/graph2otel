@@ -35,13 +35,12 @@
 package riskdetections
 
 import (
-	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/additionalinfo"
 	"github.com/rknightion/graph2otel/internal/license"
 	"github.com/rknightion/graph2otel/internal/logpipeline"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -187,26 +186,11 @@ func mapRiskDetection(rec map[string]any) (string, telemetry.Event) {
 		}
 	}
 
-	// additionalInfo carries the two highest-value SIEM fields on the record,
-	// and it is decoded ONCE here for both — it is a doubly-encoded payload
-	// (see additionalInfoPairs), so a second parser would be a second place to
-	// get that wrong.
-	//
-	// Both are LOG attributes only. mitre_techniques' id combinations are
-	// per-detection and unbounded, and user_agent is famously unbounded, so
-	// neither may ever become a metric label (#112) — this package emits no
-	// metrics, so that holds by construction.
-	if pairs := additionalInfoPairs(rec); len(pairs) > 0 {
-		// The MITRE ATT&CK technique ids (#153). On the live sample this is
-		// "T1090.003,T1078" — Multi-hop Proxy + Valid Accounts — which named
-		// the Tor sign-in #129 synthesized more precisely than riskEventType did.
-		if techniques := mitreTechniques(pairs); len(techniques) > 0 {
-			attrs[semconv.AttrMitreTechniques] = techniques
-		}
-		// The client string behind the detection (#159): a first-order pivot
-		// for "what was this", and the join key onto the sign-in logs.
-		telemetry.SetStr(attrs, semconv.AttrUserAgent, pairs["userAgent"])
-	}
+	// Decode once for both log-only attributes: the ATT&CK techniques (#153)
+	// and the user agent used to join detections to sign-in logs (#159).
+	pairs := additionalinfo.Decode(rec["additionalInfo"])
+	telemetry.SetStrs(attrs, semconv.AttrMitreTechniques, pairs.MitreTechniques())
+	telemetry.SetStr(attrs, semconv.AttrUserAgent, pairs["userAgent"])
 
 	return id, telemetry.Event{
 		Name:     eventName,
@@ -214,65 +198,6 @@ func mapRiskDetection(rec map[string]any) (string, telemetry.Event) {
 		Severity: severityFor(riskLevel),
 		Attrs:    attrs,
 	}
-}
-
-// additionalInfoPairs decodes a detection's additionalInfo into its Key→Value
-// pairs, returning nil when the record carries none or the payload is unusable.
-//
-// THE trap on this path, and the reason this is written against a live sample
-// rather than the docs (#142): additionalInfo is not an object. It is a
-// JSON-encoded STRING holding an array of {"Key","Value"} pairs, so the whole
-// thing must be unmarshalled twice — once out of the record as a string, then
-// again as JSON. Verbatim from the wire on 2026-07-17:
-//
-//	"additionalInfo": "[{\"Key\":\"userAgent\",\"Value\":\"Mozilla/5.0 …\"},
-//	                    {\"Key\":\"mitreTechniques\",\"Value\":\"T1090.003,T1078\"}]"
-//
-// A mapper written against the intuitive `{"mitreTechniques": "..."}` object
-// shape compiles, runs, finds nothing, and reports success forever — invisible,
-// because the risk collection is empty on a healthy tenant anyway (#153). That
-// is exactly why this decode is shared rather than copied per field: it is the
-// one place to get it right, and every consumer inherits the fix.
-//
-// Every failure mode returns nil (attributes omitted) rather than an error: the
-// contents of additionalInfo are undocumented and vary by riskEventType, so a
-// record missing any given pair is the NORMAL case, not a fault. A malformed
-// payload must not sink an otherwise good detection record.
-//
-// First occurrence of a duplicated Key wins, matching the wire order.
-func additionalInfoPairs(rec map[string]any) map[string]string {
-	raw := str(rec, "additionalInfo")
-	if raw == "" {
-		return nil
-	}
-
-	var pairs []struct {
-		Key   string `json:"Key"`
-		Value string `json:"Value"`
-	}
-	if err := json.Unmarshal([]byte(raw), &pairs); err != nil {
-		return nil
-	}
-
-	out := make(map[string]string, len(pairs))
-	for _, p := range pairs {
-		if _, dup := out[p.Key]; !dup {
-			out[p.Key] = p.Value
-		}
-	}
-	return out
-}
-
-// mitreTechniques splits the comma-separated MITRE ATT&CK technique ids out of
-// a decoded additionalInfo payload, returning nil when it carries none.
-func mitreTechniques(pairs map[string]string) []string {
-	var out []string
-	for _, t := range strings.Split(pairs["mitreTechniques"], ",") {
-		if t = strings.TrimSpace(t); t != "" {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 // severityFor maps a riskDetection's riskLevel to a log Severity: "high" is
