@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.0.1](https://github.com/rknightion/graph2otel/compare/v3.0.0...v3.0.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **dashboards:** read the graph activity histograms the way they are stored ([#1085](https://github.com/rknightion/graph2otel/issues/1085)) ([ac98f74](https://github.com/rknightion/graph2otel/commit/ac98f74a37e87dd12933ccdec63d76e194920564))
+* **grafana:** write Prometheus label names in generated PromQL ([#1081](https://github.com/rknightion/graph2otel/issues/1081)) ([73798fb](https://github.com/rknightion/graph2otel/commit/73798fb3259c48afb95e851bd57a13de32ce0100))
+* **purview:** stop running retention_labels by default ([#1086](https://github.com/rknightion/graph2otel/issues/1086)) ([d4a3f60](https://github.com/rknightion/graph2otel/commit/d4a3f6070842acad4394429103655df6d5c04916))
+
 ## [3.0.0](https://github.com/rknightion/graph2otel/compare/v2.5.1...v3.0.0) (2026-12-23)
 
 
