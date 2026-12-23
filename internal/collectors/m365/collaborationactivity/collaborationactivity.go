@@ -7,18 +7,10 @@
 // reports, each returning one row per licensed user for the trailing 7-day
 // window (period='D7').
 //
-// It shares the M365 usage-reporting transport internal/collectors/m365/
-// storage and internal/collectors/m365/mailboxusage already hardened: RawGet
-// follows the report's 302 redirect to a CSV, reachable app-only under the
-// already-held Reports.Read.All. There is no genuinely shared CSV-parsing
-// package to import — storage.go and mailboxusage.go each own a copy of
-// parseCSV (see that comment in mailboxusage.go) — so this package follows the
-// same one-file-one-owner precedent and owns its own copy too. Both existing
-// copies already strip a leading UTF-8 BOM before parsing headers; this
-// package's parseCSV does the same, because the live captures (2026-07-28,
-// m7kni, #362) begin with one (`\xEF\xBB\xBF`) that would otherwise corrupt
-// the first header cell ("Report Refresh Date" becomes a BOM-prefixed
-// variant of it) and silently break every row["Report Refresh Date"] lookup.
+// RawGet follows the report's 302 redirect to a CSV, reachable app-only under
+// Reports.Read.All. The shared reportcsv reader strips the leading UTF-8 BOM
+// seen in live captures (2026-07-28, #362), so it cannot corrupt the first
+// header ("Report Refresh Date").
 //
 // Teams-only configuration fetches just the Teams report. The Graph profile
 // fetches all three, independently. A collector tick fails only if every
@@ -86,9 +78,7 @@
 package collaborationactivity
 
 import (
-	"bytes"
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -98,6 +88,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/m365/internal/reportcsv"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -462,46 +453,11 @@ func (c *Collector) fetch(ctx context.Context, r report) ([]map[string]string, e
 			"collector", collectorName, "report", r.fn, "error", err)
 		return nil, err
 	}
-	rows, err := parseCSV(raw)
+	rows, err := reportcsv.Parse(raw)
 	if err != nil {
 		c.logger.Warn("m365.collaboration_activity: report parse failed, skipping",
 			"collector", collectorName, "report", r.fn, "error", err)
 		return nil, fmt.Errorf("%w: %w", errReportDecode, err)
-	}
-	return rows, nil
-}
-
-// parseCSV parses a usage-report CSV into header-keyed rows. It strips a
-// leading UTF-8 BOM (which would corrupt the first header) and runs the reader
-// with LazyQuotes + a variable field count. Copied from
-// internal/collectors/m365/storage's parseCSV (unexported there; not edited
-// per this package's one-file-one-owner rule) — behavior is intentionally
-// identical.
-func parseCSV(data []byte) ([]map[string]string, error) {
-	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
-	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, nil
-	}
-	rd := csv.NewReader(bytes.NewReader(data))
-	rd.LazyQuotes = true
-	rd.FieldsPerRecord = -1
-	records, err := rd.ReadAll()
-	if err != nil {
-		return nil, fmt.Errorf("parse csv: %w", err)
-	}
-	if len(records) < 1 {
-		return nil, nil
-	}
-	header := records[0]
-	rows := make([]map[string]string, 0, len(records)-1)
-	for _, rec := range records[1:] {
-		row := make(map[string]string, len(header))
-		for i, h := range header {
-			if i < len(rec) {
-				row[h] = rec[i]
-			}
-		}
-		rows = append(rows, row)
 	}
 	return rows, nil
 }

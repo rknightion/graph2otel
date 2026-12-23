@@ -404,9 +404,8 @@ func TestCollectSurvivesPartialReportFailure(t *testing.T) {
 	}
 }
 
-// TestParsesReportWithBOM pins that a BOM-prefixed report body does not
-// corrupt the first header (mirrors storage.go's identical concern, reusing
-// storage's already-proven parseCSV behavior copied into this package).
+// TestParsesReportWithBOM drives a BOM-prefixed mailbox report through the
+// shared reportcsv reader and checks that the collector still emits both twins.
 func TestParsesReportWithBOM(t *testing.T) {
 	f := liveFake()
 	f.detail = "\ufeff" + liveDetail
