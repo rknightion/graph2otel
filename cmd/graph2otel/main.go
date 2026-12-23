@@ -151,15 +151,25 @@ func main() {
 	os.Exit(dispatch(ctx, os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// dispatch routes to the "check" subcommand (see check.go) when it's the
-// first argument, otherwise falls through to the default run mode. It exists
-// so run's own flag parsing (and its existing tests) stay untouched: run is
-// never given a chance to see "check" as a bogus flag value.
+// dispatch selects check only when it is the first argument. Each mode
+// parses its own flags.
 func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "check" {
 		return runCheck(ctx, args[1:], stdout, stderr)
 	}
 	return run(ctx, args, stdout, stderr)
+}
+
+func parseCLIFlags(fs *flag.FlagSet, args []string) bool {
+	if err := fs.Parse(args); err != nil {
+		return false
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(fs.Output(), "unexpected positional arguments")
+		fs.Usage()
+		return false
+	}
+	return true
 }
 
 // newTelemetryProvider constructs the process-wide telemetry pipeline from the
@@ -227,7 +237,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	configPath := fs.String("config", "", "path to the YAML config file (empty = env-only defaults)")
 	showVersion := fs.Bool("version", false, "print the version and exit")
-	if err := fs.Parse(args); err != nil {
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: graph2otel [flags]\n       graph2otel check [-config <path>]")
+		fs.PrintDefaults()
+	}
+	if !parseCLIFlags(fs, args) {
 		return 2
 	}
 

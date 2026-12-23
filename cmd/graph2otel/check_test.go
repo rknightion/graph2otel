@@ -295,6 +295,34 @@ func TestDispatch_Check_InvalidConfig(t *testing.T) {
 	}
 }
 
+func TestDispatch_RejectsPositionalArguments(t *testing.T) {
+	const stray = "stray-argument-marker"
+	path := writeTempConfig(t, invalidYAML)
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"run", []string{"-version", stray}},
+		{"check", []string{"check", "-config", path, "--", stray}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := dispatch(context.Background(), tc.args, &stdout, &stderr); code != 2 {
+				t.Fatalf("exit code = %d, want usage error (2)", code)
+			}
+			if stdout.Len() != 0 {
+				t.Error("unexpected stdout on a usage error")
+			}
+			if got := stderr.String(); !strings.Contains(got, "Usage:") || !strings.Contains(got, "graph2otel check") {
+				t.Error("stderr must show usage for check")
+			}
+			if strings.Contains(stderr.String(), stray) {
+				t.Error("stderr echoed a positional argument")
+			}
+		})
+	}
+}
+
 // TestDispatch_FallsThroughToRun confirms dispatch still routes non-"check"
 // args (including flags like -version, which do not equal "check") to the
 // original run, so main.go's existing behavior is unchanged.
