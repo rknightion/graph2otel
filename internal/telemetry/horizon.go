@@ -109,17 +109,6 @@ func (e *horizonEmitter) LogEvent(ev Event) {
 		return
 	}
 
-	transport := e.defaultTransport
-	if stamped, ok := ev.Attrs[semconv.AttrIngestTransport].(string); ok && stamped != "" {
-		transport = Transport(stamped)
-	}
-	attrs := Attrs{
-		AttrCollector:               e.collector,
-		semconv.AttrIngestTransport: string(transport),
-	}
-	if e.tenant != "" {
-		attrs[semconv.AttrTenantID] = e.tenant
-	}
 	// Deliberately NOT attributed by event name: that would put a per-signal
 	// dimension on a metric whose whole job is to be cheap enough to always be on,
 	// and the collector already identifies which stream is affected.
@@ -129,6 +118,6 @@ func (e *horizonEmitter) LogEvent(ev Event) {
 		"Log records dropped because their event time was older than the backend's accept window, "+
 			"so sending them would have been rejected per-entry and lost anyway.",
 		1,
-		attrs,
+		eventTimeAttrs(ev, e.collector, e.tenant, e.defaultTransport),
 	)
 }
