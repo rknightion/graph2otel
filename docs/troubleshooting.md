@@ -161,9 +161,9 @@ credential problem read very differently and need different fixes. See
 ### Records are being dropped as too old for the backend
 
 Grafana Cloud's OTLP gateway rejects entries older than 7 days per-entry; graph2otel
-clamps its own poll to 165h to stay inside that window. A blob-derived stream can push
-records past the backend's window through ordinary aging — this is expected there, not
-a misconfiguration, and the alert for it ships paused for exactly that reason. See
+clamps its own poll to 165h and drops records older than that horizon to stay inside
+the window. A blob-derived stream can push records past the horizon through ordinary
+ageing. This is expected there, and the alert ships paused for that reason. See
 [Configuration](configuration.md#backfill) and
 [runbooks: g2o-record-over-horizon](runbooks.md#g2o-record-over-horizon).
 
