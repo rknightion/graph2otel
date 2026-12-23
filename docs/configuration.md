@@ -420,6 +420,13 @@ Exposes the operator health/status HTTP server. Disabled by default.
 - Failure to bind `admin.addr` is fatal; the process never runs silently
   without its configured health surface.
 
+On the status page, **Pause** stops automatic status requests and freshness
+updates. Results from requests already in flight are discarded.
+You can still use **refresh now** or **Retry now** while paused; these do not
+restart automatic updates. **Resume** refreshes immediately and restarts the
+timers. When requests overlap, an older result cannot replace a newer one.
+Pausing the page does not stop collectors.
+
 The status page also renders a per-tenant **throttle-headroom** panel — the
 live client-side rate-limiter state (limit/s, burst, tokens available,
 headroom %) for each Graph workload the tenant has actually hit since start-up
