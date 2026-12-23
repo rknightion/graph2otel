@@ -1407,9 +1407,10 @@ a metric starts clipping, once, not once per interval.
 **`graph2otel.series.overflowing` is gone.** It reported the SDK overflow, which no longer
 exists; `graph2otel.series.clipped` replaces it and says how much and in which mode.
 
-**Self-observability is never clipped.** `graph2otel.*` is bounded by collector count and
-tenant count by construction, and dropping health signals under load would remove the
-evidence exactly when it is needed. Those series still count toward `series.total`.
+**Self-observability is never clipped.** `graph2otel.*` and `io.m7kni.exporter.*` are bounded
+by collector count and tenant count by construction, and dropping health signals under load
+would remove the evidence exactly when it is needed. Those series still count toward
+`series.total`.
 
 **This is not a license to label metrics by entity.** With a 5000 cap on a 50,000-user
 tenant, labeling by UPN buys an arbitrary 5000 series plus a meaningless bucket, at full
