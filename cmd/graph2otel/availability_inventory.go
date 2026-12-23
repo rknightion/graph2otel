@@ -33,6 +33,7 @@ type availabilityCandidate struct {
 	HighVolumeDefaults  collector.ProfileSet
 	Experimental        bool
 	HighVolume          bool
+	AppOnlyUnsupported  bool
 	Capability          license.Capability
 	PartialRequirements []availability.PartialRequirement
 	ConflictsWith       []string
@@ -123,6 +124,9 @@ func newAvailabilityCandidate(c collector.Collector, family availabilityFamily) 
 	}
 	if highVolume, ok := c.(collectors.HighVolume); ok {
 		candidate.HighVolume = highVolume.HighVolume()
+	}
+	if unsupported, ok := c.(collectors.AppOnlyUnsupported); ok {
+		candidate.AppOnlyUnsupported = unsupported.AppOnlyUnsupported()
 	}
 	if requirer, ok := c.(license.CapabilityRequirer); ok {
 		candidate.Capability = requirer.RequiredCapability()
@@ -257,7 +261,7 @@ func resolveAvailabilityStatic(
 		static.Reason = availability.ReasonTransportNotConfigured
 		return static
 	}
-	if reason := selection.optInReason(candidate.Experimental, candidate.HighVolume); reason != "" {
+	if reason := selection.optInReason(candidate.Experimental, candidate.HighVolume, candidate.AppOnlyUnsupported); reason != "" {
 		static.State = availability.StateDisabled
 		static.Reason = reason
 		return static

@@ -35,7 +35,10 @@ func selectCollector(cfg *config.Config, tenantID, name string, profiles, volume
 	return selection
 }
 
-func (s collectorSelection) optInReason(experimental, highVolume bool) availability.Reason {
+func (s collectorSelection) optInReason(experimental, highVolume, appOnlyUnsupported bool) availability.Reason {
+	if appOnlyUnsupported && !s.explicit {
+		return availability.ReasonAppOnlyUnsupported
+	}
 	if experimental && !s.explicit {
 		return availability.ReasonExperimentalNotEnabled
 	}

@@ -23948,6 +23948,9 @@
                               "high_volume_not_enabled": {
                                 "text": "High-volume collector not enabled"
                               },
+                              "app_only_unsupported": {
+                                "text": "Application access not supported by Microsoft"
+                              },
                               "disabled_by_config": {
                                 "text": "Disabled by configuration"
                               },

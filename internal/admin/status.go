@@ -836,6 +836,7 @@ func availabilitySkipCategory(point availability.Point) string {
 		return skipCatExperimental
 	case availability.ReasonTransportNotConfigured,
 		availability.ReasonHighVolumeNotEnabled,
+		availability.ReasonAppOnlyUnsupported,
 		availability.ReasonDisabledByConfig,
 		availability.ReasonProfileNotSelected:
 		return skipCatDisabled

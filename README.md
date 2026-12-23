@@ -302,7 +302,8 @@ regenerates it from every registration path and fails on drift.
 
 Beta Graph collectors implement `Experimental` and are off unless explicitly
 enabled. High-traffic collectors implement a separate `HighVolume` opt-in; a GA
-firehose is not mislabeled as beta.
+firehose is not mislabeled as beta. A collector whose endpoint Microsoft does not
+support with application permissions is also off unless explicitly enabled.
 
 ## Source boundaries and correctness contracts
 

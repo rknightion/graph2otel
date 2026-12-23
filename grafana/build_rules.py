@@ -130,6 +130,9 @@ def _m(name: str) -> str:
 # degrades forever on every tenant and no grant, licence or operator action can
 # clear it. Each entry names the collector and the evidence.
 #
+# Empty today: a collector Microsoft does not support app-only declares
+# collectors.AppOnlyUnsupported and does not run unless config enables it.
+#
 # Deliberately a per-collector list, NEVER a blanket exclusion by cause or state
 # (e.g. state="blocked" / cause="permission_denied"): a REVOKED consent grant
 # produces the identical outcome, and catching that is the reason the rule
@@ -138,12 +141,7 @@ def _m(name: str) -> str:
 # unlicensed on one tenant (disable the collector for that tenant instead).
 # ---------------------------------------------------------------------------
 
-DEGRADED_RULE_UNSUPPORTED_COLLECTORS = {
-    "purview.retention_labels": "Microsoft documents Application access as not supported for "
-    "/security/labels/retentionLabels and /security/triggerTypes/retentionEventTypes; "
-    "both 500 DataInsightsRequestError app-only even with RecordsManagement.Read.All "
-    "granted (docs/collectors.md).",
-}
+DEGRADED_RULE_UNSUPPORTED_COLLECTORS: dict[str, str] = {}
 
 
 def _known_collectors() -> set:
@@ -555,8 +553,8 @@ RULES = [
         "grant (actionable: re-consent the app role) and an endpoint the tenant is simply "
         "not licensed for (not actionable: the collector correctly declines it forever, "
         "which is why g2o-collector-staleness deliberately stays silent for that case since "
-        "#408). Collectors whose endpoint Microsoft does not support app-only at all "
-        "(purview.retention_labels) are excluded by name in the rule source. Read cause= on the WARN 'collector completed with degraded outcome' line, or "
+        "#408). A collector whose endpoint Microsoft does not support app-only is off "
+        "unless config enables it. Read cause= on the WARN 'collector completed with degraded outcome' line, or "
         "graph2otel_collection_outcomes_total, to tell them apart. Warning rather than critical "
         "because neither cause is a 3am page: the unlicensed one can never be actioned at "
         "all, and a revoked grant has already been broken for six hours by the time this "

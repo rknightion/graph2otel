@@ -22,6 +22,9 @@ Read before adding or changing any metric, log attribute, namespace or opt-in ga
   "expensive": it tells an operator a GA endpoint is beta while hiding the one fact they need. A
   `HighVolume` collector MUST carry a **measured** volume figure in its `collectordoc`
   annotation; "high volume" with no number is not something anyone can plan capacity against.
+- **`AppOnlyUnsupported` is a third, separate opt-in.** It marks a collector that reads an
+  endpoint Microsoft lists as not supported for application permissions. The availability reason
+  is `app_only_unsupported`. Do not use either interface above for it.
 
 ## Stamped attributes
 
