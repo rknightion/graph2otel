@@ -35,6 +35,7 @@ import os
 import re
 import sys
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
 
@@ -211,6 +212,22 @@ class TestCoverageGate(unittest.TestCase):
             "intune.uxa.boot_time_ms",
             CAT.metrics_referenced_by("rate(intune_uxa_boot_time_ms_milliseconds_bucket{}[5m])"),
         )
+
+
+class TestNativeHistograms(unittest.TestCase):
+    def test_native_histograms_are_not_read_through_bucket_series(self):
+        """A native histogram has no _bucket series, so such a query is always empty."""
+        root = Path(__file__).resolve().parents[2]
+        provider = (root / "internal/telemetry/provider.go").read_text()
+        block = provider.split("var nativeHistogramInstruments = []string{", 1)[1].split("}", 1)[0]
+        native = re.findall(r'"([^"]+)"', block)
+        self.assertTrue(native)
+        board = (root / "dashboards/graph2otel.json").read_text()
+        for name in native:
+            with self.subTest(metric=name):
+                prom = CAT.metric(name).prom
+                self.assertIn(f"rate({prom}{{", board)
+                self.assertNotIn(f"{prom}_bucket", board)
 
 
 class TestSelfObservabilityScopeGate(unittest.TestCase):

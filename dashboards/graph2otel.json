@@ -9651,7 +9651,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "histogram_quantile(0.95, sum by (le, request_method, tenant_id) (rate(entra_graph_activity_request_duration_milliseconds_bucket{tenant_id=~\"$tenant\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.95, sum by (request_method, tenant_id) (rate(entra_graph_activity_request_duration_milliseconds{tenant_id=~\"$tenant\"}[$__rate_interval])))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
@@ -9741,7 +9741,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "histogram_quantile(0.95, sum by (le, request_method, tenant_id) (rate(entra_graph_activity_response_size_bytes_bucket{tenant_id=~\"$tenant\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.95, sum by (request_method, tenant_id) (rate(entra_graph_activity_response_size_bytes{tenant_id=~\"$tenant\"}[$__rate_interval])))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
