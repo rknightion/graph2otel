@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: operator
+---
+
 # Why This Exporter
 
 *Last reviewed: 2026-08.*

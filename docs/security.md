@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: operator
+---
+
 # Security & data handling
 
 This page summarizes graph2otel's operational security posture — what data it handles,

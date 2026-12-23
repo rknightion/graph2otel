@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Blob ingest: reading Azure Storage instead of Graph
 
 Some signals have **no Microsoft Graph read endpoint at all** — Graph cannot see them, no

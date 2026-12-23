@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Alert runbooks
 
 One section per shipped rule. Every rule under

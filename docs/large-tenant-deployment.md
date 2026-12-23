@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Large-tenant deployment
 
 Choose the source for each signal before sizing the process. A larger pod can

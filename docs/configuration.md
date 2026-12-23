@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: operator
+---
+
 # Configuration
 
 Config is layered, lowest precedence first: **built-in defaults** < an optional

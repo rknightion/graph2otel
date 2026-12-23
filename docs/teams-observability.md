@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Teams observability
 
 Use the Teams profile for call and media investigation, PSTN and Direct Routing

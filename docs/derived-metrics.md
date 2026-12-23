@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: contributor
+---
+
 # Derived metrics: emit natively, or query the log twin?
 
 Every diagnostic signal read from blobs or Event Hub has a log twin (see [Signals](signals.md)). Some of

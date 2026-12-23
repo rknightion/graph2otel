@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: contributor
+---
+
 # Graph API gotchas — the live-verified quirk ledger
 
 Every entry here was verified against a real tenant (m7kni) under the poller's own

@@ -1,6 +1,8 @@
 ---
 title: FAQ
 description: Answers on Graph permissions, app-only auth, data handling, throttling, and restart behaviour, each pointing to the authoritative page.
+kind: reference
+reader: operator
 ---
 
 # Frequently Asked Questions

@@ -1,6 +1,8 @@
 ---
 title: Environment Variables
 description: Reference every G2O_* environment variable, its default value, configuration precedence, and the graph2otel behavior it controls.
+kind: reference
+reader: operator
 ---
 
 # Environment-variable reference

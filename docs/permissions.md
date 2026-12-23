@@ -1,3 +1,8 @@
+---
+kind: guide
+reader: operator
+---
+
 # Permission setup
 
 `graph2otel` authenticates against each configured tenant as an app-only (client-credentials)

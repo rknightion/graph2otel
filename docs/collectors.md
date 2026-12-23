@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: operator
+---
+
 # Collector reference
 
 Every collector `graph2otel` ships: what it collects, where it reads from, the permission it needs,
