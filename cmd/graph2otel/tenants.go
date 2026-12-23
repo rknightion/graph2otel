@@ -193,6 +193,17 @@ func startTenantsWithBuilders(
 	return sources, skips, limiter, wg.Wait, nil
 }
 
+// lookupTenantConfig returns the first matching tenant, or the zero config
+// when absent. Callers that require an explicitly configured tenant check found.
+func lookupTenantConfig(cfg *config.Config, tenantID string) (config.TenantConfig, bool) {
+	for i := range cfg.Tenants {
+		if cfg.Tenants[i].TenantID == tenantID {
+			return cfg.Tenants[i], true
+		}
+	}
+	return config.TenantConfig{}, false
+}
+
 func startupFailedInventory(
 	inventory []availability.Static,
 	cfg *config.Config,
@@ -204,7 +215,8 @@ func startupFailedInventory(
 	candidates := availabilityCandidates()
 	selected := make([]availabilityCandidate, 0, 148)
 	statics := make([]availability.Static, 0, 148)
-	blobConfigured := tenantBlobAccountURL(cfg, tenantID) != ""
+	tenant, _ := lookupTenantConfig(cfg, tenantID)
+	blobConfigured := tenant.BlobIngest.AccountURL != ""
 	for start := 0; start < len(candidates); {
 		end := start + 1
 		for end < len(candidates) && candidates[end].Name == candidates[start].Name {
@@ -214,7 +226,7 @@ func startupFailedInventory(
 			cfg, tenantID, candidates[start:end], blobConfigured,
 		)
 		static := resolveAvailabilityStatic(
-			cfg, tenantID, candidate, caps, licenseKnown, blobConfigured, fallback,
+			cfg, tenantID, &tenant, candidate, caps, licenseKnown, fallback,
 		)
 		if static.State != availability.StateDisabled {
 			static.State = availability.StateStartupFailed
@@ -246,7 +258,8 @@ func applyAvailabilityStartupFailures(
 	candidates := availabilityCandidates()
 	selected := make([]availabilityCandidate, 0, len(inventory))
 	statics := make([]availability.Static, 0, len(inventory))
-	blobConfigured := tenantBlobAccountURL(cfg, tenantID) != ""
+	tenant, _ := lookupTenantConfig(cfg, tenantID)
+	blobConfigured := tenant.BlobIngest.AccountURL != ""
 	for start := 0; start < len(candidates); {
 		end := start + 1
 		for end < len(candidates) && candidates[end].Name == candidates[start].Name {
@@ -256,7 +269,7 @@ func applyAvailabilityStartupFailures(
 			cfg, tenantID, candidates[start:end], blobConfigured,
 		)
 		static := resolveAvailabilityStatic(
-			cfg, tenantID, candidate, caps, licenseKnown, blobConfigured, fallback,
+			cfg, tenantID, &tenant, candidate, caps, licenseKnown, fallback,
 		)
 		for _, failure := range failures {
 			if !availabilityFailureMatches(failure, candidate) ||
@@ -527,11 +540,12 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// shorter default interval; widening either interval past 30m (large-tenant
 	// tuning) just reduces the reuse rate, never correctness.
 	fleet := collectors.NewCachingFleetFetcher(gc, "https://graph.microsoft.com/v1.0", 30*time.Minute)
+	tenant, _ := lookupTenantConfig(cfg, ta.TenantID)
 	deps := collectors.Deps{
 		Profiles: cfg.SelectedProfiles(ta.TenantID),
 		Graph:    gc, TenantID: ta.TenantID, Logger: tlog, Caps: caps,
 		Export: exporter, Fleet: fleet, Store: store,
-		PrivilegedGroupAllowlist: tenantPrivilegedGroupIDs(cfg, ta.TenantID),
+		PrivilegedGroupAllowlist: tenant.PrivilegedGroups.GroupIDs,
 	}
 	// Both the Teams admin client and the tenant's sites file are needed by the
 	// snapshot path (teams.network_topology reconciles subnets against the CSV),
@@ -560,10 +574,10 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// duplicate. blobConfigured guards the source=blob path from silently
 	// disabling a collector when there is no blob source to switch to.
 	polledNames := map[string]bool{}
-	blobConfigured := tenantBlobAccountURL(cfg, ta.TenantID) != ""
+	blobConfigured := tenant.BlobIngest.AccountURL != ""
 	// Resolve the authenticated self identity once for both diagnostic variants
 	// and the Graph-polled service-principal sign-in stream.
-	selfIdentity := resolveTenantSelfIdentity(ctx, cfg, ta, logger)
+	selfIdentity := resolveTenantSelfIdentity(ctx, &tenant, ta, logger)
 	hubFailure, err := registerEventHubCollectors(cfg, ta, caps, store, tlog, selfIdentity, registry,
 		skips, paths.blob, inventory, &availabilityFailures, emitter)
 	if err != nil {
@@ -641,7 +655,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// independent client-side rate limiters over one service — that is, no
 	// effective limit at all — so both paths share this instance. It is nil, and
 	// buildErr is nil, for a tenant with no exchange_online block.
-	exoClient, exoBuildErr := tenantEXOClient(cfg, ta, tlog, emitter)
+	exoClient, exoBuildErr := tenantEXOClient(tenant.ExchangeOnline, ta, tlog, emitter)
 	wdeps := collectors.WindowDeps{
 		Graph:                  gc,
 		EXO:                    exoClient,
@@ -706,7 +720,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// that has provisioned no storage account registers none of these, so a
 	// default deployment is untouched.
 	if reason := registerBlobCollectors(
-		cfg, ta, caps, store, tlog, selfIdentity, registry, skips, polledNames, paths.blob,
+		cfg, tenant.BlobIngest.AccountURL, ta, caps, store, tlog, selfIdentity, registry, skips, polledNames, paths.blob,
 		func(accountURL string, ta *auth.TenantAuth) (blobpipeline.Source, error) {
 			return blobpipeline.NewAzureSource(accountURL, ta.Cred)
 		},
@@ -727,7 +741,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// the tenant's existing credential just requests a different audience, so
 	// these are default-on.
 	if reason := registerO365Collectors(
-		cfg, ta, caps, store, tlog, emitter, registry, skips, paths.o365,
+		cfg, tenant.O365Activity, ta, caps, store, tlog, emitter, registry, skips, paths.o365,
 		o365activityclient.NewClient,
 		inventory,
 		&availabilityFailures,
@@ -743,7 +757,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// tenant's mdca.portal_url is the switch, so a tenant with no mdca block
 	// registers none of these.
 	if reason := registerMDCACollectors(
-		cfg, ta, caps, store, tlog, emitter, registry, skips, paths.mdca,
+		cfg, tenant.MDCA, ta, caps, store, tlog, emitter, registry, skips, paths.mdca,
 		mdcaclient.NewClient,
 		inventory,
 		&availabilityFailures,
@@ -761,7 +775,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// advance and that most tenants will not have, so the switch is
 	// exchange_online.enabled rather than the presence of a URL or token.
 	if reason := registerEXOCollectors(
-		cfg, ta, caps, tlog, exoClient, exoBuildErr, registry, skips, paths.exo,
+		cfg, &tenant, ta, caps, tlog, exoClient, exoBuildErr, registry, skips, paths.exo,
 		inventory,
 		&availabilityFailures,
 	); reason != "" {
@@ -780,7 +794,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	// humans in the Defender portal (#106), so an operator turns it on
 	// deliberately.
 	if reason := registerHuntCollectors(
-		cfg, ta, caps, tlog, emitter, registry, skips, paths.hunt,
+		cfg, tenant.Hunting, ta, caps, tlog, emitter, registry, skips, paths.hunt,
 		huntclient.NewClient,
 		inventory,
 		&availabilityFailures,
@@ -1003,6 +1017,7 @@ func blobTwinSelected(name string, polledNames map[string]bool, source string) b
 
 func registerBlobCollectors(
 	cfg *config.Config,
+	accountURL string,
 	ta *auth.TenantAuth,
 	caps license.Capabilities,
 	store *checkpoint.Store,
@@ -1016,7 +1031,6 @@ func registerBlobCollectors(
 	inventory []availability.Static,
 	failures *[]availabilityStartupFailure,
 ) availability.Reason {
-	accountURL := tenantBlobAccountURL(cfg, ta.TenantID)
 	if accountURL == "" {
 		return ""
 	}
@@ -1083,6 +1097,7 @@ func registerBlobCollectors(
 // documented way this whole class of path gets misdiagnosed.
 func registerO365Collectors(
 	cfg *config.Config,
+	activity config.O365ActivityConfig,
 	ta *auth.TenantAuth,
 	caps license.Capabilities,
 	store *checkpoint.Store,
@@ -1095,7 +1110,7 @@ func registerO365Collectors(
 	inventory []availability.Static,
 	failures *[]availabilityStartupFailure,
 ) availability.Reason {
-	types, recordTypeIDs, err := tenantO365Selection(cfg, ta.TenantID)
+	types, recordTypeIDs, err := o365Selection(activity)
 	if err != nil {
 		tlog.Error("o365 activity disabled: invalid content_types", "error", err)
 		recordO365Skips(
@@ -1171,6 +1186,7 @@ func registerO365Collectors(
 // lane — "silently doing nothing" and "no data yet" must never look alike.
 func registerMDCACollectors(
 	cfg *config.Config,
+	mc config.MDCAConfig,
 	ta *auth.TenantAuth,
 	caps license.Capabilities,
 	store *checkpoint.Store,
@@ -1183,7 +1199,6 @@ func registerMDCACollectors(
 	inventory []availability.Static,
 	failures *[]availabilityStartupFailure,
 ) availability.Reason {
-	mc := tenantMDCAConfig(cfg, ta.TenantID)
 	if !mc.Configured() {
 		return "" // opt-out: no mdca block, nothing to register or skip.
 	}
@@ -1278,12 +1293,12 @@ func skipTeamsAdminCollector(c collector.Collector, clientErr error) bool {
 }
 
 func tenantEXOClient(
-	cfg *config.Config,
+	exo config.ExchangeOnlineConfig,
 	ta *auth.TenantAuth,
 	tlog *slog.Logger,
 	emitter telemetry.Emitter,
 ) (collectors.EXOClient, error) {
-	if !tenantEXOConfig(cfg, ta.TenantID).Enabled {
+	if !exo.Enabled {
 		return nil, nil
 	}
 	client, err := exoclient.NewClient(ta, exoclient.Options{Emitter: emitter, Logger: tlog})
@@ -1309,6 +1324,7 @@ func tenantEXOClient(
 // rather than inferred — see config.ExchangeOnlineConfig.
 func registerEXOCollectors(
 	cfg *config.Config,
+	tenant *config.TenantConfig,
 	ta *auth.TenantAuth,
 	caps license.Capabilities,
 	tlog *slog.Logger,
@@ -1320,7 +1336,7 @@ func registerEXOCollectors(
 	inventory []availability.Static,
 	failures *[]availabilityStartupFailure,
 ) availability.Reason {
-	if !tenantEXOConfig(cfg, ta.TenantID).Enabled {
+	if !tenant.ExchangeOnline.Enabled {
 		return "" // opt-out: no exchange_online block, nothing to register or skip.
 	}
 
@@ -1334,7 +1350,7 @@ func registerEXOCollectors(
 		return availability.ReasonTransportInitializationFailed
 	}
 
-	perMailbox := tenantExoPerMailboxConfig(cfg, ta.TenantID)
+	perMailbox := tenant.ExoPerMailbox
 	edeps := collectors.EXODeps{
 		Client:   client,
 		TenantID: ta.TenantID,
@@ -1371,31 +1387,6 @@ func registerEXOCollectors(
 	return ""
 }
 
-// tenantEXOConfig returns the tenant's Exchange Online block, or a zero
-// (opt-out) value if the tenant is not found.
-func tenantEXOConfig(cfg *config.Config, tenantID string) config.ExchangeOnlineConfig {
-	for _, t := range cfg.Tenants {
-		if t.TenantID == tenantID {
-			return t.ExchangeOnline
-		}
-	}
-	return config.ExchangeOnlineConfig{}
-}
-
-// tenantExoPerMailboxConfig returns the tenant's per-mailbox fan-out block, or
-// the zero block (opt-out) when the tenant is not found. Same shape as
-// tenantEXOConfig — the two gates are independent: exchange_online turns the
-// transport on, exo_per_mailbox additionally allows the collectors whose cost
-// is linear in mailbox count.
-func tenantExoPerMailboxConfig(cfg *config.Config, tenantID string) config.ExoPerMailboxConfig {
-	for _, t := range cfg.Tenants {
-		if t.TenantID == tenantID {
-			return t.ExoPerMailbox
-		}
-	}
-	return config.ExoPerMailboxConfig{}
-}
-
 // registerHuntCollectors wires the tenant's advanced-hunting collectors (#249),
 // the seventh registration path.
 //
@@ -1411,6 +1402,7 @@ func tenantExoPerMailboxConfig(cfg *config.Config, tenantID string) config.ExoPe
 // is why the switch is explicit rather than inferred — see config.HuntingConfig.
 func registerHuntCollectors(
 	cfg *config.Config,
+	hunting config.HuntingConfig,
 	ta *auth.TenantAuth,
 	caps license.Capabilities,
 	tlog *slog.Logger,
@@ -1422,7 +1414,7 @@ func registerHuntCollectors(
 	inventory []availability.Static,
 	failures *[]availabilityStartupFailure,
 ) availability.Reason {
-	if !tenantHuntingConfig(cfg, ta.TenantID).Enabled {
+	if !hunting.Enabled {
 		return "" // opt-out: no hunting block, nothing to register or skip.
 	}
 
@@ -1454,17 +1446,6 @@ func registerHuntCollectors(
 	return ""
 }
 
-// tenantHuntingConfig returns the tenant's advanced-hunting block, or a zero
-// (opt-out) value if the tenant is not found.
-func tenantHuntingConfig(cfg *config.Config, tenantID string) config.HuntingConfig {
-	for _, t := range cfg.Tenants {
-		if t.TenantID == tenantID {
-			return t.Hunting
-		}
-	}
-	return config.HuntingConfig{}
-}
-
 // recordMDCASkips marks every MDCA collector absent-with-a-reason. Constructed
 // with a nil Client purely to read each collector's Name(); the factories do no
 // I/O at construction.
@@ -1483,17 +1464,6 @@ func recordMDCASkips(
 		}
 		skips[admin.SkipKey{TenantID: ta.TenantID, Collector: rw.Collector.Name()}] = reason
 	}
-}
-
-// tenantMDCAConfig returns the tenant's MDCA block, or a zero (opt-out) value if
-// the tenant is not found.
-func tenantMDCAConfig(cfg *config.Config, tenantID string) config.MDCAConfig {
-	for _, t := range cfg.Tenants {
-		if t.TenantID == tenantID {
-			return t.MDCA
-		}
-	}
-	return config.MDCAConfig{}
 }
 
 // recordO365Skips marks every O365 collector absent-with-a-reason. Constructed
@@ -1516,49 +1486,19 @@ func recordO365Skips(
 	}
 }
 
-// tenantO365Selection resolves the tenant's subscriptions and local record
-// filter. Empty content types use the collector's own defaults. Validate the
-// subscription names here so a typo fails at startup rather than on every tick.
-func tenantO365Selection(cfg *config.Config, tenantID string) ([]o365activityclient.ContentType, []int64, error) {
-	for _, t := range cfg.Tenants {
-		if t.TenantID != tenantID {
-			continue
+// o365Selection resolves subscriptions and the local record filter. Empty
+// content types use the collector's own defaults. Validate subscription names
+// here so a typo fails at startup rather than on every tick.
+func o365Selection(activity config.O365ActivityConfig) ([]o365activityclient.ContentType, []int64, error) {
+	var types []o365activityclient.ContentType
+	for _, s := range activity.ContentTypes {
+		ct := o365activityclient.ContentType(s)
+		if !ct.Valid() {
+			return nil, nil, fmt.Errorf("unknown content type %q (valid: %v)", s, o365activityclient.ContentTypes())
 		}
-		var types []o365activityclient.ContentType
-		for _, s := range t.O365Activity.ContentTypes {
-			ct := o365activityclient.ContentType(s)
-			if !ct.Valid() {
-				return nil, nil, fmt.Errorf("unknown content type %q (valid: %v)", s, o365activityclient.ContentTypes())
-			}
-			types = append(types, ct)
-		}
-		return types, t.O365Activity.RecordTypeAllowList, nil
+		types = append(types, ct)
 	}
-	return nil, nil, nil
-}
-
-// tenantBlobAccountURL returns the storage account URL configured for tenantID,
-// or "" when blob ingest is off for it.
-// tenantPrivilegedGroupIDs returns the tenant's configured privileged-group
-// allowlist (#337), or nil when the tenant configured none — which is the
-// opt-out: the collector registers and no-ops rather than being absent, so its
-// documented surface does not change with configuration.
-func tenantPrivilegedGroupIDs(cfg *config.Config, tenantID string) []string {
-	for _, t := range cfg.Tenants {
-		if t.TenantID == tenantID {
-			return t.PrivilegedGroups.GroupIDs
-		}
-	}
-	return nil
-}
-
-func tenantBlobAccountURL(cfg *config.Config, tenantID string) string {
-	for _, t := range cfg.Tenants {
-		if t.TenantID == tenantID {
-			return t.BlobIngest.AccountURL
-		}
-	}
-	return ""
+	return types, activity.RecordTypeAllowList, nil
 }
 
 const (
@@ -1591,20 +1531,11 @@ func (i tenantSelfIdentity) applyBlob(deps *collectors.BlobDeps) {
 // or raw credential error.
 func resolveTenantSelfIdentity(
 	ctx context.Context,
-	cfg *config.Config,
+	tenant *config.TenantConfig,
 	ta *auth.TenantAuth,
 	logger *slog.Logger,
 ) tenantSelfIdentity {
-	var configuredClientID string
-	enabled := false
-	for _, tenant := range cfg.Tenants {
-		if tenant.TenantID == ta.TenantID {
-			enabled = tenant.ExcludeSelf
-			configuredClientID = tenant.ClientID
-			break
-		}
-	}
-	if !enabled {
+	if !tenant.ExcludeSelf {
 		return tenantSelfIdentity{}
 	}
 
@@ -1617,10 +1548,10 @@ func resolveTenantSelfIdentity(
 		)
 		return tenantSelfIdentity{}
 	}
-	if configuredClientID != "" && configuredClientID != appID {
+	if tenant.ClientID != "" && tenant.ClientID != appID {
 		tlog.Warn(
 			"configured client_id does not match authenticated application identity",
-			"configured_client_id", configuredClientID,
+			"configured_client_id", tenant.ClientID,
 			"authenticated_app_id", appID,
 		)
 	}

@@ -166,7 +166,8 @@ func resolveAvailabilityInventory(
 		cfg = &config.Config{}
 	}
 	candidates := availabilityCandidates()
-	blobConfigured := tenantBlobAccountURL(cfg, tenantID) != ""
+	tenant, _ := lookupTenantConfig(cfg, tenantID)
+	blobConfigured := tenant.BlobIngest.AccountURL != ""
 	statics := make([]availability.Static, 0, 148)
 	selectedCandidates := make([]availabilityCandidate, 0, 148)
 
@@ -179,7 +180,7 @@ func resolveAvailabilityInventory(
 			cfg, tenantID, candidates[start:end], blobConfigured,
 		)
 		statics = append(statics, resolveAvailabilityStatic(
-			cfg, tenantID, selected, caps, licenseKnown, blobConfigured, fallback,
+			cfg, tenantID, &tenant, selected, caps, licenseKnown, fallback,
 		))
 		selectedCandidates = append(selectedCandidates, selected)
 		start = end
@@ -239,10 +240,10 @@ func selectAvailabilityCandidate(
 func resolveAvailabilityStatic(
 	cfg *config.Config,
 	tenantID string,
+	tenant *config.TenantConfig,
 	candidate availabilityCandidate,
 	caps license.Capabilities,
 	licenseKnown bool,
-	blobConfigured bool,
 	fallback bool,
 ) availability.Static {
 	static := availability.Static{
@@ -256,7 +257,7 @@ func resolveAvailabilityStatic(
 		static.Reason = selection.disabled
 		return static
 	}
-	if !availabilityTransportConfigured(cfg, tenantID, candidate, blobConfigured) {
+	if !availabilityTransportConfigured(cfg, tenantID, tenant, candidate) {
 		static.State = availability.StateDisabled
 		static.Reason = availability.ReasonTransportNotConfigured
 		return static
@@ -351,31 +352,31 @@ func availabilityStaticActive(static availability.Static) bool {
 func availabilityTransportConfigured(
 	cfg *config.Config,
 	tenantID string,
+	tenant *config.TenantConfig,
 	candidate availabilityCandidate,
-	blobConfigured bool,
 ) bool {
 	switch candidate.Family {
 	case availabilityFamilyBlob:
 		if candidate.Transport == telemetry.TransportEventHub {
 			return cfg.TenantEventHub(tenantID).Configured()
 		}
-		return blobConfigured
+		return tenant.BlobIngest.AccountURL != ""
 	case availabilityFamilyMDCA:
-		return tenantMDCAConfig(cfg, tenantID).Configured()
+		return tenant.MDCA.Configured()
 	case availabilityFamilyEXO:
-		return tenantEXOConfig(cfg, tenantID).Enabled
+		return tenant.ExchangeOnline.Enabled
 	case availabilityFamilyHunt:
-		return tenantHuntingConfig(cfg, tenantID).Enabled
+		return tenant.Hunting.Enabled
 	case availabilityFamilyWindow:
 		switch candidate.Transport {
 		case telemetry.TransportExchangeOnline:
-			return tenantEXOConfig(cfg, tenantID).Enabled
+			return tenant.ExchangeOnline.Enabled
 		case telemetry.TransportVAAC:
 			return cfg.TenantVAAC(tenantID).Enabled
 		}
 	case availabilityFamilySnapshot:
 		if candidate.Name == "graph2otel.blob_categories" {
-			return blobConfigured
+			return tenant.BlobIngest.AccountURL != ""
 		}
 		if candidate.Transport == telemetry.TransportTeamsAdmin {
 			return cfg.TenantTeamsAdminAPI(tenantID).Enabled

@@ -81,7 +81,7 @@ func TestO365ActivityRecordTypeAllowList(t *testing.T) {
 			reg, rec := collector.NewRegistry(), telemetrytest.New()
 			var failures []availabilityStartupFailure
 			reason := registerO365Collectors(
-				cfg, startupTenantAuth(tenantID), nil, checkpoint.NewStore(t.TempDir()),
+				cfg, cfg.Tenants[0].O365Activity, startupTenantAuth(tenantID), nil, checkpoint.NewStore(t.TempDir()),
 				slog.New(slog.NewTextHandler(io.Discard, nil)), rec.Emitter(), reg,
 				map[admin.SkipKey]string{}, collectors.O365All(),
 				func(ta *auth.TenantAuth, opts o365activityclient.Options) (*o365activityclient.Client, error) {

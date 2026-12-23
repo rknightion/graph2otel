@@ -105,13 +105,15 @@ func TestAvailabilityTransportConfiguredTeamsAdminSnapshot(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := teamsAdminConfig(tt.enabled)
-			if got := availabilityTransportConfigured(cfg, teamsAdminTenant, candidate, false); got != tt.want {
+			tenant, _ := lookupTenantConfig(cfg, teamsAdminTenant)
+			other, _ := lookupTenantConfig(cfg, teamsAdminOtherTenant)
+			if got := availabilityTransportConfigured(cfg, teamsAdminTenant, &tenant, candidate); got != tt.want {
 				t.Errorf("teams_admin snapshot configured = %t, want %t", got, tt.want)
 			}
-			if !availabilityTransportConfigured(cfg, teamsAdminTenant, graph, false) {
+			if !availabilityTransportConfigured(cfg, teamsAdminTenant, &tenant, graph) {
 				t.Error("graph snapshot candidate lost its default-on configuration")
 			}
-			if availabilityTransportConfigured(cfg, teamsAdminOtherTenant, candidate, false) {
+			if availabilityTransportConfigured(cfg, teamsAdminOtherTenant, &other, candidate) {
 				t.Error("one tenant's opt-in configured the transport for another tenant")
 			}
 		})
