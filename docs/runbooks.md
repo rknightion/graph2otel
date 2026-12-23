@@ -214,8 +214,8 @@ also firing, fix that first, since staleness is the symptom. Check the exporter'
 own logs for the collector name.
 
 **What this rule no longer covers:** a collector that hits a permanent 403 and
-*declines* the run — it records `permission_denied`, returns no error, and stamps
-last-success, so staleness stays flat and this rule stays silent. That is
+*declines* the run - it records `permission_denied`, returns no error, and resets
+staleness without updating the last-success timestamp, so this rule stays silent. That is
 deliberate: an endpoint the tenant is not licensed for can never be actioned, and
 before #408 it paged critical forever. `g2o-collector-degraded-sustained` is the
 rule that covers that collector now, at warning. A 403 the collector could *not*
@@ -312,7 +312,7 @@ never appear; a collector that has not yet completed a window is absent rather
 than reported as infinitely stale.
 
 **Evaluator error:** `Error`. Both metrics carry exactly `(tenant_id,
-collector)`, so the division is a one-to-one vector match with no
+io_m7kni_exporter_collector_name)`, so the division is a one-to-one vector match with no
 `on()`/`ignoring()` — an error here is a datasource or expression problem, not a
 tenant one.
 
