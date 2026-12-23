@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -483,13 +484,7 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	}
 	inventory = resolveAvailabilityInventory(cfg, ta.TenantID, caps, licenseKnown)
 	license.EmitLicenseTier(emitter, ta.TenantID, caps)
-	// A collector the inventory disables never reaches gateCollector, so the
-	// reason for an app-only-unsupported one is logged here.
-	for _, static := range inventory {
-		if static.Reason == availability.ReasonAppOnlyUnsupported {
-			tlog.Info("skipping collector", "collector", static.Collector, "reason", appOnlyUnsupportedSkip)
-		}
-	}
+	logInventoryOptInSkips(tlog, inventory)
 
 	registry := collector.NewRegistry()
 
@@ -1683,6 +1678,39 @@ func collectorEnabledForConfig(c collector.Collector, cfg *config.Config, tenant
 	return enabled
 }
 
+// logInventoryOptInSkips says why opt-in collectors are off. The inventory
+// disables them before start-up, so they never reach gateCollector. Beta and
+// high-volume collectors are many, so each reason gets one line that names them.
+func logInventoryOptInSkips(tlog *slog.Logger, inventory []availability.Static) {
+	var beta, highVolume []string
+	for _, static := range inventory {
+		switch static.Reason {
+		case availability.ReasonAppOnlyUnsupported:
+			tlog.Info("skipping collector", "collector", static.Collector, "reason", appOnlyUnsupportedSkip)
+		case availability.ReasonExperimentalNotEnabled:
+			beta = append(beta, static.Collector)
+		case availability.ReasonHighVolumeNotEnabled:
+			highVolume = append(highVolume, static.Collector)
+		}
+	}
+	for _, group := range []struct {
+		reason string
+		names  []string
+	}{{experimentalSkip, beta}, {highVolumeSkip, highVolume}} {
+		if len(group.names) == 0 {
+			continue
+		}
+		slices.Sort(group.names)
+		tlog.Info("skipping collectors", "reason", group.reason, "count", len(group.names), "collectors", strings.Join(group.names, ","))
+	}
+}
+
+// The skip reasons an operator reads for the other opt-in collectors.
+const (
+	experimentalSkip = "beta; enable explicitly to opt in"
+	highVolumeSkip   = "high volume; enable explicitly to opt in"
+)
+
 // appOnlyUnsupportedSkip is the skip reason an operator reads for an
 // AppOnlyUnsupported collector.
 const appOnlyUnsupportedSkip = "Microsoft does not support application access; enable explicitly to opt in"
@@ -1717,9 +1745,9 @@ func collectorGate(c collector.Collector, cfg *config.Config, tenantID string, c
 	case availability.ReasonAppOnlyUnsupported:
 		return 0, false, appOnlyUnsupportedSkip
 	case availability.ReasonExperimentalNotEnabled:
-		return 0, false, "beta; enable explicitly to opt in"
+		return 0, false, experimentalSkip
 	case availability.ReasonHighVolumeNotEnabled:
-		return 0, false, "high volume; enable explicitly to opt in"
+		return 0, false, highVolumeSkip
 	}
 	return selection.interval, true, ""
 }
