@@ -56,25 +56,30 @@ func (e *eventLagEmitter) LogEvent(ev Event) {
 		if lag < 0 {
 			lag = 0
 		}
-		transport := e.defaultTransport
-		if stamped, ok := ev.Attrs[semconv.AttrIngestTransport].(string); ok && stamped != "" {
-			transport = Transport(stamped)
-		}
-		attrs := Attrs{
-			AttrCollector:               e.collector,
-			semconv.AttrIngestTransport: string(transport),
-		}
-		if e.tenant != "" {
-			attrs[semconv.AttrTenantID] = e.tenant
-		}
 		e.Histogram(
 			metricEventLag,
 			semconv.UnitSeconds,
 			"Age of a source event when graph2otel handed its log record to the telemetry emitter.",
 			lag,
 			eventLagBounds,
-			attrs,
+			eventTimeAttrs(ev, e.collector, e.tenant, e.defaultTransport),
 		)
 	}
 	e.Emitter.LogEvent(ev)
+}
+
+// eventTimeAttrs keeps lag observations and horizon drops attributable to the same stream.
+func eventTimeAttrs(ev Event, collector, tenant string, defaultTransport Transport) Attrs {
+	transport, _ := ev.Attrs[semconv.AttrIngestTransport].(string)
+	if transport == "" {
+		transport = string(defaultTransport)
+	}
+	attrs := Attrs{
+		AttrCollector:               collector,
+		semconv.AttrIngestTransport: transport,
+	}
+	if tenant != "" {
+		attrs[semconv.AttrTenantID] = tenant
+	}
+	return attrs
 }
