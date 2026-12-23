@@ -48,6 +48,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/defender/internal/summarygauge"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -195,7 +196,7 @@ func (c *Collector) emitGauges(e telemetry.Emitter, assessments, risk []map[stri
 			semconv.AttrConfigurationCategory: cat,
 			semconv.AttrIsCompliant:           tvm.FmtBool(compliant),
 		}
-		assessPts = appendNumPoint(assessPts, r, "assessments", attrs)
+		assessPts = summarygauge.Append(assessPts, r, "assessments", attrs)
 		if n, ok := r["assessments"].(float64); ok {
 			totals[cat] += int64(n)
 		}
@@ -210,8 +211,8 @@ func (c *Collector) emitGauges(e telemetry.Emitter, assessments, risk []map[stri
 			continue
 		}
 		attrs := telemetry.Attrs{semconv.AttrConfigurationCategory: cat}
-		devPts = appendNumPoint(devPts, r, "noncompliant_devices", attrs)
-		impactPts = appendNumPoint(impactPts, r, "impact_at_risk", attrs)
+		devPts = summarygauge.Append(devPts, r, "noncompliant_devices", attrs)
+		impactPts = summarygauge.Append(impactPts, r, "impact_at_risk", attrs)
 		outcomes.Add(recordoutcome.OutcomeMapped, 1)
 		outcomes.Add(recordoutcome.OutcomeEmitted, 1)
 	}
@@ -263,16 +264,6 @@ func configTwin(r map[string]any) telemetry.Event {
 		Severity: severity,
 		Attrs:    attrs,
 	}
-}
-
-// appendNumPoint appends a gauge point valued at the float64 column src, when
-// present.
-func appendNumPoint(pts []telemetry.GaugePoint, r map[string]any, src string, attrs telemetry.Attrs) []telemetry.GaugePoint {
-	f, ok := r[src].(float64)
-	if !ok {
-		return pts
-	}
-	return append(pts, telemetry.GaugePoint{Value: f, Attrs: attrs})
 }
 
 func init() {

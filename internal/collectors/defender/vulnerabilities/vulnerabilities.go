@@ -61,6 +61,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/defender/internal/summarygauge"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -207,18 +208,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	return errors.Join(errs...)
 }
 
-// appendNumPoint appends a gauge point valued at the float64 column src, when
-// present. A summarize result always carries every aggregated column, so an
-// absent one means the wire changed shape and is skipped rather than emitted as
-// zero.
-func appendNumPoint(pts []telemetry.GaugePoint, r map[string]any, src string, attrs telemetry.Attrs) []telemetry.GaugePoint {
-	f, ok := r[src].(float64)
-	if !ok {
-		return pts
-	}
-	return append(pts, telemetry.GaugePoint{Value: f, Attrs: attrs})
-}
-
 // emitGauges emits the five bounded gauges from the summary rows and returns the
 // per-severity instance totals (summed across the exploit dimension) for
 // partition planning.
@@ -238,11 +227,11 @@ func (c *Collector) emitGauges(e telemetry.Emitter, summary []map[string]any, ou
 			semconv.AttrSeverity:         sev,
 			semconv.AttrExploitAvailable: tvm.FmtBool(exploit),
 		}
-		instPts = appendNumPoint(instPts, r, "instances", attrs)
-		devPts = appendNumPoint(devPts, r, "devices", attrs)
-		cvePts = appendNumPoint(cvePts, r, "cves", attrs)
-		cvssPts = appendNumPoint(cvssPts, r, "max_cvss", attrs)
-		epssPts = appendNumPoint(epssPts, r, "max_epss", attrs)
+		instPts = summarygauge.Append(instPts, r, "instances", attrs)
+		devPts = summarygauge.Append(devPts, r, "devices", attrs)
+		cvePts = summarygauge.Append(cvePts, r, "cves", attrs)
+		cvssPts = summarygauge.Append(cvssPts, r, "max_cvss", attrs)
+		epssPts = summarygauge.Append(epssPts, r, "max_epss", attrs)
 		if n, ok := r["instances"].(float64); ok {
 			totals[sev] += int64(n)
 		}

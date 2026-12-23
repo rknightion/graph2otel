@@ -50,6 +50,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/defender/internal/summarygauge"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -187,9 +188,9 @@ func (c *Collector) emitGauges(e telemetry.Emitter, summary []map[string]any, ou
 			continue
 		}
 		attrs := telemetry.Attrs{semconv.AttrEndOfSupportStatus: status}
-		installPts = appendNumPoint(installPts, r, "installs", attrs)
-		devPts = appendNumPoint(devPts, r, "eos_devices", attrs)
-		prodPts = appendNumPoint(prodPts, r, "products", attrs)
+		installPts = summarygauge.Append(installPts, r, "installs", attrs)
+		devPts = summarygauge.Append(devPts, r, "eos_devices", attrs)
+		prodPts = summarygauge.Append(prodPts, r, "products", attrs)
 		if n, ok := r["installs"].(float64); ok {
 			out = append(out, statusCount{status: status, count: int64(n)})
 		}
@@ -241,16 +242,6 @@ func softwareTwin(r map[string]any) telemetry.Event {
 		Severity: severity,
 		Attrs:    attrs,
 	}
-}
-
-// appendNumPoint appends a gauge point valued at the float64 column src, when
-// present.
-func appendNumPoint(pts []telemetry.GaugePoint, r map[string]any, src string, attrs telemetry.Attrs) []telemetry.GaugePoint {
-	f, ok := r[src].(float64)
-	if !ok {
-		return pts
-	}
-	return append(pts, telemetry.GaugePoint{Value: f, Attrs: attrs})
 }
 
 func init() {
