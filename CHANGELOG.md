@@ -1,5 +1,27 @@
 # Changelog
 
+## [3.0.3](https://github.com/rknightion/graph2otel/compare/v3.0.2...v3.0.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **admin:** freeze paused updates and discard obsolete results ([#1090](https://github.com/rknightion/graph2otel/issues/1090)) ([49a6e7c](https://github.com/rknightion/graph2otel/commit/49a6e7caf827d7497740addbd9fc15938c6bea0d))
+* **cli:** reject unexpected positional arguments ([#1104](https://github.com/rknightion/graph2otel/issues/1104)) ([f3bc203](https://github.com/rknightion/graph2otel/commit/f3bc203ffc16f1abe8deb8d03fad2fa0437e611b))
+* **m365.storage:** infer concealment from available rows ([#1091](https://github.com/rknightion/graph2otel/issues/1091)) ([09ab7ad](https://github.com/rknightion/graph2otel/commit/09ab7ada5b2e3c23c7fe4c1239d2c1b3e8ce4e58))
+
+
+### Refactoring
+
+* **admin:** reuse tenant row counts in fallback status ([#1095](https://github.com/rknightion/graph2otel/issues/1095)) ([edfae57](https://github.com/rknightion/graph2otel/commit/edfae5796bde226e9a1a00d6705ee81196b9c9bf))
+* **cli:** resolve tenant configuration with one lookup ([#1099](https://github.com/rknightion/graph2otel/issues/1099)) ([294d5fa](https://github.com/rknightion/graph2otel/commit/294d5faf83bd8562955514f0f17aff422d010d16))
+* **cli:** share the availability census ([#1103](https://github.com/rknightion/graph2otel/issues/1103)) ([621cee2](https://github.com/rknightion/graph2otel/commit/621cee20ac767ed08084beec158bdec9a2fef2b9))
+* **defender:** share optional summary gauge mapping ([#1106](https://github.com/rknightion/graph2otel/issues/1106)) ([440d012](https://github.com/rknightion/graph2otel/commit/440d0125e31333f1ec09ed97dae9db9230c272c9))
+* **entra:** share bounded slice truncation ([#1107](https://github.com/rknightion/graph2otel/issues/1107)) ([4b93cc5](https://github.com/rknightion/graph2otel/commit/4b93cc55c458e8fe8e315eeddcaffff6ee7840e3))
+* **entra:** share risk detection additional info decoding ([#1092](https://github.com/rknightion/graph2otel/issues/1092)) ([4e4d585](https://github.com/rknightion/graph2otel/commit/4e4d585f4a178424bb1cade694079bc991d118d1))
+* **intune:** share standard export failure logging ([#1098](https://github.com/rknightion/graph2otel/issues/1098)) ([00a5714](https://github.com/rknightion/graph2otel/commit/00a5714df100ace3bf4e72c2ec1c876ffc428658))
+* **m365:** share usage report CSV reader ([#1097](https://github.com/rknightion/graph2otel/issues/1097)) ([268eb8b](https://github.com/rknightion/graph2otel/commit/268eb8ba659b36af6fd6155bd12e94c51bf293f1))
+* **telemetry:** share event time metric attribution ([#1096](https://github.com/rknightion/graph2otel/issues/1096)) ([92e893e](https://github.com/rknightion/graph2otel/commit/92e893e6e9b226afa2a27972f646d81d74686d67))
+
 ## [3.0.2](https://github.com/rknightion/graph2otel/compare/v3.0.1...v3.0.2) (2026-12-23)
 
 
