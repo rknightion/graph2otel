@@ -23,6 +23,7 @@ package graphactivity
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"time"
 
@@ -117,13 +118,13 @@ func deriveActivity(rec map[string]any, _ telemetry.Event) []blobpipeline.Metric
 	// exponential aggregation is supplied by a View (provider.go).
 	methodAttrs := telemetry.Attrs{}
 	telemetry.SetStr(methodAttrs, semconv.AttrRequestMethod, str(props, "requestMethod"))
-	if ms, ok := intOf(props, "durationMs"); ok {
+	if ms, ok := durationMillis(props); ok {
 		pts = append(pts, blobpipeline.MetricPoint{
 			Name:  "entra.graph_activity.request.duration",
 			Kind:  blobpipeline.MetricNativeHistogram,
 			Unit:  "ms",
 			Desc:  "Server-side duration of Microsoft Graph API calls against the tenant, by method (#186).",
-			Value: float64(ms),
+			Value: ms,
 			Attrs: methodAttrs,
 		})
 	}
@@ -177,14 +178,14 @@ func mapActivity(rec map[string]any) (telemetry.Event, bool) {
 
 	// Numbers come from properties, never from the top level: the SAME record
 	// carries durationMs as a string ("497815") at the top and as an int
-	// (497815) here. The top-level resultSignature is likewise a stringified
+	// (497815) here (in ticks of 100 ns: see durationMillis). The top-level resultSignature is likewise a stringified
 	// status code.
 	status, hasStatus := intOf(props, "responseStatusCode")
 	if hasStatus {
 		attrs[semconv.AttrResponseStatusCode] = status
 	}
-	if v, ok := intOf(props, "durationMs"); ok {
-		attrs[semconv.AttrDurationMs] = v
+	if ms, ok := durationMillis(props); ok {
+		attrs[semconv.AttrDurationMs] = int(math.Round(ms))
 	}
 	if v, ok := intOf(props, "responseSizeBytes"); ok {
 		attrs[semconv.AttrResponseSizeBytes] = v
@@ -274,8 +275,22 @@ func body(props map[string]any, status int) string {
 	if u, err := url.Parse(path); err == nil && u.Path != "" {
 		path = u.Path
 	}
-	ms, _ := intOf(props, "durationMs")
-	return fmt.Sprintf("%s %s -> %d (%dms)", method, path, status, ms)
+	ms, _ := durationMillis(props)
+	return fmt.Sprintf("%s %s -> %d (%.0fms)", method, path, status, ms)
+}
+
+// ticksPerMillisecond converts the record's durationMs field, which counts
+// ticks of 100 ns despite its name. Microsoft documents DurationMs as
+// milliseconds, but the wire disagrees (live-measured 2026-12-23): a call read
+// 2,329,664 inside a collector run of 0.35 s, and the median for the poller's
+// own calls read 1,048,148 against a client-side median of 156 ms, which fits
+// 105 ms and cannot fit a second.
+const ticksPerMillisecond = 10_000
+
+// durationMillis returns the server-side duration of the call in milliseconds.
+func durationMillis(props map[string]any) (float64, bool) {
+	ticks, ok := props["durationMs"].(float64)
+	return ticks / ticksPerMillisecond, ok
 }
 
 // --- small defensive accessors for untyped JSON ---

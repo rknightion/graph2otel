@@ -415,6 +415,10 @@ multiplicity caveat) is in
 
 - `durationMs` is a **string** (`"497815"`) at the top level and an **int** (`497815`)
   inside `properties` — **on the same record**. Bind to `properties`.
+- `MicrosoftGraphActivityLogs` `durationMs` counts **ticks of 100 ns**, although Microsoft
+  documents `DurationMs` as milliseconds `[live-measured 2026-12-23]`: a call read 2,329,664
+  inside a collector run of 0.35 s. The `duration_ms` attribute, the record body and the
+  `entra.graph_activity.request.duration` histogram divide by 10,000.
 - `level` is `"Informational"` on **every** `MicrosoftGraphActivityLogs` record, including
   the 500s (verified across a 335-record sample spanning
   200/201/204/400/401/403/404/500). Deriving severity from it marks every server error
