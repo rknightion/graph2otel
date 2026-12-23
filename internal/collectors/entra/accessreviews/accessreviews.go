@@ -155,6 +155,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	"github.com/rknightion/graph2otel/internal/graphclient"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
@@ -493,7 +494,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.GaugeSnapshot(metricReviews, "{review}",
 		"Entra access-review definitions configured for the tenant, by review status.", points)
 
-	fanoutIDs, defsTruncated := capSlice(definitionIDs, maxDefinitions)
+	fanoutIDs, defsTruncated := boundedslice.Truncate(definitionIDs, maxDefinitions)
 	if defsTruncated {
 		c.logger.Warn("access reviews: instances fan-out capped",
 			"collector", collectorName, "limit", maxDefinitions, "definitions", len(definitionIDs))
@@ -566,7 +567,7 @@ func (c *Collector) collectInstances(
 		instances = append(instances, inst)
 	}
 
-	capped, truncated := capSlice(instances, maxInstancesPerDefinition)
+	capped, truncated := boundedslice.Truncate(instances, maxInstancesPerDefinition)
 	if truncated {
 		c.logger.Warn("access reviews: instances truncated for definition",
 			"collector", collectorName, "definition_id", definitionID,
@@ -607,7 +608,7 @@ func (c *Collector) collectDecisions(
 		return false, fmt.Errorf("fetch decisions for instance %s: %w", inst.ID, err)
 	}
 
-	capped, truncated := capSlice(raws, maxDecisionsPerInstance)
+	capped, truncated := boundedslice.Truncate(raws, maxDecisionsPerInstance)
 	if truncated {
 		c.logger.Warn("access reviews: decisions truncated for instance",
 			"collector", collectorName, "instance_id", inst.ID,
@@ -657,16 +658,6 @@ func parseGraphTime(raw string) (time.Time, bool) {
 		return t, true
 	}
 	return time.Time{}, false
-}
-
-// capSlice caps vals at maxLen, reporting whether it had to. Never mutates
-// vals — the returned slice on the truncated path is a fresh subslice header
-// (agentgovernance's capStrings pattern, generalized).
-func capSlice[T any](vals []T, maxLen int) (out []T, truncated bool) {
-	if len(vals) > maxLen {
-		return vals[:maxLen:maxLen], true
-	}
-	return vals, false
 }
 
 // twin renders one definition as a log record. It takes the emitter because the

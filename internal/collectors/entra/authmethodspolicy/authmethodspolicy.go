@@ -61,6 +61,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -371,17 +372,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	return nil
 }
 
-// capStrings caps vals at maxTargetIdentifiers, reporting whether it had to.
-// Never mutates vals — the returned slice on the truncated path is a fresh
-// subslice header, not vals itself, so callers can't accidentally reuse the
-// full backing array past the cap.
-func capStrings(vals []string, max int) (out []string, truncated bool) {
-	if len(vals) > max {
-		return vals[:max:max], true
-	}
-	return vals, false
-}
-
 // setTargetIDs renders a []targetRef as a bounded id array plus its true
 // (uncapped) count and a truncated flag, all three keyed off idsKey/countKey/
 // truncatedKey so the same helper serves both the policy event's campaign
@@ -399,7 +389,7 @@ func setTargetIDs(attrs telemetry.Attrs, idsKey, countKey, truncatedKey string, 
 			ids = append(ids, t.ID)
 		}
 	}
-	capped, truncated := capStrings(ids, maxTargetIdentifiers)
+	capped, truncated := boundedslice.Truncate(ids, maxTargetIdentifiers)
 	telemetry.SetStrs(attrs, idsKey, capped)
 	attrs[countKey] = float64(len(targets))
 	telemetry.SetBool(attrs, truncatedKey, truncated)
@@ -481,7 +471,7 @@ func configTwin(mc methodConfig) telemetry.Event {
 		}
 		telemetry.SetStr(attrs, semconv.AttrKeyRestrictionEnforcementType, mc.KeyRestrictions.EnforcementType)
 		if len(mc.KeyRestrictions.AaGuids) > 0 {
-			capped, truncated := capStrings(mc.KeyRestrictions.AaGuids, maxTargetIdentifiers)
+			capped, truncated := boundedslice.Truncate(mc.KeyRestrictions.AaGuids, maxTargetIdentifiers)
 			telemetry.SetStrs(attrs, semconv.AttrKeyRestrictionAaguids, capped)
 			telemetry.SetBool(attrs, semconv.AttrKeyRestrictionAaguidsTruncated, truncated)
 		}
@@ -493,7 +483,7 @@ func configTwin(mc methodConfig) telemetry.Event {
 				ids = append(ids, p.ID)
 			}
 		}
-		capped, truncated := capStrings(ids, maxTargetIdentifiers)
+		capped, truncated := boundedslice.Truncate(ids, maxTargetIdentifiers)
 		telemetry.SetStrs(attrs, semconv.AttrPasskeyProfileIds, capped)
 		telemetry.SetBool(attrs, semconv.AttrPasskeyProfileIdsTruncated, truncated)
 	}
