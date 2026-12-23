@@ -56,6 +56,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/defender/internal/summarygauge"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -194,7 +195,7 @@ func (c *Collector) emitGauges(e telemetry.Emitter, summary []map[string]any, ou
 			semconv.AttrAppOrigin:      tvm.Str(r, "AppOrigin"),
 			semconv.AttrAdminConsented: tvm.FmtBool(consented),
 		}
-		appPts = appendNumPoint(appPts, r, "apps", attrs)
+		appPts = summarygauge.Append(appPts, r, "apps", attrs)
 
 		if n, ok := r["apps"].(float64); ok {
 			appsByPriv[priv] += int64(n)
@@ -318,16 +319,6 @@ func permissionValues(r map[string]any) []string {
 		out = append(out, perm.PermissionValue)
 	}
 	return out
-}
-
-// appendNumPoint appends a gauge point valued at the float64 column src, when
-// present.
-func appendNumPoint(pts []telemetry.GaugePoint, r map[string]any, src string, attrs telemetry.Attrs) []telemetry.GaugePoint {
-	f, ok := r[src].(float64)
-	if !ok {
-		return pts
-	}
-	return append(pts, telemetry.GaugePoint{Value: f, Attrs: attrs})
 }
 
 func init() {
