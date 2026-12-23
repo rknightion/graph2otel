@@ -354,6 +354,10 @@ underscores, and OTEL unit/type suffix rules may append `_total` (counters), `_s
 typically appears in PromQL as `entra_devices_total`; `io.m7kni.exporter.collector.errors`
 (a counter) lands as `io_m7kni_exporter_collector_errors_total`.
 
+For metric groupings and legends, the shipped dashboards replace characters outside
+`A-Z`, `a-z`, `0-9` and `_` in attribute keys with `_`. For example,
+`io.m7kni.exporter.collector.name` becomes `io_m7kni_exporter_collector_name`.
+
 Exact normalization depends on your OTLP→Prometheus pipeline configuration — some
 setups preserve original names or omit the `_total` suffix. Treat the underscored form
 as the convention to build dashboards/alerts against, not a byte-exact promise; expect to
@@ -364,8 +368,7 @@ are built against.
 ## Collector runs and the shared exporter names
 
 Every collector run is reported under names that all the exporters share, so one query covers
-them. `io.m7kni.exporter.collector.name` (Prometheus `io_m7kni_exporter_collector_name`) names the collector
-on every metric that carries it.
+them. `io.m7kni.exporter.collector.name` names the collector on every metric that carries it.
 
 | Metric | Meaning |
 | --- | --- |
