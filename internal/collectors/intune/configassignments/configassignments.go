@@ -29,13 +29,12 @@ package configassignments
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/intune/internal/exportlog"
 	"github.com/rknightion/graph2otel/internal/exportjob"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/preflight"
@@ -176,7 +175,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	})
 	outcome.Emitted(outcomes, n)
 	if err != nil {
-		logExportFailure(c.logger, err)
+		exportlog.Failure(c.logger, "configassignments", collectorName, reportName, err)
 		exportjob.RecordError(outcomes, err)
 		return nil
 	}
@@ -228,23 +227,6 @@ func rowLogEvent(row exportjob.Row) telemetry.Event {
 		Body:     "Intune config policy assignment status",
 		Severity: severity,
 		Attrs:    attrs,
-	}
-}
-
-// logExportFailure logs an Export failure at a level matching its cause: a
-// missing write scope or a failed/expired job are expected tenant-side
-// conditions (Warn/Info); anything else is also just logged, never escalated to
-// a returned error — see the package doc.
-func logExportFailure(logger *slog.Logger, err error) {
-	switch {
-	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("configassignments: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
-	case errors.Is(err, exportjob.ErrSASExpired):
-		logger.Warn("configassignments: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
-	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("configassignments: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
-	default:
-		logger.Warn("configassignments: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}
 }
 

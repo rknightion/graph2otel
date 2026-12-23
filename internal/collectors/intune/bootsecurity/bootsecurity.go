@@ -29,13 +29,12 @@ package bootsecurity
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/intune/internal/exportlog"
 	"github.com/rknightion/graph2otel/internal/exportjob"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/preflight"
@@ -181,7 +180,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	})
 	outcome.Emitted(outcomes, n)
 	if err != nil {
-		logExportFailure(c.logger, err)
+		exportlog.Failure(c.logger, "bootsecurity", collectorName, reportName, err)
 		exportjob.RecordError(outcomes, err)
 		return nil
 	}
@@ -248,21 +247,6 @@ func deviceLogEvent(row exportjob.Row) telemetry.Event {
 		Body:     "Intune device boot-security posture",
 		Severity: severity,
 		Attrs:    attrs,
-	}
-}
-
-// logExportFailure logs an Export failure at a level matching its cause, never
-// escalating to a returned error — see the package doc.
-func logExportFailure(logger *slog.Logger, err error) {
-	switch {
-	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("bootsecurity: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
-	case errors.Is(err, exportjob.ErrSASExpired):
-		logger.Warn("bootsecurity: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
-	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("bootsecurity: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
-	default:
-		logger.Warn("bootsecurity: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}
 }
 
