@@ -51,6 +51,7 @@ import logquery
 import presentation
 import v2
 from catalog import TENANT_SCOPE
+from promname import prom_label
 
 # The tenant dropdown is backed by the availability census for the whole estate
 # rather than by a per-domain metric. The census is emitted for every collector
@@ -257,7 +258,7 @@ def _metric_group_keys(metric, by: list | None) -> list:
 
 
 def _label_legend(keys: list) -> str:
-    return " ".join(f"{{{{{key}}}}}" for key in keys)
+    return " ".join(f"{{{{{prom_label(key)}}}}}" for key in keys)
 
 
 def _tenant_group_keys(keys: list | None) -> list:
@@ -547,6 +548,7 @@ class Builder:
 
     def _expr(self, m, keys: list, quantile: float) -> str:
         sel = "" if m.scope == "process" else f"{{{TENANT_SEL}}}"
+        keys = [prom_label(key) for key in keys]
         if m.kind == "histogram":
             grp = ", ".join(["le"] + keys)
             return (

@@ -12,8 +12,13 @@ declares rows of panels and never writes a coordinate, a tab, or a layout kind.
 
 ```sh
 just dashboard       # regenerate the Graph v2 dashboard
-just grafana-check   # the gate: coverage + log coverage + freshness + structure
+just grafana-check   # the gate: coverage + log coverage + freshness + structure + PromQL parse
 ```
+
+`grafana-check` installs a pinned `promtool` in `.tools/` and parses every Prometheus query in
+both dashboards and every alert rule expression. Prometheus label names use underscores, so an
+OTEL attribute key such as `io.m7kni.exporter.collector.name` is written
+`io_m7kni_exporter_collector_name` in PromQL.
 
 The Teams dashboard is a separate, unconditional, hand-edited v2 dashboard so a
 Teams-only install need not open the Graph board. Edit `dashboards/graph2otel-teams.json`

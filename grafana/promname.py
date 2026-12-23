@@ -57,6 +57,11 @@ def strip_annotations(unit: str) -> str:
     return re.sub(r"\{[^}]*\}", "", unit).strip()
 
 
+def prom_label(key: str) -> str:
+    """The label name Prometheus gives an OTEL attribute key."""
+    return re.sub(r"[^A-Za-z0-9_]", "_", key)
+
+
 def prom_name(name: str, unit: str, kind: str) -> str:
     """Derive the Prometheus name for an OTEL metric. See internal/signalcatalog."""
     tokens = [t for t in _TOKEN_SPLIT.split(name) if t]

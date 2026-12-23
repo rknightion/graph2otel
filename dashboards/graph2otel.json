@@ -43528,11 +43528,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (field, io.m7kni.exporter.collector.name, kind, tenant_id) (rate(graph2otel_api_unexpected_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (field, io_m7kni_exporter_collector_name, kind, tenant_id) (rate(graph2otel_api_unexpected_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{field}} {{io.m7kni.exporter.collector.name}} {{kind}} {{tenant_id}}"
+                        "legendFormat": "{{field}} {{io_m7kni_exporter_collector_name}} {{kind}} {{tenant_id}}"
                       }
                     }
                   }
@@ -43888,11 +43888,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (graph2otel_blob_endpoint_paths{tenant_id=~\"$tenant\"})",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (graph2otel_blob_endpoint_paths{tenant_id=~\"$tenant\"})",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -43978,11 +43978,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "avg by (io.m7kni.exporter.collector.name, tenant_id) (graph2otel_blob_event_age_seconds{tenant_id=~\"$tenant\"})",
+                        "expr": "avg by (io_m7kni_exporter_collector_name, tenant_id) (graph2otel_blob_event_age_seconds{tenant_id=~\"$tenant\"})",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44068,11 +44068,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (rate(graph2otel_blob_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44158,11 +44158,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (rate(graph2otel_blob_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44248,11 +44248,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_metric_emitted_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (rate(graph2otel_blob_metric_emitted_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "Blob metric emitted {{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "Blob metric emitted {{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44275,11 +44275,11 @@
                       },
                       "spec": {
                         "refId": "B",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_blob_metric_gated_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (rate(graph2otel_blob_metric_gated_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "Blob metric gated {{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "Blob metric gated {{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44365,11 +44365,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_logpipeline_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (rate(graph2otel_logpipeline_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44455,11 +44455,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_eventhub_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (rate(graph2otel_eventhub_records_dropped_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
@@ -44545,11 +44545,11 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (io.m7kni.exporter.collector.name, tenant_id) (rate(graph2otel_eventhub_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
+                        "expr": "sum by (io_m7kni_exporter_collector_name, tenant_id) (rate(graph2otel_eventhub_self_excluded_total{tenant_id=~\"$tenant\"}[$__rate_interval]))",
                         "editorMode": "code",
                         "range": true,
                         "instant": false,
-                        "legendFormat": "{{io.m7kni.exporter.collector.name}} {{tenant_id}}"
+                        "legendFormat": "{{io_m7kni_exporter_collector_name}} {{tenant_id}}"
                       }
                     }
                   }
