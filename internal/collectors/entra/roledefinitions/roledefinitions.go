@@ -54,6 +54,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -271,18 +272,6 @@ func (c *Collector) fetchAll(ctx context.Context, outcomes *recordoutcome.Record
 	return out, nil
 }
 
-// capStrings caps vals at max, reporting whether it had to. Never mutates
-// vals - the returned slice on the truncated path is a fresh subslice header,
-// not vals itself, so callers can't accidentally reuse the full backing array
-// past the cap. Copied verbatim (same behavior, same reasoning) from
-// authmethodspolicy.capStrings.
-func capStrings(vals []string, max int) (out []string, truncated bool) {
-	if len(vals) > max {
-		return vals[:max:max], true
-	}
-	return vals, false
-}
-
 // definitionTwin renders one roleDefinition as one entra.role_definition log
 // record (#320). allowedActions is flattened across EVERY rolePermissions
 // element in order (a definition can carry more than one - observed live as
@@ -305,7 +294,7 @@ func definitionTwin(d roleDefinition) telemetry.Event {
 	telemetry.SetStr(attrs, semconv.AttrVersion, d.Version)
 
 	if len(d.ResourceScopes) > 0 {
-		capped, truncated := capStrings(d.ResourceScopes, maxResourceScopes)
+		capped, truncated := boundedslice.Truncate(d.ResourceScopes, maxResourceScopes)
 		telemetry.SetStrs(attrs, semconv.AttrResourceScopes, capped)
 		telemetry.SetBool(attrs, semconv.AttrResourceScopesTruncated, truncated)
 	}
@@ -318,7 +307,7 @@ func definitionTwin(d roleDefinition) telemetry.Event {
 			}
 		}
 		if len(ids) > 0 {
-			capped, truncated := capStrings(ids, maxResourceScopes)
+			capped, truncated := boundedslice.Truncate(ids, maxResourceScopes)
 			telemetry.SetStrs(attrs, semconv.AttrInheritsPermissionsFromIds, capped)
 			telemetry.SetBool(attrs, semconv.AttrInheritsPermissionsFromTruncated, truncated)
 		}
@@ -334,7 +323,7 @@ func definitionTwin(d roleDefinition) telemetry.Event {
 	}
 	attrs[semconv.AttrAllowedActionCount] = float64(trueCount)
 	if len(allActions) > 0 {
-		capped, truncated := capStrings(allActions, maxAllowedActions)
+		capped, truncated := boundedslice.Truncate(allActions, maxAllowedActions)
 		telemetry.SetStrs(attrs, semconv.AttrAllowedActions, capped)
 		telemetry.SetBool(attrs, semconv.AttrAllowedActionsTruncated, truncated)
 	}

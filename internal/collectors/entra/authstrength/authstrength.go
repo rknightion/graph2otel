@@ -81,6 +81,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -215,18 +216,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	return errors.Join(errs...)
 }
 
-// capStrings caps vals at max, reporting whether it had to. Never mutates
-// vals — the returned slice on the truncated path is a fresh subslice
-// header, not vals itself, so callers can't accidentally reuse the full
-// backing array past the cap. Mirrors entra/authmethodspolicy's helper of
-// the same name.
-func capStrings(vals []string, max int) (out []string, truncated bool) {
-	if len(vals) > max {
-		return vals[:max:max], true
-	}
-	return vals, false
-}
-
 // policyTwin renders one authenticationStrengthPolicy as one
 // entra.auth_strength_policy log record. Every field is fixed and typed; see
 // the package doc for why allowedCombinations is verbatim/unsplit and why
@@ -241,7 +230,7 @@ func policyTwin(p authStrengthPolicy) telemetry.Event {
 	telemetry.SetStr(attrs, semconv.AttrCreatedDateTime, p.CreatedDateTime)
 	telemetry.SetStr(attrs, semconv.AttrModifiedDateTime, p.ModifiedDateTime)
 
-	capped, truncated := capStrings(p.AllowedCombinations, maxAllowedCombinations)
+	capped, truncated := boundedslice.Truncate(p.AllowedCombinations, maxAllowedCombinations)
 	telemetry.SetStrs(attrs, semconv.AttrAllowedCombinations, capped)
 	attrs[semconv.AttrAllowedCombinationCount] = float64(len(p.AllowedCombinations))
 	telemetry.SetBool(attrs, semconv.AttrAllowedCombinationsTruncated, truncated)

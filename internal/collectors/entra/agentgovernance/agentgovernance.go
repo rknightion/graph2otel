@@ -107,6 +107,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -440,17 +441,6 @@ func (c *Collector) collectAgents(ctx context.Context, e telemetry.Emitter, outc
 	return errors.Join(degradeErrs...)
 }
 
-// capStrings caps vals at maxPrincipalIdentifiers, reporting whether it had
-// to. Never mutates vals — the returned slice on the truncated path is a
-// fresh subslice header, not vals itself, matching authmethodspolicy's
-// capStrings.
-func capStrings(vals []string, max int) (out []string, truncated bool) {
-	if len(vals) > max {
-		return vals[:max:max], true
-	}
-	return vals, false
-}
-
 // setPrincipalRefs renders a []principalRef as a bounded id array, its TRUE
 // (uncapped) count, and a truncated flag — count and truncated are always
 // set, even at zero, because "this agent has zero owners" is a governance
@@ -464,7 +454,7 @@ func setPrincipalRefs(attrs telemetry.Attrs, idsKey, countKey, truncatedKey stri
 			ids = append(ids, r.ID)
 		}
 	}
-	capped, truncated := capStrings(ids, maxPrincipalIdentifiers)
+	capped, truncated := boundedslice.Truncate(ids, maxPrincipalIdentifiers)
 	if len(capped) > 0 {
 		telemetry.SetStrs(attrs, idsKey, capped)
 	}
@@ -479,7 +469,7 @@ func setTags(attrs telemetry.Attrs, tags []string) {
 	if len(tags) == 0 {
 		return
 	}
-	capped, truncated := capStrings(tags, maxPrincipalIdentifiers)
+	capped, truncated := boundedslice.Truncate(tags, maxPrincipalIdentifiers)
 	telemetry.SetStrs(attrs, semconv.AttrTags, capped)
 	if truncated {
 		telemetry.SetBool(attrs, semconv.AttrTagsTruncated, truncated)
