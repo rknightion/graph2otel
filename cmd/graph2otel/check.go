@@ -43,7 +43,7 @@ func runCheck(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		fmt.Fprintln(stderr)
 		fmt.Fprint(stderr, preflight.HelpText())
 	}
-	if err := fs.Parse(args); err != nil {
+	if !parseCLIFlags(fs, args) {
 		return 2
 	}
 
