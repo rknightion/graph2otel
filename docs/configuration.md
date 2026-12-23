@@ -587,9 +587,8 @@ is no checkpoint to resume from.
 > The value still loads and validates as written, but the **poll is clamped to 165h**
 > (#401) — deliberately 3h inside the 7-day window, because a rejection observed in
 > production on 2026-07-27 was only about an hour past the limit. Reaching further back is
-> not a longer recovery; it is the same recovery plus per-entry rejections. A self-hosted
-> Loki may be configured wider and a non-Loki OTLP sink has its own rules, so raise the
-> emit horizon deliberately if yours accepts more.
+> not a longer recovery for Grafana Cloud. The emit horizon is fixed at 165h even if
+> your backend accepts older records. Records older than that are dropped.
 
 ### `grafana_annotations`
 

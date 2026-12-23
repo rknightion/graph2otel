@@ -415,9 +415,10 @@ rather than merely shortened ones.
 
 ### g2o-record-over-horizon
 
-Records were dropped because their event time was older than the backend's 7-day
-accept window, so sending them would have been rejected per-entry and lost anyway
-(#401). This is real record
+Records were dropped because their event time was older than graph2otel's fixed
+165h emit horizon. This includes a 3h margin inside Grafana Cloud's measured
+7-day accept window; some dropped records may still have been accepted by the
+backend. This is real record
 loss, and `record_outcomes` counts these as `emitted` — this counter, not that
 one, is the authoritative statement that they did not land.
 
@@ -431,7 +432,7 @@ that needs no action. See below.
 
 **Paused by default, and the reason matters.** A nonzero value is *expected* on a
 blob-derived stream. Those replay historical records, so a record can cross the
-7-day window by ordinary aging even without a misconfiguration. In #297,
+165h horizon by ordinary ageing even without a misconfiguration. In #297,
 graph2otel's blob-ingested Intune stream was 3.31 days old at the newest,
 5.97 days at the median and 6.95 days at the oldest. Enabling this rule at `>0` on such a tenant pages on normal behaviour.
 
@@ -460,7 +461,7 @@ errors — so one isolated firing that does not recur is worth a glance, not an
 investigation. A sustained or repeating count is real, unrecovered loss.
 
 **This is the generic backstop, and that is the point.** `g2o-record-attrs-truncated`
-and `g2o-record-over-horizon` each guard one *known* backend limit. This rule
+and `g2o-record-over-horizon` each guard one backend limit or emit horizon. This rule
 fires on **any** rejection class — a size limit, a label-count limit, an expired
 credential, a payload cap, a limit the backend introduces next year — without
 anyone having predicted it. Treat the per-limit rules as diagnostics that tell
@@ -493,8 +494,8 @@ That body names the limit and the measured value. From there:
 
 - a **size** rejection means an oversized record the emitter budget did not
   catch — check `g2o-record-attrs-truncated` and `MaxAttributeBytes`;
-- a **timestamp** rejection means the horizon guard is set wider than the
-  backend's real accept window — see `g2o-record-over-horizon`;
+- a **timestamp** rejection can mean the backend's accept window is shorter than
+  the emit horizon, or that a record aged past it in transit - see `g2o-record-over-horizon`;
 - a **401/403** is a credential problem, not a data problem;
 - anything else is a limit graph2otel does not yet model, and wants an issue
   rather than a threshold change.
