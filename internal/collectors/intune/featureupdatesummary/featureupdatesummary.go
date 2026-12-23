@@ -17,14 +17,13 @@ package featureupdatesummary
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/intune/internal/exportlog"
 	"github.com/rknightion/graph2otel/internal/exportjob"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/preflight"
@@ -104,7 +103,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		points = append(points, policyPoints(row)...)
 	})
 	if err != nil {
-		logExportFailure(c.logger, err)
+		exportlog.Failure(c.logger, "featureupdatesummary", collectorName, reportName, err)
 		exportjob.RecordError(outcomes, err)
 		return nil
 	}
@@ -157,19 +156,6 @@ func parseCount(v string) float64 {
 		return 0
 	}
 	return n
-}
-
-func logExportFailure(logger *slog.Logger, err error) {
-	switch {
-	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("featureupdatesummary: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
-	case errors.Is(err, exportjob.ErrSASExpired):
-		logger.Warn("featureupdatesummary: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
-	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("featureupdatesummary: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
-	default:
-		logger.Warn("featureupdatesummary: export failed", "collector", collectorName, "report_name", reportName, "error", err)
-	}
 }
 
 var (

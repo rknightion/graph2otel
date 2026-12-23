@@ -21,14 +21,13 @@ package epmelevations
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/intune/internal/exportlog"
 	"github.com/rknightion/graph2otel/internal/exportjob"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/preflight"
@@ -119,7 +118,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	})
 	outcome.Emitted(outcomes, n)
 	if err != nil {
-		logExportFailure(c.logger, err)
+		exportlog.Failure(c.logger, "epmelevations", collectorName, reportName, err)
 		exportjob.RecordError(outcomes, err)
 		return nil
 	}
@@ -161,19 +160,6 @@ func appLogEvent(row exportjob.Row) telemetry.Event {
 		Body:     "Intune EPM application elevation",
 		Severity: severity,
 		Attrs:    attrs,
-	}
-}
-
-func logExportFailure(logger *slog.Logger, err error) {
-	switch {
-	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("epmelevations: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
-	case errors.Is(err, exportjob.ErrSASExpired):
-		logger.Warn("epmelevations: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
-	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("epmelevations: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
-	default:
-		logger.Warn("epmelevations: export failed", "collector", collectorName, "report_name", reportName, "error", err)
 	}
 }
 

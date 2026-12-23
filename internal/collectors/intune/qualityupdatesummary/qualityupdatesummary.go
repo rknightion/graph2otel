@@ -12,14 +12,13 @@ package qualityupdatesummary
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/intune/internal/exportlog"
 	"github.com/rknightion/graph2otel/internal/exportjob"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/preflight"
@@ -109,7 +108,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		)
 	})
 	if err != nil {
-		logExportFailure(c.logger, err)
+		exportlog.Failure(c.logger, "qualityupdatesummary", collectorName, reportName, err)
 		exportjob.RecordError(outcomes, err)
 		return nil
 	}
@@ -133,19 +132,6 @@ func gaugePoint(base telemetry.Attrs, state, rawCount string) telemetry.GaugePoi
 		value = 0
 	}
 	return telemetry.GaugePoint{Value: value, Attrs: attrs}
-}
-
-func logExportFailure(logger *slog.Logger, err error) {
-	switch {
-	case errors.Is(err, exportjob.ErrJobFailed):
-		logger.Warn("qualityupdatesummary: report job failed", "collector", collectorName, "report_name", reportName, "error", err)
-	case errors.Is(err, exportjob.ErrSASExpired):
-		logger.Warn("qualityupdatesummary: export SAS url expired before download", "collector", collectorName, "report_name", reportName, "error", err)
-	case strings.Contains(err.Error(), "status 403"):
-		logger.Info("qualityupdatesummary: report job creation forbidden (missing write scope?); skipping", "collector", collectorName, "report_name", reportName, "error", err)
-	default:
-		logger.Warn("qualityupdatesummary: export failed", "collector", collectorName, "report_name", reportName, "error", err)
-	}
 }
 
 var (
