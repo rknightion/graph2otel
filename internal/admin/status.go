@@ -689,26 +689,7 @@ func buildTenantStatuses(sources []CollectorSource, skipReasons map[SkipKey]stri
 			StartupFailure: failure,
 			Collectors:     rows,
 		}
-		for _, c := range rows {
-			switch {
-			case !c.Enabled:
-				// A covered collector is not a gap — count it apart from real skips
-				// so the header roll-up never tallies a collected signal as missing.
-				if c.CoveredBy != nil {
-					ten.CoveredCount++
-				} else {
-					ten.SkippedCount++
-				}
-			default:
-				ten.EnabledCount++
-				switch {
-				case !c.HasRun:
-					ten.PendingCount++
-				case !c.LastSuccess:
-					ten.FailingCount++
-				}
-			}
-		}
+		countTenantRows(&ten)
 		tenants = append(tenants, ten)
 	}
 	return tenants
@@ -862,8 +843,7 @@ func countTenantRows(tenant *TenantStatus) {
 					tenant.PendingCount++
 				case availability.StateBlocked,
 					availability.StateDegraded,
-					availability.StateFailed,
-					availability.StateStartupFailed:
+					availability.StateFailed:
 					tenant.FailingCount++
 				}
 			}
