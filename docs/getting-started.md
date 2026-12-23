@@ -17,7 +17,7 @@ contacting Microsoft:
 
 <!-- x-release-please-start-version -->
 ```sh
-docker run --rm ghcr.io/rknightion/graph2otel:2.5.1 -version
+docker run --rm ghcr.io/rknightion/graph2otel:3.0.0 -version
 ```
 <!-- x-release-please-end -->
 
@@ -36,7 +36,7 @@ docker run --rm \
   --mount type=volume,src=graph2otel-checkpoints,dst=/var/lib/graph2otel \
   --mount type=bind,src="$(pwd)/config.yaml",dst=/etc/graph2otel/config.yaml,readonly \
   -e AZURE_TENANT_ID="..." -e AZURE_CLIENT_ID="..." -e AZURE_CLIENT_SECRET="..." \
-  ghcr.io/rknightion/graph2otel:2.5.1 \
+  ghcr.io/rknightion/graph2otel:3.0.0 \
   --config /etc/graph2otel/config.yaml
 ```
 <!-- x-release-please-end -->
@@ -87,7 +87,7 @@ persistence:
 <!-- x-release-please-start-version -->
 ```sh
 helm install graph2otel oci://ghcr.io/rknightion/charts/graph2otel \
-  --version 2.5.1 \
+  --version 3.0.0 \
   --namespace graph2otel \
   --values values.yaml
 ```
@@ -108,13 +108,13 @@ and SLSA build provenance. The release-level SPDX and CycloneDX SBOMs and
 `THIRD_PARTY_NOTICES.md` are published beside them.
 
 Download the archive for the host, verify it against
-`graph2otel_2.5.1_SHA256SUMS`, and put the binary on `PATH`. <!-- x-release-please-version -->
+`graph2otel_3.0.0_SHA256SUMS`, and put the binary on `PATH`. <!-- x-release-please-version -->
 
 ### Build from source
 
 <!-- x-release-please-start-version -->
 ```sh
-go install github.com/rknightion/graph2otel/cmd/graph2otel@v2.5.1
+go install github.com/rknightion/graph2otel/cmd/graph2otel@v3.0.0
 ```
 <!-- x-release-please-end -->
 
