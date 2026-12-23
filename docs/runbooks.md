@@ -241,9 +241,9 @@ consent grant, which has already been broken for six hours by the time this
 fires, and an endpoint the tenant is not licensed for, which cannot be actioned
 at all. Neither is a 3am page.
 
-Collectors whose endpoint Microsoft does not support for app-only access at all
-are excluded by name (`DEGRADED_RULE_UNSUPPORTED_COLLECTORS` in
-`grafana/build_rules.py`; today `purview.retention_labels`). There is deliberately
+A collector whose endpoint Microsoft does not support for app-only access is off
+unless config enables it, so no collector is excluded by name today
+(`DEGRADED_RULE_UNSUPPORTED_COLLECTORS` in `grafana/build_rules.py`). There is deliberately
 no exclusion by cause or state: a revoked consent grant looks the same.
 
 **No data:** `OK`. A collector that is disabled or removed has no series, and its

@@ -34,6 +34,7 @@ const (
 	ReasonTransportNotConfigured          Reason = "transport_not_configured"
 	ReasonExperimentalNotEnabled          Reason = "experimental_not_enabled"
 	ReasonHighVolumeNotEnabled            Reason = "high_volume_not_enabled"
+	ReasonAppOnlyUnsupported              Reason = "app_only_unsupported"
 	ReasonDisabledByConfig                Reason = "disabled_by_config"
 	ReasonProfileNotSelected              Reason = "profile_not_selected"
 	ReasonPermissionDenied                Reason = Reason(recordoutcome.CausePermissionDenied)
@@ -133,6 +134,7 @@ var reasons = []Reason{
 	ReasonTransportNotConfigured,
 	ReasonExperimentalNotEnabled,
 	ReasonHighVolumeNotEnabled,
+	ReasonAppOnlyUnsupported,
 	ReasonDisabledByConfig,
 	ReasonProfileNotSelected,
 	ReasonPermissionDenied,
@@ -188,6 +190,7 @@ var allowedPairs = map[pair]struct{}{
 	{StateDisabled, ReasonTransportNotConfigured}:               {},
 	{StateDisabled, ReasonExperimentalNotEnabled}:               {},
 	{StateDisabled, ReasonHighVolumeNotEnabled}:                 {},
+	{StateDisabled, ReasonAppOnlyUnsupported}:                   {},
 	{StateDisabled, ReasonDisabledByConfig}:                     {},
 	{StateDisabled, ReasonProfileNotSelected}:                   {},
 	{StateBlocked, ReasonPermissionDenied}:                      {},

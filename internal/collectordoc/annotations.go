@@ -798,7 +798,7 @@ var annotations = map[string]Annotation{
 		Source:   "`/security/dataSecurityAndGovernance/sensitivityLabels`",
 	},
 	"purview.retention_labels": {
-		Collects: "Retention label definitions + retention event types, each with a log twin. Blocked app-only on a live tenant — both endpoints 500 with `DataInsightsRequestError`/Forbidden even with the scope granted, because Microsoft documents Application access as not supported — so the collector recognizes that specific pair and reports unavailable rather than failing",
+		Collects: "Retention label definitions + retention event types, each with a log twin. Off unless enabled: Microsoft documents Application access to the retention label list as not supported. On a live tenant both endpoints returned 500 with `DataInsightsRequestError`/Forbidden with the scope granted (Microsoft lists the event type list as supported, but it was refused too). When enabled, the collector reports that refusal as `permission_denied`",
 		Source:   "`/security/labels/retentionLabels`, `/security/triggerTypes/retentionEventTypes`",
 	},
 

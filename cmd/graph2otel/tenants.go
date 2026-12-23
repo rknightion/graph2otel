@@ -483,6 +483,13 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 	}
 	inventory = resolveAvailabilityInventory(cfg, ta.TenantID, caps, licenseKnown)
 	license.EmitLicenseTier(emitter, ta.TenantID, caps)
+	// A collector the inventory disables never reaches gateCollector, so the
+	// reason for an app-only-unsupported one is logged here.
+	for _, static := range inventory {
+		if static.Reason == availability.ReasonAppOnlyUnsupported {
+			tlog.Info("skipping collector", "collector", static.Collector, "reason", appOnlyUnsupportedSkip)
+		}
+	}
 
 	registry := collector.NewRegistry()
 
@@ -1676,6 +1683,10 @@ func collectorEnabledForConfig(c collector.Collector, cfg *config.Config, tenant
 	return enabled
 }
 
+// appOnlyUnsupportedSkip is the skip reason an operator reads for an
+// AppOnlyUnsupported collector.
+const appOnlyUnsupportedSkip = "Microsoft does not support application access; enable explicitly to opt in"
+
 // collectorGate is the shared, side-effect-free runtime selection rule. The
 // scheduler records its skip reason; preflight only needs the selected bit.
 func collectorGate(c collector.Collector, cfg *config.Config, tenantID string, caps license.Capabilities) (time.Duration, bool, string) {
@@ -1701,7 +1712,10 @@ func collectorGate(c collector.Collector, cfg *config.Config, tenantID string, c
 	}
 	exp, _ := c.(collectors.Experimental)
 	hv, _ := c.(collectors.HighVolume)
-	switch selection.optInReason(exp != nil && exp.Experimental(), hv != nil && hv.HighVolume()) {
+	appOnly, _ := c.(collectors.AppOnlyUnsupported)
+	switch selection.optInReason(exp != nil && exp.Experimental(), hv != nil && hv.HighVolume(), appOnly != nil && appOnly.AppOnlyUnsupported()) {
+	case availability.ReasonAppOnlyUnsupported:
+		return 0, false, appOnlyUnsupportedSkip
 	case availability.ReasonExperimentalNotEnabled:
 		return 0, false, "beta; enable explicitly to opt in"
 	case availability.ReasonHighVolumeNotEnabled:

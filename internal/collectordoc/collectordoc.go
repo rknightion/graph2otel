@@ -114,6 +114,9 @@ type Row struct {
 	// HighVolume is the registry-declared firehose opt-in. Like Experimental it
 	// is generated from the constructed collector, never a list of names in docs.
 	HighVolume bool
+	// AppOnlyUnsupported is the registry-declared opt-in for an endpoint that
+	// Microsoft does not support with application permissions.
+	AppOnlyUnsupported bool
 	// Transport is this registration candidate's intrinsic source transport. The
 	// current resolved transport is emitted by the availability snapshot after
 	// per-tenant source and capability selection.
@@ -194,6 +197,9 @@ func RowFor(c any, kind Kind, ann Annotation) (Row, error) {
 	}
 	if h, ok := c.(interface{ HighVolume() bool }); ok {
 		row.HighVolume = h.HighVolume()
+	}
+	if u, ok := c.(interface{ AppOnlyUnsupported() bool }); ok {
+		row.AppOnlyUnsupported = u.AppOnlyUnsupported()
 	}
 	if r, ok := c.(license.CapabilityRequirer); ok {
 		row.Capability = r.RequiredCapability()
@@ -480,6 +486,9 @@ func gatingCell(r Row) string {
 	}
 	if r.Experimental {
 		facts = append(facts, "`beta`")
+	}
+	if r.AppOnlyUnsupported {
+		facts = append(facts, "`app-only unsupported opt-in`")
 	}
 	if r.HighVolume {
 		if r.HighVolumeDefaults != 0 {

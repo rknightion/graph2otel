@@ -269,11 +269,12 @@ so a hard authorization failure has not gone quiet. The gap that opened was a
 genuinely *revoked* consent grant, which produces the same declined outcome and
 is very much actionable; `g2o-collector-degraded-sustained` covers it at
 **warning** on `graph2otel_collection_success_ratio` staying `0` across a 6h window.
-Collectors whose endpoint Microsoft does not support app-only at all are
-excluded from it **by name**, through `DEGRADED_RULE_UNSUPPORTED_COLLECTORS` in
-`grafana/build_rules.py` (today only `purview.retention_labels`). It is never a
-blanket exclusion by cause or state: a revoked grant looks identical, and that is
-the case this rule is for.
+A collector whose endpoint Microsoft does not support app-only is off unless
+config enables it, so the rule excludes no collector today. The by-name list
+`DEGRADED_RULE_UNSUPPORTED_COLLECTORS` in `grafana/build_rules.py` stays for a
+collector that must run and can never succeed. It is never a blanket exclusion by
+cause or state: a revoked grant looks identical, and that is the case this rule is
+for.
 That metric is level-triggered — re-exported on every OTLP interval rather than
 only when a collection finishes — so `max_over_time` over a fixed 6h window is
 correct for a 24-hour collector without the interval division the primary needs.

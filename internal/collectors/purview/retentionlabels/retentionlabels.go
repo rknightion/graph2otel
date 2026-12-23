@@ -51,8 +51,7 @@
 // # API versions (verified against Microsoft Graph docs, 2026-07-16)
 //
 // Both endpoints are Graph v1.0 (GA), so this collector is not marked
-// Experimental — following the entra.secure_score / entra.agreements precedent
-// (license-gated, v1.0, not beta/opt-in):
+// Experimental. It is opt-in for another reason, see AppOnlyUnsupported:
 //   - GET /security/labels/retentionLabels          (microsoft.graph.security.retentionLabel)
 //   - GET /security/triggerTypes/retentionEventTypes (microsoft.graph.security.retentionEventType)
 //
@@ -232,6 +231,11 @@ func (*RetentionCollector) Profiles() collector.ProfileSet { return collector.Pr
 
 // DefaultInterval implements collector.Collector. Both catalogs drift slowly.
 func (c *RetentionCollector) DefaultInterval() time.Duration { return time.Hour }
+
+// AppOnlyUnsupported implements collectors.AppOnlyUnsupported: Microsoft lists
+// Application permission for GET /security/labels/retentionLabels as "Not
+// supported", so this collector runs only when config enables it.
+func (*RetentionCollector) AppOnlyUnsupported() bool { return true }
 
 // RequiredPermissions declares the least-privilege Graph application scope both
 // sub-fetches share.

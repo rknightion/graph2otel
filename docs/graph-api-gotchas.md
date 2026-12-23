@@ -477,7 +477,10 @@ path is Exchange's own segment, **not** a Graph beta surface, so the
   `RecordsManagement.Read.All`, `authorities` (3 rows), `categories` (13), `citations` (5),
   and `filePlanReferences` (0) all return **200**; only `/security/labels/retentionLabels`
   and `/security/labels/departments` 500 `DataInsightsRequestError` + "Forbidden" (documented
-  Application: Not supported). `purview/retentionlabels.isRetentionUnavailable` must match that
+  Application: Not supported). `purview.retention_labels` is therefore off unless enabled.
+  `/security/triggerTypes/retentionEventTypes`, read by the same collector, was refused the same
+  way live, although Microsoft's permission table lists application access for it
+  `[docs-only, read 2026-12-23]`. `purview/retentionlabels.isRetentionUnavailable` must match that
   **specific** signature — a generic 500 must still surface, and a sensitivity-label 403 must
   fail the collector (#126 residual).
 - **DLP policy state IS readable app-only** `[live-measured 2026-07-23, #237]` — this was

@@ -389,6 +389,14 @@ explicitly enabled" for this purpose; only an explicit `true` opts in. This is a
 deliberate stability gate: a beta Graph endpoint can change shape or disappear without
 the same compatibility guarantees as `v1.0`.
 
+A collector that reads an endpoint Microsoft does not support with application
+permissions also requires an explicit `enabled: true`. Today that is
+`purview.retention_labels`, because Microsoft lists Application permission for
+[listing retention labels](https://learn.microsoft.com/en-us/graph/api/security-labelsroot-list-retentionlabel?view=graph-rest-1.0)
+as not supported. Its availability reason is `app_only_unsupported`. If you
+enable it and Microsoft still refuses the request, the run reports
+`permission_denied` and the degraded collector alert fires.
+
 High-volume collectors also require explicit opt-in, except those marked as
 on by default when `teams` is selected. This exception never enables beta
 collectors without explicit opt-in.

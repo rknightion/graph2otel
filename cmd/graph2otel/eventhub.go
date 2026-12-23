@@ -30,8 +30,9 @@ func (r eventHubRoute) Profiles() collector.ProfileSet       { return r.availabi
 func (r eventHubRoute) HighVolumeDefaultProfiles() collector.ProfileSet {
 	return r.HighVolumeDefaults
 }
-func (r eventHubRoute) Experimental() bool { return r.availabilityCandidate.Experimental }
-func (r eventHubRoute) HighVolume() bool   { return r.availabilityCandidate.HighVolume }
+func (r eventHubRoute) Experimental() bool       { return r.availabilityCandidate.Experimental }
+func (r eventHubRoute) HighVolume() bool         { return r.availabilityCandidate.HighVolume }
+func (r eventHubRoute) AppOnlyUnsupported() bool { return r.availabilityCandidate.AppOnlyUnsupported }
 func (r eventHubRoute) ConflictsWith() []string {
 	return append([]string{r.Name()}, r.availabilityCandidate.ConflictsWith...)
 }

@@ -182,6 +182,19 @@ type HighVolume interface {
 	HighVolume() bool
 }
 
+// AppOnlyUnsupported is optionally implemented by a collector that reads an
+// endpoint Microsoft lists as not supported for application permissions, which
+// is how graph2otel signs in. Such a collector is opt-in, so that it does not
+// report a failure every interval by default. The code stays for the day
+// Microsoft adds application access.
+//
+// It is deliberately neither Experimental nor HighVolume: the endpoint is GA and
+// the volume is small, and the skip reason has to say what is actually wrong.
+type AppOnlyUnsupported interface {
+	// AppOnlyUnsupported reports true to mark the collector as opt-in.
+	AppOnlyUnsupported() bool
+}
+
 // registered accumulates every collector factory. Populated only from
 // subpackage init() functions (single-threaded package initialization), so it
 // needs no synchronization.
