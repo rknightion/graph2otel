@@ -117,7 +117,7 @@ func (c *Collector) RequiredPermissions() []string {
 // its per-device rows into the bounded report_status gauge, and emits one
 // log twin per row carrying the per-entity detail. Any export failure is
 // logged and swallowed rather than treated as a scheduler-visible error —
-// see logExportFailure and the exportjob sentinels.
+// see exportlog.Failure and the exportjob sentinels.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) (err error) {
 	defer func() { outcome.RecordError(outcomes, err) }()
 	// This collector names its own transport because no engine can (#141):
