@@ -212,32 +212,11 @@ func startupFailedInventory(
 	licenseKnown bool,
 	reason availability.Reason,
 ) []availability.Static {
-	candidates := availabilityCandidates()
-	selected := make([]availabilityCandidate, 0, 148)
-	statics := make([]availability.Static, 0, 148)
-	tenant, _ := lookupTenantConfig(cfg, tenantID)
-	blobConfigured := tenant.BlobIngest.AccountURL != ""
-	for start := 0; start < len(candidates); {
-		end := start + 1
-		for end < len(candidates) && candidates[end].Name == candidates[start].Name {
-			end++
-		}
-		candidate, fallback := selectAvailabilityCandidate(
-			cfg, tenantID, candidates[start:end], blobConfigured,
-		)
-		static := resolveAvailabilityStatic(
-			cfg, tenantID, &tenant, candidate, caps, licenseKnown, fallback,
-		)
-		if static.State != availability.StateDisabled {
-			static.State = availability.StateStartupFailed
-			static.Reason = reason
-			static.Limitations = nil
-		}
-		selected = append(selected, candidate)
-		statics = append(statics, static)
-		start = end
-	}
-	applyAvailabilityCoverage(statics, selected)
+	statics := buildAvailabilityInventory(cfg, tenantID, caps, licenseKnown,
+		func(_ availabilityCandidate, static availability.Static) (availability.Reason, bool) {
+			return reason, static.State != availability.StateDisabled
+		},
+	)
 	if len(statics) != len(inventory) {
 		panic("availability inventory: tenant-wide startup failure changed census size")
 	}
@@ -255,37 +234,18 @@ func applyAvailabilityStartupFailures(
 	if len(failures) == 0 {
 		return
 	}
-	candidates := availabilityCandidates()
-	selected := make([]availabilityCandidate, 0, len(inventory))
-	statics := make([]availability.Static, 0, len(inventory))
-	tenant, _ := lookupTenantConfig(cfg, tenantID)
-	blobConfigured := tenant.BlobIngest.AccountURL != ""
-	for start := 0; start < len(candidates); {
-		end := start + 1
-		for end < len(candidates) && candidates[end].Name == candidates[start].Name {
-			end++
-		}
-		candidate, fallback := selectAvailabilityCandidate(
-			cfg, tenantID, candidates[start:end], blobConfigured,
-		)
-		static := resolveAvailabilityStatic(
-			cfg, tenantID, &tenant, candidate, caps, licenseKnown, fallback,
-		)
-		for _, failure := range failures {
-			if !availabilityFailureMatches(failure, candidate) ||
-				!availabilityStaticActive(static) {
-				continue
+	statics := buildAvailabilityInventory(cfg, tenantID, caps, licenseKnown,
+		func(candidate availabilityCandidate, static availability.Static) (availability.Reason, bool) {
+			if availabilityStaticActive(static) {
+				for _, failure := range failures {
+					if availabilityFailureMatches(failure, candidate) {
+						return failure.reason, true
+					}
+				}
 			}
-			static.State = availability.StateStartupFailed
-			static.Reason = failure.reason
-			static.Limitations = nil
-			break
-		}
-		selected = append(selected, candidate)
-		statics = append(statics, static)
-		start = end
-	}
-	applyAvailabilityCoverage(statics, selected)
+			return "", false
+		},
+	)
 	if len(inventory) != len(statics) {
 		panic("availability inventory: startup override changed census size")
 	}
