@@ -1271,6 +1271,23 @@ class TestStructure(unittest.TestCase):
         )
         self.assertEqual(group_keys(["policy_id", "state"]), ["policy_id", "state"])
 
+    def test_diagnostic_board_labels_document_blob_and_event_hub(self):
+        entra_tabs = DOMAIN_TAB_BY_TITLE["Entra"]["spec"]["layout"]["spec"]["tabs"]
+        graph_activity_titles = [
+            tab["spec"]["title"]
+            for tab in entra_tabs
+            if tab["spec"]["title"].startswith("Graph API activity")
+        ]
+        self.assertEqual(len(graph_activity_titles), 1, graph_activity_titles)
+        self.assertIn("blob", graph_activity_titles[0].lower())
+        self.assertIn("event hub", graph_activity_titles[0].lower())
+
+        about_defender = _domain_panels(DOMAIN_TAB_BY_TITLE["Defender"])["About Defender"][
+            "options"
+        ]["content"].lower()
+        self.assertIn("blob", about_defender)
+        self.assertIn("event hub", about_defender)
+
 
 if __name__ == "__main__":
     unittest.main()

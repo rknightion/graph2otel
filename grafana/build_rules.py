@@ -522,7 +522,7 @@ RULES = [
     #
     # But a REVOKED consent grant produces the identical outcome, and that one
     # is very much actionable. Nothing else covered it: g2o-detect-graph-403-burst
-    # watches tenant-wide caller behaviour over blob-sourced entra.graph_activity,
+    # watches tenant-wide caller behaviour over blob- or Event Hub-sourced entra.graph_activity,
     # not this exporter's own health, and is paused. This rule closes that gap at
     # warning rather than critical — a collector that is down but not lying is
     # worth knowing about tomorrow morning, not at 3am.
@@ -1269,7 +1269,7 @@ DETECTIONS = [
         "permission probing or a compromised identity exploring what it can "
         "reach. It is equally often an application that lost a consent grant, "
         "which is worth knowing either way. Check app_id and the denied paths.",
-        "Needs entra.graph_activity, which arrives over blob ingest. The "
+        "Needs entra.graph_activity, which arrives over blob or Event Hub ingest. The "
         "threshold of 10 in 5 minutes is a starting point from one small tenant; "
         "a tenant with more automation will need a higher one. Measure your own "
         "per-app 403 baseline before enabling.",
@@ -1535,8 +1535,8 @@ DETECTIONS = [
         "`action_result=~`.+`` is what keeps this from firing on every "
         "remediation record. Run the post-delivery hunt to see which result "
         "values your tenant emits and how often a non-success one is a transient "
-        "retry rather than a real miss. Needs the Defender advanced-hunting blob "
-        "ingest configured; without it the stream is absent, not clean.",
+        "retry rather than a real miss. Needs Defender advanced-hunting blob or "
+        "Event Hub ingest configured; without it the stream is absent, not clean.",
     ),
 ]
 
