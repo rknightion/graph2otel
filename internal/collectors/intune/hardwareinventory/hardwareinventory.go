@@ -89,6 +89,7 @@ package hardwareinventory
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -361,6 +362,10 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 	if n := failures.throttled + failures.source; n > 0 {
 		outcome.Errored(outcomes, n, recordoutcome.CauseSourceError)
+		subErr := errors.New("hardwareinventory: $batch sub-request failed")
+		for range n {
+			outcomes.NonFatalError(subErr)
+		}
 	}
 	if failures.decode > 0 {
 		outcome.Errored(outcomes, failures.decode, recordoutcome.CauseDecodeError)

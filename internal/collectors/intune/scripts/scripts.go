@@ -321,6 +321,7 @@ func (c *Collector) collectScriptRunSummaries(ctx context.Context, listPath, os 
 				continue
 			}
 			c.logger.Warn("scripts: runSummary fetch failed for script", "collector", collectorName, "os", os, "error", err)
+			c.outcomes.NonFatalError(err)
 			continue
 		}
 		var rs scriptRunSummary
@@ -376,6 +377,7 @@ func (c *Collector) collectHealthScriptRunSummaries(ctx context.Context) ([]tele
 				continue
 			}
 			c.logger.Warn("scripts: health script runSummary fetch failed", "collector", collectorName, "error", err)
+			c.outcomes.NonFatalError(err)
 			continue
 		}
 		var rs healthScriptRunSummary

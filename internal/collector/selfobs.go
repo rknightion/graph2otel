@@ -31,7 +31,8 @@ const (
 	// and 0 for a partial or failed run (including recovered panics).
 	MetricCollectionSuccess = telesemconv.CollectionSuccessName
 	// MetricCollectorErrors is the shared monotonic counter incremented once per
-	// failed run, carrying an "error.type" attribute classifying the failure.
+	// collector error (each leaf error returned or logged and continued past,
+	// never per bad source record), carrying an "error.type" attribute.
 	MetricCollectorErrors = telesemconv.IoM7kniExporterCollectorErrorsName
 	// MetricCollectionLastTimestamp is a gauge of the unix time, in seconds, at which
 	// the most recent run finished.
@@ -92,10 +93,11 @@ type collectionResult struct {
 	finishedAt time.Time
 	staleness  time.Duration
 	// lastSuccess is zero until the collector has succeeded once.
-	lastSuccess time.Time
-	err         error
-	panicked    bool
-	outcome     recordoutcome.Summary
+	lastSuccess    time.Time
+	err            error
+	panicked       bool
+	outcome        recordoutcome.Summary
+	nonFatalErrors recordoutcome.ErrorCounts
 }
 
 // collectorDurationBounds spans a single cheap request up to a report job that
@@ -114,8 +116,10 @@ func selfObsAttrs(collector, tenant string) telemetry.Attrs {
 }
 
 // emitCollectionMetrics records the per-collector collection metrics for one run using
-// the given emitter. The errors counter is incremented only when the run
-// failed, and the last success is reported only once there has been one.
+// the given emitter. The errors counter records each collector error (each leaf
+// of a joined returned error, recovered panics, and logged non-fatal subrequest
+// errors, never bad source records), and the last success is reported only once
+// there has been one.
 func emitCollectionMetrics(e telemetry.Emitter, res collectionResult) {
 	attrs := selfObsAttrs(res.collector, res.tenant)
 
@@ -151,11 +155,25 @@ func emitCollectionMetrics(e telemetry.Emitter, res collectionResult) {
 
 	durationAttrs := attrs
 	if failed {
-		errorType := collectionErrorType(res.err, res.panicked)
 		durationAttrs = cloneAttrs(attrs)
-		durationAttrs["error.type"] = errorType
+		durationAttrs["error.type"] = durationErrorType(res)
+	}
+	errorCounts := countCollectionErrors(res, failed)
+	for _, item := range []struct {
+		errorType string
+		count     uint64
+	}{
+		{collectionErrorPanic, errorCounts.panic},
+		{collectionErrorTimeout, errorCounts.timeout},
+		{collectionErrorGeneric, errorCounts.generic},
+	} {
+		if item.count == 0 {
+			continue
+		}
+		errAttrs := cloneAttrs(attrs)
+		errAttrs["error.type"] = item.errorType
 		e.Counter(MetricCollectorErrors, telesemconv.IoM7kniExporterCollectorErrorsUnit,
-			telesemconv.IoM7kniExporterCollectorErrorsDescription, 1, cloneAttrs(durationAttrs))
+			telesemconv.IoM7kniExporterCollectorErrorsDescription, float64(item.count), errAttrs)
 	}
 	e.Histogram(MetricCollectorDuration, telesemconv.IoM7kniExporterCollectorDurationUnit,
 		telesemconv.IoM7kniExporterCollectorDurationDescription,
@@ -243,14 +261,56 @@ func emitCheckpointPersistError(e telemetry.Emitter, collectorName, tenant strin
 		selfObsAttrs(collectorName, tenant))
 }
 
-// collectionErrorType classifies a failed run for the "error.type" attribute:
-// "panic" for a recovered panic, "timeout" for a deadline-exceeded error, and
-// "error" otherwise.
-func collectionErrorType(err error, panicked bool) string {
-	if panicked {
+type collectionErrorCounts struct {
+	panic   uint64
+	timeout uint64
+	generic uint64
+}
+
+func (c collectionErrorCounts) total() uint64 {
+	return c.panic + c.timeout + c.generic
+}
+
+// countCollectionErrors tallies errors for MetricCollectorErrors: one per
+// recovered panic, one per leaf error in a returned (possibly joined) error,
+// and one per non-fatal subrequest error recorded by the collector. Export-job
+// collectors that log a failure, record its cause, and return nil still count
+// one error; partial or failed runs caused only by bad records, payload type
+// mismatches, declined permissions, or accounting mismatches count zero.
+func countCollectionErrors(res collectionResult, failed bool) collectionErrorCounts {
+	var counts collectionErrorCounts
+	if res.panicked {
+		counts.panic = 1
+	}
+	returned := recordoutcome.CountErrors(res.err)
+	counts.timeout += returned.Timeout + res.nonFatalErrors.Timeout
+	counts.generic += returned.Generic + res.nonFatalErrors.Generic
+
+	if counts.total() == 0 && failed {
+		switch res.outcome.Cause {
+		case recordoutcome.CauseTimeout:
+			counts.timeout = 1
+		case recordoutcome.CauseSourceError:
+			counts.generic = 1
+		case recordoutcome.CauseDecodeError:
+			if res.outcome.Counts.Errored == 0 && res.outcome.Counts.Dropped == 0 {
+				counts.generic = 1
+			}
+		}
+	}
+	return counts
+}
+
+// durationErrorType classifies a failed run for MetricCollectorDuration's
+// "error.type" attribute: "panic" for a recovered panic, "timeout" for a
+// deadline-exceeded error or timeout cause, and "error" otherwise.
+func durationErrorType(res collectionResult) string {
+	if res.panicked {
 		return collectionErrorPanic
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(res.err, context.DeadlineExceeded) ||
+		res.nonFatalErrors.Timeout > 0 ||
+		(res.err == nil && res.outcome.Cause == recordoutcome.CauseTimeout) {
 		return collectionErrorTimeout
 	}
 	return collectionErrorGeneric

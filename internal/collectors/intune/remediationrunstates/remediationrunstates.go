@@ -182,6 +182,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			}
 			c.logger.Warn("remediationrunstates: fetching deviceRunStates failed; skipping remediation", "collector", collectorName, "remediation", rem.DisplayName, "error", ferr)
 			outcome.RecordError(outcomes, ferr)
+			outcomes.NonFatalError(ferr)
 			continue
 		}
 		for _, sraw := range states {

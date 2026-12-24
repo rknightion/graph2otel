@@ -1094,6 +1094,7 @@ func (c *Collector) collectStartupProcesses(ctx context.Context, e telemetry.Emi
 				c.logger.Warn("endpoint_analytics: no $batch sub-response for device; its startup processes are missing from this cycle",
 					"collector", collectorName, "device_id", id)
 				outcomes.Cause(recordoutcome.CauseSourceError)
+				outcomes.NonFatalError(errors.New("endpoint_analytics: missing $batch sub-response"))
 				continue
 			}
 			if sub.Status == 403 {
@@ -1104,6 +1105,7 @@ func (c *Collector) collectStartupProcesses(ctx context.Context, e telemetry.Emi
 				c.logger.Warn("endpoint_analytics: startup-process sub-request failed; skipping device",
 					"collector", collectorName, "device_id", id, "status", sub.Status, "body", string(sub.Body))
 				outcomes.Cause(recordoutcome.CauseSourceError)
+				outcomes.NonFatalError(fmt.Errorf("endpoint_analytics: startup-process sub-request status %d", sub.Status))
 				continue
 			}
 			c.emitStartupProcesses(ctx, e, outcomes, id, sub.Body)
@@ -1135,6 +1137,7 @@ func (c *Collector) emitStartupProcesses(ctx context.Context, e telemetry.Emitte
 		c.logger.Warn("endpoint_analytics: undecodable startup-process page; skipping device",
 			"collector", collectorName, "device_id", deviceID, "error", err)
 		outcomes.Cause(recordoutcome.CauseDecodeError)
+		outcomes.NonFatalError(err)
 		return
 	}
 	rows := page.Value
@@ -1144,6 +1147,7 @@ func (c *Collector) emitStartupProcesses(ctx context.Context, e telemetry.Emitte
 			c.logger.Warn("endpoint_analytics: startup-process page for device is truncated and the nextLink failed; some rows are missing from this cycle",
 				"collector", collectorName, "device_id", deviceID, "error", err)
 			outcomes.Cause(recordoutcome.CauseSourceError)
+			outcomes.NonFatalError(err)
 		} else {
 			rows = append(rows, more...)
 		}

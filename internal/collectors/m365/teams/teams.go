@@ -327,6 +327,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			c.logger.Warn("teams: summary fetch failed", "collector", collectorName, "team", t.ID, "error", err)
 			outcomes.Add(recordoutcome.OutcomeErrored, 1)
 			outcomes.Cause(recordoutcome.CauseSourceError)
+			outcomes.NonFatalError(err)
 			continue
 		}
 
@@ -399,6 +400,7 @@ func (c *Collector) collectInstalledApps(ctx context.Context, e telemetry.Emitte
 			return
 		}
 		outcomes.Cause(recordoutcome.CauseSourceError)
+		outcomes.NonFatalError(err)
 		c.logger.Warn("teams: installedApps fetch failed", "collector", collectorName, "team", t.ID, "error", err)
 		return
 	}
@@ -435,6 +437,7 @@ func (c *Collector) collectChannels(ctx context.Context, e telemetry.Emitter, t 
 			return
 		}
 		outcomes.Cause(recordoutcome.CauseSourceError)
+		outcomes.NonFatalError(err)
 		c.logger.Warn("teams: channels fetch failed", "collector", collectorName, "team", t.ID, "error", err)
 		return
 	}

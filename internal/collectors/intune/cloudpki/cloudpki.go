@@ -341,6 +341,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			c.logger.Warn("cloudpki: leaf certificate fetch failed; that authority's leaves are omitted this cycle",
 				"collector", collectorName, "certification_authority_id", ca.ID, "error", lerr)
 			outcome.RecordError(outcomes, lerr)
+			outcomes.NonFatalError(lerr)
 			continue
 		}
 		for i := range leaves {

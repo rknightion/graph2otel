@@ -444,6 +444,7 @@ func (c *HealthCollector) collectCaseHolds(
 	if err != nil {
 		c.logger.Warn("ediscovery case health: legalHolds fetch failed, skipping this case's holds",
 			"collector", healthName, "case_id", ec.ID, "error", err)
+		outcomes.NonFatalError(err)
 		return
 	}
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))
@@ -507,6 +508,7 @@ func (c *HealthCollector) collectHoldSources(
 		if err != nil {
 			c.logger.Warn("ediscovery case health: hold source fetch failed, skipping this route",
 				"collector", healthName, "case_id", ec.ID, "hold_id", lh.ID, "source_type", route.sourceType, "error", err)
+			outcomes.NonFatalError(err)
 			continue
 		}
 		outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))
@@ -563,6 +565,7 @@ func (c *HealthCollector) collectCaseCustodians(ctx context.Context, outcomes *r
 	if err != nil {
 		c.logger.Warn("ediscovery case health: custodians fetch failed, skipping this case's count",
 			"collector", healthName, "case_id", ec.ID, "error", err)
+		outcomes.NonFatalError(err)
 		return
 	}
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))
@@ -577,6 +580,7 @@ func (c *HealthCollector) collectCaseNoncustodial(ctx context.Context, outcomes 
 	if err != nil {
 		c.logger.Warn("ediscovery case health: noncustodialDataSources fetch failed, skipping this case's count",
 			"collector", healthName, "case_id", ec.ID, "error", err)
+		outcomes.NonFatalError(err)
 		return
 	}
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))
@@ -597,6 +601,7 @@ func (c *HealthCollector) collectCaseOperations(
 	if err != nil {
 		c.logger.Warn("ediscovery case health: operations fetch failed, skipping this case's operations",
 			"collector", healthName, "case_id", ec.ID, "error", err)
+		outcomes.NonFatalError(err)
 		return
 	}
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))

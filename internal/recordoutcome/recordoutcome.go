@@ -67,6 +67,12 @@ type TypeMismatch struct {
 	Count        uint64
 }
 
+// ErrorCounts holds collector-level error counts by bounded class.
+type ErrorCounts struct {
+	Generic uint64
+	Timeout uint64
+}
+
 // Summary is the immutable classification of one collector run.
 type Summary struct {
 	Result Result
@@ -79,6 +85,7 @@ type Snapshot struct {
 	Counts         Counts
 	Causes         []Cause
 	TypeMismatches []TypeMismatch
+	NonFatalErrors ErrorCounts
 }
 
 // Recorder accumulates bounded record outcomes for one collector run.
@@ -87,6 +94,7 @@ type Recorder struct {
 	counts         Counts
 	causes         map[Cause]struct{}
 	typeMismatches map[typeMismatchKey]uint64
+	nonFatalErrors ErrorCounts
 }
 
 type typeMismatchKey struct {
@@ -168,6 +176,21 @@ func (r *Recorder) TypeMismatch(field, expectedType, actualType string) {
 	r.typeMismatches[key]++
 }
 
+// NonFatalError records a non-fatal collector or subrequest error that the
+// collector logged and continued past instead of returning. Individual bad
+// source records must never be recorded here.
+func (r *Recorder) NonFatalError(err error) {
+	if r == nil || err == nil {
+		return
+	}
+
+	delta := CountErrors(err)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.nonFatalErrors.Timeout = saturatingAdd(r.nonFatalErrors.Timeout, delta.Timeout)
+	r.nonFatalErrors.Generic = saturatingAdd(r.nonFatalErrors.Generic, delta.Generic)
+}
+
 // Snapshot returns a deterministic deep copy of the recorder state.
 func (r *Recorder) Snapshot() Snapshot {
 	if r == nil {
@@ -181,6 +204,7 @@ func (r *Recorder) Snapshot() Snapshot {
 		Counts:         r.counts,
 		Causes:         make([]Cause, 0, len(r.causes)),
 		TypeMismatches: make([]TypeMismatch, 0, len(r.typeMismatches)),
+		NonFatalErrors: r.nonFatalErrors,
 	}
 	for cause := range r.causes {
 		snapshot.Causes = append(snapshot.Causes, cause)
@@ -305,6 +329,68 @@ func CauseForError(err error) Cause {
 	default:
 		return CauseSourceError
 	}
+}
+
+// CountErrors walks err, expanding joined errors via Unwrap() []error, and
+// counts each leaf error as a timeout (context.DeadlineExceeded) or generic
+// error.
+func CountErrors(err error) ErrorCounts {
+	var counts ErrorCounts
+	walkLeafErrors(err, func(leaf error) {
+		if errors.Is(leaf, context.DeadlineExceeded) {
+			counts.Timeout = saturatingAdd(counts.Timeout, 1)
+		} else {
+			counts.Generic = saturatingAdd(counts.Generic, 1)
+		}
+	})
+	return counts
+}
+
+func walkLeafErrors(err error, visit func(error)) {
+	if err == nil {
+		return
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		found := false
+		for _, child := range joined.Unwrap() {
+			if child != nil {
+				found = true
+				walkLeafErrors(child, visit)
+			}
+		}
+		if !found {
+			visit(err)
+		}
+		return
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		if inner := wrapped.Unwrap(); inner != nil && containsJoinedError(inner) {
+			walkLeafErrors(inner, visit)
+			return
+		}
+	}
+	visit(err)
+}
+
+func containsJoinedError(err error) bool {
+	for err != nil {
+		if _, ok := err.(interface{ Unwrap() []error }); ok {
+			return true
+		}
+		wrapped, ok := err.(interface{ Unwrap() error })
+		if !ok {
+			return false
+		}
+		err = wrapped.Unwrap()
+	}
+	return false
+}
+
+func saturatingAdd(a, b uint64) uint64 {
+	if math.MaxUint64-a < b {
+		return math.MaxUint64
+	}
+	return a + b
 }
 
 func highestPriorityCause(causes []Cause) Cause {
