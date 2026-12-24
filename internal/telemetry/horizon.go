@@ -10,8 +10,8 @@ import (
 const metricOverHorizon = telesemconv.EventOverHorizonName
 
 // EventHorizon is how old a log record's event time may be and still be worth
-// sending. Anything older is rejected by the backend, so emitting it is a
-// guaranteed loss dressed up as a delivery.
+// sending. Anything older is dropped, although the backend may still have
+// accepted some of it: the horizon sits inside the backend's accept window.
 //
 // 165h (6d21h) is Grafana Cloud's measured 7-day accept window minus a
 // deliberate 3-hour margin. The margin is the point, not padding: the rejection
@@ -27,8 +27,8 @@ const metricOverHorizon = telesemconv.EventOverHorizonName
 // the source is blob ingest replaying historical records rather than a mis-set
 // backfill window: #297 measured graph2otel's blob-ingested Intune stream at
 // 3.31 days old at the newest, 5.97 median and 6.95 oldest (n=223). A stream
-// whose oldest records already sit at 6.95 days crosses a 7-day window
-// continuously, by ordinary aging, with nothing misconfigured anywhere.
+// whose oldest records already sit at 6.95 days is past the 165h horizon by
+// ordinary aging, with nothing misconfigured anywhere.
 const EventHorizon = 165 * time.Hour
 
 // horizonEmitter drops log records whose event time is older than the horizon,
@@ -40,10 +40,12 @@ const EventHorizon = 165 * time.Hour
 // sees as late. A per-engine guard would cover the paths that do not need it and
 // miss the one that does.
 //
-// Why drop rather than send and let the backend refuse: the backend refuses
-// per-entry with an HTTP 400 while accepting in-window entries from the same
-// batch, so the record is lost either way. Dropping it here makes the loss
-// countable and attributable instead of leaving it as a line in an error log.
+// Why drop rather than send and let the backend refuse: a record past the
+// backend's accept window is refused per-entry with an HTTP 400 while in-window
+// entries from the same batch are accepted. Dropping at the horizon, which
+// keeps a margin inside that window (so some dropped records may still have been
+// accepted), makes the loss countable and attributable instead of leaving it as
+// a line in an error log.
 // This is the same call the emitter already makes for a record with no parseable
 // event time — a record that cannot be delivered correctly is not sent.
 //

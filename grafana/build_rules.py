@@ -827,7 +827,7 @@ RULES = [
         "by ordinary aging with nothing misconfigured (#297 measured graph2otel's "
         "blob-ingested Intune stream at 6.95 days at the oldest). Enabling it as-is would "
         "page on normal behaviour. Unblock condition: measure your own steady-state rate on "
-        "the 'Backend accept window' panel, raise the threshold above it, then enable.",
+        "the 'Emit horizon' tab, raise the threshold above it, then enable.",
         True,
     ),
     _alert(
@@ -2474,7 +2474,7 @@ DASHBOARD_TARGETS = {
     ),
     "g2o-record-over-horizon": (
         "Self-obs",
-        "Records dropped as older than the backend accept window",
+        "Records dropped as older than the fixed 165h emit horizon",
     ),
     "g2o-otlp-delivery-failing": ("Self-obs", "Exporter callback rates by signal"),
     "g2o-teams-healthy-call-share-low": ("M365", "Call rate by initial health"),

@@ -436,7 +436,7 @@ blob-derived stream. Those replay historical records, so a record can cross the
 graph2otel's blob-ingested Intune stream was 3.31 days old at the newest,
 5.97 days at the median and 6.95 days at the oldest. Enabling this rule at `>0` on such a tenant pages on normal behaviour.
 
-**Unblock condition:** open **Self-obs → Backend accept window** and read your own
+**Unblock condition:** open **Self-obs → Emit horizon** and read your own
 steady-state rate over a week. Raise the rule's threshold above it, then enable.
 On a Graph-only deployment with no blob ingest the steady state is genuinely zero
 and `>0` is the right threshold as written.
