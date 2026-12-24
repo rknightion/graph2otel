@@ -182,7 +182,7 @@ func newHTTPStatusError(method, url string, resp *http.Response, body []byte) *H
 		URL:        url,
 		StatusCode: resp.StatusCode,
 		Body:       body,
-		RetryAfter: parseRetryAfter(resp.Header.Get(headerRetryAfter)),
+		RetryAfter: ParseRetryAfter(resp.Header.Get(headerRetryAfter)),
 	}
 }
 

@@ -1,12 +1,13 @@
-// Package adminhttp is the one instrumented, rate-limited HTTP transport shared
-// by the admin API clients (exoclient, huntclient, teamsadminclient).
+// Package adminhttp is the shared instrumented, rate-limited HTTP transport and
+// per-tenant token bucket limiter used by the non-Graph API clients (exoclient,
+// huntclient, teamsadminclient, o365activityclient, mdcaclient).
 //
 // Each client keeps its own metric names, descriptions, buckets and bounded
 // label attribute: OTEL instruments are cached by name and the first
 // registration's description wins, so the names stay distinct per client and
-// this package only owns the mechanics. There is deliberately NO retry
-// transport: none of these services has a measured ceiling or a documented
-// retryable error, so a retry loop would invent a policy.
+// this package only owns the mechanics. Retries are opt-in via Config.Retry;
+// callers without a measured retry policy (exoclient, huntclient,
+// teamsadminclient) leave Config.Retry nil so requests are never retried.
 package adminhttp
 
 import (
@@ -69,6 +70,12 @@ type Config struct {
 	Logger   *slog.Logger
 	// Timeout is used as given; callers apply their own default.
 	Timeout time.Duration
+	// BaseTransport is the innermost RoundTripper; nil means
+	// http.DefaultTransport.
+	BaseTransport http.RoundTripper
+	// Retry enables retrying 429 and 5xx responses when non-nil. Callers without
+	// a measured retry policy leave this nil so requests are never retried.
+	Retry *RetryConfig
 }
 
 type labelContextKey struct{}
@@ -86,11 +93,23 @@ func LabelFromRequest(req *http.Request) string {
 	return label
 }
 
-// NewClient assembles instrumentedTransport -> rateLimitTransport ->
-// http.DefaultTransport.
+// NewClient assembles the transport chain. Outermost to innermost:
+//
+//	[retryTransport ->] instrumentedTransport -> rateLimitTransport -> base
+//
+// instrumentedTransport sits under retryTransport so every physical attempt is
+// measured, and rateLimitTransport sits under both so retries also wait for a
+// limiter token. retryTransport is added only when cfg.Retry is non-nil.
 func NewClient(cfg Config) *http.Client {
-	base := http.RoundTripper(&rateLimitTransport{next: http.DefaultTransport, cfg: cfg})
+	base := cfg.BaseTransport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	base = &rateLimitTransport{next: base, cfg: cfg}
 	base = &instrumentedTransport{next: base, cfg: cfg}
+	if cfg.Retry != nil {
+		base = newRetryTransport(base, cfg.Retry)
+	}
 
 	client := &http.Client{Transport: base, Timeout: cfg.Timeout}
 	if cfg.RefuseRedirects {

@@ -90,7 +90,7 @@ type Options struct {
 	// quota. Nil disables rate limiting.
 	Limiter *Limiter
 	// MaxRetries caps retries of a retryable (429/5xx) response; 0 means
-	// defaultMaxRetries.
+	// adminhttp.DefaultMaxRetries.
 	MaxRetries int
 
 	// retryBase overrides the first retry's backoff (test seam; 0 = 1s).

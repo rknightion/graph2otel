@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/rknightion/graph2otel/internal/adminhttp"
 )
 
 // TestDefaultRequestsPerMinute pins the documented per-tenant baseline quota.
@@ -23,7 +25,7 @@ func TestDefaultRequestsPerMinute(t *testing.T) {
 // constant existing but going unused.
 func TestNewLimiterUsesDocumentedCeiling(t *testing.T) {
 	l := NewLimiter()
-	lim := l.limiterFor("tenant-a")
+	lim := l.ForTenant("tenant-a")
 
 	wantRate := rate.Limit(DefaultRequestsPerMinute) / rate.Limit(60)
 	if got := lim.Limit(); !approxEqual(float64(got), float64(wantRate)) {
@@ -37,7 +39,7 @@ func TestNewLimiterUsesDocumentedCeiling(t *testing.T) {
 // TestLimiterBlocksBeyondBurst proves the limiter actually gates: with a burst
 // of 1 at 100/s, three Waits must span at least two refill intervals.
 func TestLimiterBlocksBeyondBurst(t *testing.T) {
-	l := newLimiterWithRate(rate.Every(10*time.Millisecond), 1)
+	l := adminhttp.NewTenantLimiter(rate.Every(10*time.Millisecond), 1)
 
 	start := time.Now()
 	for i := range 3 {
@@ -57,7 +59,7 @@ func TestLimiterBlocksBeyondBurst(t *testing.T) {
 // another's: the documented quota is per tenant, so sharing a bucket across
 // tenants would throttle a multi-tenant process to a single tenant's ceiling.
 func TestLimiterIsPerTenant(t *testing.T) {
-	l := newLimiterWithRate(rate.Every(time.Hour), 1)
+	l := adminhttp.NewTenantLimiter(rate.Every(time.Hour), 1)
 
 	// Drain tenant-a's single token.
 	if err := l.Wait(context.Background(), "tenant-a"); err != nil {
@@ -83,20 +85,20 @@ func TestLimiterIsPerTenant(t *testing.T) {
 // bucket on every call, which would make the limiter a no-op.
 func TestLimiterReusesBucketPerTenant(t *testing.T) {
 	l := NewLimiter()
-	first, second := l.limiterFor("tenant-a"), l.limiterFor("tenant-a")
+	first, second := l.ForTenant("tenant-a"), l.ForTenant("tenant-a")
 	if first != second {
-		t.Error("limiterFor returned a new bucket for the same tenant — the quota would never be enforced")
+		t.Error("ForTenant returned a new bucket for the same tenant — the quota would never be enforced")
 	}
-	other := l.limiterFor("tenant-b")
+	other := l.ForTenant("tenant-b")
 	if first == other {
-		t.Error("limiterFor returned the same bucket for different tenants")
+		t.Error("ForTenant returned the same bucket for different tenants")
 	}
 }
 
 // TestLimiterWaitHonorsContext checks a cancelled context aborts the wait
 // rather than pinning the goroutine to a dead tick.
 func TestLimiterWaitHonorsContext(t *testing.T) {
-	l := newLimiterWithRate(rate.Every(time.Hour), 1)
+	l := adminhttp.NewTenantLimiter(rate.Every(time.Hour), 1)
 	if err := l.Wait(context.Background(), "tenant-a"); err != nil {
 		t.Fatalf("priming Wait: %v", err)
 	}

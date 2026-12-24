@@ -191,8 +191,8 @@ type Options struct {
 	// Limiter is the client-side per-tenant gate. Nil disables rate limiting.
 	Limiter *Limiter
 	// MaxRetries caps retries of a retryable (429/5xx) response; 0 means
-	// defaultMaxRetries. The initial attempt is not a retry, so N retries means
-	// up to N+1 attempts.
+	// adminhttp.DefaultMaxRetries. The initial attempt is not a retry, so N
+	// retries means up to N+1 attempts.
 	MaxRetries int
 
 	// retryBase overrides the first retry's backoff (test seam; 0 = 1s).
