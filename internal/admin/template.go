@@ -71,6 +71,17 @@ var funcs = template.FuncMap{
 	// rollupCounts sums per-tenant collector counts for the first-paint hero
 	// rollup before the background sampler populates FleetInfo.
 	"rollupCounts": rollupCounts,
+	// hasRateLimits reports whether any tenant has active throttle buckets.
+	"hasRateLimits": hasRateLimits,
+}
+
+func hasRateLimits(tenants []TenantStatus) bool {
+	for _, t := range tenants {
+		if len(t.RateLimits) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 type fleetRollup struct {
