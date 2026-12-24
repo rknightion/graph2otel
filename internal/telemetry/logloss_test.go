@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"go.opentelemetry.io/otel"
@@ -122,6 +123,107 @@ func TestLogLossCountsGRPCRejectedRecords(t *testing.T) {
 	}
 	metrics.check(t, 1)
 	diagnostics.check(t, "reason=receiver_rejected records=1")
+}
+
+// TestLogExporterPreservesRetryBudget verifies that newLogExporterWithTransport
+// does not leave upstream OTLP log exporters on their 10-second default export
+// timeout, which wraps the entire retry loop since otlploghttp/otlploggrpc
+// v0.24.0 and would discard a batch on Retry-After > 10s.
+func TestLogExporterPreservesRetryBudget(t *testing.T) {
+	t.Run("http_retry_after_15s", func(t *testing.T) {
+		var calls atomic.Int64
+		sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			// Close the TCP connection so http.Transport's per-connection
+			// goroutines exit before synctest advances fake time across the
+			// 15-second Retry-After wait.
+			w.Header().Set("Connection", "close")
+			if calls.Add(1) == 1 {
+				w.Header().Set("Retry-After", "15")
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer sink.Close()
+
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			defer cancel()
+			transport := newOTLPTransportTracker()
+			exp, err := newLogExporterWithTransport(ctx, Options{
+				Protocol: "http",
+				Endpoint: sink.URL,
+			}, transport)
+			if err != nil {
+				t.Fatalf("newLogExporterWithTransport: %v", err)
+			}
+
+			metrics := &logLossMetricSink{}
+			p := newProvider(Options{MetricInterval: time.Hour}, resource.Empty(), resource.Empty(), metrics, exp, transport)
+			p.Emitter().LogEvent(Event{Name: "entra.probe", Body: "retry-after-15s"})
+			if err := p.Shutdown(ctx); err != nil {
+				t.Fatalf("shutdown: %v", err)
+			}
+			if got := calls.Load(); got != 2 {
+				t.Errorf("wire calls = %d, want 2 (initial 429 + retry after 15s)", got)
+			}
+			if got := p.Delivery().Logs.DroppedRecords; got != 0 {
+				t.Errorf("dropped records = %d, want 0", got)
+			}
+			if got := p.Delivery().Logs.ExportFailures; got != 0 {
+				t.Errorf("export failures = %d, want 0", got)
+			}
+			if got := p.Transport().Logs.RetryAttempts; got != 1 {
+				t.Errorf("retry attempts = %d, want 1", got)
+			}
+		})
+	})
+
+	t.Run("grpc_export_deadline", func(t *testing.T) {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc := &deadlineRecordingLogService{}
+		server := grpc.NewServer()
+		collogpb.RegisterLogsServiceServer(server, svc)
+		defer server.Stop()
+		defer func() { _ = listener.Close() }()
+		go func() { _ = server.Serve(listener) }()
+
+		t.Setenv("OTEL_EXPORTER_OTLP_LOGS_INSECURE", "true")
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+		defer cancel()
+		exp, err := newLogExporterWithTransport(ctx, Options{
+			Protocol: "grpc",
+			Endpoint: listener.Addr().String(),
+		}, newOTLPTransportTracker())
+		if err != nil {
+			t.Fatalf("newLogExporterWithTransport: %v", err)
+		}
+
+		p := newProvider(Options{MetricInterval: time.Hour}, resource.Empty(), resource.Empty(), &logLossMetricSink{}, exp, newOTLPTransportTracker())
+		p.Emitter().LogEvent(Event{Name: "entra.probe", Body: "grpc-deadline"})
+		if err := p.Shutdown(ctx); err != nil {
+			t.Fatalf("shutdown: %v", err)
+		}
+		remaining := time.Duration(svc.remainingNanos.Load())
+		if remaining < 4*time.Minute {
+			t.Errorf("gRPC wire deadline remaining = %v, want >= 4m (must not be clamped to 10s default)", remaining)
+		}
+	})
+}
+
+type deadlineRecordingLogService struct {
+	collogpb.UnimplementedLogsServiceServer
+	remainingNanos atomic.Int64
+}
+
+func (s *deadlineRecordingLogService) Export(ctx context.Context, _ *collogpb.ExportLogsServiceRequest) (*collogpb.ExportLogsServiceResponse, error) {
+	if deadline, ok := ctx.Deadline(); ok {
+		s.remainingNanos.Store(int64(time.Until(deadline)))
+	}
+	return &collogpb.ExportLogsServiceResponse{}, nil
 }
 
 func TestLogLossCountsPendingAndInFlightAtCancelledShutdown(t *testing.T) {
