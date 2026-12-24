@@ -412,7 +412,8 @@
   .rollup .rc .rs{color:var(--t2o-fg-muted);font-family:var(--t2o-mono);font-size:var(--t2o-fs-xs);line-height:1.35;overflow-wrap:anywhere}
   .rollup .rc .rs[hidden]{display:none}
   /* Filter control with match count */
-  .filterbar{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .filterbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}
+  .filter-label{font-size:var(--t2o-fs-sm);font-weight:var(--t2o-fw-medium);color:var(--t2o-fg);white-space:nowrap}
   .filterwrap{position:relative;width:100%;max-width:340px}
   .filterwrap svg{position:absolute;left:9px;top:50%;width:13px;height:13px;transform:translateY(-50%);color:var(--t2o-fg-muted);pointer-events:none}
   .filter{min-height:36px;width:100%;padding:6px 11px 6px 30px;background:var(--t2o-raised);border:1px solid var(--t2o-line-strong);border-radius:var(--t2o-radius-control);color:var(--t2o-fg);font:var(--t2o-fs-sm) var(--t2o-sans)}
@@ -459,7 +460,6 @@
     .rollup .rc:nth-child(4){border-left:1px solid var(--t2o-line)}
     .rollup .rc:nth-child(odd){border-left:0}
     .kvr{grid-template-columns:minmax(0,1fr)}
-    .filterbar{flex-wrap:wrap}
     header .spacer{display:none}
     header .ver{flex-basis:100%}
     main{padding-block:16px}
@@ -646,7 +646,8 @@
   <!-- ═══ COLLECTORS ═══ -->
   <section data-tab="collectors" id="panel-collectors" role="tabpanel" aria-labelledby="tab-collectors" class="wide">
     <div class="filterbar">
-      <div class="filterwrap"><svg aria-hidden="true"><use href="#i-magnifying-glass"/></svg><input class="filter" id="collectorFilter" type="text" placeholder="Filter collectors…" aria-label="Filter collectors" oninput="filterAll(this)"></div>
+      <label class="filter-label" for="collectorFilter">Filter collectors</label>
+      <div class="filterwrap"><svg aria-hidden="true"><use href="#i-magnifying-glass"/></svg><input class="filter" id="collectorFilter" type="text" placeholder="Filter collectors…" oninput="filterAll(this)"></div>
       <span id="filterCount"></span>
     </div>
     <div id="tenants" class="table-scroll" tabindex="0" role="region" aria-labelledby="tab-collectors">
