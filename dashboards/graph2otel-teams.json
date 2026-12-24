@@ -21526,8 +21526,8 @@
         "kind": "Panel",
         "spec": {
           "id": 1040,
-          "title": "Latest Teams app observations in range",
-          "description": "One row per exact tenant, team and app ID from stored observations in the selected range.",
+          "title": "Latest non-store or RSC Teams app observations in range",
+          "description": "One row per exact tenant, team and app ID for non-store or RSC-granted app observations in the selected range, for governance review. Installed apps by distribution shows full Prometheus totals across all apps.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -21551,7 +21551,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "((((max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)) == on (tenant_id, team_id, app_id) group_left () (max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)))) unless on (tenant_id, team_id, app_id) (count by (tenant_id, team_id, app_id) (((max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)) == on (tenant_id, team_id, app_id) group_left () (max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions))))) > 1)) or label_replace(((max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions))) and on (tenant_id, team_id, app_id) (count by (tenant_id, team_id, app_id) (((max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)) == on (tenant_id, team_id, app_id) group_left () (max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions))))) > 1)), \"observation_status\", \"Conflicting observations\", \"observation_status\", \"^$\"))",
+                        "expr": "((((max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | distribution_method!=`store` or has_rsc_permissions=`true` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)) == on (tenant_id, team_id, app_id) group_left () (max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | distribution_method!=`store` or has_rsc_permissions=`true` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)))) unless on (tenant_id, team_id, app_id) (count by (tenant_id, team_id, app_id) (((max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | distribution_method!=`store` or has_rsc_permissions=`true` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)) == on (tenant_id, team_id, app_id) group_left () (max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | distribution_method!=`store` or has_rsc_permissions=`true` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions))))) > 1)) or label_replace(((max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | distribution_method!=`store` or has_rsc_permissions=`true` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions))) and on (tenant_id, team_id, app_id) (count by (tenant_id, team_id, app_id) (((max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | distribution_method!=`store` or has_rsc_permissions=`true` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions)) == on (tenant_id, team_id, app_id) group_left () (max by (tenant_id, team_id, app_id) (max_over_time({service_name=\"graph2otel\"} | event_name=`m365.teams_app` | tenant_id=~\"$tenant\" | tenant_id!=`` | team_id!=`` | app_id!=`` | distribution_method!=`store` or has_rsc_permissions=`true` | keep tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions | label_format g2o_app_ms=`{{ __timestamp__ | unixEpochMillis }}` | unwrap g2o_app_ms [$__range]) by (tenant_id, team_id, app_id, team_display_name, app_display_name, external_id, distribution_method, scope, has_rsc_permissions, rsc_permissions))))) > 1)), \"observation_status\", \"Conflicting observations\", \"observation_status\", \"^$\"))",
                         "editorMode": "code",
                         "queryType": "instant"
                       }
@@ -21637,7 +21637,7 @@
                     "minWidth": 60,
                     "wrapHeaderText": true
                   },
-                  "noValue": "No data yet. No keyed Teams app observations in range. This does not mean no apps are installed.",
+                  "noValue": "No data yet. No keyed non-store or RSC Teams app observations in range. This does not mean no apps are installed.",
                   "thresholds": {
                     "mode": "absolute",
                     "steps": [
@@ -25872,8 +25872,8 @@
         "kind": "Panel",
         "spec": {
           "id": 4001,
-          "title": "Top caller UPNs",
-          "description": "The ten caller UPNs with the most teams.call_stream records over the range. Click a bar to select the user.",
+          "title": "Top caller UPNs (recent sample)",
+          "description": "Top ten caller UPNs by teams.call_stream record count in the most recent 5,000 log sample (not full-window exact counts). Click a bar to select the user.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -25897,10 +25897,10 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, caller_user_principal_name) (count_over_time({service_name=\"graph2otel\"} | event_name=`teams.call_stream` | tenant_id=~\"$tenant\" | tenant_id!=`` | caller_user_principal_name!=`` | keep tenant_id, caller_user_principal_name [$__range]))",
+                        "expr": "{service_name=\"graph2otel\"} | event_name=`teams.call_stream` | tenant_id=~\"$tenant\" | tenant_id!=`` | caller_user_principal_name!=`` | keep tenant_id, caller_user_principal_name",
                         "editorMode": "code",
-                        "queryType": "instant",
-                        "format": "table"
+                        "queryType": "range",
+                        "maxLines": 5000
                       }
                     }
                   }
@@ -25910,18 +25910,36 @@
               "transformations": [
                 {
                   "kind": "Transformation",
-                  "group": "labelsToFields",
+                  "group": "extractFields",
                   "spec": {
                     "options": {
-                      "mode": "columns"
+                      "source": "labels",
+                      "format": "json",
+                      "replace": true,
+                      "keepTime": true
                     }
                   }
                 },
                 {
                   "kind": "Transformation",
-                  "group": "merge",
+                  "group": "groupBy",
                   "spec": {
-                    "options": {}
+                    "options": {
+                      "fields": {
+                        "tenant_id": {
+                          "operation": "groupby"
+                        },
+                        "caller_user_principal_name": {
+                          "operation": "groupby"
+                        },
+                        "Time": {
+                          "operation": "aggregate",
+                          "aggregations": [
+                            "count"
+                          ]
+                        }
+                      }
+                    }
                   }
                 },
                 {
@@ -25931,7 +25949,7 @@
                     "options": {
                       "sort": [
                         {
-                          "field": "Value",
+                          "field": "Time (count)",
                           "desc": true
                         }
                       ]
@@ -26013,12 +26031,12 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Value"
+                      "options": "Time (count)"
                     },
                     "properties": [
                       {
                         "id": "displayName",
-                        "value": "Records"
+                        "value": "Records (sample)"
                       }
                     ]
                   },
@@ -26044,8 +26062,8 @@
         "kind": "Panel",
         "spec": {
           "id": 4002,
-          "title": "Top callee UPNs",
-          "description": "The ten callee UPNs with the most teams.call_stream records over the range. Click a bar to select the user.",
+          "title": "Top callee UPNs (recent sample)",
+          "description": "Top ten callee UPNs by teams.call_stream record count in the most recent 5,000 log sample (not full-window exact counts). Click a bar to select the user.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -26069,10 +26087,10 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, callee_user_principal_name) (count_over_time({service_name=\"graph2otel\"} | event_name=`teams.call_stream` | tenant_id=~\"$tenant\" | tenant_id!=`` | callee_user_principal_name!=`` | keep tenant_id, callee_user_principal_name [$__range]))",
+                        "expr": "{service_name=\"graph2otel\"} | event_name=`teams.call_stream` | tenant_id=~\"$tenant\" | tenant_id!=`` | callee_user_principal_name!=`` | keep tenant_id, callee_user_principal_name",
                         "editorMode": "code",
-                        "queryType": "instant",
-                        "format": "table"
+                        "queryType": "range",
+                        "maxLines": 5000
                       }
                     }
                   }
@@ -26082,18 +26100,36 @@
               "transformations": [
                 {
                   "kind": "Transformation",
-                  "group": "labelsToFields",
+                  "group": "extractFields",
                   "spec": {
                     "options": {
-                      "mode": "columns"
+                      "source": "labels",
+                      "format": "json",
+                      "replace": true,
+                      "keepTime": true
                     }
                   }
                 },
                 {
                   "kind": "Transformation",
-                  "group": "merge",
+                  "group": "groupBy",
                   "spec": {
-                    "options": {}
+                    "options": {
+                      "fields": {
+                        "tenant_id": {
+                          "operation": "groupby"
+                        },
+                        "callee_user_principal_name": {
+                          "operation": "groupby"
+                        },
+                        "Time": {
+                          "operation": "aggregate",
+                          "aggregations": [
+                            "count"
+                          ]
+                        }
+                      }
+                    }
                   }
                 },
                 {
@@ -26103,7 +26139,7 @@
                     "options": {
                       "sort": [
                         {
-                          "field": "Value",
+                          "field": "Time (count)",
                           "desc": true
                         }
                       ]
@@ -26185,12 +26221,12 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Value"
+                      "options": "Time (count)"
                     },
                     "properties": [
                       {
                         "id": "displayName",
-                        "value": "Records"
+                        "value": "Records (sample)"
                       }
                     ]
                   },
@@ -26216,8 +26252,8 @@
         "kind": "Panel",
         "spec": {
           "id": 4003,
-          "title": "Top organiser UPNs",
-          "description": "The ten organiser UPNs with the most teams.call records over the range. Click a bar to select the user.",
+          "title": "Top organiser UPNs (recent sample)",
+          "description": "Top ten organiser UPNs by teams.call record count in the most recent 5,000 log sample (not full-window exact counts). Click a bar to select the user.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -26241,10 +26277,10 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "sum by (tenant_id, organizer_user_principal_name) (count_over_time({service_name=\"graph2otel\"} | event_name=`teams.call` | tenant_id=~\"$tenant\" | tenant_id!=`` | organizer_user_principal_name!=`` | keep tenant_id, organizer_user_principal_name [$__range]))",
+                        "expr": "{service_name=\"graph2otel\"} | event_name=`teams.call` | tenant_id=~\"$tenant\" | tenant_id!=`` | organizer_user_principal_name!=`` | keep tenant_id, organizer_user_principal_name",
                         "editorMode": "code",
-                        "queryType": "instant",
-                        "format": "table"
+                        "queryType": "range",
+                        "maxLines": 5000
                       }
                     }
                   }
@@ -26254,18 +26290,36 @@
               "transformations": [
                 {
                   "kind": "Transformation",
-                  "group": "labelsToFields",
+                  "group": "extractFields",
                   "spec": {
                     "options": {
-                      "mode": "columns"
+                      "source": "labels",
+                      "format": "json",
+                      "replace": true,
+                      "keepTime": true
                     }
                   }
                 },
                 {
                   "kind": "Transformation",
-                  "group": "merge",
+                  "group": "groupBy",
                   "spec": {
-                    "options": {}
+                    "options": {
+                      "fields": {
+                        "tenant_id": {
+                          "operation": "groupby"
+                        },
+                        "organizer_user_principal_name": {
+                          "operation": "groupby"
+                        },
+                        "Time": {
+                          "operation": "aggregate",
+                          "aggregations": [
+                            "count"
+                          ]
+                        }
+                      }
+                    }
                   }
                 },
                 {
@@ -26275,7 +26329,7 @@
                     "options": {
                       "sort": [
                         {
-                          "field": "Value",
+                          "field": "Time (count)",
                           "desc": true
                         }
                       ]
@@ -26357,12 +26411,12 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Value"
+                      "options": "Time (count)"
                     },
                     "properties": [
                       {
                         "id": "displayName",
-                        "value": "Records"
+                        "value": "Records (sample)"
                       }
                     ]
                   },
