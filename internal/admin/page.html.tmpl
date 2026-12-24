@@ -322,6 +322,7 @@
   .sub-h{color:var(--t2o-fg);font-size:22px;letter-spacing:-.025em;line-height:1.25;margin:24px 0 12px;font-weight:650}
   .sub-h:first-child{margin-top:0}
   #throttle .sub-h{font-size:var(--t2o-fs-md);letter-spacing:0;color:var(--t2o-fg-muted)}
+  #throttle>p.muted{margin:0}
   .sub-h .tsum{text-transform:none;letter-spacing:0;font-weight:var(--t2o-fw-regular);font-family:var(--t2o-mono);font-size:var(--t2o-fs-xs);margin-left:8px}
   .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--t2o-space-3)}
   .cards.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -531,6 +532,7 @@
     <!-- Throttle headroom lives at the TOP of the page (#206). -->
     <h2 class="sub-h" id="throttle-title">Throttle headroom</h2>
     <div id="throttle" class="table-scroll" tabindex="0" role="region" aria-labelledby="throttle-title">
+    {{if hasRateLimits .Tenants}}
     {{range .Tenants}}{{if .RateLimits}}
       <h3 class="sub-h" style="margin:14px 0 4px">Tenant <code>{{.TenantID}}</code></h3>
       <table class="rl">
@@ -541,7 +543,10 @@
         {{end}}
         </tbody>
       </table>
-    {{end}}{{else}}{{end}}
+    {{end}}{{end}}
+    {{else}}
+      <p class="muted">No throttle buckets in use yet.</p>
+    {{end}}
     </div>
 
     <h2 class="sub-h">Service</h2>
@@ -1208,6 +1213,7 @@ function rebuildThrottle(tenants){
     });
     table.appendChild(tb); next.appendChild(table);
   });
+  if(!next.childNodes.length) next.appendChild(el('p',{'class':'muted'},'No throttle buckets in use yet.'));
   morphChildren(host,next);
 }
 function updateTrends(d){
