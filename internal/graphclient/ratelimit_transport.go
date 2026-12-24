@@ -138,7 +138,7 @@ func (t *rateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error
 		t.emitEffectiveRate(wl)
 	}
 
-	if parseRetryAfter(resp.Header.Get(headerRetryAfter)) <= 0 {
+	if ParseRetryAfter(resp.Header.Get(headerRetryAfter)) <= 0 {
 		b := t.backoff
 		if b == nil {
 			b = NewBackoff()
@@ -222,10 +222,10 @@ func retryAttempt(req *http.Request) int {
 	return n
 }
 
-// parseRetryAfter parses a Retry-After header value expressed in (fractional)
-// seconds, mirroring what Microsoft Graph actually sends. Returns 0 for an
-// absent or unparsable header.
-func parseRetryAfter(v string) time.Duration {
+// ParseRetryAfter parses a Retry-After header value expressed in (fractional)
+// seconds, mirroring what Microsoft Graph and sibling Microsoft APIs send.
+// Returns 0 for an absent or unparsable header.
+func ParseRetryAfter(v string) time.Duration {
 	if v == "" {
 		return 0
 	}

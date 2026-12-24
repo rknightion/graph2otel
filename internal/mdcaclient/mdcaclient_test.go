@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/rknightion/graph2otel/internal/adminhttp"
 )
 
 func newTestClient(t *testing.T, srv *httptest.Server) *Client {
@@ -352,7 +354,7 @@ func TestCheckHostRefusesForeignHost(t *testing.T) {
 func TestLimiterGatesPerTenant(t *testing.T) {
 	// A 2-token bucket that refills slowly: the third immediate Wait must block
 	// until the (short) context deadline, proving the gate is live.
-	lim := newLimiterWithRate(rate.Limit(1), 2)
+	lim := adminhttp.NewTenantLimiter(rate.Limit(1), 2)
 	ctx := context.Background()
 	if err := lim.Wait(ctx, "t"); err != nil {
 		t.Fatalf("Wait 1: %v", err)
