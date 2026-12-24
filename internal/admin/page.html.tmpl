@@ -308,10 +308,13 @@
     transition:background var(--t2o-dur-base) var(--t2o-ease);
   }
   button.ctl:hover{background:var(--t2o-selected)}
+  button.ctl:disabled,button.ctl[aria-busy="true"]{opacity:.65;cursor:wait}
+  button.ctl:disabled:hover{background:var(--t2o-hover)}
   #themeToggle{width:36px;padding:0}
   #themeToggle svg{width:20px;height:20px}
   #refreshNow{background:var(--t2o-action);color:var(--t2o-on-action);box-shadow:inset 0 -2px 0 rgb(51 33 0 / 18%)}
   #refreshNow:hover{background:color-mix(in srgb,var(--t2o-action),white 16%)}
+  #refreshNow:disabled:hover{background:var(--t2o-action)}
   main,footer{width:100%;max-width:1680px;margin:auto;padding:24px var(--gutter)}
   footer{border-top:1px solid var(--t2o-line);font-size:var(--t2o-fs-sm);color:var(--t2o-fg-muted)}
   section{margin:0 0 26px}
@@ -1343,12 +1346,23 @@ function setReadiness(d){
     else { reason.textContent=''; reason.hidden=true; }
   }
 }
-var lastOkMs=Date.now(), updateTimers=[], issuedRefresh=0, settledRefresh=0, isStale=false;
-function setStale(on,quiet){
+var lastOkMs=Date.now(), updateTimers=[], issuedRefresh=0, settledRefresh=0, isStale=false, staleReasonText='';
+function staleReason(e){
+  if(e && typeof e.httpStatus==='number' && e.httpStatus>0) return 'HTTP '+e.httpStatus;
+  return 'network error';
+}
+function setStale(on,quiet,reason){
+  if(on){ if(reason) staleReasonText=reason; }
+  else { staleReasonText=''; }
   var b=document.getElementById('staleBanner');
   if(b){
-    if(on){ b.className='show'; setText('staleMsg','Disconnected. Last successful update '+relMs(lastOkMs)+'.'); }
-    else { b.className=''; }
+    if(on){
+      b.className='show';
+      var why=staleReasonText?' ('+staleReasonText+')':'';
+      setText('staleMsg','Disconnected'+why+'. Last successful update '+relMs(lastOkMs)+'.');
+    } else {
+      b.className='';
+    }
   }
   var msg='';
   if(on && !isStale){ isStale=true; msg='Disconnected.'; }
@@ -1359,7 +1373,11 @@ function setStale(on,quiet){
 
 async function fetchJSON(url){
   var r=await fetch(url,{cache:'no-store'});
-  if(!r.ok) throw new Error(url+' '+r.status);
+  if(!r.ok){
+    var err=new Error('HTTP '+r.status);
+    err.httpStatus=r.status;
+    throw err;
+  }
   return r.json();
 }
 async function refresh(){
@@ -1372,6 +1390,7 @@ async function refresh(){
     var d=res[0], card=res[1];
     if(id<=settledRefresh) return;
     lastOkMs=Date.now();
+    setText('updatedAgo', relMs(lastOkMs));
     var notes=[], sMsg=setStale(false,true); if(sMsg) notes.push(sMsg);
     lastData=d;
     var hMsg=setHealth(d,true); if(hMsg) notes.push(hMsg);
@@ -1382,9 +1401,18 @@ async function refresh(){
     rebuildThrottle(d.tenants); rebuildTenants(d.tenants);
   } catch(e){
     if(id<=settledRefresh) return;
-    setStale(true);
+    setStale(true,false,staleReason(e));
   }
   settledRefresh=id;
+}
+function manualRefresh(btn){
+  if(!btn || btn.disabled || btn.getAttribute('aria-busy')==='true') return;
+  btn.setAttribute('aria-busy','true');
+  btn.disabled=true;
+  Promise.resolve(refresh()).finally(function(){
+    btn.removeAttribute('aria-busy');
+    btn.disabled=false;
+  });
 }
 function tickFreshness(){ setText('updatedAgo', relMs(lastOkMs)); var b=document.getElementById('staleBanner'); if(b && b.className.indexOf('show')>=0) setStale(true); }
 function startUpdates(){
@@ -1443,8 +1471,8 @@ function initCharts(){
     if(mq && mq.addEventListener) mq.addEventListener('change',function(){ if(!document.documentElement.getAttribute('data-theme')){ syncThemeToggle(); redrawCharts(); } });
   }
   var p=document.getElementById('pauseBtn'); if(p) p.addEventListener('click',togglePause);
-  var rn=document.getElementById('refreshNow'); if(rn) rn.addEventListener('click',function(){ refresh(); });
-  var rt=document.getElementById('retryNow'); if(rt) rt.addEventListener('click',function(){ refresh(); });
+  var rn=document.getElementById('refreshNow'); if(rn) rn.addEventListener('click',function(){ manualRefresh(rn); });
+  var rt=document.getElementById('retryNow'); if(rt) rt.addEventListener('click',function(){ manualRefresh(rt); });
   startUpdates();
   window.addEventListener('resize',redrawCharts);
 })();
