@@ -60,6 +60,8 @@ class FakeNode extends EventTarget {
     if (v) this.setAttribute('hidden', '');
     else this.removeAttribute('hidden');
   }
+  get title() { return this.getAttribute('title') || ''; }
+  set title(v) { this.setAttribute('title', v); }
   get innerHTML() { return this._innerHTML; }
   set innerHTML(v) { this._innerHTML = String(v ?? ''); }
   get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; }
@@ -181,15 +183,15 @@ function findRows(root) {
 
 // Run the scripts served by GET / in page order. Stand in only for the browser
 // edges needed by the controls: DOM nodes, status/cardinality fetches, and the clock.
-function openConsole({ pageHtml = page, rows = null } = {}) {
+function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark = false } = {}) {
   const requests = [], fetches = [], timers = new Map(), nodes = new Map();
   let now = 0, timerId = 0;
   for (const id of [
-    'pauseBtn', 'refreshNow', 'retryNow', 'generatedAt', 'updatedAgo',
+    'themeToggle', 'pauseBtn', 'refreshNow', 'retryNow', 'generatedAt', 'updatedAgo',
     'staleBanner', 'staleMsg', 'announcer', 'healthReasons', 'healthReasonsText',
     'readinessBadge', 'ruReadiness', 'ruReadinessReason',
     'collectorFilter', 'filterCount', 'uptime', 'headerUptime',
-    'tabOffenders', 'tabOffendersN', 'cardTotalSeries', 'cardMetricCount',
+    'cardTotalSeries', 'cardMetricCount',
     'cardPerMetricLimit', 'cardOffenderCount', 'cardOffendersHeading',
     'cardOffendersWrap', 'cardOffendersBody', 'cardMetricsWrap',
     'cardMetricsEmpty', 'cardMetricsBody', 'tenants', 'throttle', 'skipLink', 'main',
@@ -199,9 +201,38 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     const node = new FakeNode(1, markup[1].toUpperCase());
     if (/\bhidden\b/.test(markup[2])) node.hidden = true;
     const titleMatch = markup[2].match(/\btitle="([^"]*)"/i);
-    if (titleMatch) node.title = titleMatch[1];
+    if (titleMatch) node.setAttribute('title', titleMatch[1]);
+    const ariaLabelMatch = markup[2].match(/\baria-label="([^"]*)"/i);
+    if (ariaLabelMatch) node.setAttribute('aria-label', ariaLabelMatch[1]);
+    const typeMatch = markup[2].match(/\btype="([^"]*)"/i);
+    if (typeMatch) node.setAttribute('type', typeMatch[1]);
     if (markup[3]) node.textContent = markup[3];
     nodes.set(id, node);
+  }
+  for (const badge of [
+    { id: 'tabFailing', countId: 'tabFailingN' },
+    { id: 'tabOffenders', countId: 'tabOffendersN' },
+  ]) {
+    const outer = pageHtml.match(new RegExp(`<span([^>]* id="${badge.id}"[^>]*)>([\\s\\S]*?)<\\/span>\\s*<\\/button>`, 'i'));
+    assert.ok(outer, `page is missing #${badge.id}`);
+    const badgeNode = new FakeNode(1, 'SPAN');
+    if (/\bhidden\b/.test(outer[1])) badgeNode.hidden = true;
+    const titleMatch = outer[1].match(/\btitle="([^"]*)"/i);
+    if (titleMatch) badgeNode.setAttribute('title', titleMatch[1]);
+    const inner = outer[2];
+    const countMatch = inner.match(new RegExp(`<span id="${badge.countId}">([^<]*)<\\/span>`, 'i'));
+    assert.ok(countMatch, `page is missing #${badge.countId} inside #${badge.id}`);
+    const countNode = new FakeNode(1, 'SPAN', { id: badge.countId });
+    countNode.textContent = countMatch[1];
+    badgeNode.appendChild(countNode);
+    const srMatch = inner.match(/<span class="sr-only">([^<]*)<\/span>/i);
+    if (srMatch) {
+      const srNode = new FakeNode(1, 'SPAN', { class: 'sr-only' });
+      srNode.textContent = srMatch[1];
+      badgeNode.appendChild(srNode);
+    }
+    nodes.set(badge.id, badgeNode);
+    nodes.set(badge.countId, countNode);
   }
   const charts = {};
   for (const name of ['Goroutines', 'Heap', 'GC', 'Emit', 'Card', 'Failing', 'Duration']) {
@@ -235,9 +266,26 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     configurable: true,
   });
   const docTarget = new EventTarget();
+  const docEl = new FakeNode(1, 'HTML');
+  const storage = new Map();
+  if (storedTheme != null) storage.set('graph2otel-theme', storedTheme);
+  const mediaTarget = new EventTarget();
+  let prefersDark = osDark;
+  const mediaQuery = {
+    get matches() { return prefersDark; },
+    addEventListener: mediaTarget.addEventListener.bind(mediaTarget),
+    removeEventListener: mediaTarget.removeEventListener.bind(mediaTarget),
+    dispatchChange(nextDark) {
+      prefersDark = nextDark;
+      mediaTarget.dispatchEvent(new Event('change'));
+    },
+  };
+  const win = new EventTarget();
+  win.matchMedia = q => (q === '(prefers-color-scheme: dark)' ? mediaQuery : { matches: false });
   const browser = {
-    window: new EventTarget(),
+    window: win,
     document: {
+      documentElement: docEl,
       addEventListener: docTarget.addEventListener.bind(docTarget),
       removeEventListener: docTarget.removeEventListener.bind(docTarget),
       dispatchEvent: docTarget.dispatchEvent.bind(docTarget),
@@ -253,7 +301,10 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
       createTextNode: text => new FakeNode(3, '#text', text),
       createDocumentFragment: () => new FakeNode(11, '#document-fragment'),
     },
-    localStorage: { getItem: () => null },
+    localStorage: {
+      getItem: k => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, String(v)),
+    },
     location: { hash: '' },
     Date: class extends Date { static now() { return now; } },
     fetch(url, opts) {
@@ -306,6 +357,9 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     fetches,
     announcements,
     location: browser.location,
+    docEl,
+    storage,
+    mediaQuery,
     node: id => nodes.get(id),
     chart: id => charts[id],
     doc: docTarget,
@@ -958,4 +1012,94 @@ test('setReadiness shows reason below #ruReadiness when not ready and hides it w
   assert.equal(ui.node('ruReadinessReason').hidden, true);
   assert.equal(ui.node('ruReadinessReason').textContent, '');
   assert.equal(ui.node('readinessBadge').title, 'ready: at least one tenant has completed a successful collector run');
+});
+
+test('themeToggle sets Switch to dark/light theme labels on load and toggle without aria-pressed', () => {
+  const lightUI = openConsole();
+  const ttLight = lightUI.node('themeToggle');
+  assert.equal(ttLight.getAttribute('aria-label'), 'Switch to dark theme');
+  assert.equal(ttLight.getAttribute('title'), 'Switch to dark theme');
+  assert.equal(ttLight.title, 'Switch to dark theme');
+  assert.equal(ttLight.hasAttribute('aria-pressed'), false);
+
+  lightUI.click('themeToggle');
+  assert.equal(lightUI.docEl.getAttribute('data-theme'), 'dark');
+  assert.equal(ttLight.getAttribute('aria-label'), 'Switch to light theme');
+  assert.equal(ttLight.getAttribute('title'), 'Switch to light theme');
+  assert.equal(ttLight.title, 'Switch to light theme');
+  assert.equal(ttLight.hasAttribute('aria-pressed'), false);
+
+  lightUI.click('themeToggle');
+  assert.equal(lightUI.docEl.getAttribute('data-theme'), 'light');
+  assert.equal(ttLight.getAttribute('aria-label'), 'Switch to dark theme');
+  assert.equal(ttLight.getAttribute('title'), 'Switch to dark theme');
+  assert.equal(ttLight.hasAttribute('aria-pressed'), false);
+
+  const storedDarkUI = openConsole({ storedTheme: 'dark' });
+  assert.equal(storedDarkUI.node('themeToggle').getAttribute('aria-label'), 'Switch to light theme');
+  assert.equal(storedDarkUI.node('themeToggle').getAttribute('title'), 'Switch to light theme');
+
+  const osDarkUI = openConsole({ osDark: true });
+  assert.equal(osDarkUI.node('themeToggle').getAttribute('aria-label'), 'Switch to light theme');
+  assert.equal(osDarkUI.node('themeToggle').getAttribute('title'), 'Switch to light theme');
+  osDarkUI.click('themeToggle');
+  assert.equal(osDarkUI.docEl.getAttribute('data-theme'), 'light');
+  assert.equal(osDarkUI.node('themeToggle').getAttribute('aria-label'), 'Switch to dark theme');
+  assert.equal(osDarkUI.node('themeToggle').getAttribute('title'), 'Switch to dark theme');
+});
+
+test('setTabCount preserves .sr-only label spans inside #tabFailing and #tabOffenders', async () => {
+  const ui = openConsole();
+  assert.equal(ui.node('tabFailing').hidden, true);
+  assert.equal(ui.node('tabOffenders').hidden, true);
+
+  await reply(
+    ui.requests[0],
+    't1',
+    { tenants: [{ tenant_id: 'tenant-a', enabled_count: 3, failing_count: 2, pending_count: 0, collectors: [] }] },
+    {
+      total_active_series: 195,
+      metric_count: 2,
+      per_metric_limit: 100,
+      metrics: [{ metric: 'graph2otel.signins.total', count: 105, capped: true, headroom_pct: 0 }],
+      offenders: [
+        { metric: 'graph2otel.signins.total', count: 105, capped: true, headroom_pct: 0 },
+        { metric: 'graph2otel.users.total', count: 90, capped: false, headroom_pct: 10 },
+      ],
+    }
+  );
+
+  assert.equal(ui.node('tabFailing').hidden, false);
+  assert.equal(ui.text('tabFailingN'), '2');
+  assert.equal(ui.node('tabFailing').querySelector('.sr-only')?.textContent, ' failing collectors');
+  assert.equal(ui.text('tabFailing'), '2 failing collectors');
+
+  assert.equal(ui.node('tabOffenders').hidden, false);
+  assert.equal(ui.text('tabOffendersN'), '2');
+  assert.equal(ui.node('tabOffenders').querySelector('.sr-only')?.textContent, ' high-cardinality offenders');
+  assert.equal(ui.text('tabOffenders'), '2 high-cardinality offenders');
+
+  ui.advance(pollMs);
+  await reply(
+    ui.requests[1],
+    't2',
+    { tenants: [{ tenant_id: 'tenant-a', enabled_count: 3, failing_count: 0, pending_count: 0, collectors: [] }] },
+    { total_active_series: 0, metric_count: 0, per_metric_limit: 0, metrics: [] }
+  );
+
+  assert.equal(ui.node('tabFailing').hidden, true);
+  assert.equal(ui.text('tabFailing'), '0 failing collectors');
+  assert.equal(ui.node('tabOffenders').hidden, true);
+  assert.equal(ui.text('tabOffenders'), '0 high-cardinality offenders');
+});
+
+test('refreshNow click does not require preventDefault on native button', () => {
+  const ui = openConsole();
+  const rn = ui.node('refreshNow');
+  assert.equal(rn.nodeName, 'BUTTON');
+  assert.equal(rn.getAttribute('type'), 'button');
+  const before = ui.requests.length;
+  const ev = ui.click('refreshNow');
+  assert.equal(ev.defaultPrevented, false);
+  assert.equal(ui.requests.length, before + 1);
 });
