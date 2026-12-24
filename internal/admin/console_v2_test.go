@@ -508,6 +508,46 @@ func TestConsoleV3_ChromeKeepsIDsAndGainsTabRoles(t *testing.T) {
 	}
 }
 
+func TestConsoleV3_LiveRegionAnnouncer(t *testing.T) {
+	s := New(config.AdminConfig{Enabled: true, Addr: "127.0.0.1:0"}, nil, nil, nil, nil, nil, nil)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET / = %d, want 200", w.Code)
+	}
+	for name, body := range map[string]string{
+		"GET /":       w.Body.String(),
+		"rich status": renderString(t, richStatus()),
+	} {
+		if count := strings.Count(body, `id="announcer"`); count != 1 {
+			t.Errorf("%s: id=\"announcer\" count = %d, want 1", name, count)
+		}
+		announcerTag := regexp.MustCompile(`<div[^>]*id="announcer"[^>]*>`).FindString(body)
+		if announcerTag == "" {
+			t.Fatalf("%s: missing #announcer div", name)
+		}
+		for _, want := range []string{`role="status"`, `aria-live="polite"`, `aria-atomic="true"`, `class="sr-only"`} {
+			if !strings.Contains(announcerTag, want) {
+				t.Errorf("%s: #announcer tag %q missing %s", name, announcerTag, want)
+			}
+		}
+		for _, id := range []string{"staleBanner", "healthReasons", "filterCount"} {
+			tag := regexp.MustCompile(`<[^>]*id="` + id + `"[^>]*>`).FindString(body)
+			if tag == "" {
+				t.Fatalf("%s: missing #%s", name, id)
+			}
+			for _, forbidden := range []string{"aria-live", `role="status"`, `role="alert"`} {
+				if strings.Contains(tag, forbidden) {
+					t.Errorf("%s: #%s tag %q must not carry %s", name, id, tag, forbidden)
+				}
+			}
+		}
+		if strings.Contains(body, `role="alert"`) || strings.Contains(body, `aria-live="assertive"`) {
+			t.Errorf("%s: page must not define an assertive live region", name)
+		}
+	}
+}
+
 // Each visible font must work without an external asset server, including on
 // a first visit to a page whose data needs a less common character range.
 func TestConsoleV3_RenderedFontURLsResolve(t *testing.T) {
