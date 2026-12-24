@@ -78,6 +78,7 @@ package teams
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -326,8 +327,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			// GaugeSnapshot semantics make self-healing next cycle).
 			c.logger.Warn("teams: summary fetch failed", "collector", collectorName, "team", t.ID, "error", err)
 			outcomes.Add(recordoutcome.OutcomeErrored, 1)
-			outcomes.Cause(recordoutcome.CauseSourceError)
-			outcomes.NonFatalError(err)
+			if errors.Is(err, errTeamDetailDecode) {
+				outcomes.Cause(recordoutcome.CauseDecodeError)
+			} else {
+				outcomes.Cause(recordoutcome.CauseSourceError)
+				outcomes.NonFatalError(err)
+			}
 			continue
 		}
 
@@ -461,6 +466,8 @@ func (c *Collector) collectChannels(ctx context.Context, e telemetry.Emitter, t 
 	}
 }
 
+var errTeamDetailDecode = errors.New("decode team detail")
+
 // fetchDetail gets one team's summary + archived state (the fields /teams omits).
 func (c *Collector) fetchDetail(ctx context.Context, id string) (teamDetail, error) {
 	url := c.baseURL + "/teams/" + id + "?$select=isArchived,summary"
@@ -470,7 +477,7 @@ func (c *Collector) fetchDetail(ctx context.Context, id string) (teamDetail, err
 	}
 	var det teamDetail
 	if err := json.Unmarshal(body, &det); err != nil {
-		return teamDetail{}, fmt.Errorf("decode team %s detail: %w", id, err)
+		return teamDetail{}, fmt.Errorf("%w %s: %w", errTeamDetailDecode, id, err)
 	}
 	return det, nil
 }

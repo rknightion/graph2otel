@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
@@ -399,6 +400,42 @@ func TestLinkFetchFailureDegradesToUnresolved(t *testing.T) {
 	if got := custom.Attrs[semconv.AttrRoleName]; got != "Fleet Wipe Operator" {
 		t.Errorf("role_name = %q — one failing link must not poison the others", got)
 	}
+}
+
+func TestLinkDecodeFailureDoesNotCountNonFatalError(t *testing.T) {
+	t.Run("malformed linked assignment record does not count non-fatal error", func(t *testing.T) {
+		g := liveGraph()
+		g.bodies[linkURL("c56d53a2-73d0-4502-b6bd-4a9d3dba28d5")] = `{"value":[{"id":123}]}`
+		rec := telemetrytest.New()
+		outcomes := recordoutcome.NewRecorder()
+
+		if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		snap := outcomes.Snapshot()
+		if snap.NonFatalErrors != (recordoutcome.ErrorCounts{}) {
+			t.Fatalf("NonFatalErrors = %+v, want zero for bad linked assignment decode", snap.NonFatalErrors)
+		}
+		if got := snap.Summarize(nil, false).Cause; got != recordoutcome.CauseDecodeError {
+			t.Fatalf("cause = %q, want %q", got, recordoutcome.CauseDecodeError)
+		}
+	})
+
+	t.Run("link fetch failure counts non-fatal error", func(t *testing.T) {
+		g := liveGraph()
+		g.errs = map[string]error{linkURL("c56d53a2-73d0-4502-b6bd-4a9d3dba28d5"): errors.New("status 500: server error")}
+		rec := telemetrytest.New()
+		outcomes := recordoutcome.NewRecorder()
+
+		if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		snap := outcomes.Snapshot()
+		want := recordoutcome.ErrorCounts{Generic: 1}
+		if snap.NonFatalErrors != want {
+			t.Fatalf("NonFatalErrors = %+v, want %+v", snap.NonFatalErrors, want)
+		}
+	})
 }
 
 func TestForbiddenSkipsGracefully(t *testing.T) {
