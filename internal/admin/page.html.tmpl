@@ -556,23 +556,23 @@
     <h2 class="sub-h">Runtime trend (~10 min)</h2>
     <div class="cards">
       <div class="card"><div class="k" id="lblGoroutines">Goroutines</div><div class="v" id="goroutines">{{.Runtime.Goroutines}}</div><div class="sub">GOMAXPROCS <span id="gomaxprocs">{{.Runtime.GOMAXPROCS}}</span></div>
-        <div class="legend" id="lgGoroutines"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblGoroutines"><svg class="chart" id="chGoroutines"></svg><div class="chart-tip"></div></div></div>
+        <div class="legend" id="lgGoroutines"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblGoroutines"><svg class="chart" id="chGoroutines" role="img" aria-label="Goroutines trend"></svg><div class="chart-tip"></div></div></div>
       <div class="card"><div class="k" id="lblHeap">Heap in use</div><div class="v" id="heapAlloc">{{.Runtime.HeapAlloc}}</div><div class="sub">GC cycles <span id="numGC">{{.Runtime.NumGC}}</span></div>
-        <div class="legend" id="lgHeap"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblHeap"><svg class="chart" id="chHeap"></svg><div class="chart-tip"></div></div></div>
+        <div class="legend" id="lgHeap"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblHeap"><svg class="chart" id="chHeap" role="img" aria-label="Heap in use trend"></svg><div class="chart-tip"></div></div></div>
       <div class="card"><div class="k" id="lblGC">GC rate</div><div class="v" id="gcRate">&mdash;</div><div class="sub">cycles/sec</div>
-        <div class="legend" id="lgGC"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblGC"><svg class="chart" id="chGC"></svg><div class="chart-tip"></div></div></div>
+        <div class="legend" id="lgGC"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblGC"><svg class="chart" id="chGC" role="img" aria-label="GC rate trend"></svg><div class="chart-tip"></div></div></div>
     </div>
 
     <h2 class="sub-h">Throughput &amp; fleet trend (~10 min)</h2>
     <div class="cards c2">
       <div class="card"><div class="k" id="lblEmit">Emitted to SDK</div><div class="v" id="metricRate">{{printf "%.1f" .Throughput.MetricPointsPerSec}}</div><div class="sub">metric points/sec &middot; <span id="logRate">{{printf "%.1f" .Throughput.LogRecordsPerSec}}</span> log records/sec</div>
-        <div class="legend" id="lgEmit"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblEmit"><svg class="chart" id="chEmit"></svg><div class="chart-tip"></div></div></div>
+        <div class="legend" id="lgEmit"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblEmit"><svg class="chart" id="chEmit" role="img" aria-label="Emitted to SDK trend"></svg><div class="chart-tip"></div></div></div>
       <div class="card"><div class="k" id="lblCard">Active series</div><div class="v" id="activeSeries">{{.SeriesTrend.TotalSeries}}</div><div class="sub">distinct series last export</div>
-        <div class="legend" id="lgCard"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblCard"><svg class="chart" id="chCard"></svg><div class="chart-tip"></div></div></div>
+        <div class="legend" id="lgCard"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblCard"><svg class="chart" id="chCard" role="img" aria-label="Active series trend"></svg><div class="chart-tip"></div></div></div>
       <div class="card"><div class="k" id="lblFailing">Collectors failing</div><div class="v" id="fleetFailing">{{.Fleet.Failing}}</div><div class="sub"><span id="fleetEnabled">{{.Fleet.Enabled}}</span> active &middot; <span id="fleetPending">{{.Fleet.Pending}}</span> starting</div>
-        <div class="legend" id="lgFailing"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblFailing"><svg class="chart" id="chFailing"></svg><div class="chart-tip"></div></div></div>
+        <div class="legend" id="lgFailing"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblFailing"><svg class="chart" id="chFailing" role="img" aria-label="Collectors failing trend"></svg><div class="chart-tip"></div></div></div>
       <div class="card"><div class="k" id="lblDuration">Mean run duration</div><div class="v" id="meanDuration">{{printf "%.0f" .Fleet.MeanDurationMs}}ms</div><div class="sub">across every collector</div>
-        <div class="legend" id="lgDuration"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblDuration"><svg class="chart" id="chDuration"></svg><div class="chart-tip"></div></div></div>
+        <div class="legend" id="lgDuration"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblDuration"><svg class="chart" id="chDuration" role="img" aria-label="Mean run duration trend"></svg><div class="chart-tip"></div></div></div>
     </div>
 
     {{with .Delivery}}
@@ -894,17 +894,22 @@ function applyFilter(){
 }
 function filterAll(){ var summary=applyFilter(); if(summary) announce(summary+' collectors shown'); }
 
-function drawSpark(svg,arr){
+function formatSparkVal(v,unit){ return Math.round(v)+(unit||''); }
+function drawSpark(svg,arr,unit){
   if(!svg) return; while(svg.firstChild) svg.removeChild(svg.firstChild);
   if(!arr || arr.length<2) return;
+  if(arr.length>40) arr=arr.slice(arr.length-40);
   var W=100,H=22,n=arr.length,mn=arr[0],mx=arr[0],i;
   for(i=1;i<n;i++){ if(arr[i]<mn)mn=arr[i]; if(arr[i]>mx)mx=arr[i]; }
   var span=(mx-mn)||1,pts='';
   for(i=0;i<n;i++){ var x=i*(W)/(n-1); var y=H-(arr[i]-mn)/span*H; pts+=(i?' ':'')+x.toFixed(1)+','+y.toFixed(1); }
   svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('preserveAspectRatio','none');
+  svg.removeAttribute('aria-hidden');
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','first '+formatSparkVal(arr[0],unit)+', latest '+formatSparkVal(arr[n-1],unit)+', minimum '+formatSparkVal(mn,unit)+', maximum '+formatSparkVal(mx,unit));
   var pl=document.createElementNS(SVGNS,'polyline'); pl.setAttribute('points',pts); svg.appendChild(pl);
 }
-function newSpark(){ var s=document.createElementNS(SVGNS,'svg'); s.setAttribute('class','spark'); s.setAttribute('aria-hidden','true'); return s; }
+function newSpark(){ var s=document.createElementNS(SVGNS,'svg'); s.setAttribute('class','spark'); s.setAttribute('role','img'); return s; }
 
 // ── Line charts: the family small-chart standard ───────────────────────────
 // Geometry is frozen: padL 44 / padR 8 / padT 8 / padB 14. The three value
@@ -954,15 +959,24 @@ function bindChartWrap(svgId){
   });
   wrap.addEventListener('blur',function(){ hideChartTip(svgId); });
 }
-function registerChart(svgId,seriesFn,fmtFn,offMsg){
-  CHARTS[svgId]={seriesFn:seriesFn,fmt:fmtFn||function(v){return String(Math.round(v));},off:offMsg||'no data reported',selectedIdx:null,touchPinned:false,view:null};
+function registerChart(svgId,seriesFn,fmtFn,offMsg,title){
+  CHARTS[svgId]={seriesFn:seriesFn,fmt:fmtFn||function(v){return String(Math.round(v));},off:offMsg||'no data reported',title:title||'',selectedIdx:null,touchPinned:false,view:null};
   bindChartWrap(svgId);
 }
-function redrawCharts(){ for(var id in CHARTS){ if(CHARTS.hasOwnProperty(id)){ var c=CHARTS[id]; drawChart(id,c.seriesFn(lastData),c.fmt,c.off); } } }
+function redrawCharts(){ for(var id in CHARTS){ if(CHARTS.hasOwnProperty(id)){ var c=CHARTS[id]; drawChart(id,c.seriesFn(lastData),c.fmt,c.off,c.title); } } }
 function svgNode(tag,attrs){ var n=document.createElementNS(SVGNS,tag); for(var k in attrs){ if(attrs.hasOwnProperty(k)) n.setAttribute(k,attrs[k]); } return n; }
 function chartNote(svg,H,glyph,text){
-  var u=svgNode('use',{href:'#'+glyph,x:PAD_L-40,y:H/2-6,width:12,height:12,'class':'noteic'}); svg.appendChild(u);
-  var t=svgNode('text',{x:PAD_L-24,y:H/2+4,'class':'note'}); t.textContent=text; svg.appendChild(t);
+  var u=svgNode('use',{href:'#'+glyph,x:PAD_L-40,y:H/2-6,width:12,height:12,'class':'noteic','aria-hidden':'true'}); svg.appendChild(u);
+  var t=svgNode('text',{x:PAD_L-24,y:H/2+4,'class':'note','aria-hidden':'true'}); t.textContent=text; svg.appendChild(t);
+}
+function chartTitle(svg,svgId,title){
+  if(title) return title;
+  var entry=CHARTS[svgId];
+  if(entry && entry.title) return entry.title;
+  var wrap=svg.parentNode, card=wrap?wrap.parentNode:null;
+  var k=card?card.querySelector('.k'):null;
+  if(k && k.textContent) return k.textContent;
+  return svgId;
 }
 function chartLegend(svg,series,fmt){
   var wrap=svg.parentNode, card=wrap?wrap.parentNode:null, lg=card?card.querySelector('.legend'):null; if(!lg) return;
@@ -975,11 +989,15 @@ function chartLegend(svg,series,fmt){
     lg.appendChild(item);
   });
 }
-function drawChart(svgId,series,fmt,offMsg){
+function drawChart(svgId,series,fmt,offMsg,title){
   var svg=document.getElementById(svgId); if(!svg) return;
   var wrap=svg.parentNode, tip=wrap?wrap.querySelector('.chart-tip'):null;
   var entry=CHARTS[svgId]||null;
   if(entry) entry.view=null;
+  fmt=fmt||(entry&&entry.fmt)||function(v){return String(Math.round(v));};
+  offMsg=offMsg||(entry&&entry.off)||'no data reported';
+  var labelPrefix=chartTitle(svg,svgId,title);
+  svg.setAttribute('role','img');
   while(svg.firstChild) svg.removeChild(svg.firstChild);
   var rect=svg.getBoundingClientRect();
   var W=Math.max(rect.width||300,120), H=Math.max(rect.height||110,50);
@@ -987,9 +1005,10 @@ function drawChart(svgId,series,fmt,offMsg){
   if(series===null){
     if(entry){ entry.selectedIdx=null; entry.touchPinned=false; }
     if(tip) tip.style.display='none';
-    chartLegend(svg,[],fmt); chartNote(svg,H,'s-ring',offMsg); return;
+    chartLegend(svg,[],fmt); chartNote(svg,H,'s-ring',offMsg);
+    svg.setAttribute('aria-label',labelPrefix+': '+offMsg); return;
   }
-  series=series.filter(function(s){ return s.points && s.points.length; }).slice(0,3);
+  series=(series||[]).filter(function(s){ return s.points && s.points.length; }).slice(0,3);
   chartLegend(svg,series,fmt);
   var maxLen=0,mn=Infinity,mx=-Infinity;
   series.forEach(function(s){ maxLen=Math.max(maxLen,s.points.length); s.points.forEach(function(v){ if(v<mn)mn=v; if(v>mx)mx=v; }); });
@@ -997,8 +1016,17 @@ function drawChart(svgId,series,fmt,offMsg){
   if(!series.length || maxLen<2){
     if(entry){ entry.selectedIdx=null; entry.touchPinned=false; }
     if(tip) tip.style.display='none';
-    chartNote(svg,H,'i-info','collecting, '+maxLen+' of 2 samples'); return;
+    var msg='collecting, '+maxLen+' of 2 samples';
+    chartNote(svg,H,'i-info',msg);
+    svg.setAttribute('aria-label',labelPrefix+': '+msg); return;
   }
+  var summaryParts=series.map(function(s){
+    var pts=s.points, sMin=pts[0], sMax=pts[0];
+    for(var i=1;i<pts.length;i++){ if(pts[i]<sMin)sMin=pts[i]; if(pts[i]>sMax)sMax=pts[i]; }
+    var count=pts.length+(pts.length===1?' sample':' samples');
+    return s.name+', '+count+', minimum '+fmt(sMin)+', maximum '+fmt(sMax)+', latest '+fmt(pts[pts.length-1]);
+  });
+  svg.setAttribute('aria-label',labelPrefix+': '+summaryParts.join('; '));
   if(mn===mx){ mx=mn+1; }
   var plotW=W-PAD_L-PAD_R, plotH=H-PAD_T-PAD_B;
   function xAt(i){ return PAD_L+i*plotW/(maxLen-1); }
@@ -1006,7 +1034,7 @@ function drawChart(svgId,series,fmt,offMsg){
   [0,0.5,1].forEach(function(f){
     var val=mn+(mx-mn)*f, y=yAt(val);
     svg.appendChild(svgNode('line',{x1:PAD_L,x2:W-PAD_R,y1:y,y2:y,'class':'grid'}));
-    var tx=svgNode('text',{x:4,y:y+3,'class':'ax'}); tx.textContent=fmt(val); svg.appendChild(tx);
+    var tx=svgNode('text',{x:4,y:y+3,'class':'ax','aria-hidden':'true'}); tx.textContent=fmt(val); svg.appendChild(tx);
   });
   series.forEach(function(s,si){
     var pts=s.points.map(function(v,i){ return xAt(i)+','+yAt(v); }).join(' ');
@@ -1110,7 +1138,7 @@ function collectorRow(c){
     tr.appendChild(el('td',{'class':'num'}, String(c.failures||0)+(c.consecutive_failures>0?' ('+c.consecutive_failures+'×)':'')));
     var nrTd=el('td',{'class':'num'}); if(!c.has_run) nrTd.appendChild(el('span',{'class':'muted'},'—')); else if(c.overdue) nrTd.appendChild(el('span',{'class':'overdue'},'overdue')); else nrTd.textContent=(c.next_run_in_seconds<=0?'due':(c.next_run_in||'due')); tr.appendChild(nrTd);
     tr.appendChild(el('td',{'class':'num'}, c.has_run?(c.last_duration_ms+'ms'):'—'));
-    var recTd=el('td',{'class':'recent'}); if(c.duration_ms_series && c.duration_ms_series.length>1){ var sp=newSpark(); recTd.appendChild(sp); drawSpark(sp,c.duration_ms_series); } recTd.appendChild(outcomeStripEl(c.outcome_series)); tr.appendChild(recTd);
+    var recTd=el('td',{'class':'recent'}); if(c.duration_ms_series && c.duration_ms_series.length>1){ var sp=newSpark(); recTd.appendChild(sp); drawSpark(sp,c.duration_ms_series,'ms'); } recTd.appendChild(outcomeStripEl(c.outcome_series)); tr.appendChild(recTd);
     tr.appendChild(el('td',{'class':'num'}, c.has_run?(c.staleness||''):'—'));
     var erTd=el('td',{'class':'err'}); if(c.last_error) erTd.textContent=c.last_error; else erTd.appendChild(el('span',{'class':'muted'},'—')); tr.appendChild(erTd);
     return tr;
@@ -1171,7 +1199,7 @@ function rebuildThrottle(tenants){
     t.rate_limits.forEach(function(r){
       var hc='hr-'+headroomClass(r.headroom_pct);
       var tr=el('tr'); tr.appendChild(el('td')).appendChild(el('code',null,r.workload)); tr.appendChild(el('td',{'class':'num'}, Number(r.limit_per_sec).toPrecision(3))); tr.appendChild(el('td',{'class':'num'}, String(r.burst))); tr.appendChild(el('td',{'class':'num'}, Number(r.tokens_available).toFixed(1))); tr.appendChild(el('td',{'class':'num '+hc}, Math.round(r.headroom_pct)+'%'));
-      var trTd=el('td',{'class':hc}); if(r.headroom_series && r.headroom_series.length>1){ var sp=newSpark(); trTd.appendChild(sp); drawSpark(sp,r.headroom_series); } tr.appendChild(trTd);
+      var trTd=el('td',{'class':hc}); if(r.headroom_series && r.headroom_series.length>1){ var sp=newSpark(); trTd.appendChild(sp); drawSpark(sp,r.headroom_series,'%'); } else { trTd.appendChild(el('span',{'class':'sr-only'},'no trend yet')); } tr.appendChild(trTd);
       tb.appendChild(tr);
     });
     table.appendChild(tb); next.appendChild(table);
@@ -1435,15 +1463,15 @@ function togglePause(){
 }
 
 function initCharts(){
-  registerChart('chGoroutines', function(d){ return d&&d.runtime ? [{name:'goroutines', points:d.runtime.goroutines_series||[]}] : []; });
-  registerChart('chHeap', function(d){ return d&&d.runtime ? [{name:'heap', points:(d.runtime.heap_alloc_series||[]).map(function(b){ return b/1048576; })}] : []; }, function(v){ return v.toFixed(0)+'M'; });
-  registerChart('chGC', function(d){ return d&&d.runtime ? [{name:'gc/s', points:d.runtime.gc_rate_series||[]}] : []; }, function(v){ return v.toFixed(1); });
+  registerChart('chGoroutines', function(d){ return d&&d.runtime ? [{name:'goroutines', points:d.runtime.goroutines_series||[]}] : []; }, null, null, 'Goroutines');
+  registerChart('chHeap', function(d){ return d&&d.runtime ? [{name:'heap', points:(d.runtime.heap_alloc_series||[]).map(function(b){ return b/1048576; })}] : []; }, function(v){ return v.toFixed(0)+'M'; }, null, 'Heap in use');
+  registerChart('chGC', function(d){ return d&&d.runtime ? [{name:'gc/s', points:d.runtime.gc_rate_series||[]}] : []; }, function(v){ return v.toFixed(1); }, null, 'GC rate');
   registerChart('chEmit', function(d){ return d&&d.throughput ? [
     {name:'metrics/s', points:d.throughput.metric_points_series||[]},
-    {name:'logs/s', points:d.throughput.log_records_series||[]}] : []; }, function(v){ return v.toFixed(1); });
-  registerChart('chCard', function(d){ if(!d) return []; var s=d.cardinality&&d.cardinality.series; return (s&&s.length) ? [{name:'series', points:s}] : null; }, null, 'none yet, or self-observability off');
-  registerChart('chFailing', function(d){ return d&&d.fleet ? [{name:'failing', points:d.fleet.failing_series||[]}] : []; });
-  registerChart('chDuration', function(d){ return d&&d.fleet ? [{name:'mean', points:d.fleet.mean_duration_series||[]}] : []; }, function(v){ return v.toFixed(0)+'ms'; });
+    {name:'logs/s', points:d.throughput.log_records_series||[]}] : []; }, function(v){ return v.toFixed(1); }, null, 'Emitted to SDK');
+  registerChart('chCard', function(d){ if(!d) return []; var s=d.cardinality&&d.cardinality.series; return (s&&s.length) ? [{name:'series', points:s}] : null; }, null, 'none yet, or self-observability off', 'Active series');
+  registerChart('chFailing', function(d){ return d&&d.fleet ? [{name:'failing', points:d.fleet.failing_series||[]}] : []; }, null, null, 'Collectors failing');
+  registerChart('chDuration', function(d){ return d&&d.fleet ? [{name:'mean', points:d.fleet.mean_duration_series||[]}] : []; }, function(v){ return v.toFixed(0)+'ms'; }, null, 'Mean run duration');
   if(document.addEventListener){
     document.addEventListener('pointerdown',function(ev){
       for(var id in CHARTS){

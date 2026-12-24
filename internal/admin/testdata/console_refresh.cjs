@@ -245,10 +245,17 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
     const lgId = 'lg' + name;
     assert.ok(pageHtml.includes(`id="${lgId}"`), `page is missing #${lgId}`);
     assert.ok(pageHtml.includes(`id="${svgId}"`), `page is missing #${svgId}`);
+    const svgMatch = pageHtml.match(new RegExp(`<svg([^>]* id="${svgId}"[^>]*)>`, 'i'));
+    assert.ok(svgMatch, `page is missing <svg id="${svgId}">`);
+    const svgAttrs = { class: 'chart', id: svgId };
+    const roleMatch = svgMatch[1].match(/\brole="([^"]*)"/i);
+    if (roleMatch) svgAttrs.role = roleMatch[1];
+    const ariaLabelMatch = svgMatch[1].match(/\baria-label="([^"]*)"/i);
+    if (ariaLabelMatch) svgAttrs['aria-label'] = ariaLabelMatch[1];
     const card = new FakeNode(1, 'DIV', { class: 'card' });
     const lg = new FakeNode(1, 'DIV', { class: 'legend', id: lgId });
     const wrap = new FakeNode(1, 'DIV', { class: 'chart-wrap', tabindex: '0', role: 'group' });
-    const svg = new FakeNode(1, 'SVG', { class: 'chart', id: svgId });
+    const svg = new FakeNode(1, 'SVG', svgAttrs);
     svg.namespaceURI = 'http://www.w3.org/2000/svg';
     const tip = new FakeNode(1, 'DIV', { class: 'chart-tip' });
     wrap.appendChild(svg);
@@ -1287,4 +1294,208 @@ test('manual refresh while paused updates footer age once without restarting tim
   ui.advance(2 * pollMs);
   assert.equal(ui.text('updatedAgo'), '0s ago', 'manual retry while paused must not restart freshness timer');
   assert.equal(ui.requests.length, afterRetry, 'manual retry while paused must not restart polling timer');
+});
+
+test('charts expose role="img", dynamic aria-label summaries, and aria-hidden axis/note text across polls', async () => {
+  const ui = openConsole();
+  for (const id of ['chGoroutines', 'chHeap', 'chGC', 'chEmit', 'chCard', 'chFailing', 'chDuration']) {
+    const svg = ui.chart(id).svg;
+    assert.equal(svg.getAttribute('role'), 'img', `${id} SSR must carry role="img"`);
+    assert.ok((svg.getAttribute('aria-label') || '').trim().length > 0, `${id} SSR must carry non-empty aria-label`);
+  }
+
+  // First poll: plotted charts, collecting state (<2 samples), and off state (null series).
+  await reply(
+    ui.requests[0],
+    't1',
+    {
+      runtime: {
+        ...status.runtime,
+        goroutines_series: [10, 30, 20],
+        heap_alloc_series: [10 * 1048576, 25 * 1048576],
+        gc_rate_series: [1.5],
+      },
+      throughput: {
+        ...status.throughput,
+        metric_points_series: [2.0, 5.5, 4.0],
+        log_records_series: [1.0, 3.0, 2.5],
+      },
+      fleet: {
+        ...status.fleet,
+        failing_series: [0, 2, 1],
+        mean_duration_series: [40, 120, 85],
+      },
+      cardinality: { ...status.cardinality, series: [] },
+    }
+  );
+
+  assert.equal(
+    ui.chart('chGoroutines').svg.getAttribute('aria-label'),
+    'Goroutines: goroutines, 3 samples, minimum 10, maximum 30, latest 20'
+  );
+  assert.equal(
+    ui.chart('chHeap').svg.getAttribute('aria-label'),
+    'Heap in use: heap, 2 samples, minimum 10M, maximum 25M, latest 25M'
+  );
+  assert.equal(
+    ui.chart('chEmit').svg.getAttribute('aria-label'),
+    'Emitted to SDK: metrics/s, 3 samples, minimum 2.0, maximum 5.5, latest 4.0; logs/s, 3 samples, minimum 1.0, maximum 3.0, latest 2.5'
+  );
+  assert.equal(
+    ui.chart('chDuration').svg.getAttribute('aria-label'),
+    'Mean run duration: mean, 3 samples, minimum 40ms, maximum 120ms, latest 85ms'
+  );
+  assert.equal(
+    ui.chart('chGC').svg.getAttribute('aria-label'),
+    'GC rate: collecting, 1 of 2 samples'
+  );
+  assert.equal(
+    ui.chart('chCard').svg.getAttribute('aria-label'),
+    'Active series: none yet, or self-observability off'
+  );
+
+  const axTexts = ui.chart('chGoroutines').svg.childNodes.filter(n => n.nodeName === 'TEXT');
+  assert.equal(axTexts.length, 3);
+  for (const ax of axTexts) {
+    assert.equal(ax.getAttribute('aria-hidden'), 'true', 'axis text must be aria-hidden');
+  }
+  const gcNotes = ui.chart('chGC').svg.childNodes.filter(n => n.nodeName === 'TEXT');
+  assert.equal(gcNotes.length, 1);
+  assert.equal(gcNotes[0].getAttribute('aria-hidden'), 'true', 'collecting note must be aria-hidden');
+  const cardNotes = ui.chart('chCard').svg.childNodes.filter(n => n.nodeName === 'TEXT');
+  assert.equal(cardNotes.length, 1);
+  assert.equal(cardNotes[0].getAttribute('aria-hidden'), 'true', 'off note must be aria-hidden');
+
+  // Second poll: series change -> aria-label updates accordingly.
+  ui.advance(pollMs);
+  await reply(
+    ui.requests[1],
+    't2',
+    {
+      runtime: {
+        ...status.runtime,
+        goroutines_series: [20, 45],
+        gc_rate_series: [1.5, 2.25],
+      },
+      cardinality: { ...status.cardinality, series: [100, 150, 125] },
+    }
+  );
+
+  assert.equal(
+    ui.chart('chGoroutines').svg.getAttribute('aria-label'),
+    'Goroutines: goroutines, 2 samples, minimum 20, maximum 45, latest 45'
+  );
+  assert.equal(
+    ui.chart('chGC').svg.getAttribute('aria-label'),
+    'GC rate: gc/s, 2 samples, minimum 1.5, maximum 2.3, latest 2.3'
+  );
+  assert.equal(
+    ui.chart('chCard').svg.getAttribute('aria-label'),
+    'Active series: series, 3 samples, minimum 100, maximum 150, latest 125'
+  );
+});
+
+test('sparklines in rebuildThrottle and collectorRow match Go wording, handle <2 samples, and do not pollute applyFilter()', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't1', {
+    tenants: [{
+      tenant_id: 'tenant-a',
+      enabled_count: 2,
+      collectors: [
+        {
+          name: 'devices',
+          enabled: true,
+          has_run: true,
+          last_success: true,
+          interval_seconds: 300,
+          runs: 3,
+          success_rate_pct: 100,
+          last_duration_ms: 42,
+          duration_ms_series: [40, 44, 42],
+          outcome_series: [true, true, true],
+        },
+        {
+          name: 'users',
+          enabled: true,
+          has_run: true,
+          last_success: true,
+          interval_seconds: 300,
+          runs: 1,
+          success_rate_pct: 100,
+          last_duration_ms: 12,
+          duration_ms_series: [12],
+          outcome_series: [true],
+        },
+      ],
+      rate_limits: [
+        {
+          workload: 'reporting',
+          limit_per_sec: 0.5,
+          burst: 5,
+          tokens_available: 2.5,
+          headroom_pct: 50,
+          headroom_series: [100, 80, 50],
+        },
+        {
+          workload: 'ipc',
+          limit_per_sec: 1,
+          burst: 5,
+          tokens_available: 5,
+          headroom_pct: 100,
+          headroom_series: [100],
+        },
+        {
+          workload: 'audit',
+          limit_per_sec: 1,
+          burst: 5,
+          tokens_available: 5,
+          headroom_pct: 100,
+          headroom_series: [],
+        },
+      ],
+    }],
+  });
+
+  const throttleRows = findRows(ui.node('throttle'));
+  assert.equal(throttleRows.length, 3);
+
+  const repSpark = throttleRows[0].childNodes[5].querySelector('svg');
+  assert.ok(repSpark, 'reporting throttle row must have sparkline SVG');
+  assert.equal(repSpark.getAttribute('role'), 'img');
+  assert.equal(repSpark.hasAttribute('aria-hidden'), false);
+  assert.equal(
+    repSpark.getAttribute('aria-label'),
+    'first 100%, latest 50%, minimum 50%, maximum 100%'
+  );
+
+  for (const idx of [1, 2]) {
+    const cell = throttleRows[idx].childNodes[5];
+    assert.equal(cell.querySelector('svg'), null, `short throttle row ${idx} must not render sparkline SVG`);
+    const sr = cell.querySelector('.sr-only');
+    assert.ok(sr, `short throttle row ${idx} must render .sr-only fallback`);
+    assert.equal(sr.textContent, 'no trend yet');
+  }
+
+  const colRows = findRows(ui.node('tenants'));
+  assert.equal(colRows.length, 2);
+  const devSpark = colRows[0].childNodes[8].querySelector('.spark');
+  assert.ok(devSpark, 'devices collector row must have duration sparkline');
+  assert.equal(devSpark.getAttribute('role'), 'img');
+  assert.equal(devSpark.hasAttribute('aria-hidden'), false);
+  assert.equal(
+    devSpark.getAttribute('aria-label'),
+    'first 40ms, latest 42ms, minimum 40ms, maximum 44ms'
+  );
+
+  const usrCell = colRows[1].childNodes[8];
+  assert.equal(usrCell.querySelector('.spark'), null, 'collector with <2 samples must not render sparkline');
+  assert.equal(usrCell.querySelector('.sr-only'), null, 'collector with <2 samples must not render throttle fallback');
+
+  // Filter matching must ignore aria-label text on sparklines.
+  ui.setFilter('minimum');
+  assert.equal(ui.applyFilter(), '0 of 2');
+  ui.setFilter('latest');
+  assert.equal(ui.applyFilter(), '0 of 2');
+  ui.setFilter('devices');
+  assert.equal(ui.applyFilter(), '1 of 2');
 });
