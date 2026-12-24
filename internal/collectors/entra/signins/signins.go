@@ -121,7 +121,7 @@ func (c *collectorImpl) RequiredPermissions() []string { return []string{"AuditL
 // opt-in; the interactive (v1.0) stream returns false and stays default-on.
 func (c *collectorImpl) Experimental() bool { return c.beta }
 
-// OverlapConfigurable reports that the four Graph sign-in streams honour a
+// OverlapConfigurable reports that the four Graph sign-in streams honor a
 // configured steady-state overlap override (#907).
 func (*collectorImpl) OverlapConfigurable() bool { return true }
 

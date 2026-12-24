@@ -62,7 +62,7 @@ func (*collectorImpl) Profiles() collector.ProfileSet { return collector.Profile
 // RequiredPermissions declares the least-privilege Graph application scope.
 func (c *collectorImpl) RequiredPermissions() []string { return []string{"AuditLog.Read.All"} }
 
-// OverlapConfigurable reports that the Graph directory-audits stream honours a
+// OverlapConfigurable reports that the Graph directory-audits stream honors a
 // configured steady-state overlap override (#907).
 func (*collectorImpl) OverlapConfigurable() bool { return true }
 

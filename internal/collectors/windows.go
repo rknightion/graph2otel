@@ -115,7 +115,7 @@ func (d WindowDeps) OverlapFor(collectorName string) time.Duration {
 }
 
 // OverlapConfigurable is optionally implemented by a window collector that
-// honours an operator-configured steady-state overlap override (#907).
+// honors an operator-configured steady-state overlap override (#907).
 // Config validation and Helm schema contract tests derive the supported
 // collector set from this interface rather than hard-coding collector names.
 type OverlapConfigurable interface {
