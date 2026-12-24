@@ -52,6 +52,15 @@ func runCheck(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	for _, warning := range cfg.Warnings() {
+		fmt.Fprintf(stderr, "warning: %s\n", warning)
+	}
+	for i, tenant := range cfg.Tenants {
+		if _, _, err := o365Selection(tenant.O365Activity); err != nil {
+			fmt.Fprintf(stderr, "tenants[%d].o365_activity.content_types: %v\n", i, err)
+			return 1
+		}
+	}
 	readers, err := openTeamsGeoIP(cfg, geoip.Open)
 	if err != nil {
 		fmt.Fprintln(stderr, err)

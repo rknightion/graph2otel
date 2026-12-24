@@ -30,6 +30,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -773,8 +774,8 @@ func (c *Config) Validate() error {
 	if !oneOf(c.LogLevel, "debug", "info", "warn", "error") {
 		return fmt.Errorf("log_level %q invalid: must be one of debug, info, warn, error", c.LogLevel)
 	}
-	if !oneOf(c.OTLP.Protocol, "grpc", "http", "stdout") {
-		return fmt.Errorf("otlp.protocol %q invalid: must be one of grpc, http, stdout", c.OTLP.Protocol)
+	if err := c.validateOTLP(); err != nil {
+		return err
 	}
 
 	// The stdout exporter needs no real backend or credentials, so it is the
@@ -1026,6 +1027,42 @@ const minInterval = time.Second
 func validateInterval(d time.Duration) error {
 	if d != 0 && d < minInterval {
 		return fmt.Errorf("%v is below the %v minimum (0 means use the collector default)", d, minInterval)
+	}
+	return nil
+}
+
+func (c *Config) validateOTLP() error {
+	if !oneOf(c.OTLP.Protocol, "grpc", "http", "stdout") {
+		return fmt.Errorf("otlp.protocol %q invalid: must be one of grpc, http, stdout", c.OTLP.Protocol)
+	}
+	if c.OTLP.Protocol == "stdout" {
+		return nil
+	}
+
+	hasInstanceID := strings.TrimSpace(c.OTLP.GrafanaCloud.InstanceID) != ""
+	hasToken := strings.TrimSpace(c.OTLP.GrafanaCloud.Token.Reveal()) != ""
+	if hasInstanceID && !hasToken {
+		return fmt.Errorf("otlp.grafana_cloud.token is required when otlp.grafana_cloud.instance_id is set")
+	}
+	if !hasInstanceID && hasToken {
+		return fmt.Errorf("otlp.grafana_cloud.instance_id is required when otlp.grafana_cloud.token is set")
+	}
+
+	endpoint := strings.TrimSpace(c.OTLP.Endpoint)
+	if endpoint == "" {
+		return nil
+	}
+	switch c.OTLP.Protocol {
+	case "grpc":
+		lower := strings.ToLower(endpoint)
+		if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+			return fmt.Errorf("otlp.endpoint %q is invalid for otlp.protocol=grpc: must be a gRPC target (for example host:port), not an http(s):// URL", c.OTLP.Endpoint)
+		}
+	case "http":
+		u, err := url.Parse(endpoint)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			return fmt.Errorf("otlp.endpoint %q is invalid for otlp.protocol=http: must be an http:// or https:// URL with a host", c.OTLP.Endpoint)
+		}
 	}
 	return nil
 }
