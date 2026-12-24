@@ -185,12 +185,12 @@ const (
 	EventLagDescription = "Age of a source event when graph2otel handed its log record to the telemetry emitter."
 )
 
-// EventOverHorizon is the counter graph2otel.event.over_horizon: Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway.
+// EventOverHorizon is the counter graph2otel.event.over_horizon: Log records dropped because their event time was older than the fixed 165h emit horizon; some may still have been accepted.
 // Attributes: ingest_transport, io.m7kni.exporter.collector.name, tenant_id.
 const (
 	EventOverHorizonName        = "graph2otel.event.over_horizon"
 	EventOverHorizonUnit        = "{record}"
-	EventOverHorizonDescription = "Log records dropped because their event time was older than the backend\u0027s accept window, so sending them would have been rejected per-entry and lost anyway."
+	EventOverHorizonDescription = "Log records dropped because their event time was older than the fixed 165h emit horizon; some may still have been accepted."
 )
 
 // EventhubRecordsDropped is the counter graph2otel.eventhub.records_dropped: Event Hub records dropped because they had no parseable event time.

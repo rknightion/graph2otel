@@ -244,7 +244,7 @@ groups:
     type: metric
     metric_name: graph2otel.event.over_horizon
     stability: development
-    brief: "Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway."
+    brief: "Log records dropped because their event time was older than the fixed 165h emit horizon; some may still have been accepted."
     instrument: counter
     unit: "{record}"
     attributes:

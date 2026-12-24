@@ -26,7 +26,7 @@
       "Name": "graph2otel.event.over_horizon",
       "Unit": "{record}",
       "Kind": "sum",
-      "Description": "Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway.",
+      "Description": "Log records dropped because their event time was older than the fixed 165h emit horizon; some may still have been accepted.",
       "AttrKeys": [
         "ingest_transport",
         "io.m7kni.exporter.collector.name",

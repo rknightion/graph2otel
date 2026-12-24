@@ -979,8 +979,8 @@ func isUpperCurrencyCode(value string) bool {
 // telemetry.EventHorizon for the actual poll, while the configured value is still
 // reported. Reaching further back than the backend accepts is not a longer
 // recovery, it is a slower one that ends in per-entry rejections — so the clamp
-// removes wasted work rather than capability. An operator whose sink accepts more
-// raises the horizon explicitly; see EffectiveInitialLookback.
+// removes wasted work rather than capability. The emit horizon is fixed at
+// telemetry.EventHorizon; older records are dropped even if the sink accepts more.
 const backendAcceptWindow = 7 * 24 * time.Hour
 
 // Warnings returns non-fatal configuration advisories: settings that are valid,
@@ -1006,9 +1006,9 @@ func (c *Config) Warnings() []string {
 				"the OTel error handler for each over-age entry while accepting in-window entries in "+
 				"the same batch, so reaching further back is not a longer recovery — it is the same "+
 				"recovery plus rejected requests. The clamp keeps a %v margin because a rejection "+
-				"observed in production on 2026-07-27 was only about an hour past the limit. A "+
-				"self-hosted Loki or non-Loki OTLP sink may accept more; raise the emit horizon "+
-				"deliberately if yours does. Accepted in-window backdated records can still be indexed "+
+				"observed in production on 2026-07-27 was only about an hour past the limit. Even if a "+
+				"self-hosted Loki or non-Loki OTLP sink accepts more, the horizon is fixed; older records "+
+				"are dropped. Accepted in-window backdated records can still be indexed "+
 				"later, so an immediately empty query is not evidence of rejection.",
 			c.Backfill.InitialLookback, telemetry.EventHorizon, backendAcceptWindow,
 			backendAcceptWindow-telemetry.EventHorizon))

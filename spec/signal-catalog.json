@@ -2474,7 +2474,7 @@
       "prometheus_name": "graph2otel_event_over_horizon_total",
       "unit": "{record}",
       "kind": "sum",
-      "description": "Log records dropped because their event time was older than the backend's accept window, so sending them would have been rejected per-entry and lost anyway.",
+      "description": "Log records dropped because their event time was older than the fixed 165h emit horizon; some may still have been accepted.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
