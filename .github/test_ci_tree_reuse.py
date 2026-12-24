@@ -161,6 +161,7 @@ class TreeReuse(unittest.TestCase):
                     "go.mod tidy check",
                     "go test -race",
                     "vet + test the tools modules",
+                    "verify + test the OTLP HTTP forks",
                     "Verify tree proof and fallback behavior",
                 ),
                 start=3,
@@ -327,6 +328,8 @@ class TreeReuse(unittest.TestCase):
                 "fresh checkout witness",
             ),
             (lambda: jobs[1]["steps"][2].update(conclusion="failure"), "build and test results"),
+            (lambda: jobs[1]["steps"][4].update(conclusion="failure"), "build and test results"),
+            (lambda: jobs[1]["steps"].pop(4), "build and test results"),
         ):
             before = copy.deepcopy(jobs)
             mutation()

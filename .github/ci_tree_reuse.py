@@ -41,6 +41,7 @@ BUILD_STEPS = (
     "go.mod tidy check",
     "go test -race",
     "vet + test the tools modules",
+    "verify + test the OTLP HTTP forks",
     "Verify tree proof and fallback behavior",
 )
 SHA = re.compile(r"[a-f0-9]{40}")
