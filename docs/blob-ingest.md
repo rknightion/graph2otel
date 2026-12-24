@@ -260,6 +260,13 @@ accept the undercount knowingly.
 `DerivesMetrics()` rather than a list of collector names, so adding `Derive` to a log-only
 collector fails the build instead of quietly gating its new metrics away.
 
+During catch-up or backfill, metric-deriving containers also read blobs newest-first and stop
+starting new growing blobs once a tick has run for `MetricDerivingInterval` (`5m`). Remaining
+growing blobs stay untouched for the next tick, with one `Info` log recording the deferred count.
+That keeps live events ahead of older history so they reach the recency gate before aging out,
+while the backlog drains across later ticks with no log loss. Log-only containers keep reading
+oldest-first without a per-tick time cap.
+
 ## Setup
 
 1. **Create a storage account** (StorageV2, Hot, LRS is fine; disable public blob access)
