@@ -1046,7 +1046,7 @@ func TestConsoleV3_ControlsTabBadgesAndLegendSemantics(t *testing.T) {
 	}
 
 	byID := map[string]*html.Node{}
-	var labelled []*html.Node
+	var labeled []*html.Node
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode {
@@ -1054,9 +1054,9 @@ func TestConsoleV3_ControlsTabBadgesAndLegendSemantics(t *testing.T) {
 				byID[id] = n
 			}
 			if _, ok := htmlAttr(n, "aria-label"); ok {
-				labelled = append(labelled, n)
+				labeled = append(labeled, n)
 			} else if _, ok := htmlAttr(n, "aria-labelledby"); ok {
-				labelled = append(labelled, n)
+				labeled = append(labeled, n)
 			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -1144,7 +1144,7 @@ func TestConsoleV3_ControlsTabBadgesAndLegendSemantics(t *testing.T) {
 		t.Errorf("#stateLegend aria-label = %q, want %q", label, "Collector state legend")
 	}
 
-	for _, n := range labelled {
+	for _, n := range labeled {
 		if n.Data == "div" || n.Data == "span" {
 			if role, _ := htmlAttr(n, "role"); role == "" {
 				id, _ := htmlAttr(n, "id")
