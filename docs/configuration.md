@@ -331,6 +331,99 @@ otlp:
   `instance_id` and `token` (or `token_file`) must be set together or neither: setting
   only one fails validation at startup instead of sending unauthenticated exports.
 
+#### Custom headers and TLS (OpenTelemetry environment variables)
+
+For non-Grafana OTLP backends, private CAs, or mutual TLS, configure the endpoint
+with `otlp.protocol` and `otlp.endpoint` and pass headers and TLS files through
+the standard OpenTelemetry environment variables read by the pinned HTTP and gRPC
+exporters. There are no `otlp.headers` or `otlp.tls` YAML keys, and strict
+validation rejects them.
+
+Set `otlp.protocol` and `otlp.endpoint` to match the receiver:
+
+- For `otlp.protocol: http`, set `otlp.endpoint` to an `http://` or `https://` URL
+  with a host (for example `https://collector.example.test:4318`). The exporter
+  appends `/v1/metrics` and `/v1/logs` unless the path already ends with them.
+- For `otlp.protocol: grpc`, override the default HTTPS `otlp.endpoint` with a
+  gRPC `host:port` target (for example `collector.example.test:4317`). `grpc`
+  rejects `http://` and `https://` URLs.
+
+| Environment variable | Purpose | Format |
+| --- | --- | --- |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Custom auth or routing headers sent on every metric and log export | Comma-separated `key=value` pairs with URL-encoded values (use `%20` for spaces, `%2C` for commas), for example `Authorization=Bearer%20<token>,X-Org-ID=tenant-a` |
+| `OTEL_EXPORTER_OTLP_CERTIFICATE` | Custom CA bundle for verifying the collector certificate | Path to a readable PEM certificate file |
+| `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` | Client certificate for mutual TLS | Path to a readable PEM certificate file (pair with `_CLIENT_KEY`) |
+| `OTEL_EXPORTER_OTLP_CLIENT_KEY` | Client private key for mutual TLS | Path to a readable PEM private key file (pair with `_CLIENT_CERTIFICATE`) |
+
+Keep header secrets and private keys out of YAML configuration files; pass them
+only through environment secrets or mounted Secret volumes.
+
+Two precedence limits apply:
+
+- **Grafana Cloud credentials replace `OTEL_EXPORTER_OTLP_HEADERS`.** When both
+  `otlp.grafana_cloud.instance_id` and `otlp.grafana_cloud.token` (or `token_file`)
+  are set, graph2otel attaches its `Authorization: Basic ...` header directly,
+  which replaces `OTEL_EXPORTER_OTLP_HEADERS` completely without merging. Leave
+  `otlp.grafana_cloud` unset when sending custom headers from the environment.
+- **`otlp.endpoint` and `otlp.protocol` beat the OpenTelemetry variables.** Because
+  `otlp.endpoint` carries a built-in Grafana Cloud default, it always overrides
+  `OTEL_EXPORTER_OTLP_ENDPOINT` unless you set `otlp.endpoint: ""` in YAML or
+  `G2O_OTLP__ENDPOINT=""` in the environment. Transport selection always comes from
+  `otlp.protocol` (`G2O_OTLP__PROTOCOL`), never `OTEL_EXPORTER_OTLP_PROTOCOL`.
+
+In **Helm**, set `config.otlp` for the target protocol and endpoint, pass
+`OTEL_EXPORTER_OTLP_HEADERS` and the certificate paths via `extraEnv`, and mount
+the certificate Secret read-only with `extraVolumes` and `extraVolumeMounts`:
+
+```yaml
+config:
+  otlp:
+    protocol: grpc
+    endpoint: "collector.monitoring.svc.cluster.local:4317"
+
+extraEnv:
+  - name: OTEL_EXPORTER_OTLP_HEADERS
+    valueFrom:
+      secretKeyRef:
+        name: graph2otel-otlp-headers
+        key: OTEL_EXPORTER_OTLP_HEADERS
+  - name: OTEL_EXPORTER_OTLP_CERTIFICATE
+    value: /etc/graph2otel/otlp-tls/ca.crt
+  - name: OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE
+    value: /etc/graph2otel/otlp-tls/tls.crt
+  - name: OTEL_EXPORTER_OTLP_CLIENT_KEY
+    value: /etc/graph2otel/otlp-tls/tls.key
+
+extraVolumes:
+  - name: otlp-tls
+    secret:
+      secretName: graph2otel-otlp-tls
+
+extraVolumeMounts:
+  - name: otlp-tls
+    mountPath: /etc/graph2otel/otlp-tls
+    readOnly: true
+```
+
+In **Docker Compose**, set `G2O_OTLP__PROTOCOL` and `G2O_OTLP__ENDPOINT` (or set
+`otlp.protocol` and `otlp.endpoint` in `config.yaml`), add the `OTEL_EXPORTER_OTLP_*`
+variables to `environment:` and `.env`, and bind-mount the certificate directory
+read-only:
+
+```yaml
+services:
+  graph2otel:
+    environment:
+      G2O_OTLP__PROTOCOL: grpc
+      G2O_OTLP__ENDPOINT: collector.example.test:4317
+      OTEL_EXPORTER_OTLP_HEADERS:
+      OTEL_EXPORTER_OTLP_CERTIFICATE: /etc/graph2otel/certs/ca.crt
+      OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE: /etc/graph2otel/certs/client.crt
+      OTEL_EXPORTER_OTLP_CLIENT_KEY: /etc/graph2otel/certs/client.key
+    volumes:
+      - ./certs:/etc/graph2otel/certs:ro
+```
+
 ### `profiles`
 
 `profiles: [graph]` is the default and includes configured non-Graph transports.
@@ -650,6 +743,9 @@ overlap windows.
   application ID, but it cannot choose the credential.
 - `otlp.grafana_cloud.token` is a credential and belongs in
   `G2O_OTLP__GRAFANA_CLOUD__TOKEN`, never in YAML.
+- Custom OTLP auth headers and client TLS private keys belong in environment secrets
+  (`OTEL_EXPORTER_OTLP_HEADERS`) or mounted secret files (`OTEL_EXPORTER_OTLP_CLIENT_KEY`),
+  never in YAML.
 - `grafana_annotations.token` is a credential and belongs in
   `G2O_GRAFANA_ANNOTATIONS__TOKEN` or `grafana_annotations.token_file`, never in YAML.
 - `config.local.yaml` and `.env` are gitignored in this repo for exactly this reason —
