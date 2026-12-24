@@ -21,7 +21,6 @@ package enrollment
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -158,8 +157,8 @@ func (c *Collector) RequiredPermissions() []string {
 // no partial data to report in that case - the wrapped error still lets
 // self-observability (graph2otel.collection.success) reflect the failure rather
 // than reporting an optimistic success. An entry that fails to decode is
-// logged and skipped (aggregated into the returned error) without discarding
-// the rest of the snapshot.
+// logged, recorded in outcomes, and skipped without discarding the rest of the
+// snapshot.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) (err error) {
 	defer func() { outcome.RecordError(outcomes, err) }()
 	local := *c
@@ -173,13 +172,11 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	countByType := map[string]int64{}
 	var priorityPoints []telemetry.GaugePoint
 	var versionPoints []telemetry.GaugePoint
-	var errs []error
 
 	for _, r := range raw {
 		var cfg enrollmentConfiguration
 		if err := json.Unmarshal(r, &cfg); err != nil {
 			c.logger.Warn("intune.enrollment: skipping unparseable configuration", "collector", collectorName, "error", err)
-			errs = append(errs, fmt.Errorf("decode enrollment configuration: %w", err))
 			outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
 			continue
 		}
@@ -215,7 +212,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		"Version counter of each Intune device enrollment configuration, for change detection.",
 		versionPoints)
 
-	return errors.Join(errs...)
+	return nil
 }
 
 // orUnknown substitutes "unknown" for an empty displayName, keeping the
