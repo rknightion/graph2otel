@@ -418,6 +418,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 	byRawTag := map[[2]string]int64{}
 	staleByRawTag := map[string]int64{}
 	now := c.now()
+	var decoded uint64
 
 	err := collectors.WalkValues(ctx, c.g, c.baseURL+"/deviceManagement/windowsAutopilotDeviceIdentities", nil, c.outcomes, func(page []json.RawMessage) error {
 		for _, r := range page {
@@ -427,7 +428,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 				outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
 				continue
 			}
-			outcome.Emitted(c.outcomes, 1)
+			decoded++
 			norm := normGroupTag(d.GroupTag)
 			tagTotals[norm]++
 			if d.LastContactedDateTime != nil && now.Sub(*d.LastContactedDateTime) > staleContactThreshold {
@@ -439,6 +440,9 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 		return nil
 	})
 	if err != nil {
+		if decoded > 0 {
+			outcome.Errored(c.outcomes, decoded, recordoutcome.CauseNone)
+		}
 		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("autopilot: device identities endpoint unavailable; skipping",
 				"collector", collectorName, "error", err)
@@ -475,6 +479,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 		})
 	}
 	e.GaugeSnapshot(staleContactMetricName, "{device}", "Windows Autopilot device identities whose lastContactedDateTime is older than the stale-contact threshold, by group tag.", stalePoints)
+	outcome.Emitted(c.outcomes, decoded)
 
 	return nil
 }
