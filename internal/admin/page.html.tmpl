@@ -493,19 +493,19 @@
 <h1>graph2otel</h1>
 <nav class="tabs" id="tabs" role="tablist" aria-label="Console sections">
   <button class="tab-btn" id="tab-overview" role="tab" data-target="overview" aria-controls="panel-overview"><svg aria-hidden="true"><use href="#i-overview"/></svg>Overview</button>
-  <button class="tab-btn" id="tab-collectors" role="tab" data-target="collectors" aria-controls="panel-collectors"><svg aria-hidden="true"><use href="#i-collectors"/></svg>Collectors<span class="tabcount" id="tabFailing"{{if not .Fleet.Failing}} hidden{{end}} title="failing collectors">{{shapeFor "err"}}<span id="tabFailingN">{{.Fleet.Failing}}</span></span></button>
+  <button class="tab-btn" id="tab-collectors" role="tab" data-target="collectors" aria-controls="panel-collectors"><svg aria-hidden="true"><use href="#i-collectors"/></svg>Collectors<span class="tabcount" id="tabFailing"{{if not .Fleet.Failing}} hidden{{end}} title="failing collectors">{{shapeFor "err"}}<span id="tabFailingN">{{.Fleet.Failing}}</span><span class="sr-only"> failing collectors</span></span></button>
   <button class="tab-btn" id="tab-config" role="tab" data-target="config" aria-controls="panel-config"><svg aria-hidden="true"><use href="#i-config"/></svg>Config</button>
-  <button class="tab-btn" id="tab-cardinality" role="tab" data-target="cardinality" aria-controls="panel-cardinality"><svg aria-hidden="true"><use href="#i-cardinality"/></svg>Cardinality<span class="tabcount" id="tabOffenders"{{if not .Cardinality.Offenders}} hidden{{end}} title="high-cardinality offenders">{{shapeFor "err"}}<span id="tabOffendersN">{{len .Cardinality.Offenders}}</span></span></button>
+  <button class="tab-btn" id="tab-cardinality" role="tab" data-target="cardinality" aria-controls="panel-cardinality"><svg aria-hidden="true"><use href="#i-cardinality"/></svg>Cardinality<span class="tabcount" id="tabOffenders"{{if not .Cardinality.Offenders}} hidden{{end}} title="high-cardinality offenders">{{shapeFor "err"}}<span id="tabOffendersN">{{len .Cardinality.Offenders}}</span><span class="sr-only"> high-cardinality offenders</span></span></button>
 </nav>
 </div>
 <header>
   <span class="ver">{{.Service.Version}} &middot; {{.Service.GoVersion}}</span>
   <span class="ver">up <span id="headerUptime">{{.Service.Uptime}}</span> &middot; started {{.Service.StartedAt}}</span>
   <span class="spacer"></span>
-  <button class="ctl" id="themeToggle" title="Toggle light/dark theme" aria-label="Toggle theme"><svg aria-hidden="true"><use href="#i-circle-half"/></svg></button>
+  <button class="ctl" id="themeToggle" type="button" title="Switch to dark theme" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#i-circle-half"/></svg></button>
   <span class="badge chip {{healthClass .Health}}" id="healthBadge" title="{{range .HealthReasons}}{{.}}&#10;{{end}}">{{shapeFor (healthClass .Health)}}{{.Health}}</span>
   <span class="badge chip {{if .Readiness.Ready}}ok{{else}}err{{end}}" id="readinessBadge" title="{{.Readiness.Reason}}">{{if .Readiness.Ready}}{{shapeFor "ok"}}{{else}}{{shapeFor "err"}}{{end}}{{.Readiness.State}}</span>
-  <span class="controls"><button class="ctl" id="pauseBtn">Pause</button> <a href="#" id="refreshNow">refresh now</a></span>
+  <span class="controls"><button class="ctl" id="pauseBtn">Pause</button> <button class="ctl" id="refreshNow" type="button">refresh now</button></span>
 </header>
 <div class="reasons" id="healthReasons"{{if not .HealthReasons}} hidden{{end}}><svg aria-hidden="true"><use href="#i-warning-circle"/></svg><span id="healthReasonsText">{{range $i, $r := .HealthReasons}}{{if $i}} &middot; {{end}}{{$r}}{{end}}</span></div>
 <div id="staleBanner"><svg aria-hidden="true"><use href="#i-warning"/></svg><span id="staleMsg"></span><button class="ctl" id="retryNow" type="button">Retry now</button></div>
@@ -681,7 +681,7 @@
       <p class="muted">No tenants configured.</p>
     {{end}}
     </div>
-    <div class="legendtab" id="stateLegend" aria-label="Collector state legend">
+    <div class="legendtab" id="stateLegend" role="group" aria-label="Collector state legend">
       <span>{{stateGlyph "healthy"}}<b>healthy</b> running, data returned</span>
       <span>{{stateGlyph "healthy_empty"}}<b>healthy_empty</b> running, tenant has none</span>
       <span>{{stateGlyph "limited"}}<b>limited</b> partial by source design</span>
@@ -851,7 +851,8 @@ function initTabs(){
 }
 // Light is the default; the OS preference applies only when nothing is stored, and an explicit data-theme wins.
 function currentTheme(){ var t=document.documentElement.getAttribute('data-theme'); if(t) return t; return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'; }
-function toggleTheme(){ var next=currentTheme()==='light'?'dark':'light'; document.documentElement.setAttribute('data-theme',next); try{localStorage.setItem('graph2otel-theme',next);}catch(e){} redrawCharts(); }
+function syncThemeToggle(){ var tt=document.getElementById('themeToggle'); if(!tt) return; var label=currentTheme()==='dark'?'Switch to light theme':'Switch to dark theme'; tt.setAttribute('aria-label',label); tt.setAttribute('title',label); }
+function toggleTheme(){ var next=currentTheme()==='light'?'dark':'light'; document.documentElement.setAttribute('data-theme',next); try{localStorage.setItem('graph2otel-theme',next);}catch(e){} syncThemeToggle(); redrawCharts(); }
 
 function el(tag,attrs,text){ var e=document.createElement(tag); if(attrs){ for(var k in attrs){ if(attrs.hasOwnProperty(k)) e.setAttribute(k,attrs[k]); } } if(text!=null) e.textContent=text; return e; }
 function setText(id,v){ var e=document.getElementById(id); if(e!=null && v!=null) e.textContent=v; }
@@ -1436,9 +1437,13 @@ function initCharts(){
 (function init(){
   initTabs(); initCharts(); applyFilter();
   var sl=document.getElementById('skipLink'); if(sl) sl.addEventListener('click',function(ev){ var m=document.getElementById('main'); if(m){ ev.preventDefault(); m.focus(); } });
-  var tt=document.getElementById('themeToggle'); if(tt) tt.addEventListener('click',toggleTheme);
+  var tt=document.getElementById('themeToggle'); if(tt){ syncThemeToggle(); tt.addEventListener('click',toggleTheme); }
+  if(window.matchMedia){
+    var mq=window.matchMedia('(prefers-color-scheme: dark)');
+    if(mq && mq.addEventListener) mq.addEventListener('change',function(){ if(!document.documentElement.getAttribute('data-theme')){ syncThemeToggle(); redrawCharts(); } });
+  }
   var p=document.getElementById('pauseBtn'); if(p) p.addEventListener('click',togglePause);
-  var rn=document.getElementById('refreshNow'); if(rn) rn.addEventListener('click',function(ev){ ev.preventDefault(); refresh(); });
+  var rn=document.getElementById('refreshNow'); if(rn) rn.addEventListener('click',function(){ refresh(); });
   var rt=document.getElementById('retryNow'); if(rt) rt.addEventListener('click',function(){ refresh(); });
   startUpdates();
   window.addEventListener('resize',redrawCharts);

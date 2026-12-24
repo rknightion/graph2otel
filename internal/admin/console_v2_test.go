@@ -1028,3 +1028,128 @@ func TestConsoleV3_ChartWrappersAndReadinessReasonAccessibility(t *testing.T) {
 		})
 	}
 }
+
+func TestConsoleV3_ControlsTabBadgesAndLegendSemantics(t *testing.T) {
+	var b strings.Builder
+	m := pageModel{
+		Status: richStatus(),
+		Cardinality: CardinalityView{
+			Offenders: []CardinalityMetric{{Metric: "graph2otel.users.total", Count: 9}},
+		},
+	}
+	if err := render(&b, m); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	doc, err := html.Parse(strings.NewReader(b.String()))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	byID := map[string]*html.Node{}
+	var labelled []*html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if id, ok := htmlAttr(n, "id"); ok && id != "" {
+				byID[id] = n
+			}
+			if _, ok := htmlAttr(n, "aria-label"); ok {
+				labelled = append(labelled, n)
+			} else if _, ok := htmlAttr(n, "aria-labelledby"); ok {
+				labelled = append(labelled, n)
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	refresh := byID["refreshNow"]
+	if refresh == nil {
+		t.Fatal("missing #refreshNow")
+	}
+	if refresh.Data != "button" {
+		t.Errorf("#refreshNow element = <%s>, want <button>", refresh.Data)
+	}
+	if typ, _ := htmlAttr(refresh, "type"); typ != "button" {
+		t.Errorf("#refreshNow type = %q, want button", typ)
+	}
+	if !htmlHasClass(refresh, "ctl") {
+		t.Error("#refreshNow missing ctl class for adjacent chrome parity")
+	}
+	if got := htmlText(refresh); got != "refresh now" {
+		t.Errorf("#refreshNow text = %q, want %q", got, "refresh now")
+	}
+
+	toggle := byID["themeToggle"]
+	if toggle == nil {
+		t.Fatal("missing #themeToggle")
+	}
+	if toggle.Data != "button" {
+		t.Errorf("#themeToggle element = <%s>, want <button>", toggle.Data)
+	}
+	if typ, _ := htmlAttr(toggle, "type"); typ != "button" {
+		t.Errorf("#themeToggle type = %q, want button", typ)
+	}
+	if _, hasPressed := htmlAttr(toggle, "aria-pressed"); hasPressed {
+		t.Error("#themeToggle must not carry aria-pressed")
+	}
+	if got, _ := htmlAttr(toggle, "aria-label"); got != "Switch to dark theme" {
+		t.Errorf("#themeToggle aria-label = %q, want %q", got, "Switch to dark theme")
+	}
+	if got, _ := htmlAttr(toggle, "title"); got != "Switch to dark theme" {
+		t.Errorf("#themeToggle title = %q, want %q", got, "Switch to dark theme")
+	}
+
+	for _, tc := range []struct {
+		id     string
+		count  string
+		suffix string
+	}{
+		{id: "tabFailing", count: "1", suffix: "failing collectors"},
+		{id: "tabOffenders", count: "1", suffix: "high-cardinality offenders"},
+	} {
+		badge := byID[tc.id]
+		if badge == nil {
+			t.Fatalf("missing #%s", tc.id)
+		}
+		var srNode *html.Node
+		for c := badge.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && htmlHasClass(c, "sr-only") {
+				srNode = c
+				break
+			}
+		}
+		if srNode == nil {
+			t.Errorf("#%s missing .sr-only label span", tc.id)
+			continue
+		}
+		if got := htmlText(srNode); got != tc.suffix {
+			t.Errorf("#%s .sr-only text = %q, want %q", tc.id, got, tc.suffix)
+		}
+		if got, want := htmlText(badge), tc.count+" "+tc.suffix; got != want {
+			t.Errorf("#%s text = %q, want %q", tc.id, got, want)
+		}
+	}
+
+	legend := byID["stateLegend"]
+	if legend == nil {
+		t.Fatal("missing #stateLegend")
+	}
+	if role, _ := htmlAttr(legend, "role"); role != "group" {
+		t.Errorf("#stateLegend role = %q, want group", role)
+	}
+	if label, _ := htmlAttr(legend, "aria-label"); label != "Collector state legend" {
+		t.Errorf("#stateLegend aria-label = %q, want %q", label, "Collector state legend")
+	}
+
+	for _, n := range labelled {
+		if n.Data == "div" || n.Data == "span" {
+			if role, _ := htmlAttr(n, "role"); role == "" {
+				id, _ := htmlAttr(n, "id")
+				t.Errorf("<%s id=%q> carries aria-label/aria-labelledby without an ARIA role", n.Data, id)
+			}
+		}
+	}
+}
