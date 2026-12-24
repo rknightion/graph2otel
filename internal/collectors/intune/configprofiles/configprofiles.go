@@ -25,11 +25,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -191,7 +191,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	profiles, err := c.collectProfiles(ctx, e)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("configprofiles: profile list unavailable on this tenant; skipping",
@@ -345,7 +345,7 @@ func (c *Collector) collectStatusOverviews(ctx context.Context, e telemetry.Emit
 		switch {
 		case err == nil:
 			points = append(points, ov.points(p.name)...)
-		case isForbidden(err):
+		case graphclient.HasStatus(err, 403):
 			outcome.RecordError(c.outcomes, err)
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("configprofiles: deviceStatusOverview unavailable; skipping profile",
@@ -360,14 +360,6 @@ func (c *Collector) collectStatusOverviews(ctx context.Context, e telemetry.Emit
 	e.GaugeSnapshot(statusMetricName, "{profile}",
 		"Per-profile Intune device configuration deployment status, by profile and state.", points)
 	return errors.Join(errs...)
-}
-
-// isForbidden reports whether err is a 403 from the Graph client - this
-// collector's endpoints all require an active Intune license on the tenant in
-// addition to the Graph scope, so "forbidden" is treated as an expected
-// "no data here" condition, not a failure.
-func isForbidden(err error) bool {
-	return strings.Contains(err.Error(), "status 403")
 }
 
 // orUnknown substitutes "unknown" for an empty label value, so a gauge point

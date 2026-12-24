@@ -42,6 +42,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -438,7 +439,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 		return nil
 	})
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("autopilot: device identities endpoint unavailable; skipping",
 				"collector", collectorName, "error", err)
 			return nil
@@ -487,7 +488,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 func (c *Collector) collectProfiles(ctx context.Context, e telemetry.Emitter) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.betaURL+"/deviceManagement/windowsAutopilotDeploymentProfiles", nil, c.outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("autopilot: deployment profiles endpoint unavailable; skipping",
 				"collector", collectorName, "error", err)
 			return nil
@@ -594,7 +595,7 @@ type autopilotSyncSettings struct {
 func (c *Collector) collectSyncSettings(ctx context.Context, e telemetry.Emitter) error {
 	body, err := c.g.RawGet(ctx, c.betaURL+"/deviceManagement/windowsAutopilotSettings")
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			outcome.RecordError(c.outcomes, err)
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -656,14 +657,6 @@ func syncTwin(s autopilotSyncSettings) telemetry.Event {
 		Severity: telemetry.SeverityWarn,
 		Attrs:    attrs,
 	}
-}
-
-// isUnavailable reports whether err is a 4xx from the beta endpoint being
-// unavailable/unlicensed on the tenant (403 forbidden, 404 not found) - an
-// expected "no data here" condition, not a failure.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 // Compile-time interface assertions.

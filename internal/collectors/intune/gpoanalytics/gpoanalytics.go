@@ -24,11 +24,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -193,7 +193,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	var errs []error
 
 	if err := c.collectMigrationReports(ctx, e); err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("gpoanalytics: groupPolicyMigrationReports unavailable on this tenant; skipping",
 				"collector", collectorName, "error", err)
 		} else {
@@ -203,7 +203,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 
 	if err := c.collectConfigurations(ctx, e); err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("gpoanalytics: groupPolicyConfigurations unavailable on this tenant; skipping",
 				"collector", collectorName, "error", err)
 		} else {
@@ -289,14 +289,6 @@ func percentOf(supported, total int64) float64 {
 		return 0
 	}
 	return float64(supported) / float64(total) * 100
-}
-
-// isUnavailable reports whether err is a 4xx from a beta endpoint being
-// unavailable/unlicensed on the tenant (403 forbidden, 404 not found) — an
-// expected "no data here" condition, not a failure.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 func orUnknown(s string) string {

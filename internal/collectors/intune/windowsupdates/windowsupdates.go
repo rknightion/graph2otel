@@ -228,7 +228,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 func (c *Collector) fetch(ctx context.Context, path string) ([]json.RawMessage, bool, error) {
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+path, nil, c.outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.logger.Info("windowsupdates: segment forbidden (missing scope?); skipping",
 				"collector", collectorName, "path", path, "error", graphclient.FormatODataError(err))
@@ -650,22 +650,6 @@ func orUnknown(v string) string {
 		return unknownValue
 	}
 	return v
-}
-
-// isForbidden reports whether err is a Graph 403 — a graceful skip (missing
-// scope, or the deployment service not onboarded on this tenant) rather than a
-// collection failure.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 var (

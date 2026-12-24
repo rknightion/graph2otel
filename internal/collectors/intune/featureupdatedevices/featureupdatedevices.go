@@ -99,12 +99,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/exportjob"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/preflight"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
@@ -235,7 +235,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	profiles, err := c.collectProfiles(ctx, outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(outcomes, err)
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("featureupdatedevices: profile list unavailable on this tenant; skipping",
@@ -334,7 +334,7 @@ func (c *Collector) collectProfileDevices(
 	})
 	outcome.Emitted(outcomes, n)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(outcomes, err)
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("featureupdatedevices: report job creation forbidden (missing write scope?); skipping profile",
@@ -479,14 +479,6 @@ func logExportFailure(logger *slog.Logger, policyName string, err error) {
 	default:
 		logger.Warn("featureupdatedevices: export failed", "collector", collectorName, "report_name", reportName, "policy_name", policyName, "error", err)
 	}
-}
-
-// isForbidden reports whether err is a Graph 403 — either the profile-list
-// endpoint or the export-job-creation call being unavailable (missing scope,
-// or the feature unused on this tenant), both a graceful skip rather than a
-// failure.
-func isForbidden(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "status 403")
 }
 
 // orUnknown substitutes "unknown" for an empty label value, so a gauge point

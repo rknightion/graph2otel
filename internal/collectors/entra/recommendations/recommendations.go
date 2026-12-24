@@ -41,6 +41,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -178,7 +179,7 @@ func (c *Collector) RequiredPermissions() []string {
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+recommendationsPath, nil, outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			if strings.Contains(err.Error(), "status 403") {
 				outcomes.Cause(recordoutcome.CausePermissionDenied)
 			}
@@ -236,14 +237,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 	e.GaugeSnapshot(impactedMetric, "{resource}", "Impacted resources per Entra recommendation type.", impacted)
 	return nil
-}
-
-// isUnavailable reports whether err is a 4xx from the beta endpoint being
-// unavailable/unlicensed on the tenant (403 forbidden, 404 not found) — an
-// expected "no data here" condition, not a failure.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 func orUnknown(s string) string {

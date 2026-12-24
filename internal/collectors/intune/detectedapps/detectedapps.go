@@ -36,6 +36,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -166,7 +167,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		if decoded > 0 {
 			outcome.Errored(c.outcomes, decoded, recordoutcome.CauseNone)
 		}
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.logger.Info("detectedApps endpoint unavailable on this tenant; skipping",
 				"collector", collectorName, "error", err)
@@ -203,13 +204,6 @@ func orUnknown(s string) string {
 		return "unknown"
 	}
 	return s
-}
-
-// isForbidden reports whether err is a 403 from the endpoint being
-// unlicensed/unavailable on the tenant - an expected "no data here"
-// condition, not a failure.
-func isForbidden(err error) bool {
-	return strings.Contains(err.Error(), "status 403")
 }
 
 var (

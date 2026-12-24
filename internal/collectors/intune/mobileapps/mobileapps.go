@@ -24,6 +24,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -214,7 +215,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 func (c *Collector) appsSnapshot(ctx context.Context, e telemetry.Emitter) ([]telemetry.GaugePoint, error) {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceAppManagement/mobileApps", nil, c.outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("mobile apps: catalog endpoint forbidden (missing DeviceManagementApps.Read.All or unlicensed); skipping",
@@ -259,7 +260,7 @@ func (c *Collector) appsSnapshot(ctx context.Context, e telemetry.Emitter) ([]te
 func (c *Collector) configStatusSnapshot(ctx context.Context) ([]telemetry.GaugePoint, error) {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceAppManagement/mobileAppConfigurations", nil, c.outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("mobile app config: policies endpoint forbidden (missing DeviceManagementApps.Read.All or unlicensed); skipping",
@@ -309,7 +310,7 @@ func (c *Collector) configStatusSnapshot(ctx context.Context) ([]telemetry.Gauge
 func (c *Collector) deviceStatusSummaryPoints(ctx context.Context, id, policyName string) ([]telemetry.GaugePoint, error) {
 	body, err := c.g.RawGet(ctx, c.baseURL+"/deviceAppManagement/mobileAppConfigurations/"+id+"/deviceStatusSummary")
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("mobile app config: deviceStatusSummary forbidden; skipping policy",
@@ -354,14 +355,6 @@ func publishingStateOf(s string) string {
 		return "unknown"
 	}
 	return s
-}
-
-// isForbidden reports whether err is an HTTP 403 from Graph - missing scope
-// or Intune not licensed on the tenant - which this collector treats as an
-// expected "no data here" condition, not a failure, per the graceful-skip
-// rule (M1 #9).
-func isForbidden(err error) bool {
-	return strings.Contains(err.Error(), "status 403")
 }
 
 // Compile-time interface assertion.

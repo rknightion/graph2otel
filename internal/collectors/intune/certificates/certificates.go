@@ -57,11 +57,11 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -433,7 +433,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 func (c *Collector) collectManagedDeviceCertificateStates(ctx context.Context, e telemetry.Emitter, now time.Time, days map[bucketKey]int64, states map[string]int64, capper *profileNameCapper) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceManagement/deviceConfigurations", nil, c.outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("certificates: deviceConfigurations unavailable on this tenant; skipping", "collector", collectorName, "error", err)
 			return nil
 		}
@@ -457,7 +457,7 @@ func (c *Collector) collectManagedDeviceCertificateStates(ctx context.Context, e
 		url := c.baseURL + "/deviceManagement/deviceConfigurations/" + dc.ID + "/microsoft.graph." + segment + "/managedDeviceCertificateStates"
 		statesRaw, err := collectors.GetAllValuesRecorded(ctx, c.g, url, nil, c.outcomes)
 		if err != nil {
-			if isUnavailable(err) {
+			if graphclient.HasStatus(err, 403, 404) {
 				c.logger.Info("certificates: managedDeviceCertificateStates unavailable for profile; skipping", "collector", collectorName, "profile_type", segment, "error", err)
 				continue
 			}
@@ -499,7 +499,7 @@ func (c *Collector) collectManagedDeviceCertificateStates(ctx context.Context, e
 func (c *Collector) collectUserPfxCertificates(ctx context.Context, e telemetry.Emitter, now time.Time, days map[bucketKey]int64, states map[string]int64, capper *profileNameCapper) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceManagement/userPfxCertificates", nil, c.outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("certificates: userPfxCertificates unavailable on this tenant; skipping", "collector", collectorName, "error", err)
 			return nil
 		}
@@ -641,15 +641,6 @@ func formatTimePtr(t *time.Time) string {
 		return ""
 	}
 	return t.Format(time.RFC3339)
-}
-
-// isUnavailable reports whether err is a 4xx from a beta endpoint being
-// unavailable/unlicensed on the tenant (403 forbidden, 404 not found) - an
-// expected "no data here" condition, not a failure. Mirrors
-// entra/recommendations' isUnavailable.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 var (

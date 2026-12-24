@@ -192,7 +192,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	})
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.logger.Info("deviceencryption: managedDeviceEncryptionStates forbidden (missing scope?); skipping",
 				"collector", collectorName, "error", graphclient.FormatODataError(err))
@@ -316,21 +316,6 @@ func orUnknown(v string) string {
 		return unknownValue
 	}
 	return v
-}
-
-// isForbidden reports whether err is a Graph 403 — a graceful skip (missing scope
-// or the surface absent on this tenant) rather than a collection failure.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 var (

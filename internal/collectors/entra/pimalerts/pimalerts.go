@@ -424,7 +424,7 @@ func fetch[T any](ctx context.Context, c *Collector, path string, outcomes *reco
 
 func (c *Collector) outcomeForFetchError(segment string, err error, outcomes *recordoutcome.Recorder) error {
 	result := c.skipOrFail(segment, err)
-	if result == nil && isForbidden(err) {
+	if result == nil && graphclient.HasStatus(err, 403) {
 		outcomes.Cause(recordoutcome.CausePermissionDenied)
 	}
 	if result != nil {
@@ -437,7 +437,7 @@ func (c *Collector) outcomeForFetchError(segment string, err error, outcomes *re
 // collection failure. See Collect for which is which and why.
 func (c *Collector) skipOrFail(segment string, err error) error {
 	switch {
-	case isForbidden(err):
+	case graphclient.HasStatus(err, 403):
 		c.logger.Info("pimalerts: roleManagementAlerts forbidden (missing RoleManagementAlert.Read.Directory?); skipping",
 			"collector", collectorName, "segment", segment, "error", graphclient.FormatODataError(err))
 		return nil
@@ -528,21 +528,6 @@ func orUnknown(v string) string {
 		return unknownValue
 	}
 	return v
-}
-
-// isForbidden reports whether err is a Graph 403 — a graceful skip (missing
-// scope) rather than a collection failure.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 // isMissingProvider reports whether err is the 400 MissingProvider answer. Every
