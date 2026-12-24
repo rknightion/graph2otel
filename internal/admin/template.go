@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"math"
 	"strings"
 )
 
@@ -99,17 +100,24 @@ type sparkNumber interface {
 }
 
 // sparkline builds an inline SVG polyline from a recent-duration series.
-func sparkline(series []int64) template.HTML { return sparklineOf(series) }
+func sparkline(series []int64) template.HTML { return sparklineOf(series, "ms") }
 
-// sparklineF builds an inline SVG polyline from a recent float series.
-func sparklineF(series []float64) template.HTML { return sparklineOf(series) }
+// sparklineF builds an inline SVG polyline from a recent float series, falling
+// back to visually hidden text when fewer than two samples exist.
+func sparklineF(series []float64) template.HTML {
+	if out := sparklineOf(series, "%"); out != "" {
+		return out
+	}
+	return `<span class="sr-only">no trend yet</span>`
+}
 
 // Sparkline geometry is the family small-chart standard: 100 x 22, no axis.
 const sparkW, sparkH = 100.0, 22.0
 
 // sparklineOf builds an inline SVG polyline (viewBox 0..100 x 0..22) from the
-// most recent samples. A flat line is drawn when every sample is equal.
-func sparklineOf[T sparkNumber](series []T) template.HTML {
+// most recent samples, with a role="img" text alternative carrying first, latest,
+// minimum, and maximum values. A flat line is drawn when every sample is equal.
+func sparklineOf[T sparkNumber](series []T, unit string) template.HTML {
 	pts := tail(series, sparkMaxPoints)
 	if len(pts) < 2 {
 		return ""
@@ -138,9 +146,19 @@ func sparklineOf[T sparkNumber](series []T) template.HTML {
 		}
 		fmt.Fprintf(&b, "%.1f,%.1f", x, y)
 	}
-	return template.HTML(fmt.Sprintf( //nolint:gosec // G203: all inputs are numeric, no user data
-		`<svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline points="%s"/></svg>`,
-		b.String()))
+	label := fmt.Sprintf("first %s, latest %s, minimum %s, maximum %s",
+		formatSparkVal(pts[0], unit),
+		formatSparkVal(pts[len(pts)-1], unit),
+		formatSparkVal(minV, unit),
+		formatSparkVal(maxV, unit),
+	)
+	return template.HTML(fmt.Sprintf( //nolint:gosec // G203: all inputs are numeric and fixed unit literals, no user data
+		`<svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" role="img" aria-label="%s"><polyline points="%s"/></svg>`,
+		template.HTMLEscapeString(label), b.String()))
+}
+
+func formatSparkVal[T sparkNumber](v T, unit string) string {
+	return fmt.Sprintf("%d%s", int64(math.Floor(float64(v)+0.5)), unit)
 }
 
 // outcomeStrip renders the recent run outcomes (true=success) as a compact row

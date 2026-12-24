@@ -7,6 +7,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/availability"
 	"github.com/rknightion/graph2otel/internal/telemetry"
+	"golang.org/x/net/html"
 )
 
 // renderString renders s to HTML and fails the test on any template error.
@@ -672,5 +673,170 @@ func TestRender_ThrottleHeadroomSparkline(t *testing.T) {
 	}
 	if !strings.Contains(body, `class="spark"`) {
 		t.Errorf("throttle row missing its headroom sparkline")
+	}
+}
+
+func TestRender_ChartsAndSparklinesTextAlternatives(t *testing.T) {
+	s := Status{
+		Service: ServiceInfo{Version: "0.1.0"}, Health: healthHealthy,
+		Tenants: []TenantStatus{{
+			TenantID: "t-a",
+			RateLimits: []RateLimitStatus{
+				{
+					Workload: "reporting", LimitPerSec: 0.5, Burst: 5, Tokens: 2.5, HeadroomPct: 50,
+					HeadroomSeries: []float64{100, 80, 50},
+				},
+				{
+					Workload: "ipc", LimitPerSec: 1, Burst: 5, Tokens: 5, HeadroomPct: 100,
+					HeadroomSeries: []float64{100},
+				},
+			},
+			Collectors: []CollectorStatus{
+				{
+					Name: "devices", Enabled: true, HasRun: true, LastSuccess: true, IntervalSec: 300,
+					LastDurationMs: 42, DurationMsSeries: []int64{40, 44, 42}, OutcomeSeries: []bool{true, true, true},
+				},
+				{
+					Name: "users", Enabled: true, HasRun: true, LastSuccess: true, IntervalSec: 300,
+					LastDurationMs: 12, DurationMsSeries: []int64{12}, OutcomeSeries: []bool{true},
+				},
+			},
+		}},
+	}
+	body := renderString(t, s)
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	chartLabels := map[string]string{}
+	var sparks []*html.Node
+	var throttleBodies []*html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if n.Data == "svg" && htmlHasClass(n, "chart") {
+				id, _ := htmlAttr(n, "id")
+				role, _ := htmlAttr(n, "role")
+				if role != "img" {
+					t.Errorf("chart %q role = %q, want img", id, role)
+				}
+				label, _ := htmlAttr(n, "aria-label")
+				chartLabels[id] = label
+			}
+			if n.Data == "svg" && htmlHasClass(n, "spark") {
+				sparks = append(sparks, n)
+			}
+			if n.Data == "table" && htmlHasClass(n, "rl") {
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					if c.Type == html.ElementNode && c.Data == "tbody" {
+						throttleBodies = append(throttleBodies, c)
+					}
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	wantCharts := []string{"chGoroutines", "chHeap", "chGC", "chEmit", "chCard", "chFailing", "chDuration"}
+	if len(chartLabels) != len(wantCharts) {
+		t.Fatalf("chart svg count = %d, want %d", len(chartLabels), len(wantCharts))
+	}
+	for _, id := range wantCharts {
+		if strings.TrimSpace(chartLabels[id]) == "" {
+			t.Errorf("chart %q missing non-empty aria-label in served HTML", id)
+		}
+	}
+
+	if len(sparks) != 2 {
+		t.Fatalf("sparkline svg count = %d, want 2 (1 headroom, 1 duration)", len(sparks))
+	}
+	wantSparkLabels := []string{
+		"first 100%, latest 50%, minimum 50%, maximum 100%",
+		"first 40ms, latest 42ms, minimum 40ms, maximum 44ms",
+	}
+	for i, sp := range sparks {
+		if role, _ := htmlAttr(sp, "role"); role != "img" {
+			t.Errorf("spark[%d] role = %q, want img", i, role)
+		}
+		if hidden, ok := htmlAttr(sp, "aria-hidden"); ok {
+			t.Errorf("spark[%d] still has aria-hidden=%q", i, hidden)
+		}
+		if got, _ := htmlAttr(sp, "aria-label"); got != wantSparkLabels[i] {
+			t.Errorf("spark[%d] aria-label = %q, want %q", i, got, wantSparkLabels[i])
+		}
+	}
+
+	if len(throttleBodies) != 1 {
+		t.Fatalf("throttle tbody count = %d, want 1", len(throttleBodies))
+	}
+	var rows []*html.Node
+	for c := throttleBodies[0].FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && c.Data == "tr" {
+			rows = append(rows, c)
+		}
+	}
+	if len(rows) != 2 {
+		t.Fatalf("throttle rows = %d, want 2", len(rows))
+	}
+	var cells []*html.Node
+	for c := rows[1].FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && c.Data == "td" {
+			cells = append(cells, c)
+		}
+	}
+	trendCell := cells[len(cells)-1]
+	var srSpan *html.Node
+	for c := trendCell.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && c.Data == "span" && htmlHasClass(c, "sr-only") {
+			srSpan = c
+		}
+	}
+	if srSpan == nil {
+		t.Fatal("throttle trend cell with <2 samples missing <span class=\"sr-only\">")
+	}
+	if got := htmlText(srSpan); got != "no trend yet" {
+		t.Errorf("short throttle trend sr-only text = %q, want %q", got, "no trend yet")
+	}
+}
+
+func TestSparkline_TextAlternatives(t *testing.T) {
+	durRising := string(sparkline([]int64{10, 20, 35}))
+	if !strings.Contains(durRising, `role="img"`) || strings.Contains(durRising, `aria-hidden`) {
+		t.Errorf("duration sparkline = %q, want role=\"img\" without aria-hidden", durRising)
+	}
+	if !strings.Contains(durRising, `aria-label="first 10ms, latest 35ms, minimum 10ms, maximum 35ms"`) {
+		t.Errorf("duration rising sparkline = %q", durRising)
+	}
+
+	durFlat := string(sparkline([]int64{15, 15, 15}))
+	if !strings.Contains(durFlat, `aria-label="first 15ms, latest 15ms, minimum 15ms, maximum 15ms"`) {
+		t.Errorf("duration flat sparkline = %q", durFlat)
+	}
+
+	headFalling := string(sparklineF([]float64{100, 75, 50}))
+	if !strings.Contains(headFalling, `role="img"`) || strings.Contains(headFalling, `aria-hidden`) {
+		t.Errorf("headroom sparkline = %q, want role=\"img\" without aria-hidden", headFalling)
+	}
+	if !strings.Contains(headFalling, `aria-label="first 100%, latest 50%, minimum 50%, maximum 100%"`) {
+		t.Errorf("headroom falling sparkline = %q", headFalling)
+	}
+
+	for _, short := range [][]float64{nil, {80}} {
+		if got := string(sparklineF(short)); got != `<span class="sr-only">no trend yet</span>` {
+			t.Errorf("sparklineF(%v) = %q, want visually hidden no trend yet", short, got)
+		}
+	}
+
+	long := make([]int64, 45)
+	for i := range long {
+		long[i] = int64(i + 1)
+	}
+	durLong := string(sparkline(long))
+	if !strings.Contains(durLong, `aria-label="first 6ms, latest 45ms, minimum 6ms, maximum 45ms"`) {
+		t.Errorf("sparkline(>40 samples) = %q, want last 40 samples summarized", durLong)
 	}
 }
