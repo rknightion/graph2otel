@@ -320,7 +320,7 @@ SECTIONS = [
         ],
     ),
     (
-        "Graph API activity (blob ingest, opt-in)",
+        "Graph API activity (blob or Event Hub ingest, opt-in)",
         [
             "entra.graph_activity.requests",
             "entra.graph_activity.endpoint_requests",
