@@ -63,6 +63,25 @@ var funcs = template.FuncMap{
 	"sparklineF": sparklineF,
 	// outcomeStrip renders recent run outcomes as a row of ok/fail ticks.
 	"outcomeStrip": outcomeStrip,
+	// rollupCounts sums per-tenant collector counts for the first-paint hero
+	// rollup before the background sampler populates FleetInfo.
+	"rollupCounts": rollupCounts,
+}
+
+type fleetRollup struct {
+	Enabled int
+	Failing int
+	Pending int
+}
+
+func rollupCounts(tenants []TenantStatus) fleetRollup {
+	var out fleetRollup
+	for _, t := range tenants {
+		out.Enabled += t.EnabledCount
+		out.Failing += t.FailingCount
+		out.Pending += t.PendingCount
+	}
+	return out
 }
 
 // tail returns the last n elements of s (all of s when it is shorter).

@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs');
 const test = require('node:test');
 const { runInNewContext } = require('node:vm');
 
-const { page, status } = JSON.parse(readFileSync(0, 'utf8'));
+const { page, status, cardinality } = JSON.parse(readFileSync(0, 'utf8'));
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const pollMs = 4000; // The test's AdminConfig.RefreshInterval.
 
@@ -13,15 +13,162 @@ function deferred() {
   return { promise, resolve };
 }
 
+class FakeNode extends EventTarget {
+  constructor(nodeType, nodeName, valueOrAttrs = null, children = []) {
+    super();
+    this.nodeType = nodeType;
+    this.nodeName = nodeName;
+    this.namespaceURI = 'http://www.w3.org/1999/xhtml';
+    this.parentNode = null;
+    this.childNodes = [];
+    this.style = { display: '' };
+    this.value = '';
+    this._innerHTML = '';
+    if (nodeType === 3) {
+      this.nodeValue = valueOrAttrs ?? '';
+      this.attributes = [];
+    } else {
+      this.nodeValue = null;
+      this.attributes = [];
+      if (valueOrAttrs) {
+        for (const [name, value] of Object.entries(valueOrAttrs)) this.setAttribute(name, value);
+      }
+      for (const ch of children) this.appendChild(ch);
+    }
+  }
+  get textContent() {
+    if (this.nodeType === 3) return this.nodeValue;
+    return this.childNodes.map(c => c.textContent).join('');
+  }
+  set textContent(v) {
+    const s = v == null ? '' : String(v);
+    if (this.nodeType === 3) { this.nodeValue = s; return; }
+    for (const old of this.childNodes) old.parentNode = null;
+    this.childNodes = [];
+    if (s !== '') this.appendChild(new FakeNode(3, '#text', s));
+  }
+  get className() { return this.getAttribute('class') || ''; }
+  set className(v) {
+    const s = v == null ? '' : String(v);
+    if (s === '') this.removeAttribute('class');
+    else this.setAttribute('class', s);
+  }
+  get hidden() { return this.hasAttribute('hidden'); }
+  set hidden(v) {
+    if (v) this.setAttribute('hidden', '');
+    else this.removeAttribute('hidden');
+  }
+  get innerHTML() { return this._innerHTML; }
+  set innerHTML(v) { this._innerHTML = String(v ?? ''); }
+  get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; }
+  getAttribute(name) {
+    const a = this.attributes.find(x => x.name === name);
+    return a ? a.value : null;
+  }
+  hasAttribute(name) {
+    return this.attributes.some(x => x.name === name);
+  }
+  setAttribute(name, value) {
+    const v = String(value);
+    const a = this.attributes.find(x => x.name === name);
+    if (a) a.value = v;
+    else this.attributes.push({ name, value: v });
+  }
+  removeAttribute(name) {
+    const idx = this.attributes.findIndex(x => x.name === name);
+    if (idx >= 0) this.attributes.splice(idx, 1);
+  }
+  appendChild(child) {
+    if (child.nodeType === 11) {
+      for (const sub of [...child.childNodes]) this.appendChild(sub);
+      return child;
+    }
+    if (child.parentNode) {
+      const i = child.parentNode.childNodes.indexOf(child);
+      if (i >= 0) child.parentNode.childNodes.splice(i, 1);
+    }
+    child.parentNode = this;
+    this.childNodes.push(child);
+    return child;
+  }
+  removeChild(child) {
+    const idx = this.childNodes.indexOf(child);
+    if (idx >= 0) {
+      this.childNodes.splice(idx, 1);
+      child.parentNode = null;
+    }
+    return child;
+  }
+  replaceChild(next, cur) {
+    const idx = this.childNodes.indexOf(cur);
+    assert.ok(idx >= 0, 'replaceChild target must be a child');
+    if (next.parentNode) {
+      const pi = next.parentNode.childNodes.indexOf(next);
+      if (pi >= 0) next.parentNode.childNodes.splice(pi, 1);
+    }
+    cur.parentNode = null;
+    next.parentNode = this;
+    this.childNodes[idx] = next;
+    return cur;
+  }
+  replaceChildren(...nodes) {
+    for (const old of this.childNodes) old.parentNode = null;
+    this.childNodes = [];
+    for (const n of nodes) this.appendChild(n);
+  }
+  cloneNode(deep = false) {
+    if (this.nodeType === 3) return new FakeNode(3, '#text', this.nodeValue);
+    const attrs = {};
+    for (const a of this.attributes) attrs[a.name] = a.value;
+    const kids = deep ? this.childNodes.map(c => c.cloneNode(true)) : [];
+    const copy = new FakeNode(this.nodeType, this.nodeName, attrs, kids);
+    copy._innerHTML = this._innerHTML;
+    return copy;
+  }
+  isEqualNode(other) {
+    if (!other || this.nodeType !== other.nodeType || this.nodeName !== other.nodeName || this.namespaceURI !== other.namespaceURI) return false;
+    if (this.nodeType === 3) return this.nodeValue === other.nodeValue;
+    if (this._innerHTML !== other._innerHTML) return false;
+    if (this.attributes.length !== other.attributes.length) return false;
+    for (const a of this.attributes) {
+      if (other.getAttribute(a.name) !== a.value) return false;
+    }
+    if (this.childNodes.length !== other.childNodes.length) return false;
+    return this.childNodes.every((c, i) => c.isEqualNode(other.childNodes[i]));
+  }
+}
+
+function findRows(root) {
+  const out = [];
+  const walk = (n, inTbody) => {
+    const nextTbody = inTbody || n.nodeName === 'TBODY';
+    if (nextTbody && n.nodeName === 'TR') out.push(n);
+    for (const c of n.childNodes) walk(c, nextTbody);
+  };
+  walk(root, false);
+  return out;
+}
+
 // Run the scripts served by GET / in page order. Stand in only for the browser
-// edges needed by the controls: DOM nodes, status fetches, and the clock.
-function openConsole({ pageHtml = page, rows = [] } = {}) {
-  const requests = [], timers = new Map(), nodes = new Map();
+// edges needed by the controls: DOM nodes, status/cardinality fetches, and the clock.
+function openConsole({ pageHtml = page, rows = null } = {}) {
+  const requests = [], fetches = [], timers = new Map(), nodes = new Map();
   let now = 0, timerId = 0;
-  for (const id of ['pauseBtn', 'refreshNow', 'retryNow', 'generatedAt', 'updatedAgo', 'staleBanner', 'staleMsg', 'announcer', 'healthReasons', 'healthReasonsText', 'collectorFilter', 'filterCount']) {
-    const markup = pageHtml.match(new RegExp(`<[^>]+ id="${id}"[^>]*>([^<]*)`));
+  for (const id of [
+    'pauseBtn', 'refreshNow', 'retryNow', 'generatedAt', 'updatedAgo',
+    'staleBanner', 'staleMsg', 'announcer', 'healthReasons', 'healthReasonsText',
+    'collectorFilter', 'filterCount', 'uptime', 'headerUptime',
+    'tabOffenders', 'tabOffendersN', 'cardTotalSeries', 'cardMetricCount',
+    'cardPerMetricLimit', 'cardOffenderCount', 'cardOffendersHeading',
+    'cardOffendersWrap', 'cardOffendersBody', 'cardMetricsWrap',
+    'cardMetricsEmpty', 'cardMetricsBody', 'tenants',
+  ]) {
+    const markup = pageHtml.match(new RegExp(`<([a-z0-9-]+)([^>]* id="${id}"[^>]*)>([^<]*)`, 'i'));
     assert.ok(markup, `page is missing #${id}`);
-    nodes.set(id, Object.assign(new EventTarget(), { textContent: markup[1], className: '', value: '', hidden: false }));
+    const node = new FakeNode(1, markup[1].toUpperCase());
+    if (/\bhidden\b/.test(markup[2])) node.hidden = true;
+    if (markup[3]) node.textContent = markup[3];
+    nodes.set(id, node);
   }
   const announcements = [];
   let announcerText = nodes.get('announcer').textContent;
@@ -39,19 +186,53 @@ function openConsole({ pageHtml = page, rows = [] } = {}) {
     document: {
       getElementById: id => nodes.get(id) ?? null,
       querySelector: () => null,
-      querySelectorAll: sel => (sel === '#tenants table tbody tr' ? rows : []),
+      querySelectorAll: sel => (sel === '#tenants table tbody tr' ? (rows ?? findRows(nodes.get('tenants'))) : []),
+      createElement: tag => new FakeNode(1, tag.toUpperCase()),
+      createElementNS: (ns, tag) => {
+        const n = new FakeNode(1, tag.toUpperCase());
+        n.namespaceURI = ns;
+        return n;
+      },
+      createTextNode: text => new FakeNode(3, '#text', text),
+      createDocumentFragment: () => new FakeNode(11, '#document-fragment'),
     },
     localStorage: { getItem: () => null },
     location: { hash: '' },
     Date: class extends Date { static now() { return now; } },
-    fetch(url) {
-      assert.equal(url, '/api/status.json');
+    fetch(url, opts) {
+      assert.equal(opts && opts.cache, 'no-store', `fetch(${url}) must disable cache`);
+      assert.ok(url === '/api/status.json' || url === '/api/cardinality.json', `unexpected fetch url: ${url}`);
       const headers = deferred(), body = deferred();
-      requests.push({
+      const entry = {
+        url,
         sendHeaders: () => headers.resolve({ ok: true, json: () => body.promise }),
-        sendBody: (generated_at, extra = {}) => body.resolve({ ...status, generated_at, ...extra }),
-        fail: () => headers.resolve({ ok: false, status: 503 }),
-      });
+        sendBody: data => body.resolve(data),
+        fail: (code = 503) => headers.resolve({ ok: false, status: code }),
+      };
+      fetches.push(entry);
+      if (url === '/api/status.json') {
+        const poll = {
+          status: entry,
+          cardinality: null,
+          sendHeaders() {
+            poll.status.sendHeaders();
+            poll.cardinality.sendHeaders();
+          },
+          sendBody(generated_at, extraStatus = {}, extraCard = {}) {
+            poll.status.sendBody({ ...status, generated_at, ...extraStatus });
+            poll.cardinality.sendBody({ ...cardinality, ...extraCard });
+          },
+          fail(code = 503) {
+            poll.status.fail(code);
+            poll.cardinality.fail(code);
+          },
+        };
+        requests.push(poll);
+      } else {
+        const poll = requests[requests.length - 1];
+        assert.ok(poll && !poll.cardinality, 'cardinality fetch without matching status fetch');
+        poll.cardinality = entry;
+      }
       return headers.promise;
     },
     setInterval(callback, delay) {
@@ -65,7 +246,9 @@ function openConsole({ pageHtml = page, rows = [] } = {}) {
   }
   return {
     requests,
+    fetches,
     announcements,
+    node: id => nodes.get(id),
     morphChildren: browser.morphChildren,
     applyFilter: browser.applyFilter,
     filterAll: browser.filterAll,
@@ -87,9 +270,9 @@ function openConsole({ pageHtml = page, rows = [] } = {}) {
   };
 }
 
-async function reply(request, stamp, extra) {
+async function reply(request, stamp, extraStatus, extraCard) {
   request.sendHeaders();
-  request.sendBody(stamp, extra);
+  request.sendBody(stamp, extraStatus, extraCard);
   await flush();
 }
 
@@ -251,87 +434,6 @@ test('filter count announces on user input and stays silent on background applyF
   assert.deepEqual(ui.announcements, ['1 of 2 collectors shown']);
 });
 
-class FakeNode {
-  constructor(nodeType, nodeName, valueOrAttrs = null, children = []) {
-    this.nodeType = nodeType;
-    this.nodeName = nodeName;
-    this.namespaceURI = 'http://www.w3.org/1999/xhtml';
-    this.parentNode = null;
-    this.childNodes = [];
-    if (nodeType === 3) {
-      this.nodeValue = valueOrAttrs ?? '';
-      this.attributes = [];
-    } else {
-      this.nodeValue = null;
-      this.attributes = [];
-      if (valueOrAttrs) {
-        for (const [name, value] of Object.entries(valueOrAttrs)) this.setAttribute(name, value);
-      }
-      for (const ch of children) this.appendChild(ch);
-    }
-  }
-  getAttribute(name) {
-    const a = this.attributes.find(x => x.name === name);
-    return a ? a.value : null;
-  }
-  hasAttribute(name) {
-    return this.attributes.some(x => x.name === name);
-  }
-  setAttribute(name, value) {
-    const v = String(value);
-    const a = this.attributes.find(x => x.name === name);
-    if (a) a.value = v;
-    else this.attributes.push({ name, value: v });
-  }
-  removeAttribute(name) {
-    const idx = this.attributes.findIndex(x => x.name === name);
-    if (idx >= 0) this.attributes.splice(idx, 1);
-  }
-  appendChild(child) {
-    if (child.parentNode) {
-      const i = child.parentNode.childNodes.indexOf(child);
-      if (i >= 0) child.parentNode.childNodes.splice(i, 1);
-    }
-    child.parentNode = this;
-    this.childNodes.push(child);
-    return child;
-  }
-  replaceChild(next, cur) {
-    const idx = this.childNodes.indexOf(cur);
-    assert.ok(idx >= 0, 'replaceChild target must be a child');
-    if (next.parentNode) {
-      const pi = next.parentNode.childNodes.indexOf(next);
-      if (pi >= 0) next.parentNode.childNodes.splice(pi, 1);
-    }
-    cur.parentNode = null;
-    next.parentNode = this;
-    this.childNodes[idx] = next;
-    return cur;
-  }
-  replaceChildren(...nodes) {
-    for (const old of this.childNodes) old.parentNode = null;
-    this.childNodes = [];
-    for (const n of nodes) this.appendChild(n);
-  }
-  cloneNode(deep = false) {
-    if (this.nodeType === 3) return new FakeNode(3, '#text', this.nodeValue);
-    const attrs = {};
-    for (const a of this.attributes) attrs[a.name] = a.value;
-    const kids = deep ? this.childNodes.map(c => c.cloneNode(true)) : [];
-    return new FakeNode(this.nodeType, this.nodeName, attrs, kids);
-  }
-  isEqualNode(other) {
-    if (!other || this.nodeType !== other.nodeType || this.nodeName !== other.nodeName || this.namespaceURI !== other.namespaceURI) return false;
-    if (this.nodeType === 3) return this.nodeValue === other.nodeValue;
-    if (this.attributes.length !== other.attributes.length) return false;
-    for (const a of this.attributes) {
-      if (other.getAttribute(a.name) !== a.value) return false;
-    }
-    if (this.childNodes.length !== other.childNodes.length) return false;
-    return this.childNodes.every((c, i) => c.isEqualNode(other.childNodes[i]));
-  }
-}
-
 const fakeEl = (tag, attrs, ...children) => new FakeNode(1, tag.toUpperCase(), attrs, children);
 const fakeText = text => new FakeNode(3, '#text', text);
 
@@ -384,4 +486,194 @@ test('morphChildren preserves unchanged nodes, updates text and attrs in place, 
   assert.equal(host.childNodes.length, 1);
   assert.equal(host.childNodes[0], onlyRow);
   assert.equal(onlyRow.parentNode, host);
+});
+
+test('refresh polls status and cardinality together and updates cardinality, header uptime, and collector cursors', async () => {
+  const ui = openConsole();
+  assert.deepEqual(
+    ui.fetches.map(f => f.url),
+    ['/api/status.json', '/api/cardinality.json'],
+    'each poll must request both status and cardinality endpoints'
+  );
+  assert.equal(ui.node('tabOffenders').hidden, true, '#tabOffenders starts hidden when there are no offenders');
+
+  const firstCard = {
+    total_active_series: 195,
+    metric_count: 2,
+    per_metric_limit: 100,
+    metrics: [
+      { metric: 'graph2otel.signins.total', count: 105, capped: true, headroom_pct: 0 },
+      { metric: 'graph2otel.users.total', count: 90, capped: false, headroom_pct: 10 },
+    ],
+    offenders: [
+      { metric: 'graph2otel.signins.total', count: 105, capped: true, headroom_pct: 0 },
+      { metric: 'graph2otel.users.total', count: 90, capped: false, headroom_pct: 10 },
+    ],
+  };
+  const firstTenants = [{
+    tenant_id: 'tenant-a',
+    enabled_count: 3,
+    collectors: [
+      {
+        name: 'entra.signins',
+        enabled: true,
+        has_run: true,
+        last_success: true,
+        interval_seconds: 300,
+        runs: 2,
+        success_rate_pct: 100,
+        state: {
+          kind: 'window',
+          watermark: '2026-07-19T12:00:00Z',
+          staleness: '5m0s',
+          seen_ids: 7,
+          in_flight_job: 'job-42',
+        },
+      },
+      {
+        name: 'entra.audit.cold',
+        enabled: true,
+        has_run: true,
+        last_success: true,
+        interval_seconds: 300,
+        runs: 1,
+        success_rate_pct: 100,
+        state: {
+          kind: 'window',
+          seen_ids: 3,
+          in_flight_job: 'job-cold',
+        },
+      },
+      {
+        name: 'entra.signins.blob',
+        enabled: true,
+        has_run: true,
+        last_success: true,
+        interval_seconds: 300,
+        runs: 1,
+        success_rate_pct: 100,
+        state: {
+          kind: 'blob',
+          byte_offset: 2048,
+          blobs_tracked: 4,
+          newest_blob: 'h=05/x.json',
+        },
+      },
+    ],
+  }];
+
+  await reply(
+    ui.requests[0],
+    't1',
+    { service: { ...status.service, uptime: '12m34s' }, tenants: firstTenants },
+    firstCard
+  );
+
+  assert.equal(ui.text('uptime'), '12m34s');
+  assert.equal(ui.text('headerUptime'), '12m34s');
+  assert.equal(ui.node('tabOffenders').hidden, false);
+  assert.equal(ui.text('tabOffendersN'), '2');
+  assert.equal(ui.text('cardTotalSeries'), '195');
+  assert.equal(ui.text('cardMetricCount'), '2');
+  assert.equal(ui.text('cardPerMetricLimit'), '100');
+  assert.equal(ui.text('cardOffenderCount'), '2');
+  assert.equal(ui.node('cardOffenderCount').className, 'rv err');
+  assert.equal(ui.node('cardOffendersHeading').hidden, false);
+  assert.equal(ui.node('cardOffendersWrap').hidden, false);
+  assert.equal(ui.node('cardMetricsWrap').hidden, false);
+  assert.equal(ui.node('cardMetricsEmpty').hidden, true);
+
+  const offenderRows = ui.node('cardOffendersBody').childNodes;
+  assert.equal(offenderRows.length, 2);
+  assert.equal(offenderRows[0].className, 't2o-row--alert');
+  assert.equal(offenderRows[0].childNodes[1].textContent, 'uncounted');
+  assert.equal(offenderRows[0].childNodes[1].childNodes[0].childNodes[0].childNodes[0].getAttribute('href'), '#i-warning-circle');
+  assert.equal(offenderRows[0].childNodes[3].textContent, '0%');
+  assert.equal(offenderRows[1].childNodes[1].textContent, 'near limit');
+  assert.equal(offenderRows[1].childNodes[1].childNodes[0].childNodes[0].childNodes[0].getAttribute('href'), '#i-warning');
+  assert.equal(offenderRows[1].childNodes[3].textContent, '10%');
+
+  const metricRows = ui.node('cardMetricsBody').childNodes;
+  assert.equal(metricRows.length, 2);
+  assert.equal(metricRows[0].childNodes[1].textContent, 'uncounted');
+  assert.equal(metricRows[1].childNodes[1].textContent, 'ok');
+  assert.equal(metricRows[1].childNodes[1].childNodes[0].childNodes[0].childNodes[0].getAttribute('href'), '#s-circle');
+
+  const firstOffenderRow = offenderRows[0];
+  const collectorRows = findRows(ui.node('tenants'));
+  assert.equal(collectorRows.length, 3);
+  const windowCursor = collectorRows[0].childNodes[0].childNodes[1];
+  assert.equal(windowCursor.textContent, 'watermark 2026-07-19T12:00:00Z · 5m0s behind · 7 seen · job job-42');
+  assert.equal(windowCursor.lastChild.nodeName, 'CODE');
+  assert.equal(windowCursor.lastChild.textContent, 'job-42');
+  const coldCursor = collectorRows[1].childNodes[0].childNodes[1];
+  assert.equal(coldCursor.textContent, 'cold start · 3 seen · job job-cold');
+  assert.equal(coldCursor.lastChild.nodeName, 'CODE');
+  assert.equal(coldCursor.lastChild.textContent, 'job-cold');
+  const blobCursor = collectorRows[2].childNodes[0].childNodes[1];
+  assert.equal(blobCursor.textContent, 'cursor 2048B · 4 blobs · newest h=05/x.json');
+  assert.equal(blobCursor.childNodes.every(n => n.nodeName !== 'CODE'), true, 'newest_blob must remain plain text');
+
+  // Second poll updates the first offender and keeps its DOM row identity via morphChildren.
+  ui.advance(pollMs);
+  assert.equal(ui.fetches.length, 4);
+  await reply(
+    ui.requests[1],
+    't2',
+    { service: { ...status.service, uptime: '12m38s' }, tenants: firstTenants },
+    {
+      total_active_series: 196,
+      metric_count: 2,
+      per_metric_limit: 100,
+      metrics: [
+        { metric: 'graph2otel.signins.total', count: 105, capped: true, headroom_pct: 0 },
+        { metric: 'graph2otel.users.total', count: 91, capped: false, headroom_pct: 9 },
+      ],
+      offenders: [
+        { metric: 'graph2otel.signins.total', count: 105, capped: true, headroom_pct: 0 },
+        { metric: 'graph2otel.users.total', count: 91, capped: false, headroom_pct: 9 },
+      ],
+    }
+  );
+  assert.equal(ui.node('cardOffendersBody').childNodes[0], firstOffenderRow, 'morphChildren must preserve unchanged offender rows');
+  assert.equal(ui.text('headerUptime'), '12m38s');
+
+  // Third poll clears offenders and metrics with unlimited per_metric_limit.
+  ui.advance(pollMs);
+  await reply(
+    ui.requests[2],
+    't3',
+    { service: { ...status.service, uptime: '12m42s' }, tenants: firstTenants },
+    { total_active_series: 0, metric_count: 0, per_metric_limit: 0, metrics: [] }
+  );
+  assert.equal(ui.node('tabOffenders').hidden, true);
+  assert.equal(ui.text('tabOffendersN'), '0');
+  assert.equal(ui.text('cardPerMetricLimit'), '∞');
+  assert.equal(ui.text('cardOffenderCount'), '0');
+  assert.equal(ui.node('cardOffenderCount').className, 'rv');
+  assert.equal(ui.node('cardOffendersHeading').hidden, true);
+  assert.equal(ui.node('cardOffendersWrap').hidden, true);
+  assert.equal(ui.node('cardMetricsWrap').hidden, true);
+  assert.equal(ui.node('cardMetricsEmpty').hidden, false);
+});
+
+test('failed cardinality request shows stale banner even when status succeeds', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0');
+  assert.ok(!ui.disconnected());
+
+  ui.advance(pollMs);
+  ui.requests[1].status.sendHeaders();
+  ui.requests[1].status.sendBody({ ...status, generated_at: 't1' });
+  ui.requests[1].cardinality.fail(503);
+  await flush();
+
+  assert.ok(ui.disconnected(), 'a failed cardinality fetch must show the disconnect banner');
+  assert.deepEqual(ui.announcements, ['Disconnected.']);
+  assert.equal(ui.text('generatedAt'), 't0', 'partial failure must not advance displayed snapshot');
+
+  ui.advance(pollMs);
+  await reply(ui.requests[2], 't2');
+  assert.ok(!ui.disconnected());
+  assert.deepEqual(ui.announcements, ['Disconnected.', 'Reconnected.']);
 });

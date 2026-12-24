@@ -34,8 +34,9 @@ func TestConsoleRefreshLifecycle(t *testing.T) {
 		return w
 	}
 	input, err := json.Marshal(map[string]any{
-		"page":   get("/").Body.String(),
-		"status": json.RawMessage(get("/api/status.json").Body.Bytes()),
+		"page":        get("/").Body.String(),
+		"status":      json.RawMessage(get("/api/status.json").Body.Bytes()),
+		"cardinality": json.RawMessage(get("/api/cardinality.json").Body.Bytes()),
 	})
 	if err != nil {
 		t.Fatal(err)
