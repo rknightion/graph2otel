@@ -1,8 +1,13 @@
 package livecontract
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -95,6 +100,93 @@ func TestCheckShapeNeverEchoesValues(t *testing.T) {
 	}
 }
 
+// Beta collection fixtures taken from the collectors' live-captured shapes.
+const encryptionBetaOK = `{"value":[` +
+	`{"id":"d1","userPrincipalName":"user@example.com","deviceType":"windowsRT","osVersion":"10.0.26200","tpmSpecificationVersion":"2.0","deviceName":"HOST-1","encryptionReadinessState":"ready","encryptionState":"encrypted","encryptionPolicySettingState":"notAssigned","advancedBitLockerStates":"osVolumeEncryptionMethodMismatch","fileVaultStates":null},` +
+	`{"id":"d2","userPrincipalName":"user@example.com","deviceType":"macMDM","osVersion":"27.0","tpmSpecificationVersion":null,"deviceName":"HOST-2","encryptionReadinessState":"notReady","encryptionState":"encrypted","encryptionPolicySettingState":"notAssigned","advancedBitLockerStates":null,"fileVaultStates":null}` +
+	`]}`
+
+const wfaBetaOK = `{"value":[{"id":"d1","deviceName":"HOST-1","serialNumber":"SN1","manufacturer":"Acme","model":"ModelX","ownership":"Corporate","osDescription":"Windows","osVersion":"10.0.26120","upgradeEligibility":"upgraded","ramCheckFailed":false,"storageCheckFailed":false,"processorCoreCountCheckFailed":false,"processorSpeedCheckFailed":false,"tpmCheckFailed":false,"secureBootCheckFailed":false,"processorFamilyCheckFailed":false,"processor64BitCheckFailed":false,"osCheckFailed":false,"workFromAnywhereScore":null,"windowsScore":null,"cloudManagementScore":null,"cloudIdentityScore":null,"cloudProvisioningScore":null,"healthStatus":"unknown"}]}`
+
+func TestCheckShapeBetaCollection(t *testing.T) {
+	if oc, err := CheckShape(endpoint(t, "managedDeviceEncryptionStates"), []byte(encryptionBetaOK)); err != nil || oc != OutcomeChecked {
+		t.Fatalf("managedDeviceEncryptionStates valid sample: got (%v, %v), want checked", oc, err)
+	}
+	if oc, err := CheckShape(endpoint(t, "uxaWorkFromAnywhereMetricDevices"), []byte(wfaBetaOK)); err != nil || oc != OutcomeChecked {
+		t.Fatalf("uxaWorkFromAnywhereMetricDevices valid sample: got (%v, %v), want checked", oc, err)
+	}
+
+	ep := endpoint(t, "managedDeviceEncryptionStates")
+	cases := []struct {
+		name, body, want string
+	}{
+		{"missing field", strings.Replace(encryptionBetaOK, `"encryptionState"`, `"encState"`, 2), `"encryptionState" missing`},
+		{"wrong type", strings.Replace(encryptionBetaOK, `"encryptionReadinessState":"ready"`, `"encryptionReadinessState":1`, 1), `"encryptionReadinessState" is number, want string`},
+		{"null non-nullable", strings.Replace(encryptionBetaOK, `"deviceType":"windowsRT"`, `"deviceType":null`, 1), `"deviceType" is null, want string`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			oc, err := CheckShape(ep, []byte(c.body))
+			if err == nil {
+				t.Fatalf("accepted broken beta collection (outcome %q)", oc)
+			}
+			if !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("error %q does not name %q", err, c.want)
+			}
+			if !strings.Contains(err.Error(), ep.ID) || !strings.Contains(err.Error(), ep.UsedBy) {
+				t.Fatalf("error %q does not name endpoint and collector", err)
+			}
+		})
+	}
+
+	secretBody := `{"value":[{"id":"secret-device-id","encryptionState":99}]}`
+	_, err := CheckShape(ep, []byte(secretBody))
+	if err == nil || strings.Contains(err.Error(), "secret-device-id") || strings.Contains(err.Error(), "99") {
+		t.Fatalf("beta collection error must exist and carry no response values: %v", err)
+	}
+}
+
+const anomalySingleOK = `{"lowSeverityAnomalyCount":0,"mediumSeverityAnomalyCount":0,"highSeverityAnomalyCount":0,"informationalSeverityAnomalyCount":0}`
+
+func TestCheckShapeSingleObject(t *testing.T) {
+	ep := endpoint(t, "uxaAnomalySeverityOverview")
+	if oc, err := CheckShape(ep, []byte(anomalySingleOK)); err != nil || oc != OutcomeChecked {
+		t.Fatalf("valid single object: got (%v, %v), want checked", oc, err)
+	}
+
+	cases := []struct {
+		name, body, want string
+	}{
+		{"missing field", strings.Replace(anomalySingleOK, `"highSeverityAnomalyCount":0,`, "", 1), `"highSeverityAnomalyCount" missing`},
+		{"wrong type", strings.Replace(anomalySingleOK, `"lowSeverityAnomalyCount":0`, `"lowSeverityAnomalyCount":"secret-val"`, 1), `"lowSeverityAnomalyCount" is string, want number`},
+		{"null non-nullable", strings.Replace(anomalySingleOK, `"mediumSeverityAnomalyCount":0`, `"mediumSeverityAnomalyCount":null`, 1), `"mediumSeverityAnomalyCount" is null, want number`},
+		{"empty object", `{}`, `"highSeverityAnomalyCount" missing`},
+		{"array instead of object", `[]`, "not a JSON object"},
+		{"json null", `null`, "not a JSON object"},
+		{"not json", `<html>`, "not a JSON object"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			oc, err := CheckShape(ep, []byte(c.body))
+			if err == nil {
+				t.Fatalf("accepted broken single object (outcome %q)", oc)
+			}
+			if oc == OutcomeEmpty {
+				t.Fatalf("single object must never return OutcomeEmpty")
+			}
+			if !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("error %q does not name %q", err, c.want)
+			}
+			if !strings.Contains(err.Error(), ep.ID) || !strings.Contains(err.Error(), ep.UsedBy) {
+				t.Fatalf("error %q does not name endpoint and collector", err)
+			}
+			if strings.Contains(err.Error(), "secret-val") {
+				t.Fatalf("single-object error leaked a response value: %v", err)
+			}
+		})
+	}
+}
+
 // A $count segment answers 415 to the client's default Accept: application/json,
 // which the first scheduled live run hit. The collectors send text/plain for it
 // (collectors.Count), so every Count endpoint in the manifest must too, or the live
@@ -147,15 +239,21 @@ func TestClassifyDistinguishesMisconfiguration(t *testing.T) {
 	}
 }
 
-func TestManifestIsReadOnlyV1AndUnique(t *testing.T) {
+// Per #906 triage, Manifest() holds both v1.0 (Beta: false) and beta (Beta: true)
+// relative paths; RequestURL() selects BaseURL or BetaBaseURL accordingly.
+func TestManifestIsWellFormedAndUnique(t *testing.T) {
 	seen := map[string]bool{}
+	betaCount := 0
 	for _, ep := range Manifest() {
 		if seen[ep.ID] {
 			t.Errorf("duplicate id %q", ep.ID)
 		}
 		seen[ep.ID] = true
-		if !strings.HasPrefix(ep.Path, "/") || strings.Contains(ep.Path, "beta") {
-			t.Errorf("%s: path %q must be a v1.0 relative path", ep.ID, ep.Path)
+		if !strings.HasPrefix(ep.Path, "/") || strings.HasPrefix(ep.Path, "/v1.0/") || strings.HasPrefix(ep.Path, "/beta/") {
+			t.Errorf("%s: path %q must be a version-relative path starting with /", ep.ID, ep.Path)
+		}
+		if ep.Count && ep.Single {
+			t.Errorf("%s: cannot be both Count and Single", ep.ID)
 		}
 		if ep.UsedBy == "" {
 			t.Errorf("%s: UsedBy is empty", ep.ID)
@@ -163,5 +261,157 @@ func TestManifestIsReadOnlyV1AndUnique(t *testing.T) {
 		if !ep.Count && len(ep.Fields) == 0 {
 			t.Errorf("%s: no fields to check", ep.ID)
 		}
+		wantPrefix := BaseURL + "/"
+		if ep.Beta {
+			betaCount++
+			wantPrefix = BetaBaseURL + "/"
+		}
+		if !strings.HasPrefix(ep.RequestURL(), wantPrefix) {
+			t.Errorf("%s: RequestURL() = %q, want prefix %q", ep.ID, ep.RequestURL(), wantPrefix)
+		}
+	}
+	if betaCount == 0 {
+		t.Fatal("manifest has no beta endpoints")
+	}
+}
+
+func TestBetaEndpointsMatchCollectorQueriesAndHeaders(t *testing.T) {
+	signInCases := []struct {
+		id, eventType string
+	}{
+		{"signInsNonInteractive", "nonInteractiveUser"},
+		{"signInsServicePrincipal", "servicePrincipal"},
+		{"signInsManagedIdentity", "managedIdentity"},
+	}
+	for _, tc := range signInCases {
+		ep := endpoint(t, tc.id)
+		if !ep.Beta {
+			t.Errorf("%s must select Beta", tc.id)
+		}
+		u, err := url.Parse(ep.RequestURL())
+		if err != nil {
+			t.Fatalf("%s invalid URL: %v", tc.id, err)
+		}
+		q := u.Query()
+		if !strings.Contains(q.Get("$filter"), tc.eventType) {
+			t.Errorf("%s $filter = %q, want %q", tc.id, q.Get("$filter"), tc.eventType)
+		}
+		if q.Get("$orderby") != "createdDateTime asc" {
+			t.Errorf("%s $orderby = %q, want createdDateTime asc", tc.id, q.Get("$orderby"))
+		}
+	}
+
+	for _, id := range []string{
+		"managedDeviceEncryptionStates",
+		"managedDevicesBeta",
+		"uxaBaselines",
+		"uxaBatteryHealthDevicePerformance",
+		"uxaResourcePerformance",
+		"uxaWorkFromAnywhereMetricDevices",
+		"uxaAppHealthDevicePerformance",
+	} {
+		ep := endpoint(t, id)
+		if got := ep.Headers["Prefer"]; got != "odata.maxpagesize=999" {
+			t.Errorf("%s Prefer header = %q, want odata.maxpagesize=999", id, got)
+		}
+	}
+
+	if ep := endpoint(t, "uxaAnomalySeverityOverview"); !ep.Single || !ep.Beta {
+		t.Errorf("uxaAnomalySeverityOverview must have Beta=true and Single=true")
+	}
+	if ep := endpoint(t, "managedDevicesBeta"); !strings.Contains(ep.Path, "$select=id,deviceName") {
+		t.Errorf("managedDevicesBeta Path = %q, want $select=id,deviceName", ep.Path)
+	}
+}
+
+func reconcileBetaSurface(surfacePaths []string, manifest []Endpoint, exclusions []ExcludedOperation) []string {
+	var errs []string
+	surface := make(map[string]bool, len(surfacePaths))
+	for _, p := range surfacePaths {
+		surface[p] = true
+	}
+
+	contracted := make(map[string]bool)
+	for _, ep := range manifest {
+		if !ep.Beta {
+			continue
+		}
+		sp := ep.SurfacePath()
+		contracted[sp] = true
+		if !surface[sp] {
+			errs = append(errs, fmt.Sprintf("beta manifest entry %s (%s) is not in spec/graph-beta-surface.json", ep.ID, sp))
+		}
+	}
+
+	excluded := make(map[string]bool)
+	for _, ex := range exclusions {
+		if strings.TrimSpace(ex.Reason) == "" {
+			errs = append(errs, fmt.Sprintf("exclusion for %s has an empty reason", ex.Path))
+		}
+		if excluded[ex.Path] {
+			errs = append(errs, fmt.Sprintf("duplicate exclusion for %s", ex.Path))
+		}
+		excluded[ex.Path] = true
+		if !surface[ex.Path] {
+			errs = append(errs, fmt.Sprintf("exclusion %s is not in spec/graph-beta-surface.json", ex.Path))
+		}
+		if contracted[ex.Path] {
+			errs = append(errs, fmt.Sprintf("operation %s is in both Manifest() and BetaExclusions()", ex.Path))
+		}
+	}
+
+	for p := range surface {
+		if !contracted[p] && !excluded[p] {
+			errs = append(errs, fmt.Sprintf("surface operation %s is neither in Manifest() nor in BetaExclusions()", p))
+		}
+	}
+	sort.Strings(errs)
+	return errs
+}
+
+func TestBetaSurfaceMatchesManifestAndExclusions(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "spec", "graph-beta-surface.json"))
+	if err != nil {
+		t.Fatalf("read graph-beta-surface.json: %v", err)
+	}
+	var man struct {
+		Packages []struct {
+			Operations []struct {
+				Path string `json:"path"`
+			} `json:"operations"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(raw, &man); err != nil {
+		t.Fatalf("decode graph-beta-surface.json: %v", err)
+	}
+	var surfacePaths []string
+	for _, p := range man.Packages {
+		for _, op := range p.Operations {
+			surfacePaths = append(surfacePaths, op.Path)
+		}
+	}
+	if len(surfacePaths) == 0 {
+		t.Fatal("spec/graph-beta-surface.json has no operations")
+	}
+
+	if errs := reconcileBetaSurface(surfacePaths, Manifest(), BetaExclusions()); len(errs) > 0 {
+		t.Fatalf("beta surface coverage mismatch:\n  %s", strings.Join(errs, "\n  "))
+	}
+}
+
+// Prove the reconciliation check fails in both directions.
+func TestReconcileBetaSurfaceDetectsBothDirections(t *testing.T) {
+	surface := []string{"/a", "/b"}
+	if errs := reconcileBetaSurface(surface, []Endpoint{{ID: "a", Beta: true, Path: "/a"}}, nil); len(errs) == 0 || !strings.Contains(errs[0], "/b") {
+		t.Errorf("expected uncovered surface op /b to fail, got %v", errs)
+	}
+	if errs := reconcileBetaSurface(surface, []Endpoint{{ID: "a", Beta: true, Path: "/a"}, {ID: "c", Beta: true, Path: "/c"}}, []ExcludedOperation{{Path: "/b", Reason: "r"}}); len(errs) == 0 || !strings.Contains(errs[0], "/c") {
+		t.Errorf("expected extra manifest op /c to fail, got %v", errs)
+	}
+	if errs := reconcileBetaSurface(surface, []Endpoint{{ID: "a", Beta: true, Path: "/a"}}, []ExcludedOperation{{Path: "/b", Reason: "r"}, {Path: "/d", Reason: "r"}}); len(errs) == 0 || !strings.Contains(errs[0], "/d") {
+		t.Errorf("expected extra exclusion /d to fail, got %v", errs)
+	}
+	if errs := reconcileBetaSurface(surface, []Endpoint{{ID: "a", Beta: true, Path: "/a"}}, []ExcludedOperation{{Path: "/a", Reason: "r"}, {Path: "/b", Reason: "r"}}); len(errs) == 0 || !strings.Contains(errs[0], "/a") {
+		t.Errorf("expected overlap on /a to fail, got %v", errs)
 	}
 }

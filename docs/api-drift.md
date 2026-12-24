@@ -28,7 +28,7 @@ tool is beta-specific except the default `metadata_url`.
 
 ## Coverage
 
-32 packages, 34 collectors, 89 beta operations. The authoritative list is
+32 packages, 34 collectors, 91 beta operations. The authoritative list is
 `spec/graph-beta-surface.json`; `TestBetaDriftDocNamesEveryWatchedCollector` fails if a
 collector listed there stops being named below.
 
@@ -84,8 +84,8 @@ For each manifest path the tool walks the EDM from the service container:
 The slice is then the resolved type, its base-type chain, and the complex/enum types its
 own properties reference — one hop, with their base chains. Navigation targets are **not**
 followed: a navigation property a collector actually requests has its own manifest entry,
-and following them blindly pulls in most of the 5,800-type document. The result is 59
-operations and 137 types.
+and following them blindly pulls in most of the 5,800-type document. The result is 90
+operations and 294 types.
 
 The snapshot deliberately records **no** schema version, generation timestamp, or
 annotations. Anything that moves without the contract moving would make the file churn

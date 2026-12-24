@@ -14,7 +14,7 @@ import (
 	"github.com/rknightion/graph2otel/internal/graphclient"
 )
 
-// TestLiveContract hits the real Graph v1.0 endpoints the default collectors
+// TestLiveContract hits the real Graph v1.0 and beta endpoints the collectors
 // depend on, read-only, through internal/graphclient, and checks the response
 // fields the mappers read. Run it with `just test-live`.
 //
@@ -57,7 +57,7 @@ func TestLiveContract(t *testing.T) {
 
 	for _, ep := range Manifest() {
 		t.Run(ep.ID, func(t *testing.T) {
-			body, err := gc.RawGetWithHeaders(ctx, BaseURL+ep.Path, ep.Headers)
+			body, err := gc.RawGetWithHeaders(ctx, ep.RequestURL(), ep.Headers)
 			if err != nil {
 				if oc, ok := Classify(err); ok {
 					t.Errorf("%s: %s: request refused (401/403); the poller identity lacks a scope or licence for %s",
