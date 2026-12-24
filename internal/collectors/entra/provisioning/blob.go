@@ -47,16 +47,11 @@ func (*blobCollector) Profiles() collector.ProfileSet { return collector.Profile
 func newBlobCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     blobContainer,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapBlobProvisioning,
 		CollectorName: name,
 	}
 	return &blobCollector{blobpipeline.NewBlobCollector(name, d.BlobInterval(), d.TenantID, cfg, d.Source, d.Store, d.Logger)}
-}
-
-// blobPrefix returns the tenant-level listing prefix "tenantId=<guid>/" (#89).
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
 }
 
 // mapBlobProvisioning unwraps the diagnostic-settings envelope, delegates the

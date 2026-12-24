@@ -250,7 +250,7 @@ func (c *Collector) collectPolicies(ctx context.Context, e telemetry.Emitter) ([
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		name := orUnknown(p.DisplayName)
+		name := collectors.OrUnknown(p.DisplayName)
 		refs = append(refs, policyRef{id: p.ID, name: name})
 		points = append(points, telemetry.GaugePoint{
 			Value: float64(p.Version),
@@ -393,7 +393,7 @@ func (c *Collector) collectSettingStateSummaries(ctx context.Context, e telemetr
 	// correctly instead of one row silently shadowing another.
 	agg := map[settingStateKey]int64{}
 	add := func(settingName, platform, state string, n int64) {
-		agg[settingStateKey{orUnknown(settingName), orUnknown(platform), state}] += n
+		agg[settingStateKey{collectors.OrUnknown(settingName), collectors.OrUnknown(platform), state}] += n
 	}
 
 	for _, r := range raw {
@@ -423,15 +423,6 @@ func (c *Collector) collectSettingStateSummaries(ctx context.Context, e telemetr
 	e.GaugeSnapshot(settingDevicesMetricName, "{device}",
 		"Intune compliance setting-state summary, aggregated across every policy checking that setting, by setting, platform, and state.", points)
 	return nil
-}
-
-// orUnknown substitutes "unknown" for an empty label value, so a gauge point
-// never carries an empty attribute value.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var _ collector.SnapshotCollector = (*Collector)(nil)

@@ -63,7 +63,7 @@ import (
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
 
-// The four State fields are METRIC LABELS passed raw (orUnknown only guards the
+// The four State fields are METRIC LABELS passed raw (collectors.OrUnknown only guards the
 // empty case), so a value Microsoft adds silently moves series membership (#234).
 // There is no in-repo bucket map to derive them from — the row carries the wire
 // value verbatim — so each is declared from the Graph BETA CSDL EnumType the
@@ -182,11 +182,11 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			c.watch.Value(e, semconv.AttrDeviceType, st.DeviceType, knownDeviceTypes)
 			c.watch.Value(e, semconv.AttrEncryptionPolicySettingState, st.EncryptionPolicySettingState, knownPolicySettingStates)
 			deviceCounts[[3]string{
-				orUnknown(st.EncryptionState),
-				orUnknown(st.EncryptionReadinessState),
-				orUnknown(st.DeviceType),
+				collectors.OrUnknown(st.EncryptionState),
+				collectors.OrUnknown(st.EncryptionReadinessState),
+				collectors.OrUnknown(st.DeviceType),
 			}]++
-			policyCounts[orUnknown(st.EncryptionPolicySettingState)]++
+			policyCounts[collectors.OrUnknown(st.EncryptionPolicySettingState)]++
 			e.LogEvent(twin(st))
 		}
 		return nil
@@ -308,14 +308,6 @@ func deviceLabel(st encryptionState) string {
 		return st.ID
 	}
 	return unknownValue
-}
-
-// orUnknown keeps a bounded gauge dimension from ever carrying an empty label.
-func orUnknown(v string) string {
-	if v == "" {
-		return unknownValue
-	}
-	return v
 }
 
 var (

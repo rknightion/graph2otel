@@ -46,7 +46,7 @@ const (
 
 // knownSharingCapabilities and knownSharingDomainRestrictionModes are the value
 // sets the two external-sharing fields take on the wire. Both are METRIC LABELS
-// on the posture gauge below, passed RAW (orUnknown only substitutes for an
+// on the posture gauge below, passed RAW (collectors.OrUnknown only substitutes for an
 // empty string — it does not bucket), so a member Microsoft adds silently spawns
 // a new series. There is no in-repo bucket map to derive these from, so they are
 // declared explicitly from the strongest evidence available: the Graph v1.0 CSDL
@@ -119,13 +119,6 @@ func boolToFloat(b bool) float64 {
 	return 0
 }
 
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
-}
-
 // Collect fetches the single settings object and emits the bounded posture
 // gauges plus the full-config log twin. /admin/sharepoint/settings is a single
 // resource (not a collection), so it is read with RawGet directly.
@@ -155,8 +148,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.Gauge(metricSharing, semconv.UnitDimensionless,
 		"Constant 1 carrying the tenant's external-sharing posture as bounded attributes.",
 		1, telemetry.Attrs{
-			semconv.AttrSharingCapability:            orUnknown(s.SharingCapability),
-			semconv.AttrSharingDomainRestrictionMode: orUnknown(s.SharingDomainRestrictionMode),
+			semconv.AttrSharingCapability:            collectors.OrUnknown(s.SharingCapability),
+			semconv.AttrSharingDomainRestrictionMode: collectors.OrUnknown(s.SharingDomainRestrictionMode),
 		})
 	e.Gauge(metricLegacyAuth, semconv.UnitDimensionless,
 		"1 if legacy authentication protocols are enabled tenant-wide (a security risk), else 0.",
@@ -204,7 +197,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.LogEvent(telemetry.Event{
 		Name: eventName,
 		Body: fmt.Sprintf("SharePoint sharing: %s (domain restriction: %s)",
-			orUnknown(s.SharingCapability), orUnknown(s.SharingDomainRestrictionMode)),
+			collectors.OrUnknown(s.SharingCapability), collectors.OrUnknown(s.SharingDomainRestrictionMode)),
 		Severity: sev,
 		Attrs:    attrs,
 	})

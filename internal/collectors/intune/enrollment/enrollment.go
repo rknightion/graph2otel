@@ -184,7 +184,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 		c.watch.Value(e, semconv.AttrConfigType, cfg.ODataType, knownConfigTypes)
 		typ := configType(cfg.ODataType)
-		name := orUnknown(cfg.DisplayName)
+		name := collectors.OrUnknown(cfg.DisplayName)
 		countByType[typ]++
 		priorityPoints = append(priorityPoints, telemetry.GaugePoint{
 			Value: float64(cfg.Priority),
@@ -213,16 +213,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		versionPoints)
 
 	return nil
-}
-
-// orUnknown substitutes "unknown" for an empty displayName, keeping the
-// config_name attribute value always non-empty without inventing a
-// per-entity identifier (id is never used as the label).
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 // Compile-time assertion that Collector satisfies collector.SnapshotCollector.

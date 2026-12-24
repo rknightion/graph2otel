@@ -262,7 +262,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			Value: 1,
 			Attrs: telemetry.Attrs{
 				semconv.AttrAlertType: typ,
-				semconv.AttrSeverity:  orUnknown(def.SeverityLevel),
+				semconv.AttrSeverity:  collectors.OrUnknown(def.SeverityLevel),
 				semconv.AttrIsActive:  boolLabel(a.IsActive),
 			},
 		})
@@ -274,7 +274,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 				Value: float64(*a.IncidentCount),
 				Attrs: telemetry.Attrs{
 					semconv.AttrAlertType: typ,
-					semconv.AttrSeverity:  orUnknown(def.SeverityLevel),
+					semconv.AttrSeverity:  collectors.OrUnknown(def.SeverityLevel),
 				},
 			})
 		}
@@ -390,7 +390,7 @@ func body(typ string, def alertDefinition, a alert) string {
 		incidents = fmt.Sprintf("%d", *a.IncidentCount)
 	}
 	return fmt.Sprintf("PIM alert %s (%s): %s, severity=%s, incidents=%s",
-		typ, label, active, orUnknown(def.SeverityLevel), incidents)
+		typ, label, active, collectors.OrUnknown(def.SeverityLevel), incidents)
 }
 
 // joinKey is the id an alertConfiguration joins on. alertDefinitionId is
@@ -520,14 +520,6 @@ func setInt64Ptr(attrs telemetry.Attrs, key string, v *int64) {
 	if v != nil {
 		attrs[key] = *v
 	}
-}
-
-// orUnknown keeps a bounded gauge dimension from ever carrying an empty label.
-func orUnknown(v string) string {
-	if v == "" {
-		return unknownValue
-	}
-	return v
 }
 
 // isMissingProvider reports whether err is the 400 MissingProvider answer. Every

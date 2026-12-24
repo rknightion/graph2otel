@@ -197,7 +197,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	for _, r := range recs {
 		isDefault := collectors.Bool(r, fieldIsDefault)
 		safeList := collectors.Bool(r, fieldEnableSafeList)
-		counts[bucketKey{boolStr(isDefault), boolStr(safeList)}]++
+		counts[bucketKey{strconv.FormatBool(isDefault), strconv.FormatBool(safeList)}]++
 		if isDefault && defaultPolicy == nil {
 			defaultPolicy = r
 		}
@@ -271,15 +271,6 @@ func policyTwin(r map[string]any) telemetry.Event {
 	body := fmt.Sprintf("connection filter policy %q: default=%t allow=%d block=%d safe_list=%t",
 		name, isDefault, len(allow), len(block), collectors.Bool(r, fieldEnableSafeList))
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// boolStr renders a bool as the "true"/"false" string used for metric label
-// values, matching telemetry.SetBool's convention.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 // strs reads a JSON array-of-string column (decoded as []any by

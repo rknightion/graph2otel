@@ -67,6 +67,7 @@ package exchangemailboxes
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -244,8 +245,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	for _, r := range recs {
 		census[censusKey{
 			recipientType: collectors.Str(r, fieldRecipientTypeDetails),
-			forwarding:    boolStr(forwardingConfigured(r)),
-			audit:         boolStr(collectors.Bool(r, fieldAuditEnabled)),
+			forwarding:    strconv.FormatBool(forwardingConfigured(r)),
+			audit:         strconv.FormatBool(collectors.Bool(r, fieldAuditEnabled)),
 		}]++
 		for _, s := range protectionSettings {
 			if s.on(r) {
@@ -383,14 +384,6 @@ func joinStrings(m map[string]any, key string) string {
 		}
 	}
 	return strings.Join(out, ",")
-}
-
-// boolStr renders a bool as the metric-label string.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 func init() {

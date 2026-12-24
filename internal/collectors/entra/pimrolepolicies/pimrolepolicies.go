@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -207,7 +208,7 @@ func (c *Collector) fetchRoleAssignments(ctx context.Context, outcomes *recordou
 func (c *Collector) tally(p roleManagementPolicy, counts map[[3]string]int64) {
 	by := rulesByID(p.Rules)
 	add := func(requirement, caller string, enabled bool) {
-		counts[[3]string{requirement, boolStr(enabled), caller}]++
+		counts[[3]string{requirement, strconv.FormatBool(enabled), caller}]++
 	}
 
 	eu := by[ruleEnableEndUser]
@@ -298,13 +299,6 @@ func approvalRequired(r ruleRaw) bool {
 }
 
 func boolp(b *bool) bool { return b != nil && *b }
-
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
-}
 
 func init() {
 	collectors.Register(func(d collectors.Deps) collector.SnapshotCollector {

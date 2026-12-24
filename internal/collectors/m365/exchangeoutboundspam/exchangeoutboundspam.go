@@ -83,6 +83,7 @@ package exchangeoutboundspam
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -212,7 +213,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	for _, r := range recs {
 		isDefault := collectors.Bool(r, fieldIsDefault)
 		enabled := collectors.Bool(r, fieldEnabled)
-		counts[bucketKey{boolStr(isDefault), boolStr(enabled)}]++
+		counts[bucketKey{strconv.FormatBool(isDefault), strconv.FormatBool(enabled)}]++
 		if isDefault && defaultPolicy == nil {
 			defaultPolicy = r
 		}
@@ -315,15 +316,6 @@ func policyTwin(r map[string]any) telemetry.Event {
 
 	body := fmt.Sprintf("outbound spam policy %q: default=%t enabled=%t auto_forwarding=%s", name, isDefault, enabled, collectors.Str(r, fieldAutoForwardingMode))
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// boolStr renders a bool as the "true"/"false" string used for metric label
-// values, matching telemetry.SetBool's convention.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 // strs reads a JSON array-of-string column (decoded as []any by

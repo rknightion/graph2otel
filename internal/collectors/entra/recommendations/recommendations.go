@@ -205,8 +205,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		c.watch.Value(e, semconv.AttrStatus, rec.Status, knownStatuses)
 		c.watch.Value(e, semconv.AttrPriority, rec.Priority, knownPriorities)
 		c.watch.Value(e, semconv.AttrRecommendation, rec.RecommendationType, knownTypes)
-		status := orUnknown(rec.Status)
-		priority := orUnknown(rec.Priority)
+		status := collectors.OrUnknown(rec.Status)
+		priority := collectors.OrUnknown(rec.Priority)
 		byStatusPriority[[2]string{status, priority}]++
 		// Only a PRESENT navigation property contributes to the impacted-resources
 		// gauge (#315): an omitted relationship (nil pointer) adds nothing, so a
@@ -237,13 +237,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 	e.GaugeSnapshot(impactedMetric, "{resource}", "Impacted resources per Entra recommendation type.", impacted)
 	return nil
-}
-
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 // recommendationTwin renders one recommendation as the entra.recommendation
@@ -299,7 +292,7 @@ func recommendationTwin(r recommendation) telemetry.Event {
 
 	return telemetry.Event{
 		Name:     eventRecommendation,
-		Body:     fmt.Sprintf("recommendation %s: %s (status=%s priority=%s)", orUnknown(r.RecommendationType), r.DisplayName, orUnknown(r.Status), orUnknown(r.Priority)),
+		Body:     fmt.Sprintf("recommendation %s: %s (status=%s priority=%s)", collectors.OrUnknown(r.RecommendationType), r.DisplayName, collectors.OrUnknown(r.Status), collectors.OrUnknown(r.Priority)),
 		Severity: telemetry.SeverityInfo,
 		Attrs:    attrs,
 	}

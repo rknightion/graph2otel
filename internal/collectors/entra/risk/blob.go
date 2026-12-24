@@ -62,16 +62,11 @@ func (*blobCollector) Profiles() collector.ProfileSet { return collector.Profile
 func newBlobRiskyUsers(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     blobRiskyUsersContainer,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapBlobRiskyUser,
 		CollectorName: blobRiskyUsersCollector,
 	}
 	return &blobCollector{blobpipeline.NewBlobCollector(blobRiskyUsersCollector, d.BlobInterval(), d.TenantID, cfg, d.Source, d.Store, d.Logger)}
-}
-
-// blobPrefix is the tenant-level diagnostic-settings listing prefix (#89).
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
 }
 
 // mapBlobRiskyUser turns one RiskyUsers diagnostic-settings record into the

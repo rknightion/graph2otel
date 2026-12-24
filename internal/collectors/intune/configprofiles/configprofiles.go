@@ -264,7 +264,7 @@ func (c *Collector) collectProfiles(ctx context.Context, e telemetry.Emitter) ([
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		name := orUnknown(p.DisplayName)
+		name := collectors.OrUnknown(p.DisplayName)
 		c.watch.Value(e, semconv.AttrOdataType, p.ODataType, knownODataTypes)
 		bucket := odataTypeBucketFor(p.ODataType)
 		counts[bucket]++
@@ -360,15 +360,6 @@ func (c *Collector) collectStatusOverviews(ctx context.Context, e telemetry.Emit
 	e.GaugeSnapshot(statusMetricName, "{profile}",
 		"Per-profile Intune device configuration deployment status, by profile and state.", points)
 	return errors.Join(errs...)
-}
-
-// orUnknown substitutes "unknown" for an empty label value, so a gauge point
-// never carries an empty attribute value.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var _ collector.SnapshotCollector = (*Collector)(nil)

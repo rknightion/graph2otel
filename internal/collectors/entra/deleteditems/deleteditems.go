@@ -33,6 +33,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -163,7 +164,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 				return fmt.Errorf("decode %s: %w", k.typeName, err)
 			}
 			near := isNearPurge(o.DeletedDateTime, now)
-			counts[[2]string{k.typeName, boolStr(near)}]++
+			counts[[2]string{k.typeName, strconv.FormatBool(near)}]++
 			e.LogEvent(logTwin(o, k.typeName, near))
 			entraoutcome.Emitted(outcomes, 1)
 		}
@@ -199,13 +200,6 @@ func isNearPurge(deletedDateTime string, now time.Time) bool {
 		return false
 	}
 	return now.Sub(t) >= purgeWindow-nearPurgeLead
-}
-
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 // logTwin renders one deleted object as an OTLP log record. Timestamp is left

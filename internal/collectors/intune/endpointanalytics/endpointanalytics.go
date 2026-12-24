@@ -838,7 +838,7 @@ func (c *Collector) collectDeviceScores(ctx context.Context, e telemetry.Emitter
 			// unanswerable.
 			e.LogEvent(telemetry.Event{
 				Name:     eventDeviceScore,
-				Body:     fmt.Sprintf("endpoint analytics for %s: health=%s", deviceScoreDisplay(d), orUnknown(d.HealthStatus)),
+				Body:     fmt.Sprintf("endpoint analytics for %s: health=%s", deviceScoreDisplay(d), collectors.OrUnknown(d.HealthStatus)),
 				Severity: telemetry.SeverityInfo,
 				Attrs:    attrs,
 			})
@@ -974,7 +974,7 @@ func (c *Collector) collectStartupHistories(ctx context.Context, e telemetry.Emi
 			// claim the boot happened now.
 			ev := telemetry.Event{
 				Name:     eventDeviceStartup,
-				Body:     fmt.Sprintf("device startup: category=%s total_boot=%s", orUnknown(h.RestartCategory), msOrUnknown(h.TotalBootTimeInMs)),
+				Body:     fmt.Sprintf("device startup: category=%s total_boot=%s", collectors.OrUnknown(h.RestartCategory), msOrUnknown(h.TotalBootTimeInMs)),
 				Severity: startupSeverity(h),
 				Attrs:    twin,
 			}
@@ -1181,7 +1181,7 @@ func (c *Collector) emitStartupProcesses(ctx context.Context, e telemetry.Emitte
 		}
 		e.LogEvent(telemetry.Event{
 			Name:     eventStartupProcess,
-			Body:     fmt.Sprintf("startup process %s: impact=%s", orUnknown(p.ProcessName), msOrUnknown(p.StartupImpactInMs)),
+			Body:     fmt.Sprintf("startup process %s: impact=%s", collectors.OrUnknown(p.ProcessName), msOrUnknown(p.StartupImpactInMs)),
 			Severity: telemetry.SeverityInfo,
 			Attrs:    attrs,
 		})
@@ -1242,7 +1242,7 @@ func (c *Collector) collectAppHealthDevicePerformance(ctx context.Context, e tel
 			}
 			e.LogEvent(telemetry.Event{
 				Name:     eventDeviceAppHealth,
-				Body:     fmt.Sprintf("app health for %s: crashes=%d hangs=%d", orUnknown(a.DeviceDisplayName), a.AppCrashCount, a.AppHangCount),
+				Body:     fmt.Sprintf("app health for %s: crashes=%d hangs=%d", collectors.OrUnknown(a.DeviceDisplayName), a.AppCrashCount, a.AppHangCount),
 				Severity: severityIf(a.AppCrashCount > 0 || a.AppHangCount > 0),
 				Attrs:    attrs,
 			})
@@ -1321,7 +1321,7 @@ func (c *Collector) collectAppHealth(ctx context.Context, e telemetry.Emitter, o
 		}
 		e.LogEvent(telemetry.Event{
 			Name:     eventAppHealth,
-			Body:     fmt.Sprintf("app health for %s: crashes=%d hangs=%d devices=%d", orUnknown(a.AppName), a.AppCrashCount, a.AppHangCount, a.ActiveDeviceCount),
+			Body:     fmt.Sprintf("app health for %s: crashes=%d hangs=%d devices=%d", collectors.OrUnknown(a.AppName), a.AppCrashCount, a.AppHangCount, a.ActiveDeviceCount),
 			Severity: severityIf(a.AppCrashCount > 0 || a.AppHangCount > 0),
 			Attrs:    attrs,
 		})
@@ -1396,7 +1396,7 @@ func (c *Collector) collectBatteryHealth(ctx context.Context, e telemetry.Emitte
 			// same reasoning as the device-scores twin above.
 			e.LogEvent(telemetry.Event{
 				Name:     eventBatteryHealth,
-				Body:     fmt.Sprintf("battery health for %s: health=%s", orUnknown(b.DeviceName), orUnknown(b.HealthStatus)),
+				Body:     fmt.Sprintf("battery health for %s: health=%s", collectors.OrUnknown(b.DeviceName), collectors.OrUnknown(b.HealthStatus)),
 				Severity: severityIf(state != healthStateMeetingGoals),
 				Attrs:    attrs,
 			})
@@ -1485,7 +1485,7 @@ func (c *Collector) collectResourcePerformance(ctx context.Context, e telemetry.
 			}
 			e.LogEvent(telemetry.Event{
 				Name:     eventResourcePerformance,
-				Body:     fmt.Sprintf("resource performance for %s: health=%s", orUnknown(rp.DeviceName), orUnknown(rp.HealthStatus)),
+				Body:     fmt.Sprintf("resource performance for %s: health=%s", collectors.OrUnknown(rp.DeviceName), collectors.OrUnknown(rp.HealthStatus)),
 				Severity: severityIf(state != healthStateMeetingGoals),
 				Attrs:    attrs,
 			})
@@ -1519,7 +1519,7 @@ func (c *Collector) collectBaselines(ctx context.Context, e telemetry.Emitter, o
 		outcome.Emitted(outcomes, 1)
 		points = append(points, telemetry.GaugePoint{
 			Value: float64(b.OverallScore),
-			Attrs: telemetry.Attrs{semconv.AttrBaselineName: orUnknown(b.DisplayName), semconv.AttrIsBuiltIn: fmt.Sprintf("%t", b.IsBuiltIn)},
+			Attrs: telemetry.Attrs{semconv.AttrBaselineName: collectors.OrUnknown(b.DisplayName), semconv.AttrIsBuiltIn: fmt.Sprintf("%t", b.IsBuiltIn)},
 		})
 	}
 	e.GaugeSnapshot(baselineScoreMetric, "{score}", "Intune Endpoint Analytics baseline overall score, by baseline.", points)
@@ -1577,7 +1577,7 @@ func (c *Collector) collectWorkFromAnywhere(ctx context.Context, e telemetry.Emi
 				continue
 			}
 			outcome.Emitted(outcomes, 1)
-			eligibility := orUnknown(d.UpgradeEligibility)
+			eligibility := collectors.OrUnknown(d.UpgradeEligibility)
 			state := healthStateBucketFor(d.HealthStatus)
 			counts[wfaKey{eligibility: eligibility, state: state}]++
 
@@ -1634,7 +1634,7 @@ func (c *Collector) collectWorkFromAnywhere(ctx context.Context, e telemetry.Emi
 			// device-score twin.
 			e.LogEvent(telemetry.Event{
 				Name:     eventWorkFromAnywhere,
-				Body:     fmt.Sprintf("windows 11 upgrade readiness for %s: %s", orUnknown(d.DeviceName), eligibility),
+				Body:     fmt.Sprintf("windows 11 upgrade readiness for %s: %s", collectors.OrUnknown(d.DeviceName), eligibility),
 				Severity: severity,
 				Attrs:    attrs,
 			})
@@ -1678,7 +1678,7 @@ func (c *Collector) collectAppHealthOSVersion(ctx context.Context, e telemetry.E
 			continue
 		}
 		outcome.Emitted(outcomes, 1)
-		osv := orUnknown(a.OSVersion)
+		osv := collectors.OrUnknown(a.OSVersion)
 		scorePoints = append(scorePoints, telemetry.GaugePoint{
 			Value: a.OSVersionAppHealthScore,
 			Attrs: telemetry.Attrs{semconv.AttrOsVersion: osv, semconv.AttrHealthState: healthStateBucketFor(a.OSVersionAppHealthStatus)},
@@ -1702,20 +1702,13 @@ func (c *Collector) collectAppHealthOSVersion(ctx context.Context, e telemetry.E
 	return nil
 }
 
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
-}
-
 // deviceScoreDisplay picks the most human-readable identifier a device-score
 // row carries for the twin's body line, falling back device name -> id.
 func deviceScoreDisplay(d deviceScore) string {
 	if d.DeviceName != "" {
 		return d.DeviceName
 	}
-	return orUnknown(d.ID)
+	return collectors.OrUnknown(d.ID)
 }
 
 // isNotLicensed reports whether err is a 403 from a sub-endpoint the tenant is

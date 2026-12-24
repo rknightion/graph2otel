@@ -99,14 +99,12 @@ func (*blobCollector) Profiles() collector.ProfileSet { return collector.Profile
 func newBlobDevices(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     blobDevicesContainer,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapBlobDevice,
 		CollectorName: blobDevicesCollector,
 	}
 	return &blobCollector{blobpipeline.NewBlobCollector(blobDevicesCollector, d.BlobInterval(), d.TenantID, cfg, d.Source, d.Store, d.Logger)}
 }
-
-func blobPrefix(tenantID string) string { return "tenantId=" + tenantID + "/" }
 
 // mapBlobDevice turns one Devices diagnostic-settings record into the
 // intune.managed_device twin. It skips the per-batch Stats summary record (which

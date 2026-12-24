@@ -43,17 +43,6 @@ const (
 	eventName = "entra.graph_notifications"
 )
 
-// blobPrefix returns the listing prefix for a tenant's records.
-//
-// This is "tenantId=<guid>/" and NOT the documented resourceId=/tenants/... form
-// — verified live across every insights-logs container this project consumes
-// (#89 established the pattern; confirmed again for this category 2026-07-17).
-// Coding to the docs produces a collector that lists zero blobs and reports
-// success forever.
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
-}
-
 // blobCollector wraps the generic BlobCollector so collectordoc recovers THIS
 // package by reflection: a bare *blobpipeline.BlobCollector resolves to the
 // blobpipeline package that DEFINES the type, not the one whose factory built
@@ -72,7 +61,7 @@ func (blobCollector) Profiles() collector.ProfileSet { return collector.ProfileG
 func newCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     container,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapRecord,
 		CollectorName: collectorName,
 	}

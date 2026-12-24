@@ -57,7 +57,7 @@ func Container(table string) string {
 // "resourceId=/subscriptions/..." form Microsoft documents, which lists zero
 // blobs and reports success forever (#89).
 func Prefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
+	return blobpipeline.TenantPrefix(tenantID)
 }
 
 // New builds the generic BlobCollector for a Defender table. A subpackage wraps
