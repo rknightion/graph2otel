@@ -368,11 +368,12 @@
   td.err .muted{color:var(--t2o-fg-muted)}
   /* Headroom colour ramp: the sparkline takes its row's state colour. */
   .hr-ok{color:var(--t2o-ok)} .hr-warn{color:var(--t2o-warn)} .hr-err{color:var(--t2o-fail)}
+  td.num svg.gl{margin-right:4px}
   svg.spark{width:var(--t2o-spark-w);height:var(--t2o-spark-h);vertical-align:middle;display:inline-block;fill:none;stroke:var(--t2o-series-1);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
   svg.spark polyline{vector-effect:non-scaling-stroke}
   .hr-ok svg.spark,.hr-warn svg.spark,.hr-err svg.spark{stroke:currentColor}
-  .outcome{display:inline-flex;gap:2px;align-items:center;margin-left:8px;vertical-align:middle}
-  .outcome i{width:4px;height:13px;border-radius:var(--t2o-radius-container);background:var(--t2o-ok);display:inline-block} .outcome i.f{background:var(--t2o-fail)}
+  .outcome{display:inline-flex;gap:2px;align-items:flex-end;height:13px;margin-left:8px;vertical-align:middle}
+  .outcome i{width:4px;height:6px;border-radius:var(--t2o-radius-container);background:var(--t2o-ok);display:inline-block} .outcome i.f{height:13px;background:var(--t2o-fail)}
   td.recent{white-space:nowrap}
   .ocount{margin-left:6px;font-size:var(--t2o-fs-xs);color:var(--t2o-fg-muted)}
   /* Value labels sit in the 44px gutter, outside the plot. */
@@ -536,7 +537,7 @@
         <thead><tr><th>Workload</th><th class="num">limit/s</th><th class="num">burst</th><th class="num">tokens</th><th class="num">headroom</th><th>trend</th></tr></thead>
         <tbody>
         {{range .RateLimits}}
-          <tr><td><code>{{.Workload}}</code></td><td class="num">{{printf "%.3g" .LimitPerSec}}</td><td class="num">{{.Burst}}</td><td class="num">{{printf "%.1f" .Tokens}}</td><td class="num hr-{{headroomClass .HeadroomPct}}">{{printf "%.0f" .HeadroomPct}}%</td><td class="hr-{{headroomClass .HeadroomPct}}">{{sparklineF .HeadroomSeries}}</td></tr>
+          <tr><td><code>{{.Workload}}</code></td><td class="num">{{printf "%.3g" .LimitPerSec}}</td><td class="num">{{.Burst}}</td><td class="num">{{printf "%.1f" .Tokens}}</td><td class="num hr-{{headroomClass .HeadroomPct}}">{{headroomGlyph .HeadroomPct}}{{printf "%.0f" .HeadroomPct}}%</td><td class="hr-{{headroomClass .HeadroomPct}}">{{sparklineF .HeadroomSeries}}</td></tr>
         {{end}}
         </tbody>
       </table>
@@ -817,6 +818,7 @@ function shapeId(cls){ return cls==='ok'?'s-circle':(cls==='err'?'s-diamond':'s-
 function badge(cls,word,glyph,state){ var b=el('span',{'class':'badge '+cls}); if(state) b.setAttribute('data-state',state); if(glyph) b.appendChild(ic(glyph)); b.appendChild(document.createTextNode(word)); return b; }
 function setBadge(node,cls,word,extra){ if(!node) return; node.className='badge '+(extra?extra+' ':'')+cls; node.textContent=''; node.appendChild(ic(shapeId(cls))); node.appendChild(document.createTextNode(word)); }
 function headroomClass(p){ return p>60?'ok':(p>=20?'warn':'err'); }
+function headroomGlyphId(p){ var c=headroomClass(p); return c==='warn'?'i-warning':(c==='err'?'i-warning-circle':''); }
 
 function showTab(id){
   var secs=document.querySelectorAll('section[data-tab]'), found=false;
@@ -1198,7 +1200,9 @@ function rebuildThrottle(tenants){
     var tb=el('tbody');
     t.rate_limits.forEach(function(r){
       var hc='hr-'+headroomClass(r.headroom_pct);
-      var tr=el('tr'); tr.appendChild(el('td')).appendChild(el('code',null,r.workload)); tr.appendChild(el('td',{'class':'num'}, Number(r.limit_per_sec).toPrecision(3))); tr.appendChild(el('td',{'class':'num'}, String(r.burst))); tr.appendChild(el('td',{'class':'num'}, Number(r.tokens_available).toFixed(1))); tr.appendChild(el('td',{'class':'num '+hc}, Math.round(r.headroom_pct)+'%'));
+      var hg=headroomGlyphId(r.headroom_pct);
+      var tr=el('tr'); tr.appendChild(el('td')).appendChild(el('code',null,r.workload)); tr.appendChild(el('td',{'class':'num'}, Number(r.limit_per_sec).toPrecision(3))); tr.appendChild(el('td',{'class':'num'}, String(r.burst))); tr.appendChild(el('td',{'class':'num'}, Number(r.tokens_available).toFixed(1)));
+      var hrTd=el('td',{'class':'num '+hc}); if(hg) hrTd.appendChild(ic(hg)); hrTd.appendChild(document.createTextNode(Math.round(r.headroom_pct)+'%')); tr.appendChild(hrTd);
       var trTd=el('td',{'class':hc}); if(r.headroom_series && r.headroom_series.length>1){ var sp=newSpark(); trTd.appendChild(sp); drawSpark(sp,r.headroom_series,'%'); } else { trTd.appendChild(el('span',{'class':'sr-only'},'no trend yet')); } tr.appendChild(trTd);
       tb.appendChild(tr);
     });

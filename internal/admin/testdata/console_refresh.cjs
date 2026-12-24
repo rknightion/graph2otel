@@ -1499,3 +1499,72 @@ test('sparklines in rebuildThrottle and collectorRow match Go wording, handle <2
   ui.setFilter('devices');
   assert.equal(ui.applyFilter(), '1 of 2');
 });
+
+test('rebuildThrottle renders severity glyphs matching headroom thresholds and updates them across polls', async () => {
+  const ui = openConsole();
+  const checkHeadroomCell = (row, wantClass, wantText, wantGlyphHref) => {
+    const cell = row.childNodes[4];
+    assert.equal(cell.className, `num ${wantClass}`);
+    assert.equal(cell.textContent, wantText);
+    const svg = cell.querySelector('svg');
+    if (wantGlyphHref == null) {
+      assert.equal(svg, null, `${wantClass} row must not render a severity glyph`);
+      return;
+    }
+    assert.ok(svg, `${wantClass} row must render a severity glyph`);
+    assert.equal(svg.getAttribute('class'), 'gl');
+    assert.equal(svg.getAttribute('aria-hidden'), 'true');
+    assert.equal(cell.childNodes[0], svg, 'glyph must precede the percentage text');
+    const use = svg.querySelector('use');
+    assert.ok(use, 'glyph svg must contain <use>');
+    assert.equal(use.getAttribute('href'), wantGlyphHref);
+  };
+
+  await reply(ui.requests[0], 't1', {
+    tenants: [{
+      tenant_id: 'tenant-a',
+      rate_limits: [
+        { workload: 'ok-high', limit_per_sec: 1, burst: 10, tokens_available: 10, headroom_pct: 100 },
+        { workload: 'ok-edge', limit_per_sec: 1, burst: 10, tokens_available: 6.01, headroom_pct: 60.1 },
+        { workload: 'warn-top', limit_per_sec: 1, burst: 10, tokens_available: 6, headroom_pct: 60 },
+        { workload: 'warn-low', limit_per_sec: 1, burst: 10, tokens_available: 2, headroom_pct: 20 },
+        { workload: 'crit-edge', limit_per_sec: 1, burst: 10, tokens_available: 1.99, headroom_pct: 19.9 },
+        { workload: 'crit-zero', limit_per_sec: 1, burst: 10, tokens_available: 0, headroom_pct: 0 },
+      ],
+    }],
+  });
+
+  let rows = findRows(ui.node('throttle'));
+  assert.equal(rows.length, 6);
+  checkHeadroomCell(rows[0], 'hr-ok', '100%', null);
+  checkHeadroomCell(rows[1], 'hr-ok', '60%', null);
+  checkHeadroomCell(rows[2], 'hr-warn', '60%', '#i-warning');
+  checkHeadroomCell(rows[3], 'hr-warn', '20%', '#i-warning');
+  checkHeadroomCell(rows[4], 'hr-err', '20%', '#i-warning-circle');
+  checkHeadroomCell(rows[5], 'hr-err', '0%', '#i-warning-circle');
+
+  // Second poll transitions each band so morphChildren adds, swaps, and removes glyphs.
+  ui.advance(pollMs);
+  await reply(ui.requests[1], 't2', {
+    tenants: [{
+      tenant_id: 'tenant-a',
+      rate_limits: [
+        { workload: 'ok-high', limit_per_sec: 1, burst: 10, tokens_available: 5, headroom_pct: 50 },
+        { workload: 'ok-edge', limit_per_sec: 1, burst: 10, tokens_available: 1, headroom_pct: 10 },
+        { workload: 'warn-top', limit_per_sec: 1, burst: 10, tokens_available: 9, headroom_pct: 90 },
+        { workload: 'warn-low', limit_per_sec: 1, burst: 10, tokens_available: 1.5, headroom_pct: 15 },
+        { workload: 'crit-edge', limit_per_sec: 1, burst: 10, tokens_available: 4, headroom_pct: 40 },
+        { workload: 'crit-zero', limit_per_sec: 1, burst: 10, tokens_available: 8, headroom_pct: 80 },
+      ],
+    }],
+  });
+
+  rows = findRows(ui.node('throttle'));
+  assert.equal(rows.length, 6);
+  checkHeadroomCell(rows[0], 'hr-warn', '50%', '#i-warning');
+  checkHeadroomCell(rows[1], 'hr-err', '10%', '#i-warning-circle');
+  checkHeadroomCell(rows[2], 'hr-ok', '90%', null);
+  checkHeadroomCell(rows[3], 'hr-err', '15%', '#i-warning-circle');
+  checkHeadroomCell(rows[4], 'hr-warn', '40%', '#i-warning');
+  checkHeadroomCell(rows[5], 'hr-ok', '80%', null);
+});

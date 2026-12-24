@@ -391,6 +391,127 @@ func TestRender_ThrottleHeadroomPanel(t *testing.T) {
 	}
 }
 
+func TestRender_ThrottleHeadroomGlyphs(t *testing.T) {
+	s := Status{
+		Service: ServiceInfo{Version: "0.1.0", GoVersion: "go1.24"},
+		Health:  healthHealthy,
+		Tenants: []TenantStatus{{
+			TenantID: "t-a", EnabledCount: 1,
+			Collectors: []CollectorStatus{{Name: "c", Enabled: true, HasRun: true, LastSuccess: true, IntervalSec: 300}},
+			RateLimits: []RateLimitStatus{
+				{Workload: "ok-high", LimitPerSec: 1, Burst: 10, Tokens: 10, HeadroomPct: 100},
+				{Workload: "ok-edge", LimitPerSec: 1, Burst: 10, Tokens: 6.01, HeadroomPct: 60.1},
+				{Workload: "warn-top", LimitPerSec: 1, Burst: 10, Tokens: 6, HeadroomPct: 60},
+				{Workload: "warn-low", LimitPerSec: 1, Burst: 10, Tokens: 2, HeadroomPct: 20},
+				{Workload: "crit-edge", LimitPerSec: 1, Burst: 10, Tokens: 1.99, HeadroomPct: 19.9},
+				{Workload: "crit-zero", LimitPerSec: 1, Burst: 10, Tokens: 0, HeadroomPct: 0},
+			},
+		}},
+		GeneratedAt: "2026-07-19T12:00:00Z",
+	}
+	body := renderString(t, s)
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	var rows []*html.Node
+	var findRows func(*html.Node)
+	findRows = func(n *html.Node) {
+		if n.Type == html.ElementNode && n.Data == "table" && htmlHasClass(n, "rl") {
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				if c.Type == html.ElementNode && c.Data == "tbody" {
+					for r := c.FirstChild; r != nil; r = r.NextSibling {
+						if r.Type == html.ElementNode && r.Data == "tr" {
+							rows = append(rows, r)
+						}
+					}
+				}
+			}
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			findRows(c)
+		}
+	}
+	findRows(doc)
+
+	want := []struct {
+		workload string
+		cls      string
+		glyph    string
+		text     string
+	}{
+		{workload: "ok-high", cls: "hr-ok", glyph: "", text: "100%"},
+		{workload: "ok-edge", cls: "hr-ok", glyph: "", text: "60%"},
+		{workload: "warn-top", cls: "hr-warn", glyph: "#i-warning", text: "60%"},
+		{workload: "warn-low", cls: "hr-warn", glyph: "#i-warning", text: "20%"},
+		{workload: "crit-edge", cls: "hr-err", glyph: "#i-warning-circle", text: "20%"},
+		{workload: "crit-zero", cls: "hr-err", glyph: "#i-warning-circle", text: "0%"},
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("throttle row count = %d, want %d", len(rows), len(want))
+	}
+
+	for i, w := range want {
+		var cells []*html.Node
+		for c := rows[i].FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && c.Data == "td" {
+				cells = append(cells, c)
+			}
+		}
+		if len(cells) != 6 {
+			t.Fatalf("row %d cell count = %d, want 6", i, len(cells))
+		}
+		if got := htmlText(cells[0]); got != w.workload {
+			t.Errorf("row %d workload = %q, want %q", i, got, w.workload)
+		}
+		hrCell := cells[4]
+		if !htmlHasClass(hrCell, w.cls) {
+			cls, _ := htmlAttr(hrCell, "class")
+			t.Errorf("row %d (%s) class = %q, want %s", i, w.workload, cls, w.cls)
+		}
+		if got := htmlText(hrCell); got != w.text {
+			t.Errorf("row %d (%s) text = %q, want %q", i, w.workload, got, w.text)
+		}
+		var svg *html.Node
+		for c := hrCell.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && c.Data == "svg" {
+				svg = c
+				break
+			}
+		}
+		if w.glyph == "" {
+			if svg != nil {
+				t.Errorf("row %d (%s) unexpectedly rendered an <svg> glyph", i, w.workload)
+			}
+			continue
+		}
+		if svg == nil {
+			t.Fatalf("row %d (%s) missing severity <svg> glyph", i, w.workload)
+		}
+		if !htmlHasClass(svg, "gl") {
+			t.Errorf("row %d (%s) glyph missing gl class", i, w.workload)
+		}
+		if hidden, _ := htmlAttr(svg, "aria-hidden"); hidden != "true" {
+			t.Errorf("row %d (%s) glyph aria-hidden = %q, want true", i, w.workload, hidden)
+		}
+		if hrCell.FirstChild != svg {
+			t.Errorf("row %d (%s) glyph must precede the percentage text", i, w.workload)
+		}
+		var useHref string
+		for c := svg.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && c.Data == "use" {
+				useHref, _ = htmlAttr(c, "href")
+				break
+			}
+		}
+		if useHref != w.glyph {
+			t.Errorf("row %d (%s) glyph href = %q, want %q", i, w.workload, useHref, w.glyph)
+		}
+	}
+}
+
 func TestRender_OverdueBadge(t *testing.T) {
 	s := Status{
 		Service: ServiceInfo{Version: "0.1.0", GoVersion: "go1.24"},

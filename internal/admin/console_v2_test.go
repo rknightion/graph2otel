@@ -450,6 +450,32 @@ func TestHeadroomClassRamp(t *testing.T) {
 	}
 }
 
+func TestHeadroomGlyphsMatchRamp(t *testing.T) {
+	page := readRepoFile(t, "internal/admin/page.html.tmpl")
+	for pct, want := range map[float64]string{100: "", 60.1: "", 60: "i-warning", 20: "i-warning", 19.9: "i-warning-circle", 0: "i-warning-circle"} {
+		got := headroomGlyphName(pct)
+		if got != want {
+			t.Errorf("headroomGlyphName(%v) = %q, want %q", pct, got, want)
+		}
+		if got != "" && !strings.Contains(page, fmt.Sprintf("<symbol id=%q", got)) {
+			t.Errorf("icon sprite has no symbol %q", got)
+		}
+	}
+}
+
+func TestOutcomeStrip_TicksDifferByHeightAndBottomAlign(t *testing.T) {
+	page := readRepoFile(t, "internal/admin/page.html.tmpl")
+	for _, want := range []string{
+		".outcome{display:inline-flex;gap:2px;align-items:flex-end;height:13px;",
+		".outcome i{width:4px;height:6px;",
+		".outcome i.f{height:13px;background:var(--t2o-fail)}",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page missing outcome tick shape CSS %q", want)
+		}
+	}
+}
+
 // Every availability state, and every health class, maps to a shape or icon.
 func TestStateGlyphsCoverEveryAvailabilityState(t *testing.T) {
 	want := map[availability.State]string{
