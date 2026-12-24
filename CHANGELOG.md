@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.4](https://github.com/rknightion/graph2otel/compare/v3.0.3...v3.0.4) (2026-12-24)
+
+
+### Bug Fixes
+
+* **collector:** count returned leaf errors and non-fatal subrequest errors in shared error counter ([#1113](https://github.com/rknightion/graph2otel/issues/1113)) ([5266a14](https://github.com/rknightion/graph2otel/commit/5266a144c10bc47880cc841cd3fb83f363a3a6b4))
+* **dashboards:** bound Teams UPN charts and scope app observations table ([#1117](https://github.com/rknightion/graph2otel/issues/1117)) ([a9f64b7](https://github.com/rknightion/graph2otel/commit/a9f64b76ca7e124edbde1d5953f50022d3fdd89d))
+
 ## [3.0.3](https://github.com/rknightion/graph2otel/compare/v3.0.2...v3.0.3) (2026-12-23)
 
 
