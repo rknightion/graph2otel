@@ -454,7 +454,7 @@ func (c *Collector) RequiredPermissions() []string {
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+definitionsPath, nil, outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping access reviews: endpoint returned 403 (governance feature or scope unavailable on this tenant)",
 				"collector", collectorName, "error", graphclient.FormatODataError(err))
@@ -930,23 +930,6 @@ func displayOrID(name string, p *decisionPrincipal) string {
 		return p.ID
 	}
 	return "unknown"
-}
-
-// isForbidden reports whether err is a Graph 403 — the signal that this tenant
-// may not use the endpoint, which is a graceful skip rather than a collection
-// failure. The raw-REST path embeds the status in the error string
-// ("status 403"); the OData path codes it Authorization_RequestDenied.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 func init() {

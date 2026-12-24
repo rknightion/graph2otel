@@ -57,7 +57,6 @@ package agentriskdetections
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -129,27 +128,11 @@ func (c *collectorImpl) CollectWindow(
 	outcomes *recordoutcome.Recorder,
 ) (time.Time, error) {
 	watermark, err := c.LogCollector.CollectWindow(ctx, from, to, e, outcomes)
-	if err != nil && isForbidden(err) {
+	if graphclient.HasStatus(err, 403) {
 		outcomes.Cause(recordoutcome.CausePermissionDenied)
 		return from, nil
 	}
 	return watermark, err
-}
-
-// isForbidden reports whether err is a Graph 403 — the signal that this tenant
-// lacks the agent-risk feature. Matches the string form the graphclient
-// produces as well as the typed OData authorization code.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 // newCollector builds the agent risk-detections WindowCollector. Its Path is

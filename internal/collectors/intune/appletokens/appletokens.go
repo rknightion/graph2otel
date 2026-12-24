@@ -24,6 +24,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -273,7 +274,7 @@ func (c *Collector) depPoints(ctx context.Context, now time.Time) ([]telemetry.G
 // other failure is logged at Warn and returned wrapped with context so it
 // still surfaces via errors.Join for self-obs visibility.
 func (c *Collector) handleFetchErr(source string, err error) error {
-	if isUnavailable(err) {
+	if graphclient.HasStatus(err, 403, 404) {
 		outcome.RecordError(c.outcomes, err)
 		if strings.Contains(err.Error(), "status 403") {
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -284,15 +285,6 @@ func (c *Collector) handleFetchErr(source string, err error) error {
 	}
 	c.logger.Warn("apple_tokens: "+source+" fetch failed", "collector", collectorName, "error", err)
 	return fmt.Errorf("%s: %w", source, err)
-}
-
-// isUnavailable reports whether err is a 4xx from a source being
-// unavailable/unlicensed/under-scoped on the tenant (403 forbidden, 404 not
-// found) — an expected "no data here" condition, not a failure. Mirrors the
-// entra/recommendations beta collector's classifier.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 // daysUntil parses a Graph timestamp and returns the (possibly negative)

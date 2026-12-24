@@ -41,6 +41,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -155,7 +156,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	policyTemplateIDs, err := c.collectConfigurationPolicies(ctx, e)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("settingscatalog: configurationPolicies unavailable on this tenant; skipping",
 				"collector", collectorName, "error", err)
 		} else {
@@ -167,7 +168,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	intents, err := c.listIntents(ctx)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("settingscatalog: intents unavailable on this tenant; skipping",
 				"collector", collectorName, "error", err)
 		} else {
@@ -188,7 +189,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	baselines, err := c.listSecurityBaselineTemplates(ctx)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("settingscatalog: security baseline templates unavailable on this tenant; skipping",
 				"collector", collectorName, "error", err)
 		} else {
@@ -369,7 +370,7 @@ func (c *Collector) emitIntentCountsAndDeviceStates(ctx context.Context, e telem
 		switch {
 		case err == nil:
 			devicePoints = append(devicePoints, summary.points(name)...)
-		case isUnavailable(err) || isSummaryUnavailable(err):
+		case graphclient.HasStatus(err, 403, 404) || isSummaryUnavailable(err):
 			outcome.RecordError(c.outcomes, err)
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -501,7 +502,7 @@ func (c *Collector) emitSecurityBaselineDeviceStates(ctx context.Context, e tele
 		switch {
 		case err == nil:
 			points = append(points, summary.points(name)...)
-		case isUnavailable(err) || isSummaryUnavailable(err):
+		case graphclient.HasStatus(err, 403, 404) || isSummaryUnavailable(err):
 			outcome.RecordError(c.outcomes, err)
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -550,21 +551,12 @@ func encodeFilter(filter string) string {
 	return strings.ReplaceAll(url.QueryEscape(filter), "+", "%20")
 }
 
-// isUnavailable reports whether err is a 4xx from a beta endpoint being
-// unavailable/unlicensed on this tenant (403 forbidden - missing scope or
-// license; 404 not found - the beta surface not yet rolled out to this
-// tenant) - an expected "no data here" condition, not a failure.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
-}
-
 // isSummaryUnavailable reports whether err is a Graph response for a
 // deviceStateSummary sub-fetch (per-intent or per-baseline-template) whose
 // type simply doesn't expose that navigation property - observed live as
 // HTTP 400 (not 404) with a segment-not-found message, e.g. `"Resource not
 // found for the segment 'deviceStateSummary'."`. This is deliberately
-// narrower than isUnavailable: a bare "status 400" is NOT enough (a
+// narrower than the 403/404 status check: a bare "status 400" is NOT enough (a
 // genuinely malformed query must still surface as a failure) - the message
 // must also name a missing/not-found segment or resource.
 func isSummaryUnavailable(err error) bool {

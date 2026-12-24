@@ -28,6 +28,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -239,7 +240,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	} {
 		pts, err := c.collectScriptRunSummaries(ctx, src.path, src.os)
 		if err != nil {
-			if isUnavailable(err) {
+			if graphclient.HasStatus(err, 403, 404) {
 				c.logger.Info("scripts: endpoint unavailable on this tenant; skipping",
 					"collector", collectorName, "os", src.os, "error", err)
 			} else {
@@ -256,7 +257,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	remPoints, cumPoints, err := c.collectHealthScriptRunSummaries(ctx)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("scripts: health scripts endpoint unavailable on this tenant; skipping",
 				"collector", collectorName, "error", err)
 		} else {
@@ -272,7 +273,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		cumPoints)
 
 	if err := c.collectRemediationOverview(ctx, e); err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			outcome.RecordError(c.outcomes, err)
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -317,7 +318,7 @@ func (c *Collector) collectScriptRunSummaries(ctx context.Context, listPath, os 
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			}
-			if isUnavailable(err) {
+			if graphclient.HasStatus(err, 403, 404) {
 				continue
 			}
 			c.logger.Warn("scripts: runSummary fetch failed for script", "collector", collectorName, "os", os, "error", err)
@@ -373,7 +374,7 @@ func (c *Collector) collectHealthScriptRunSummaries(ctx context.Context) ([]tele
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			}
-			if isUnavailable(err) {
+			if graphclient.HasStatus(err, 403, 404) {
 				continue
 			}
 			c.logger.Warn("scripts: health script runSummary fetch failed", "collector", collectorName, "error", err)
@@ -428,14 +429,6 @@ func (c *Collector) collectRemediationOverview(ctx context.Context, e telemetry.
 		"Tenant-wide count of devices remediated by health scripts (getRemediationSummary() cross-check).",
 		float64(ov.RemediatedDeviceCount), nil)
 	return nil
-}
-
-// isUnavailable reports whether err is a 4xx from a beta endpoint being
-// unavailable/unlicensed on the tenant (403 forbidden, 404 not found) - an
-// expected "no data here" condition, not a failure.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 func orUnknown(s string) string {

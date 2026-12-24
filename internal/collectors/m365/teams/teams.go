@@ -82,12 +82,12 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -274,7 +274,7 @@ type channel struct {
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+teamsListPath, nil, outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping teams inventory: Team.ReadBasic.All not granted", "collector", collectorName)
 			return nil
@@ -505,7 +505,7 @@ func (c *Collector) processInstalledApps(e telemetry.Emitter, t team, raws []jso
 	}
 	replayOutcomes(outcomes, fetchOutcomes)
 	if fetchErr != nil {
-		if isForbidden(fetchErr) {
+		if graphclient.HasStatus(fetchErr, 403) {
 			*forbidden = true
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping installed-apps: app installation read permission denied", "collector", collectorName)
@@ -541,7 +541,7 @@ func (c *Collector) processChannels(e telemetry.Emitter, t team, raws []json.Raw
 	}
 	replayOutcomes(outcomes, fetchOutcomes)
 	if fetchErr != nil {
-		if isForbidden(fetchErr) {
+		if graphclient.HasStatus(fetchErr, 403) {
 			*forbidden = true
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping channels: Channel.ReadBasic.All not granted", "collector", collectorName)
@@ -719,13 +719,6 @@ func channelTwin(t team, ch channel) telemetry.Event {
 	body := fmt.Sprintf("channel %s in team %s: membership=%s archived=%v",
 		ch.DisplayName, t.DisplayName, ch.MembershipType, ch.IsArchived)
 	return telemetry.Event{Name: eventNameChannel, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// isForbidden reports whether err is a Graph 403. The graphclient error carries
-// the status in its message ("… status 403: …"), so this string-matches it, the
-// same way entra/recommendations detects an unlicensed/unavailable endpoint.
-func isForbidden(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "status 403")
 }
 
 func init() {
