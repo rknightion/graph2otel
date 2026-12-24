@@ -90,13 +90,13 @@ func newCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 // identity type, replay flag. Per-entity fields (appId, URI, IP, ids) stay
 // log-only in mapActivity and never appear here.
 func deriveActivity(rec map[string]any, _ telemetry.Event) []blobpipeline.MetricPoint {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return nil
 	}
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrRequestMethod, str(props, "requestMethod"))
-	telemetry.SetStr(attrs, semconv.AttrIdentityType, str(props, "C_Idtyp"))
+	telemetry.SetStr(attrs, semconv.AttrRequestMethod, collectors.Str(props, "requestMethod"))
+	telemetry.SetStr(attrs, semconv.AttrIdentityType, collectors.Str(props, "C_Idtyp"))
 	status, _ := intOf(props, "responseStatusCode")
 	attrs[semconv.AttrResponseStatusCode] = status
 	replay, _ := props["isReplay"].(bool)
@@ -117,7 +117,7 @@ func deriveActivity(rec map[string]any, _ telemetry.Event) []blobpipeline.Metric
 	// method alone: the per-entity detail stays on the log twin. Base-2
 	// exponential aggregation is supplied by a View (provider.go).
 	methodAttrs := telemetry.Attrs{}
-	telemetry.SetStr(methodAttrs, semconv.AttrRequestMethod, str(props, "requestMethod"))
+	telemetry.SetStr(methodAttrs, semconv.AttrRequestMethod, collectors.Str(props, "requestMethod"))
 	if ms, ok := durationMillis(props); ok {
 		pts = append(pts, blobpipeline.MetricPoint{
 			Name:  "entra.graph_activity.request.duration",
@@ -148,7 +148,7 @@ func deriveActivity(rec map[string]any, _ telemetry.Event) []blobpipeline.Metric
 // than the one the record ships. Verified live: this appId equals the poller's
 // authenticated application ID (14,404 MGAL records matched, #154).
 func callerAppID(rec map[string]any) string {
-	return str(nested(rec, "properties"), "appId")
+	return collectors.Str(collectors.Nested(rec, "properties"), "appId")
 }
 
 // mapActivity turns one raw MicrosoftGraphActivityLogs record into its OTLP log
@@ -159,22 +159,22 @@ func callerAppID(rec map[string]any) string {
 // Every field read here was verified against a 335-record live sample
 // (2026-07-16); nothing below is inferred from documentation.
 func mapActivity(rec map[string]any) (telemetry.Event, bool) {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return telemetry.Event{}, false
 	}
 
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrRequestId, str(props, "requestId"))
-	telemetry.SetStr(attrs, semconv.AttrOperationId, str(props, "operationId"))
-	telemetry.SetStr(attrs, semconv.AttrClientRequestId, str(props, "clientRequestId"))
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(rec, "correlationId"))
-	telemetry.SetStr(attrs, semconv.AttrSignInActivityId, str(props, "signInActivityId"))
+	telemetry.SetStr(attrs, semconv.AttrRequestId, collectors.Str(props, "requestId"))
+	telemetry.SetStr(attrs, semconv.AttrOperationId, collectors.Str(props, "operationId"))
+	telemetry.SetStr(attrs, semconv.AttrClientRequestId, collectors.Str(props, "clientRequestId"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(rec, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrSignInActivityId, collectors.Str(props, "signInActivityId"))
 
-	telemetry.SetStr(attrs, semconv.AttrRequestMethod, str(props, "requestMethod"))
-	telemetry.SetStr(attrs, semconv.AttrRequestUri, str(props, "requestUri"))
-	telemetry.SetStr(attrs, semconv.AttrApiVersion, str(props, "apiVersion"))
-	telemetry.SetStr(attrs, semconv.AttrUserAgent, str(props, "userAgent"))
+	telemetry.SetStr(attrs, semconv.AttrRequestMethod, collectors.Str(props, "requestMethod"))
+	telemetry.SetStr(attrs, semconv.AttrRequestUri, collectors.Str(props, "requestUri"))
+	telemetry.SetStr(attrs, semconv.AttrApiVersion, collectors.Str(props, "apiVersion"))
+	telemetry.SetStr(attrs, semconv.AttrUserAgent, collectors.Str(props, "userAgent"))
 
 	// Numbers come from properties, never from the top level: the SAME record
 	// carries durationMs as a string ("497815") at the top and as an int
@@ -194,26 +194,26 @@ func mapActivity(rec map[string]any) (telemetry.Event, bool) {
 	// Caller identity. A call is either app-only (servicePrincipalId) or
 	// delegated (userId) — never both — and C_Idtyp says which.
 	telemetry.SetStr(attrs, semconv.AttrAppId, callerAppID(rec))
-	telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, str(props, "servicePrincipalId"))
-	telemetry.SetStr(attrs, semconv.AttrUserId, str(props, "userId"))
-	telemetry.SetStr(attrs, semconv.AttrUserPrincipalObjectId, str(props, "UserPrincipalObjectID"))
-	telemetry.SetStr(attrs, semconv.AttrIdentityType, str(props, "C_Idtyp"))
-	telemetry.SetStr(attrs, semconv.AttrIdentityProvider, str(props, "identityProvider"))
-	telemetry.SetStr(attrs, semconv.AttrTokenIssuedAt, str(props, "tokenIssuedAt"))
+	telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, collectors.Str(props, "servicePrincipalId"))
+	telemetry.SetStr(attrs, semconv.AttrUserId, collectors.Str(props, "userId"))
+	telemetry.SetStr(attrs, semconv.AttrUserPrincipalObjectId, collectors.Str(props, "UserPrincipalObjectID"))
+	telemetry.SetStr(attrs, semconv.AttrIdentityType, collectors.Str(props, "C_Idtyp"))
+	telemetry.SetStr(attrs, semconv.AttrIdentityProvider, collectors.Str(props, "identityProvider"))
+	telemetry.SetStr(attrs, semconv.AttrTokenIssuedAt, collectors.Str(props, "tokenIssuedAt"))
 
 	// roles/scopes/wids arrive space-separated in one string. Splitting them
 	// makes "which app used which permission" a filter rather than a substring
 	// search.
-	telemetry.SetList(attrs, semconv.AttrRoles, str(props, "roles"))
-	telemetry.SetList(attrs, semconv.AttrScopes, str(props, "scopes"))
-	telemetry.SetList(attrs, semconv.AttrWids, str(props, "wids"))
+	telemetry.SetList(attrs, semconv.AttrRoles, collectors.Str(props, "roles"))
+	telemetry.SetList(attrs, semconv.AttrScopes, collectors.Str(props, "scopes"))
+	telemetry.SetList(attrs, semconv.AttrWids, collectors.Str(props, "wids"))
 
-	ip := str(props, "ipAddress")
+	ip := collectors.Str(props, "ipAddress")
 	if ip == "" {
-		ip = str(rec, "callerIpAddress")
+		ip = collectors.Str(rec, "callerIpAddress")
 	}
 	telemetry.SetStr(attrs, semconv.AttrCallerIpAddress, ip)
-	telemetry.SetStr(attrs, semconv.AttrLocation, str(rec, "location"))
+	telemetry.SetStr(attrs, semconv.AttrLocation, collectors.Str(rec, "location"))
 	if v, ok := props["isReplay"].(bool); ok {
 		attrs[semconv.AttrIsReplay] = v
 	}
@@ -252,7 +252,7 @@ func severity(status int) telemetry.Severity {
 // silently misplacing it — and these records are routinely backfilled hours
 // late, so that is not a hypothetical.
 func eventTime(rec, props map[string]any) time.Time {
-	for _, raw := range []string{str(rec, "time"), str(props, "timeGenerated")} {
+	for _, raw := range []string{collectors.Str(rec, "time"), collectors.Str(props, "timeGenerated")} {
 		if raw == "" {
 			continue
 		}
@@ -267,11 +267,11 @@ func eventTime(rec, props map[string]any) time.Time {
 // (without the host or query string, which live in the request_uri attribute),
 // the status, and how long it took.
 func body(props map[string]any, status int) string {
-	method := str(props, "requestMethod")
+	method := collectors.Str(props, "requestMethod")
 	if method == "" {
 		method = "?"
 	}
-	path := str(props, "requestUri")
+	path := collectors.Str(props, "requestUri")
 	if u, err := url.Parse(path); err == nil && u.Path != "" {
 		path = u.Path
 	}
@@ -294,16 +294,6 @@ func durationMillis(props map[string]any) (float64, bool) {
 }
 
 // --- small defensive accessors for untyped JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
-}
 
 // intOf reads a JSON number (which decodes as float64) as an int.
 func intOf(m map[string]any, key string) (int, bool) {

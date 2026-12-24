@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+
+	"github.com/rknightion/graph2otel/internal/collectors"
 )
 
 // blobAuditRecord is a diagnostic-settings AuditLogs envelope shaped after a
@@ -52,7 +54,7 @@ func TestMapBlobDirectoryAuditReusesMapperAndBindsTimestamp(t *testing.T) {
 	}
 
 	// Same record the polled path would produce (delegation, not a second mapper).
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	_, want := mapDirectoryAudit(props)
 	if ev.Attrs["id"] != want.Attrs["id"] || ev.Attrs["id"] != "Sync_abc_1234" {
 		t.Errorf("id attr = %q, want %q (delegated to mapDirectoryAudit)", ev.Attrs["id"], want.Attrs["id"])

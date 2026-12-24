@@ -91,7 +91,7 @@ func (f *fakeEXO) InvokeFull(_ context.Context, cmdlet string, params map[string
 
 	var kept []map[string]any
 	for _, r := range f.rows {
-		rt, err := time.Parse(time.RFC3339, str(r, fieldReceived))
+		rt, err := time.Parse(time.RFC3339, collectors.Str(r, fieldReceived))
 		if err != nil {
 			// A row with an unparseable Received is served regardless; the
 			// collector decides what to do with it.
@@ -105,7 +105,7 @@ func (f *fakeEXO) InvokeFull(_ context.Context, cmdlet string, params map[string
 			if rt.After(end) {
 				continue
 			}
-			if rt.Equal(end) && str(r, fieldRecipientAddress) < startRecipient {
+			if rt.Equal(end) && collectors.Str(r, fieldRecipientAddress) < startRecipient {
 				continue
 			}
 		} else if rt.After(end) {
@@ -114,11 +114,11 @@ func (f *fakeEXO) InvokeFull(_ context.Context, cmdlet string, params map[string
 		kept = append(kept, r)
 	}
 	sort.SliceStable(kept, func(i, j int) bool {
-		ri, rj := str(kept[i], fieldReceived), str(kept[j], fieldReceived)
+		ri, rj := collectors.Str(kept[i], fieldReceived), collectors.Str(kept[j], fieldReceived)
 		if ri != rj {
 			return ri > rj // Received descending
 		}
-		return str(kept[i], fieldRecipientAddress) < str(kept[j], fieldRecipientAddress)
+		return collectors.Str(kept[i], fieldRecipientAddress) < collectors.Str(kept[j], fieldRecipientAddress)
 	})
 
 	res := exoclient.InvokeResult{Warnings: []string{}}

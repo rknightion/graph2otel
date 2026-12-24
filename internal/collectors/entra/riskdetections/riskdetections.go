@@ -111,10 +111,10 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // requestId, activity) simply omits that attribute rather than emitting an
 // empty one.
 func mapRiskDetection(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	riskEventType := str(rec, "riskEventType")
-	riskLevel := str(rec, "riskLevel")
-	userPrincipalName := str(rec, "userPrincipalName")
+	id := collectors.Str(rec, "id")
+	riskEventType := collectors.Str(rec, "riskEventType")
+	riskLevel := collectors.Str(rec, "riskLevel")
+	userPrincipalName := collectors.Str(rec, "userPrincipalName")
 
 	// No risk_type attribute is emitted, and one must not be re-added here.
 	//
@@ -146,27 +146,27 @@ func mapRiskDetection(rec map[string]any) (string, telemetry.Event) {
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrRiskEventType, riskEventType)
 	telemetry.SetStr(attrs, semconv.AttrRiskLevel, riskLevel)
-	telemetry.SetStr(attrs, semconv.AttrRiskState, str(rec, "riskState"))
-	telemetry.SetStr(attrs, semconv.AttrRiskDetail, str(rec, "riskDetail"))
-	telemetry.SetStr(attrs, semconv.AttrDetectionTimingType, str(rec, "detectionTimingType"))
-	telemetry.SetStr(attrs, semconv.AttrSource, str(rec, "source"))
-	telemetry.SetStr(attrs, semconv.AttrIpAddress, str(rec, "ipAddress"))
+	telemetry.SetStr(attrs, semconv.AttrRiskState, collectors.Str(rec, "riskState"))
+	telemetry.SetStr(attrs, semconv.AttrRiskDetail, collectors.Str(rec, "riskDetail"))
+	telemetry.SetStr(attrs, semconv.AttrDetectionTimingType, collectors.Str(rec, "detectionTimingType"))
+	telemetry.SetStr(attrs, semconv.AttrSource, collectors.Str(rec, "source"))
+	telemetry.SetStr(attrs, semconv.AttrIpAddress, collectors.Str(rec, "ipAddress"))
 	telemetry.SetStr(attrs, semconv.AttrUserPrincipalName, userPrincipalName)
-	telemetry.SetStr(attrs, semconv.AttrUserId, str(rec, "userId"))
-	telemetry.SetStr(attrs, semconv.AttrUserDisplayName, str(rec, "userDisplayName"))
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(rec, "correlationId"))
-	telemetry.SetStr(attrs, semconv.AttrRequestId, str(rec, "requestId"))
-	telemetry.SetStr(attrs, semconv.AttrActivity, str(rec, "activity"))
+	telemetry.SetStr(attrs, semconv.AttrUserId, collectors.Str(rec, "userId"))
+	telemetry.SetStr(attrs, semconv.AttrUserDisplayName, collectors.Str(rec, "userDisplayName"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(rec, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrRequestId, collectors.Str(rec, "requestId"))
+	telemetry.SetStr(attrs, semconv.AttrActivity, collectors.Str(rec, "activity"))
 	// tokenIssuerType ("AzureAD" live) separates cloud-issued from federated
 	// tokens on a risk event — the pivot for "is our federated IdP the one
 	// producing these" (#159). Bounded vocabulary, but log-only like everything
 	// else here: this package emits no metrics.
-	telemetry.SetStr(attrs, semconv.AttrTokenIssuerType, str(rec, "tokenIssuerType"))
+	telemetry.SetStr(attrs, semconv.AttrTokenIssuerType, collectors.Str(rec, "tokenIssuerType"))
 
-	if loc := nested(rec, "location"); loc != nil {
-		telemetry.SetStr(attrs, semconv.AttrLocationCity, str(loc, "city"))
-		telemetry.SetStr(attrs, semconv.AttrLocationState, str(loc, "state"))
-		telemetry.SetStr(attrs, semconv.AttrLocationCountryOrRegion, str(loc, "countryOrRegion"))
+	if loc := collectors.Nested(rec, "location"); loc != nil {
+		telemetry.SetStr(attrs, semconv.AttrLocationCity, collectors.Str(loc, "city"))
+		telemetry.SetStr(attrs, semconv.AttrLocationState, collectors.Str(loc, "state"))
+		telemetry.SetStr(attrs, semconv.AttrLocationCountryOrRegion, collectors.Str(loc, "countryOrRegion"))
 
 		// geoCoordinates feed impossible-travel and geofencing rules, which
 		// cannot work off city/country strings (#159).
@@ -180,7 +180,7 @@ func mapRiskDetection(rec map[string]any) (string, telemetry.Event) {
 		// Only latitude/longitude are mapped. The Graph docs also list an
 		// altitude on geoCoordinates; it is NOT on the live record, so it is
 		// unverified and stays unmapped rather than invented (#142).
-		if geo := nested(loc, "geoCoordinates"); geo != nil {
+		if geo := collectors.Nested(loc, "geoCoordinates"); geo != nil {
 			telemetry.SetNum(attrs, semconv.AttrLocationLatitude, geo, "latitude")
 			telemetry.SetNum(attrs, semconv.AttrLocationLongitude, geo, "longitude")
 		}
@@ -212,18 +212,6 @@ func severityFor(riskLevel string) telemetry.Severity {
 	default:
 		return telemetry.SeverityInfo
 	}
-}
-
-// --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
 }
 
 func init() {

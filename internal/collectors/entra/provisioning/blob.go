@@ -65,7 +65,7 @@ func blobPrefix(tenantID string) string {
 // to). The dedupe id is discarded (byte-offset cursor, #138). No timestamp
 // fallback — an unparseable time drops the record rather than mis-dating it.
 func mapBlobProvisioning(rec map[string]any) (telemetry.Event, bool) {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return telemetry.Event{}, false
 	}
@@ -82,7 +82,7 @@ func mapBlobProvisioning(rec map[string]any) (telemetry.Event, bool) {
 // as an instant, never string-compared (#135). No fallback to the envelope
 // `time`.
 func blobEventTime(props map[string]any) (time.Time, bool) {
-	raw := str(props, "activityDateTime")
+	raw := collectors.Str(props, "activityDateTime")
 	if raw == "" {
 		return time.Time{}, false
 	}

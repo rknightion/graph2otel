@@ -76,7 +76,7 @@ func newCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 // silently claiming a compliance alert happened now. blobpipeline still consumes
 // the bytes, so a rejected record never stalls the cursor.
 func mapRecord(rec map[string]any) (telemetry.Event, bool) {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return telemetry.Event{}, false
 	}
@@ -86,23 +86,23 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	}
 
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrIntuneAccountId, str(props, "IntuneAccountId"))
-	telemetry.SetStr(attrs, semconv.AttrAlertDisplayName, str(props, "AlertDisplayName"))
-	telemetry.SetStr(attrs, semconv.AttrAlertType, str(props, "AlertType"))
-	telemetry.SetStr(attrs, semconv.AttrDescription, str(props, "Description"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceDnsDomain, str(props, "DeviceDnsDomain"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceHostName, str(props, "DeviceHostName"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceId, str(props, "IntuneDeviceId"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceName, str(props, "DeviceName"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceNetBiosName, str(props, "DeviceNetBiosName"))
-	telemetry.SetStr(attrs, semconv.AttrOperatingSystem, str(props, "DeviceOperatingSystem"))
-	telemetry.SetStr(attrs, semconv.AttrScaleUnit, str(props, "ScaleUnit"))
-	telemetry.SetStr(attrs, semconv.AttrScenarioName, str(props, "ScenarioName"))
-	telemetry.SetStr(attrs, semconv.AttrUserName, str(props, "UserName"))
-	telemetry.SetStr(attrs, semconv.AttrUpnSuffix, str(props, "UPNSuffix"))
-	telemetry.SetStr(attrs, semconv.AttrUserDisplayName, str(props, "UserDisplayName"))
-	telemetry.SetStr(attrs, semconv.AttrIntuneUserId, str(props, "IntuneUserId"))
-	telemetry.SetStr(attrs, semconv.AttrOperationalLogCategory, str(props, "OperationalLogCategory"))
+	telemetry.SetStr(attrs, semconv.AttrIntuneAccountId, collectors.Str(props, "IntuneAccountId"))
+	telemetry.SetStr(attrs, semconv.AttrAlertDisplayName, collectors.Str(props, "AlertDisplayName"))
+	telemetry.SetStr(attrs, semconv.AttrAlertType, collectors.Str(props, "AlertType"))
+	telemetry.SetStr(attrs, semconv.AttrDescription, collectors.Str(props, "Description"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceDnsDomain, collectors.Str(props, "DeviceDnsDomain"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceHostName, collectors.Str(props, "DeviceHostName"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceId, collectors.Str(props, "IntuneDeviceId"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceName, collectors.Str(props, "DeviceName"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceNetBiosName, collectors.Str(props, "DeviceNetBiosName"))
+	telemetry.SetStr(attrs, semconv.AttrOperatingSystem, collectors.Str(props, "DeviceOperatingSystem"))
+	telemetry.SetStr(attrs, semconv.AttrScaleUnit, collectors.Str(props, "ScaleUnit"))
+	telemetry.SetStr(attrs, semconv.AttrScenarioName, collectors.Str(props, "ScenarioName"))
+	telemetry.SetStr(attrs, semconv.AttrUserName, collectors.Str(props, "UserName"))
+	telemetry.SetStr(attrs, semconv.AttrUpnSuffix, collectors.Str(props, "UPNSuffix"))
+	telemetry.SetStr(attrs, semconv.AttrUserDisplayName, collectors.Str(props, "UserDisplayName"))
+	telemetry.SetStr(attrs, semconv.AttrIntuneUserId, collectors.Str(props, "IntuneUserId"))
+	telemetry.SetStr(attrs, semconv.AttrOperationalLogCategory, collectors.Str(props, "OperationalLogCategory"))
 
 	return telemetry.Event{
 		Name: eventName,
@@ -120,7 +120,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 // on the live sample). If NEITHER parses it returns ok=false so the record is
 // dropped rather than stamped at ingest time.
 func eventTime(rec, props map[string]any) (time.Time, bool) {
-	for _, raw := range []string{str(props, "StartTimeUtc"), str(rec, "time")} {
+	for _, raw := range []string{collectors.Str(props, "StartTimeUtc"), collectors.Str(rec, "time")} {
 		if raw == "" {
 			continue
 		}
@@ -135,19 +135,7 @@ func eventTime(rec, props map[string]any) (time.Time, bool) {
 // fired on, and the failing-rule Description.
 func body(props map[string]any) string {
 	return fmt.Sprintf("%s: %s - %s",
-		str(props, "AlertType"), str(props, "DeviceName"), str(props, "Description"))
-}
-
-// --- small defensive accessors for untyped JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
+		collectors.Str(props, "AlertType"), collectors.Str(props, "DeviceName"), collectors.Str(props, "Description"))
 }
 
 func init() {

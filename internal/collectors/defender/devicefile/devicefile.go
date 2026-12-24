@@ -91,7 +91,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 
 	return telemetry.Event{
 		Name:      eventName,
-		Body:      fmt.Sprintf("%s %s on %s", defender.Str(props, "ActionType"), defender.Str(props, "FileName"), defender.Str(props, "DeviceName")),
+		Body:      fmt.Sprintf("%s %s on %s", collectors.Str(props, "ActionType"), collectors.Str(props, "FileName"), collectors.Str(props, "DeviceName")),
 		Severity:  telemetry.SeverityInfo,
 		Timestamp: ts,
 		Attrs:     attrs,

@@ -184,57 +184,57 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // and severity is what makes it selectable without knowing the attribute
 // vocabulary. It is also why the volume gate exists.
 func mapTrafficRecord(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "transactionId")
-	action := str(rec, "action")
-	trafficType := str(rec, "trafficType")
-	fqdn := str(rec, "destinationFQDN")
+	id := collectors.Str(rec, "transactionId")
+	action := collectors.Str(rec, "action")
+	trafficType := collectors.Str(rec, "trafficType")
+	fqdn := collectors.Str(rec, "destinationFQDN")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrTransactionId, id)
-	telemetry.SetStr(attrs, semconv.AttrConnectionId, str(rec, "connectionId"))
-	telemetry.SetStr(attrs, semconv.AttrSessionId, str(rec, "sessionId"))
+	telemetry.SetStr(attrs, semconv.AttrConnectionId, collectors.Str(rec, "connectionId"))
+	telemetry.SetStr(attrs, semconv.AttrSessionId, collectors.Str(rec, "sessionId"))
 	telemetry.SetStr(attrs, semconv.AttrTrafficType, trafficType)
-	telemetry.SetStr(attrs, semconv.AttrDeviceCategory, str(rec, "deviceCategory"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceCategory, collectors.Str(rec, "deviceCategory"))
 	telemetry.SetStr(attrs, semconv.AttrAction, action)
 
 	// Destination. The FQDN is the field an investigation starts from; the IP
 	// and URL are populated only when GSA resolved them (3 and 9 of 3,000
 	// observed rows respectively).
 	telemetry.SetStr(attrs, semconv.AttrDestinationFqdn, fqdn)
-	telemetry.SetStr(attrs, semconv.AttrDestinationIpAddress, str(rec, "destinationIp"))
-	telemetry.SetStr(attrs, semconv.AttrDestinationUrl, str(rec, "destinationUrl"))
+	telemetry.SetStr(attrs, semconv.AttrDestinationIpAddress, collectors.Str(rec, "destinationIp"))
+	telemetry.SetStr(attrs, semconv.AttrDestinationUrl, collectors.Str(rec, "destinationUrl"))
 	setInt(attrs, semconv.AttrDestinationPort, num(rec, "destinationPort"))
 
 	// Source and client.
-	telemetry.SetStr(attrs, semconv.AttrSourceIp, str(rec, "sourceIp"))
+	telemetry.SetStr(attrs, semconv.AttrSourceIp, collectors.Str(rec, "sourceIp"))
 	setInt(attrs, semconv.AttrSourcePort, num(rec, "sourcePort"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceId, str(rec, "deviceId"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceOperatingSystem, str(rec, "deviceOperatingSystem"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceOperatingSystemVersion, str(rec, "deviceOperatingSystemVersion"))
-	telemetry.SetStr(attrs, semconv.AttrAgentVersion, str(rec, "agentVersion"))
-	telemetry.SetStr(attrs, semconv.AttrInitiatingProcessName, str(rec, "initiatingProcessName"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceId, collectors.Str(rec, "deviceId"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceOperatingSystem, collectors.Str(rec, "deviceOperatingSystem"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceOperatingSystemVersion, collectors.Str(rec, "deviceOperatingSystemVersion"))
+	telemetry.SetStr(attrs, semconv.AttrAgentVersion, collectors.Str(rec, "agentVersion"))
+	telemetry.SetStr(attrs, semconv.AttrInitiatingProcessName, collectors.Str(rec, "initiatingProcessName"))
 
 	// Identity. Empty on service-originated traffic, which is a real
 	// distinction from a user connection and must stay absent rather than
 	// become an empty-string principal.
-	telemetry.SetStr(attrs, semconv.AttrUserId, str(rec, "userId"))
-	telemetry.SetStr(attrs, semconv.AttrUserPrincipalName, str(rec, "userPrincipalName"))
+	telemetry.SetStr(attrs, semconv.AttrUserId, collectors.Str(rec, "userId"))
+	telemetry.SetStr(attrs, semconv.AttrUserPrincipalName, collectors.Str(rec, "userPrincipalName"))
 
 	// Protocol.
-	telemetry.SetStr(attrs, semconv.AttrTransportProtocol, str(rec, "transportProtocol"))
-	telemetry.SetStr(attrs, semconv.AttrNetworkProtocol, str(rec, "networkProtocol"))
-	telemetry.SetStr(attrs, semconv.AttrApplicationProtocol, str(rec, "applicationProtocol"))
-	telemetry.SetStr(attrs, semconv.AttrHttpMethod, str(rec, "httpMethod"))
-	telemetry.SetStr(attrs, semconv.AttrUserAgent, str(rec, "httpUserAgent"))
+	telemetry.SetStr(attrs, semconv.AttrTransportProtocol, collectors.Str(rec, "transportProtocol"))
+	telemetry.SetStr(attrs, semconv.AttrNetworkProtocol, collectors.Str(rec, "networkProtocol"))
+	telemetry.SetStr(attrs, semconv.AttrApplicationProtocol, collectors.Str(rec, "applicationProtocol"))
+	telemetry.SetStr(attrs, semconv.AttrHttpMethod, collectors.Str(rec, "httpMethod"))
+	telemetry.SetStr(attrs, semconv.AttrUserAgent, collectors.Str(rec, "httpUserAgent"))
 	setInt(attrs, semconv.AttrResponseCode, num(rec, "responseCode"))
 
 	// Which policy decided this, on both the filtering and TLS axes.
-	telemetry.SetStr(attrs, semconv.AttrPolicyId, str(rec, "policyId"))
-	telemetry.SetStr(attrs, semconv.AttrPolicyName, str(rec, "policyName"))
-	telemetry.SetStr(attrs, semconv.AttrPolicyRuleId, str(rec, "policyRuleId"))
-	telemetry.SetStr(attrs, semconv.AttrPolicyRuleName, str(rec, "policyRuleName"))
-	telemetry.SetStr(attrs, semconv.AttrFilteringProfileId, str(rec, "filteringProfileId"))
-	telemetry.SetStr(attrs, semconv.AttrFilteringProfileName, str(rec, "filteringProfileName"))
+	telemetry.SetStr(attrs, semconv.AttrPolicyId, collectors.Str(rec, "policyId"))
+	telemetry.SetStr(attrs, semconv.AttrPolicyName, collectors.Str(rec, "policyName"))
+	telemetry.SetStr(attrs, semconv.AttrPolicyRuleId, collectors.Str(rec, "policyRuleId"))
+	telemetry.SetStr(attrs, semconv.AttrPolicyRuleName, collectors.Str(rec, "policyRuleName"))
+	telemetry.SetStr(attrs, semconv.AttrFilteringProfileId, collectors.Str(rec, "filteringProfileId"))
+	telemetry.SetStr(attrs, semconv.AttrFilteringProfileName, collectors.Str(rec, "filteringProfileName"))
 
 	// Byte counters are emitted unconditionally, including zero: a blocked
 	// connection genuinely transferred nothing, and that measured zero is the
@@ -242,9 +242,9 @@ func mapTrafficRecord(rec map[string]any) (string, telemetry.Event) {
 	attrs[semconv.AttrSentBytes] = numOrZero(rec, "sentBytes")
 	attrs[semconv.AttrReceivedBytes] = numOrZero(rec, "receivedBytes")
 
-	telemetry.SetStr(attrs, semconv.AttrOperationStatus, str(rec, "operationStatus"))
-	telemetry.SetStr(attrs, semconv.AttrThreatType, str(rec, "threatType"))
-	telemetry.SetStr(attrs, semconv.AttrPopProcessingRegion, str(rec, "popProcessingRegion"))
+	telemetry.SetStr(attrs, semconv.AttrOperationStatus, collectors.Str(rec, "operationStatus"))
+	telemetry.SetStr(attrs, semconv.AttrThreatType, collectors.Str(rec, "threatType"))
+	telemetry.SetStr(attrs, semconv.AttrPopProcessingRegion, collectors.Str(rec, "popProcessingRegion"))
 
 	// isAgentic is null on microsoft365 rows and false on internet ones —
 	// "GSA did not evaluate this" and "GSA decided no" are different facts.
@@ -254,19 +254,19 @@ func mapTrafficRecord(rec map[string]any) (string, telemetry.Event) {
 
 	// destinationWebCategory.name arrives comma-joined and is kept verbatim:
 	// the wire's own grouping is the datum (#322).
-	if cat := nested(rec, "destinationWebCategory"); cat != nil {
-		telemetry.SetStr(attrs, semconv.AttrDestinationWebCategory, str(cat, "name"))
+	if cat := collectors.Nested(rec, "destinationWebCategory"); cat != nil {
+		telemetry.SetStr(attrs, semconv.AttrDestinationWebCategory, collectors.Str(cat, "name"))
 	}
 
 	// tlsDetails is present on the large majority of rows here, so its
 	// absence — not its presence — is the case worth noticing.
-	if tls := nested(rec, "tlsDetails"); tls != nil {
-		telemetry.SetStr(attrs, semconv.AttrTlsAction, str(tls, "action"))
-		telemetry.SetStr(attrs, semconv.AttrTlsStatus, str(tls, "status"))
-		telemetry.SetStr(attrs, semconv.AttrTlsPolicyId, str(tls, "policyId"))
-		telemetry.SetStr(attrs, semconv.AttrTlsPolicyName, str(tls, "policyName"))
-		telemetry.SetStr(attrs, semconv.AttrTlsRuleId, str(tls, "ruleId"))
-		telemetry.SetStr(attrs, semconv.AttrTlsRuleName, str(tls, "ruleName"))
+	if tls := collectors.Nested(rec, "tlsDetails"); tls != nil {
+		telemetry.SetStr(attrs, semconv.AttrTlsAction, collectors.Str(tls, "action"))
+		telemetry.SetStr(attrs, semconv.AttrTlsStatus, collectors.Str(tls, "status"))
+		telemetry.SetStr(attrs, semconv.AttrTlsPolicyId, collectors.Str(tls, "policyId"))
+		telemetry.SetStr(attrs, semconv.AttrTlsPolicyName, collectors.Str(tls, "policyName"))
+		telemetry.SetStr(attrs, semconv.AttrTlsRuleId, collectors.Str(tls, "ruleId"))
+		telemetry.SetStr(attrs, semconv.AttrTlsRuleName, collectors.Str(tls, "ruleName"))
 	}
 
 	sev := telemetry.SeverityInfo
@@ -276,7 +276,7 @@ func mapTrafficRecord(rec map[string]any) (string, telemetry.Event) {
 
 	dest := fqdn
 	if dest == "" {
-		dest = str(rec, "destinationIp")
+		dest = collectors.Str(rec, "destinationIp")
 	}
 	if dest == "" {
 		dest = "unknown destination"
@@ -306,16 +306,6 @@ func actionVerb(action string) string {
 }
 
 // --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
-}
 
 // num returns the numeric value when the wire carried one, as a pointer, so an
 // absent or null field stays distinguishable from a real zero. Every JSON

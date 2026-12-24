@@ -89,7 +89,7 @@ func newCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 // Every field read here was verified against a live sample captured as
 // graph2otel-poller (2026-07-17, #134); nothing below is inferred from docs.
 func mapRecord(rec map[string]any) (telemetry.Event, bool) {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return telemetry.Event{}, false
 	}
@@ -109,18 +109,18 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 
 	// applicationId is the app that OWNS the change-notification subscription —
 	// the persistence / supply-chain signal — so it is the load-bearing id here.
-	telemetry.SetStr(attrs, semconv.AttrApplicationId, str(props, "applicationId"))
-	telemetry.SetStr(attrs, semconv.AttrSubscriptionId, str(props, "subscriptionId"))
-	telemetry.SetStr(attrs, semconv.AttrWorkloadNamespace, str(props, "workloadNamespace"))
-	telemetry.SetStr(attrs, semconv.AttrOperationType, str(props, "operationType"))
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(props, "correlationId"))
-	telemetry.SetStr(attrs, semconv.AttrContextId, str(props, "contextId"))
-	telemetry.SetStr(attrs, semconv.AttrResultDescription, str(props, "resultDescription"))
-	telemetry.SetStr(attrs, semconv.AttrAccountType, str(props, "accountType"))
+	telemetry.SetStr(attrs, semconv.AttrApplicationId, collectors.Str(props, "applicationId"))
+	telemetry.SetStr(attrs, semconv.AttrSubscriptionId, collectors.Str(props, "subscriptionId"))
+	telemetry.SetStr(attrs, semconv.AttrWorkloadNamespace, collectors.Str(props, "workloadNamespace"))
+	telemetry.SetStr(attrs, semconv.AttrOperationType, collectors.Str(props, "operationType"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(props, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrContextId, collectors.Str(props, "contextId"))
+	telemetry.SetStr(attrs, semconv.AttrResultDescription, collectors.Str(props, "resultDescription"))
+	telemetry.SetStr(attrs, semconv.AttrAccountType, collectors.Str(props, "accountType"))
 
-	location := str(props, "location")
+	location := collectors.Str(props, "location")
 	if location == "" {
-		location = str(rec, "location")
+		location = collectors.Str(rec, "location")
 	}
 	telemetry.SetStr(attrs, semconv.AttrLocation, location)
 
@@ -161,7 +161,7 @@ func severity(status int) telemetry.Severity {
 // instant (byte-identical in the live sample). Returns the zero time when neither
 // parses, which mapRecord turns into a drop.
 func eventTime(rec, props map[string]any) time.Time {
-	for _, raw := range []string{str(props, "timeGenerated"), str(rec, "time")} {
+	for _, raw := range []string{collectors.Str(props, "timeGenerated"), collectors.Str(rec, "time")} {
 		if raw == "" {
 			continue
 		}
@@ -176,25 +176,15 @@ func eventTime(rec, props map[string]any) time.Time {
 // field lives in neither the body nor an attribute of its own — the operation
 // type and the result description together say what happened without the noise.
 func body(props map[string]any) string {
-	op := str(props, "operationType")
+	op := collectors.Str(props, "operationType")
 	if op == "" {
 		op = "?"
 	}
-	desc := str(props, "resultDescription")
+	desc := collectors.Str(props, "resultDescription")
 	return fmt.Sprintf("%s: %s", op, desc)
 }
 
 // --- small defensive accessors for untyped JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
-}
 
 // intOf reads a JSON number (which decodes as float64) as an int.
 func intOf(m map[string]any, key string) (int, bool) {

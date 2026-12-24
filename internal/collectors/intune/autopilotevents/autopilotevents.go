@@ -118,27 +118,27 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // record missing an optional field (e.g. enrollmentFailureDetails on a
 // success) simply omits that attribute rather than emitting an empty one.
 func mapAutopilotEvent(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	deviceID := str(rec, "deviceId")
-	serial := str(rec, "deviceSerialNumber")
-	deploymentState := str(rec, "deploymentState")
-	deviceSetupStatus := str(rec, "deviceSetupStatus")
-	accountSetupStatus := str(rec, "accountSetupStatus")
-	failureDetails := str(rec, "enrollmentFailureDetails")
+	id := collectors.Str(rec, "id")
+	deviceID := collectors.Str(rec, "deviceId")
+	serial := collectors.Str(rec, "deviceSerialNumber")
+	deploymentState := collectors.Str(rec, "deploymentState")
+	deviceSetupStatus := collectors.Str(rec, "deviceSetupStatus")
+	accountSetupStatus := collectors.Str(rec, "accountSetupStatus")
+	failureDetails := collectors.Str(rec, "enrollmentFailureDetails")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrDeviceId, deviceID)
 	telemetry.SetStr(attrs, semconv.AttrDeviceSerialNumber, serial)
-	telemetry.SetStr(attrs, semconv.AttrEnrollmentType, str(rec, "enrollmentType"))
+	telemetry.SetStr(attrs, semconv.AttrEnrollmentType, collectors.Str(rec, "enrollmentType"))
 	telemetry.SetStr(attrs, semconv.AttrDeploymentState, deploymentState)
 	telemetry.SetStr(attrs, semconv.AttrDeviceSetupStatus, deviceSetupStatus)
 	telemetry.SetStr(attrs, semconv.AttrAccountSetupStatus, accountSetupStatus)
 	telemetry.SetStr(attrs, semconv.AttrEnrollmentFailureDetails, failureDetails)
 
-	telemetry.SetDurationSeconds(attrs, semconv.AttrDeploymentDurationSeconds, str(rec, "deploymentDuration"))
-	telemetry.SetDurationSeconds(attrs, semconv.AttrDeviceSetupDurationSeconds, str(rec, "deviceSetupDuration"))
-	telemetry.SetDurationSeconds(attrs, semconv.AttrAccountSetupDurationSeconds, str(rec, "accountSetupDuration"))
+	telemetry.SetDurationSeconds(attrs, semconv.AttrDeploymentDurationSeconds, collectors.Str(rec, "deploymentDuration"))
+	telemetry.SetDurationSeconds(attrs, semconv.AttrDeviceSetupDurationSeconds, collectors.Str(rec, "deviceSetupDuration"))
+	telemetry.SetDurationSeconds(attrs, semconv.AttrAccountSetupDurationSeconds, collectors.Str(rec, "accountSetupDuration"))
 
 	return id, telemetry.Event{
 		Name:     eventName,
@@ -189,13 +189,6 @@ func severityFor(deploymentState, deviceSetupStatus, accountSetupStatus, failure
 // isFailure reports whether a phase status string indicates failure.
 func isFailure(status string) bool {
 	return strings.Contains(strings.ToLower(status), "fail")
-}
-
-// --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

@@ -368,7 +368,7 @@ func policyTwin(policyType string, r map[string]any) telemetry.Event {
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrPolicyType, policyType)
 	for _, f := range twinStrFields {
-		telemetry.SetStr(attrs, f.attr, str(r, f.src))
+		telemetry.SetStr(attrs, f.attr, collectors.Str(r, f.src))
 	}
 	for _, f := range twinNumFields {
 		telemetry.SetNum(attrs, f.attr, r, f.src)
@@ -384,24 +384,16 @@ func policyTwin(policyType string, r map[string]any) telemetry.Event {
 		sev = telemetry.SeverityWarn
 	}
 
-	name := str(r, "Name")
+	name := collectors.Str(r, "Name")
 	if name == "" {
 		name = "unknown"
 	}
 	return telemetry.Event{
 		Name:     eventName,
-		Body:     fmt.Sprintf("mdo %s policy %q (recommended=%s)", policyType, name, str(r, "RecommendedPolicyType")),
+		Body:     fmt.Sprintf("mdo %s policy %q (recommended=%s)", policyType, name, collectors.Str(r, "RecommendedPolicyType")),
 		Severity: sev,
 		Attrs:    attrs,
 	}
-}
-
-// str reads a string column, "" when absent or non-string. The API decorates
-// several columns with sidecar "<Name>@data.type"/"<Name>@odata.type" keys;
-// reading by exact name ignores them.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

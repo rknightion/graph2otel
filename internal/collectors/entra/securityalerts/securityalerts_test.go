@@ -60,7 +60,7 @@ func depsWith(t *testing.T, f *recordingFetcher) collectors.WindowDeps {
 //
 // Note the nulls: determination, classification, assignedTo, alertPolicyId,
 // actorDisplayName, threatDisplayName and threatFamilyName arrive as JSON
-// `null`, NOT absent. str()'s type assertion yields "" for them and setStr
+// `null`, NOT absent. collectors.Str()'s type assertion yields "" for them and setStr
 // drops the attribute, so absent and null behave alike — but a mapper reaching
 // into one as a nested object would panic.
 //
@@ -157,7 +157,7 @@ func TestMapAlertLiveRecord(t *testing.T) {
 // change alone — it guards the FIXTURE, which is the thing that was wrong.
 func TestWireStatusIsNewNotNewAlert(t *testing.T) {
 	rec := liveAlertRecord(t)
-	if got := str(rec, "status"); got == "newAlert" {
+	if got := collectors.Str(rec, "status"); got == "newAlert" {
 		t.Errorf("live fixture status = %q — that is the legacy /security/alerts enum.\n"+
 			"alerts_v2 sends \"new\". A fixture carrying it is docs-derived, not measured (#165).", got)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 )
@@ -33,24 +34,24 @@ const (
 func addTeamsAttrs(attrs telemetry.Attrs, rec map[string]any) {
 	// FetchContent decodes wire numbers as float64. Only the measured Teams
 	// schema (type 25) has these fields; type 57 stays on the generic envelope.
-	if str(rec, "Workload") != "MicrosoftTeams" || rec["RecordType"] != float64(25) {
+	if collectors.Str(rec, "Workload") != "MicrosoftTeams" || rec["RecordType"] != float64(25) {
 		return
 	}
-	telemetry.SetStr(attrs, semconv.AttrTeamGuid, str(rec, "TeamGuid"))
-	telemetry.SetStr(attrs, semconv.AttrTeamName, str(rec, "TeamName"))
-	telemetry.SetStr(attrs, semconv.AttrChannelGuid, str(rec, "ChannelGuid"))
-	telemetry.SetStr(attrs, semconv.AttrChannelName, str(rec, "ChannelName"))
+	telemetry.SetStr(attrs, semconv.AttrTeamGuid, collectors.Str(rec, "TeamGuid"))
+	telemetry.SetStr(attrs, semconv.AttrTeamName, collectors.Str(rec, "TeamName"))
+	telemetry.SetStr(attrs, semconv.AttrChannelGuid, collectors.Str(rec, "ChannelGuid"))
+	telemetry.SetStr(attrs, semconv.AttrChannelName, collectors.Str(rec, "ChannelName"))
 	if members, ok := rec["Members"].([]any); ok {
 		attrs[semconv.AttrTeamsMembersCount] = itoa(int64(len(members)))
 		setBoundedRows(attrs, semconv.AttrTeamsMembersJSON, semconv.AttrTeamsMembersTruncated, members, teamsMemberRow)
 	}
 
-	telemetry.SetStr(attrs, semconv.AttrTeamsCommunicationType, str(rec, "CommunicationType"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsCommunicationType, collectors.Str(rec, "CommunicationType"))
 	addTeamsMeetingAttrs(attrs, rec)
 	addTeamsAppAttrs(attrs, rec)
-	addTeamsParticipantInfo(attrs, nestedMap(rec, "ParticipantInfo"))
-	telemetry.SetStr(attrs, semconv.AttrTeamsDeviceId, str(rec, "DeviceId"))
-	telemetry.SetStr(attrs, semconv.AttrTeamsDeviceInformation, str(rec, "DeviceInformation"))
+	addTeamsParticipantInfo(attrs, collectors.Nested(rec, "ParticipantInfo"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsDeviceId, collectors.Str(rec, "DeviceId"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsDeviceInformation, collectors.Str(rec, "DeviceInformation"))
 }
 
 // addTeamsMeetingAttrs covers MeetingDetail, MeetingParticipantDetail and
@@ -58,8 +59,8 @@ func addTeamsAttrs(attrs telemetry.Attrs, rec map[string]any) {
 // was written, hours after the meeting on the live sample, so the meeting and
 // join times are emitted separately.
 func addTeamsMeetingAttrs(attrs telemetry.Attrs, rec map[string]any) {
-	telemetry.SetStr(attrs, semconv.AttrTeamsMeetingDetailId, str(rec, "MeetingDetailId"))
-	telemetry.SetStr(attrs, semconv.AttrCallId, str(rec, "CallId"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsMeetingDetailId, collectors.Str(rec, "MeetingDetailId"))
+	telemetry.SetStr(attrs, semconv.AttrCallId, collectors.Str(rec, "CallId"))
 	setWireTime(attrs, semconv.AttrTeamsJoinTime, rec, "JoinTime")
 	setWireTime(attrs, semconv.AttrTeamsLeaveTime, rec, "LeaveTime")
 	setWireTime(attrs, semconv.AttrTeamsMeetingStartTime, rec, "StartTime")
@@ -68,13 +69,13 @@ func addTeamsMeetingAttrs(attrs telemetry.Attrs, rec map[string]any) {
 		telemetry.SetBool(attrs, semconv.AttrTeamsJoinedFromLobby, v)
 	}
 	// MeetingURL is served without a scheme. It is kept as served.
-	telemetry.SetStr(attrs, semconv.AttrTeamsMeetingUrl, str(rec, "MeetingURL"))
-	telemetry.SetStr(attrs, semconv.AttrTeamsCommunicationSubType, str(rec, "CommunicationSubType"))
-	telemetry.SetStr(attrs, semconv.AttrTeamsModalities, str(rec, "Modalities"))
-	telemetry.SetStr(attrs, semconv.AttrTeamsProviderTypes, str(rec, "ProviderTypes"))
-	if org := nestedMap(rec, "Organizer"); org != nil {
-		telemetry.SetStr(attrs, semconv.AttrTeamsOrganizerObjectId, str(org, "UserObjectId"))
-		telemetry.SetStr(attrs, semconv.AttrTeamsOrganizerOrganizationId, str(org, "OrganizationId"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsMeetingUrl, collectors.Str(rec, "MeetingURL"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsCommunicationSubType, collectors.Str(rec, "CommunicationSubType"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsModalities, collectors.Str(rec, "Modalities"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsProviderTypes, collectors.Str(rec, "ProviderTypes"))
+	if org := collectors.Nested(rec, "Organizer"); org != nil {
+		telemetry.SetStr(attrs, semconv.AttrTeamsOrganizerObjectId, collectors.Str(org, "UserObjectId"))
+		telemetry.SetStr(attrs, semconv.AttrTeamsOrganizerOrganizationId, collectors.Str(org, "OrganizationId"))
 	}
 	if attendees, ok := rec["Attendees"].([]any); ok {
 		attrs[semconv.AttrTeamsAttendeesCount] = itoa(int64(len(attendees)))
@@ -89,8 +90,8 @@ func addTeamsMeetingAttrs(attrs telemetry.Attrs, rec map[string]any) {
 		if !ok {
 			continue
 		}
-		v := str(p, "Value")
-		switch str(p, "Key") {
+		v := collectors.Str(p, "Value")
+		switch collectors.Str(p, "Key") {
 		case "UserAgent":
 			telemetry.SetStr(attrs, semconv.AttrUserAgent, v)
 		case "UsersInvitedDuringMeeting":
@@ -104,12 +105,12 @@ func addTeamsMeetingAttrs(attrs telemetry.Attrs, rec map[string]any) {
 // addTeamsAppAttrs covers AppDeleted and TabAdded. AddOnType is an
 // unnamed wire number: no live sample pins its names.
 func addTeamsAppAttrs(attrs telemetry.Attrs, rec map[string]any) {
-	telemetry.SetStr(attrs, semconv.AttrTeamsAddonId, str(rec, "AddOnGuid"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsAddonId, collectors.Str(rec, "AddOnGuid"))
 	if n, ok := rec["AddOnType"].(float64); ok && math.Trunc(n) == n {
 		attrs[semconv.AttrTeamsAddonTypeId] = itoa(int64(n))
 	}
-	telemetry.SetStr(attrs, semconv.AttrTeamsAddonName, str(rec, "AddOnName"))
-	telemetry.SetStr(attrs, semconv.AttrTeamsTabType, str(rec, "TabType"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsAddonName, collectors.Str(rec, "AddOnName"))
+	telemetry.SetStr(attrs, semconv.AttrTeamsTabType, collectors.Str(rec, "TabType"))
 }
 
 // addTeamsParticipantInfo maps the external-participation summary. The flags
@@ -138,7 +139,7 @@ func addTeamsParticipantInfo(attrs telemetry.Attrs, info map[string]any) {
 // and so is the .NET zero date (year one, with or without a zone or fraction):
 // it means unset, as on teams/phonewindow and the other Graph collectors.
 func setWireTime(attrs telemetry.Attrs, attr string, rec map[string]any, key string) {
-	raw := str(rec, key)
+	raw := collectors.Str(rec, key)
 	if raw == "" {
 		return
 	}
@@ -171,10 +172,10 @@ type teamsAuditMember struct {
 
 func teamsMemberRow(m map[string]any) (any, bool) {
 	member := teamsAuditMember{
-		DisplayName:    str(m, "DisplayName"),
-		OrganizationID: str(m, "OrganizationId"),
+		DisplayName:    collectors.Str(m, "DisplayName"),
+		OrganizationID: collectors.Str(m, "OrganizationId"),
 		Role:           wholeNumber(m, "Role"),
-		UPN:            str(m, "UPN"),
+		UPN:            collectors.Str(m, "UPN"),
 	}
 	return member, member != (teamsAuditMember{})
 }
@@ -208,25 +209,25 @@ type teamsAuditInviter struct {
 
 func teamsAttendeeRow(m map[string]any) (any, bool) {
 	a := teamsAuditAttendee{
-		DisplayName:    str(m, "DisplayName"),
-		OrganizationID: str(m, "OrganizationId"),
-		RecipientType:  str(m, "RecipientType"),
-		UserObjectID:   str(m, "UserObjectId"),
+		DisplayName:    collectors.Str(m, "DisplayName"),
+		OrganizationID: collectors.Str(m, "OrganizationId"),
+		RecipientType:  collectors.Str(m, "RecipientType"),
+		UserObjectID:   collectors.Str(m, "UserObjectId"),
 		Role:           wholeNumber(m, "Role"),
-		UPN:            str(m, "UPN"),
+		UPN:            collectors.Str(m, "UPN"),
 		IsAADGuest:     boolPtr(m, "IsAADGuest"),
 		IsOrganizer:    boolPtr(m, "IsOrganizer"),
-		ProviderType:   str(m, "ProviderType"),
-		UserIDType:     str(m, "UserIdType"),
+		ProviderType:   collectors.Str(m, "ProviderType"),
+		UserIDType:     collectors.Str(m, "UserIdType"),
 	}
-	if inv := nestedMap(m, "InviterInfo"); inv != nil {
+	if inv := collectors.Nested(m, "InviterInfo"); inv != nil {
 		i := teamsAuditInviter{
-			InviteTime:     str(inv, "InviteTime"),
-			OrganizationID: str(inv, "OrganizationId"),
-			UserType:       str(inv, "UserType"),
-			DisplayName:    str(inv, "DisplayName"),
-			UPN:            str(inv, "UPN"),
-			UserIdentifier: str(inv, "UserIdentifier"),
+			InviteTime:     collectors.Str(inv, "InviteTime"),
+			OrganizationID: collectors.Str(inv, "OrganizationId"),
+			UserType:       collectors.Str(inv, "UserType"),
+			DisplayName:    collectors.Str(inv, "DisplayName"),
+			UPN:            collectors.Str(inv, "UPN"),
+			UserIdentifier: collectors.Str(inv, "UserIdentifier"),
 		}
 		if i != (teamsAuditInviter{}) {
 			a.Inviter = &i

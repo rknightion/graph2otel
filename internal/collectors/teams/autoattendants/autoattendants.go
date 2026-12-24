@@ -163,9 +163,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // twin maps one auto attendant to its log record.
 func twin(r map[string]any) telemetry.Event {
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrAutoAttendantId, str(r, fieldID))
+	telemetry.SetStr(attrs, semconv.AttrAutoAttendantId, collectors.Str(r, fieldID))
 	for _, f := range stringFields {
-		telemetry.SetStr(attrs, f.key, str(r, f.field))
+		telemetry.SetStr(attrs, f.key, collectors.Str(r, f.field))
 	}
 	for _, f := range boolFields {
 		if b, ok := r[f.field].(bool); ok {
@@ -177,8 +177,8 @@ func twin(r map[string]any) telemetry.Event {
 	}
 
 	if op, ok := r[fieldOperator].(map[string]any); ok {
-		telemetry.SetStr(attrs, semconv.AttrAutoAttendantOperatorType, str(op, fieldType))
-		telemetry.SetStr(attrs, semconv.AttrAutoAttendantOperatorId, str(op, fieldID))
+		telemetry.SetStr(attrs, semconv.AttrAutoAttendantOperatorType, collectors.Str(op, fieldType))
+		telemetry.SetStr(attrs, semconv.AttrAutoAttendantOperatorId, collectors.Str(op, fieldID))
 	}
 	if s, ok := r[fieldSchedules].([]any); ok {
 		attrs[semconv.AttrAutoAttendantScheduleCount] = len(s)
@@ -191,7 +191,7 @@ func twin(r map[string]any) telemetry.Event {
 	if assoc, ok := r[fieldCallHandlingAssociations].([]any); ok {
 		for _, a := range assoc {
 			if m, ok := a.(map[string]any); ok {
-				if t := str(m, fieldType); t != "" {
+				if t := collectors.Str(m, fieldType); t != "" {
 					handling = append(handling, t)
 				}
 			}
@@ -211,10 +211,10 @@ func twin(r map[string]any) telemetry.Event {
 		opts, _ := menu[fieldMenuOptions].([]any)
 		for _, o := range opts {
 			opt, _ := o.(map[string]any)
-			actions = append(actions, orNone(str(opt, fieldAction)))
+			actions = append(actions, orNone(collectors.Str(opt, fieldAction)))
 			target, _ := opt[fieldCallTarget].(map[string]any)
-			targetTypes = append(targetTypes, orNone(str(target, fieldType)))
-			if id := str(target, fieldID); id != "" {
+			targetTypes = append(targetTypes, orNone(collectors.Str(target, fieldType)))
+			if id := collectors.Str(target, fieldID); id != "" {
 				targetIDs = append(targetIDs, id)
 			}
 		}
@@ -230,7 +230,7 @@ func twin(r map[string]any) telemetry.Event {
 
 	return telemetry.Event{
 		Name:     eventName,
-		Body:     "auto attendant " + str(r, fieldName),
+		Body:     "auto attendant " + collectors.Str(r, fieldName),
 		Severity: telemetry.SeverityInfo,
 		Attrs:    attrs,
 	}
@@ -259,7 +259,7 @@ func promptTexts(v any) []string {
 	var out []string
 	for _, p := range arr {
 		if m, ok := p.(map[string]any); ok {
-			if s := str(m, fieldTTS); s != "" {
+			if s := collectors.Str(m, fieldTTS); s != "" {
 				out = append(out, s)
 			}
 		}
@@ -271,12 +271,6 @@ func orNone(s string) string {
 	if s == "" {
 		return noTarget
 	}
-	return s
-}
-
-// str reads a string field, "" when absent, null or not a string.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
 	return s
 }
 

@@ -119,7 +119,7 @@ func mapBlobDevice(rec map[string]any) (telemetry.Event, bool) {
 	if !ok {
 		return telemetry.Event{}, false
 	}
-	deviceID := blobStr(props, "DeviceId")
+	deviceID := collectors.Str(props, "DeviceId")
 	if deviceID == "" {
 		// The trailing {properties:{Stats:{RecordCount}}} batch-summary record,
 		// or anything without a device — not a per-device row.
@@ -132,19 +132,19 @@ func mapBlobDevice(rec map[string]any) (telemetry.Event, bool) {
 
 	d := managedDevice{
 		ID:                         deviceID,
-		DeviceName:                 blobStr(props, "DeviceName"),
-		SerialNumber:               blobStr(props, "SerialNumber"),
-		UserPrincipalName:          blobStr(props, "UPN"),
-		ComplianceState:            canonicalComplianceState(blobStr(props, "CompliantState")),
-		OperatingSystem:            normalizeOS(blobStr(props, "OS")),
-		OsVersion:                  blobStr(props, "OSVersion"),
-		IsEncrypted:                strings.EqualFold(blobStr(props, "EncryptionStatusString"), "true"),
-		Model:                      blobStr(props, "Model"),
-		Manufacturer:               blobStr(props, "Manufacturer"),
-		WifiMacAddress:             blobStr(props, "WifiMacAddress"),
+		DeviceName:                 collectors.Str(props, "DeviceName"),
+		SerialNumber:               collectors.Str(props, "SerialNumber"),
+		UserPrincipalName:          collectors.Str(props, "UPN"),
+		ComplianceState:            canonicalComplianceState(collectors.Str(props, "CompliantState")),
+		OperatingSystem:            normalizeOS(collectors.Str(props, "OS")),
+		OsVersion:                  collectors.Str(props, "OSVersion"),
+		IsEncrypted:                strings.EqualFold(collectors.Str(props, "EncryptionStatusString"), "true"),
+		Model:                      collectors.Str(props, "Model"),
+		Manufacturer:               collectors.Str(props, "Manufacturer"),
+		WifiMacAddress:             collectors.Str(props, "WifiMacAddress"),
 		PartnerReportedThreatState: "", // not present in the Devices category
 	}
-	if lc := blobStr(props, "LastContact"); lc != "" {
+	if lc := collectors.Str(props, "LastContact"); lc != "" {
 		if t, err := time.Parse(lastContactLayout, lc); err == nil {
 			d.LastSyncDateTime = &t
 		}
@@ -154,7 +154,7 @@ func mapBlobDevice(rec map[string]any) (telemetry.Event, bool) {
 	// sentinels as the Graph field — live-measured 2026-07-19). Parse it into the
 	// same managedDevice field; deviceLogTwin's graceExpiry drops the sentinels, so
 	// both transports emit the identical attribute.
-	if g := blobStr(props, "InGracePeriodUntil"); g != "" {
+	if g := collectors.Str(props, "InGracePeriodUntil"); g != "" {
 		if t, err := time.Parse(lastContactLayout, g); err == nil {
 			d.ComplianceGracePeriodExpiration = &t
 		}
@@ -186,11 +186,6 @@ func normalizeOS(blobOS string) string {
 		return v
 	}
 	return blobOS
-}
-
-func blobStr(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

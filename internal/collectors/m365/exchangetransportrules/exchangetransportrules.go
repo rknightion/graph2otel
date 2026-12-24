@@ -189,8 +189,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	redirecting := map[string]float64{stateEnabled: 0, stateDisabled: 0}
 
 	for _, r := range recs {
-		state := str(r, fieldState)
-		counts[[2]string{state, str(r, fieldMode)}]++
+		state := collectors.Str(r, fieldState)
+		counts[[2]string{state, collectors.Str(r, fieldMode)}]++
 		if _, diverts := divertTargets(r); diverts {
 			redirecting[state]++
 		}
@@ -240,39 +240,39 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // diverts mail is Error; the same rule disabled is Warn, because it is one
 // toggle from live rather than harmless.
 func ruleTwin(r map[string]any) telemetry.Event {
-	state := str(r, fieldState)
+	state := collectors.Str(r, fieldState)
 	targets, diverts := divertTargets(r)
 
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrName, str(r, fieldName))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrName, collectors.Str(r, fieldName))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldGuid))
 	telemetry.SetStr(attrs, semconv.AttrState, state)
-	telemetry.SetStr(attrs, semconv.AttrRuleMode, str(r, fieldMode))
+	telemetry.SetStr(attrs, semconv.AttrRuleMode, collectors.Str(r, fieldMode))
 	telemetry.SetNum(attrs, semconv.AttrPriority, r, fieldPriority)
-	telemetry.SetStr(attrs, semconv.AttrDescription, str(r, fieldDescription))
-	telemetry.SetStr(attrs, semconv.AttrComments, str(r, fieldComments))
-	telemetry.SetStr(attrs, semconv.AttrCreatedBy, str(r, fieldCreatedBy))
-	telemetry.SetStr(attrs, semconv.AttrLastModifiedBy, str(r, fieldLastModifiedBy))
-	telemetry.SetBool(attrs, semconv.AttrManuallyModified, boolVal(r, fieldManuallyModified))
-	telemetry.SetStr(attrs, semconv.AttrActivationDate, str(r, fieldActivationDate))
-	telemetry.SetStr(attrs, semconv.AttrExpiryDate, str(r, fieldExpiryDate))
-	telemetry.SetStr(attrs, semconv.AttrWhenChanged, str(r, fieldWhenChanged))
+	telemetry.SetStr(attrs, semconv.AttrDescription, collectors.Str(r, fieldDescription))
+	telemetry.SetStr(attrs, semconv.AttrComments, collectors.Str(r, fieldComments))
+	telemetry.SetStr(attrs, semconv.AttrCreatedBy, collectors.Str(r, fieldCreatedBy))
+	telemetry.SetStr(attrs, semconv.AttrLastModifiedBy, collectors.Str(r, fieldLastModifiedBy))
+	telemetry.SetBool(attrs, semconv.AttrManuallyModified, collectors.Bool(r, fieldManuallyModified))
+	telemetry.SetStr(attrs, semconv.AttrActivationDate, collectors.Str(r, fieldActivationDate))
+	telemetry.SetStr(attrs, semconv.AttrExpiryDate, collectors.Str(r, fieldExpiryDate))
+	telemetry.SetStr(attrs, semconv.AttrWhenChanged, collectors.Str(r, fieldWhenChanged))
 	telemetry.SetStr(attrs, semconv.AttrConditionTypes, classNames(r, fieldConditions))
 	telemetry.SetStr(attrs, semconv.AttrActionTypes, classNames(r, fieldActions))
 	telemetry.SetStr(attrs, semconv.AttrExceptionTypes, classNames(r, fieldExceptions))
-	telemetry.SetStr(attrs, semconv.AttrRuleErrorAction, str(r, fieldRuleErrorAction))
-	telemetry.SetStr(attrs, semconv.AttrSenderAddressLocation, str(r, fieldSenderAddressLocation))
-	telemetry.SetStr(attrs, semconv.AttrFromScope, str(r, fieldFromScope))
-	telemetry.SetStr(attrs, semconv.AttrSentToScope, str(r, fieldSentToScope))
-	telemetry.SetStr(attrs, semconv.AttrDlpPolicy, str(r, fieldDlpPolicy))
-	telemetry.SetStr(attrs, semconv.AttrPrependSubject, str(r, fieldPrependSubject))
-	telemetry.SetStr(attrs, semconv.AttrSetAuditSeverity, str(r, fieldSetAuditSeverity))
-	telemetry.SetStr(attrs, semconv.AttrApplyRightsProtectionTemplate, str(r, fieldApplyRightsProtectionTemplate))
-	telemetry.SetStr(attrs, semconv.AttrRouteMessageOutboundConnector, str(r, fieldRouteMessageOutboundConnector))
-	telemetry.SetBool(attrs, semconv.AttrDeleteMessage, boolVal(r, fieldDeleteMessage))
-	telemetry.SetBool(attrs, semconv.AttrQuarantine, boolVal(r, fieldQuarantine))
-	telemetry.SetBool(attrs, semconv.AttrStopRuleProcessing, boolVal(r, fieldStopRuleProcessing))
-	telemetry.SetBool(attrs, semconv.AttrIsValid, boolVal(r, fieldIsValid))
+	telemetry.SetStr(attrs, semconv.AttrRuleErrorAction, collectors.Str(r, fieldRuleErrorAction))
+	telemetry.SetStr(attrs, semconv.AttrSenderAddressLocation, collectors.Str(r, fieldSenderAddressLocation))
+	telemetry.SetStr(attrs, semconv.AttrFromScope, collectors.Str(r, fieldFromScope))
+	telemetry.SetStr(attrs, semconv.AttrSentToScope, collectors.Str(r, fieldSentToScope))
+	telemetry.SetStr(attrs, semconv.AttrDlpPolicy, collectors.Str(r, fieldDlpPolicy))
+	telemetry.SetStr(attrs, semconv.AttrPrependSubject, collectors.Str(r, fieldPrependSubject))
+	telemetry.SetStr(attrs, semconv.AttrSetAuditSeverity, collectors.Str(r, fieldSetAuditSeverity))
+	telemetry.SetStr(attrs, semconv.AttrApplyRightsProtectionTemplate, collectors.Str(r, fieldApplyRightsProtectionTemplate))
+	telemetry.SetStr(attrs, semconv.AttrRouteMessageOutboundConnector, collectors.Str(r, fieldRouteMessageOutboundConnector))
+	telemetry.SetBool(attrs, semconv.AttrDeleteMessage, collectors.Bool(r, fieldDeleteMessage))
+	telemetry.SetBool(attrs, semconv.AttrQuarantine, collectors.Bool(r, fieldQuarantine))
+	telemetry.SetBool(attrs, semconv.AttrStopRuleProcessing, collectors.Bool(r, fieldStopRuleProcessing))
+	telemetry.SetBool(attrs, semconv.AttrIsValid, collectors.Bool(r, fieldIsValid))
 	telemetry.SetBool(attrs, semconv.AttrRedirectsMail, diverts)
 	// Each diverting target lands under its own key, so a query can tell a BCC
 	// from a redirect without parsing a blob.
@@ -287,13 +287,13 @@ func ruleTwin(r map[string]any) telemetry.Event {
 	switch {
 	case diverts && enabled:
 		sev = telemetry.SeverityError
-	case diverts, enabled && boolVal(r, fieldDeleteMessage):
+	case diverts, enabled && collectors.Bool(r, fieldDeleteMessage):
 		sev = telemetry.SeverityWarn
 	}
 
-	body := fmt.Sprintf("transport rule %q: state=%s mode=%s", str(r, fieldName), state, str(r, fieldMode))
+	body := fmt.Sprintf("transport rule %q: state=%s mode=%s", collectors.Str(r, fieldName), state, collectors.Str(r, fieldMode))
 	if diverts {
-		body = fmt.Sprintf("transport rule %q (%s) diverts mail to %s", str(r, fieldName), strings.ToLower(state), targets)
+		body = fmt.Sprintf("transport rule %q (%s) diverts mail to %s", collectors.Str(r, fieldName), strings.ToLower(state), targets)
 	}
 	return telemetry.Event{Name: eventName, Body: body, Severity: sev, Attrs: attrs}
 }
@@ -361,20 +361,6 @@ func classNames(m map[string]any, key string) string {
 // name rather than being mangled.
 func shortClassName(s string) string {
 	return strings.TrimPrefix(s, rulesNamespace)
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact name
-// ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column. Booleans on THIS transport are real JSON
-// bools, unlike the advanced-hunting API's SByte 0/1 encoding (#249).
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
 }
 
 func init() {

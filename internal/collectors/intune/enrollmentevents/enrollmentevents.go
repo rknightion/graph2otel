@@ -111,21 +111,21 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // missing an optional field (e.g. osVersion) simply omits that attribute
 // rather than emitting an empty one.
 func mapEnrollmentEvent(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	failureCategory := str(rec, "failureCategory")
-	enrollmentType := str(rec, "enrollmentType")
-	operatingSystem := str(rec, "operatingSystem")
+	id := collectors.Str(rec, "id")
+	failureCategory := collectors.Str(rec, "failureCategory")
+	enrollmentType := collectors.Str(rec, "enrollmentType")
+	operatingSystem := collectors.Str(rec, "operatingSystem")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrFailureCategory, failureCategory)
 	telemetry.SetStr(attrs, semconv.AttrEnrollmentType, enrollmentType)
 	telemetry.SetStr(attrs, semconv.AttrOperatingSystem, operatingSystem)
-	telemetry.SetStr(attrs, semconv.AttrOsVersion, str(rec, "osVersion"))
-	telemetry.SetStr(attrs, semconv.AttrFailureReason, str(rec, "failureReason"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceId, str(rec, "deviceId"))
-	telemetry.SetStr(attrs, semconv.AttrUserId, str(rec, "userId"))
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(rec, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrOsVersion, collectors.Str(rec, "osVersion"))
+	telemetry.SetStr(attrs, semconv.AttrFailureReason, collectors.Str(rec, "failureReason"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceId, collectors.Str(rec, "deviceId"))
+	telemetry.SetStr(attrs, semconv.AttrUserId, collectors.Str(rec, "userId"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(rec, "correlationId"))
 
 	return id, telemetry.Event{
 		Name:     eventName,
@@ -133,13 +133,6 @@ func mapEnrollmentEvent(rec map[string]any) (string, telemetry.Event) {
 		Severity: telemetry.SeverityWarn,
 		Attrs:    attrs,
 	}
-}
-
-// --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

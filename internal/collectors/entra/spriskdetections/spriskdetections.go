@@ -120,29 +120,29 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // fields are set (omit-empty accessors), so a detection type missing an optional
 // field simply omits that attribute.
 func mapSPRiskDetection(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	riskEventType := str(rec, "riskEventType")
-	riskLevel := str(rec, "riskLevel")
+	id := collectors.Str(rec, "id")
+	riskEventType := collectors.Str(rec, "riskEventType")
+	riskLevel := collectors.Str(rec, "riskLevel")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrRiskEventType, riskEventType)
 	telemetry.SetStr(attrs, semconv.AttrRiskLevel, riskLevel)
-	telemetry.SetStr(attrs, semconv.AttrRiskState, str(rec, "riskState"))
-	telemetry.SetStr(attrs, semconv.AttrRiskDetail, str(rec, "riskDetail"))
-	telemetry.SetStr(attrs, semconv.AttrDetectionTimingType, str(rec, "detectionTimingType"))
-	telemetry.SetStr(attrs, semconv.AttrActivity, str(rec, "activity"))
-	telemetry.SetStr(attrs, semconv.AttrTokenIssuerType, str(rec, "tokenIssuerType"))
-	telemetry.SetStr(attrs, semconv.AttrSource, str(rec, "source"))
-	telemetry.SetStr(attrs, semconv.AttrIpAddress, str(rec, "ipAddress"))
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(rec, "correlationId"))
-	telemetry.SetStr(attrs, semconv.AttrRequestId, str(rec, "requestId"))
+	telemetry.SetStr(attrs, semconv.AttrRiskState, collectors.Str(rec, "riskState"))
+	telemetry.SetStr(attrs, semconv.AttrRiskDetail, collectors.Str(rec, "riskDetail"))
+	telemetry.SetStr(attrs, semconv.AttrDetectionTimingType, collectors.Str(rec, "detectionTimingType"))
+	telemetry.SetStr(attrs, semconv.AttrActivity, collectors.Str(rec, "activity"))
+	telemetry.SetStr(attrs, semconv.AttrTokenIssuerType, collectors.Str(rec, "tokenIssuerType"))
+	telemetry.SetStr(attrs, semconv.AttrSource, collectors.Str(rec, "source"))
+	telemetry.SetStr(attrs, semconv.AttrIpAddress, collectors.Str(rec, "ipAddress"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(rec, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrRequestId, collectors.Str(rec, "requestId"))
 	// The workload identity the detection is about. servicePrincipalId is the SP
 	// object id; appId and servicePrincipalDisplayName were null on the observed
 	// admin-confirmed row but populate on other detection types.
-	telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, str(rec, "servicePrincipalId"))
-	telemetry.SetStr(attrs, semconv.AttrServicePrincipalName, str(rec, "servicePrincipalDisplayName"))
-	telemetry.SetStr(attrs, semconv.AttrAppId, str(rec, "appId"))
+	telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, collectors.Str(rec, "servicePrincipalId"))
+	telemetry.SetStr(attrs, semconv.AttrServicePrincipalName, collectors.Str(rec, "servicePrincipalDisplayName"))
+	telemetry.SetStr(attrs, semconv.AttrAppId, collectors.Str(rec, "appId"))
 
 	pairs := additionalinfo.Decode(rec["additionalInfo"])
 	telemetry.SetStrs(attrs, semconv.AttrMitreTechniques, pairs.MitreTechniques())
@@ -157,9 +157,9 @@ func mapSPRiskDetection(rec map[string]any) (string, telemetry.Event) {
 
 // detectionBody builds a short human-readable summary line.
 func detectionBody(rec map[string]any, riskEventType, riskLevel string) string {
-	who := str(rec, "servicePrincipalDisplayName")
+	who := collectors.Str(rec, "servicePrincipalDisplayName")
 	if who == "" {
-		who = str(rec, "servicePrincipalId")
+		who = collectors.Str(rec, "servicePrincipalId")
 	}
 	if who == "" {
 		who = "unknown service principal"
@@ -178,11 +178,6 @@ func severityFor(riskLevel string) telemetry.Severity {
 	default:
 		return telemetry.SeverityInfo
 	}
-}
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

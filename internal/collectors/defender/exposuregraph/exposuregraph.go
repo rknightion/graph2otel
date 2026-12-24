@@ -262,7 +262,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	nodeCounts := map[string]int64{}
 	for _, r := range census {
-		label := str(r, "NodeLabel")
+		label := collectors.Str(r, "NodeLabel")
 		if label == "" {
 			outcomes.Add(recordoutcome.OutcomeDropped, 1)
 			outcomes.Cause(recordoutcome.CauseMappingError)
@@ -297,7 +297,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(edgeCensus)))
 		edgeCounts := map[string]int64{}
 		for _, r := range edgeCensus {
-			label := str(r, "EdgeLabel")
+			label := collectors.Str(r, "EdgeLabel")
 			if label == "" {
 				outcomes.Add(recordoutcome.OutcomeDropped, 1)
 				outcomes.Cause(recordoutcome.CauseMappingError)
@@ -544,12 +544,6 @@ func edgeTwinLabelQuery(excludedNode []string, edgeLabel string) string {
 }
 
 // --- wire decode helpers ---
-
-// str reads a string column, "" when absent or non-string.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
 
 // boolFrom decodes a boolean that may arrive as a genuine JSON bool (the
 // dynamic rawData object, live-observed), an SByte-style float64 0/1 (the
