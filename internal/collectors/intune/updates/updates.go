@@ -299,9 +299,10 @@ func (c *Collector) collectRings(ctx context.Context, e telemetry.Emitter) error
 			outcome.RecordError(c.outcomes, err)
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
+			} else {
+				c.outcomes.NonFatalError(err)
 			}
 			c.logger.Warn("updates: deviceStatusOverview fetch failed, skipping ring status", "collector", collectorName, "ring", name, "error", err)
-			c.outcomes.NonFatalError(err)
 			continue
 		}
 		var overview deviceStatusOverview
