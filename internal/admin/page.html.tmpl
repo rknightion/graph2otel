@@ -479,12 +479,12 @@
   <button class="tab-btn" id="tab-overview" role="tab" data-target="overview" aria-controls="panel-overview"><svg aria-hidden="true"><use href="#i-overview"/></svg>Overview</button>
   <button class="tab-btn" id="tab-collectors" role="tab" data-target="collectors" aria-controls="panel-collectors"><svg aria-hidden="true"><use href="#i-collectors"/></svg>Collectors<span class="tabcount" id="tabFailing"{{if not .Fleet.Failing}} hidden{{end}} title="failing collectors">{{shapeFor "err"}}<span id="tabFailingN">{{.Fleet.Failing}}</span></span></button>
   <button class="tab-btn" id="tab-config" role="tab" data-target="config" aria-controls="panel-config"><svg aria-hidden="true"><use href="#i-config"/></svg>Config</button>
-  <button class="tab-btn" id="tab-cardinality" role="tab" data-target="cardinality" aria-controls="panel-cardinality"><svg aria-hidden="true"><use href="#i-cardinality"/></svg>Cardinality{{if .Cardinality.Offenders}}<span class="tabcount" id="tabOffenders" title="high-cardinality offenders">{{shapeFor "err"}}{{len .Cardinality.Offenders}}</span>{{end}}</button>
+  <button class="tab-btn" id="tab-cardinality" role="tab" data-target="cardinality" aria-controls="panel-cardinality"><svg aria-hidden="true"><use href="#i-cardinality"/></svg>Cardinality<span class="tabcount" id="tabOffenders"{{if not .Cardinality.Offenders}} hidden{{end}} title="high-cardinality offenders">{{shapeFor "err"}}<span id="tabOffendersN">{{len .Cardinality.Offenders}}</span></span></button>
 </nav>
 </div>
 <header>
   <span class="ver">{{.Service.Version}} &middot; {{.Service.GoVersion}}</span>
-  <span class="ver">up {{.Service.Uptime}} &middot; started {{.Service.StartedAt}}</span>
+  <span class="ver">up <span id="headerUptime">{{.Service.Uptime}}</span> &middot; started {{.Service.StartedAt}}</span>
   <span class="spacer"></span>
   <button class="ctl" id="themeToggle" title="Toggle light/dark theme" aria-label="Toggle theme"><svg aria-hidden="true"><use href="#i-circle-half"/></svg></button>
   <span class="badge chip {{healthClass .Health}}" id="healthBadge" title="{{range .HealthReasons}}{{.}}&#10;{{end}}">{{shapeFor (healthClass .Health)}}{{.Health}}</span>
@@ -498,13 +498,14 @@
 
   <!-- ═══ OVERVIEW ═══ -->
   <section data-tab="overview" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+    {{$ru := rollupCounts .Tenants}}
     <div class="rollup" id="rollup">
       <div class="rc"><span class="rv {{healthClass .Health}}" id="ruHealth">{{.Health}}</span><span class="rk">health</span></div>
       <div class="rc"><span class="rv {{if .Readiness.Ready}}ok{{else}}err{{end}}" id="ruReadiness">{{.Readiness.State}}</span><span class="rk">readiness</span></div>
       <div class="rc"><span class="rv" id="ruTenants">{{len .Tenants}}</span><span class="rk">tenants</span></div>
-      <div class="rc"><span class="rv" id="ruEnabled">—</span><span class="rk">collectors</span></div>
-      <div class="rc"><span class="rv" id="ruFailing">—</span><span class="rk">failing</span></div>
-      <div class="rc"><span class="rv" id="ruPending">—</span><span class="rk">starting</span></div>
+      <div class="rc"><span class="rv" id="ruEnabled">{{$ru.Enabled}}</span><span class="rk">collectors</span></div>
+      <div class="rc"><span class="rv{{if gt $ru.Failing 0}} err{{end}}" id="ruFailing">{{$ru.Failing}}</span><span class="rk">failing</span></div>
+      <div class="rc"><span class="rv" id="ruPending">{{$ru.Pending}}</span><span class="rk">starting</span></div>
     </div>
 
     <!-- Throttle headroom lives at the TOP of the page (#206). -->
@@ -742,38 +743,33 @@
   <!-- ═══ CARDINALITY ═══ -->
   <section data-tab="cardinality" id="panel-cardinality" role="tabpanel" aria-labelledby="tab-cardinality">
     <div class="rollup">
-      <div class="rc"><span class="rv">{{.Cardinality.TotalActiveSeries}}</span><span class="rk">active series</span></div>
-      <div class="rc"><span class="rv">{{.Cardinality.MetricCount}}</span><span class="rk">metrics</span></div>
-      <div class="rc"><span class="rv">{{if .Cardinality.PerMetricLimit}}{{.Cardinality.PerMetricLimit}}{{else}}&infin;{{end}}</span><span class="rk">per_metric_limit</span></div>
-      <div class="rc"><span class="rv{{if .Cardinality.Offenders}} err{{end}}">{{len .Cardinality.Offenders}}</span><span class="rk">offenders</span></div>
+      <div class="rc"><span class="rv" id="cardTotalSeries">{{.Cardinality.TotalActiveSeries}}</span><span class="rk">active series</span></div>
+      <div class="rc"><span class="rv" id="cardMetricCount">{{.Cardinality.MetricCount}}</span><span class="rk">metrics</span></div>
+      <div class="rc"><span class="rv" id="cardPerMetricLimit">{{if .Cardinality.PerMetricLimit}}{{.Cardinality.PerMetricLimit}}{{else}}&infin;{{end}}</span><span class="rk">per_metric_limit</span></div>
+      <div class="rc"><span class="rv{{if .Cardinality.Offenders}} err{{end}}" id="cardOffenderCount">{{len .Cardinality.Offenders}}</span><span class="rk">offenders</span></div>
     </div>
     <p class="muted" style="margin:0 0 8px">Output-side active series (the series graph2otel is about to ship this export interval), after cardinality limiting — what actually gets billed. Push-based, so this is not a <code>/metrics</code> collection.</p>
 
-    {{if .Cardinality.Offenders}}
-    <div class="sub-h">High-cardinality offenders</div>
-    <div class="table-scroll" tabindex="0"><table>
+    <div class="sub-h" id="cardOffendersHeading"{{if not .Cardinality.Offenders}} hidden{{end}}>High-cardinality offenders</div>
+    <div class="table-scroll" id="cardOffendersWrap" tabindex="0"{{if not .Cardinality.Offenders}} hidden{{end}}><table>
       <thead><tr><th>Metric</th><th>Level</th><th class="num">Series</th><th class="num">Headroom</th></tr></thead>
-      <tbody>
+      <tbody id="cardOffendersBody">
       {{range .Cardinality.Offenders}}
         <tr class="t2o-row--alert"><td><code>{{.Metric}}</code></td><td class="sans">{{if .Capped}}<span class="badge err">{{stateGlyph "failed"}}uncounted</span>{{else}}<span class="badge warn">{{stateGlyph "limited"}}near limit</span>{{end}}</td><td class="num">{{.Count}}</td><td class="num">{{if $.Cardinality.PerMetricLimit}}{{printf "%.0f" .HeadroomPct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
       {{end}}
       </tbody>
     </table></div>
-    {{end}}
 
     <div class="sub-h">Active series per metric</div>
-    {{if .Cardinality.Metrics}}
-    <div class="table-scroll" tabindex="0"><table>
+    <div class="table-scroll" id="cardMetricsWrap" tabindex="0"{{if not .Cardinality.Metrics}} hidden{{end}}><table>
       <thead><tr><th>Metric</th><th>Level</th><th class="num">Series</th><th class="num">Headroom</th></tr></thead>
-      <tbody>
+      <tbody id="cardMetricsBody">
       {{range .Cardinality.Metrics}}
         <tr><td><code>{{.Metric}}</code></td><td class="sans">{{if .Capped}}<span class="badge err">{{stateGlyph "failed"}}uncounted</span>{{else}}<span class="badge muted">{{shapeFor "ok"}}ok</span>{{end}}</td><td class="num">{{.Count}}</td><td class="num">{{if $.Cardinality.PerMetricLimit}}{{printf "%.0f" .HeadroomPct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
       {{end}}
       </tbody>
     </table></div>
-    {{else}}
-    <p class="muted">No active series recorded yet — self-observability is off, or no export interval has completed.</p>
-    {{end}}
+    <p class="muted" id="cardMetricsEmpty"{{if .Cardinality.Metrics}} hidden{{end}}>No active series recorded yet — self-observability is off, or no export interval has completed.</p>
   </section>
 
 </main>
@@ -998,7 +994,7 @@ function collectorRow(c){
   if(c.enabled){
     var tr=el('tr'); if(c.has_run && !c.last_success) tr.className='t2o-row--alert';
     var nameTd=el('td'); nameTd.appendChild(el('code',null,c.name));
-    if(c.state){ var cur=el('span',{'class':'cursor mono','title':'durable checkpoint cursor'}); if(c.state.kind==='blob'){ cur.textContent='cursor '+(c.state.byte_offset||0)+'B · '+(c.state.blobs_tracked||0)+' blobs'+(c.state.newest_blob?' · newest '+c.state.newest_blob:''); } else { cur.textContent=c.state.watermark?('watermark '+c.state.watermark+' · '+(c.state.staleness||'')+' behind'):'cold start'; } nameTd.appendChild(cur); }
+    if(c.state){ var cur=el('span',{'class':'cursor mono','title':'durable checkpoint cursor'}); if(c.state.kind==='blob'){ cur.textContent='cursor '+(c.state.byte_offset||0)+'B · '+(c.state.blobs_tracked||0)+' blobs'+(c.state.newest_blob?' · newest '+c.state.newest_blob:''); } else { cur.textContent=c.state.watermark?('watermark '+c.state.watermark+' · '+(c.state.staleness||'')+' behind'):'cold start'; if(c.state.seen_ids) cur.appendChild(document.createTextNode(' · '+c.state.seen_ids+' seen')); if(c.state.in_flight_job){ cur.appendChild(document.createTextNode(' · job ')); cur.appendChild(el('code',null,c.state.in_flight_job)); } } nameTd.appendChild(cur); }
     tr.appendChild(nameTd);
     var stTd=el('td',{'class':'sans'});
     if(!appendAvailability(stTd,c)){
@@ -1178,6 +1174,49 @@ function rebuildCapacity(c){
     morphChildren(costs,nextCosts);
   }
 }
+function cardinalityRow(m,limit,isOffender){
+  var tr=el('tr',isOffender?{'class':'t2o-row--alert'}:null);
+  tr.appendChild(el('td')).appendChild(el('code',null,m.metric));
+  var lvlTd=el('td',{'class':'sans'});
+  if(m.capped) lvlTd.appendChild(badge('err','uncounted',stateGlyphId('failed')));
+  else if(isOffender) lvlTd.appendChild(badge('warn','near limit',stateGlyphId('limited')));
+  else lvlTd.appendChild(badge('muted','ok',shapeId('ok')));
+  tr.appendChild(lvlTd);
+  tr.appendChild(el('td',{'class':'num'},String(m.count||0)));
+  var hrTd=el('td',{'class':'num'});
+  if(limit>0) hrTd.textContent=Math.round(m.headroom_pct||0)+'%';
+  else hrTd.appendChild(el('span',{'class':'muted'},'—'));
+  tr.appendChild(hrTd);
+  return tr;
+}
+function updateCardinality(card){
+  if(!card) return;
+  var limit=card.per_metric_limit||0;
+  var offenders=card.offenders||[];
+  var metrics=card.metrics||[];
+  setText('cardTotalSeries',card.total_active_series||0);
+  setText('cardMetricCount',card.metric_count||0);
+  setText('cardPerMetricLimit',limit>0?String(limit):'∞');
+  setText('cardOffenderCount',offenders.length);
+  var oc=document.getElementById('cardOffenderCount'); if(oc) oc.className='rv'+(offenders.length?' err':'');
+  setTabCount('tabOffenders',offenders.length);
+  var oh=document.getElementById('cardOffendersHeading'); if(oh) oh.hidden=!offenders.length;
+  var ow=document.getElementById('cardOffendersWrap'); if(ow) ow.hidden=!offenders.length;
+  var ob=document.getElementById('cardOffendersBody');
+  if(ob){
+    var nextOb=ob.cloneNode(false);
+    offenders.forEach(function(m){ nextOb.appendChild(cardinalityRow(m,limit,true)); });
+    morphChildren(ob,nextOb);
+  }
+  var mw=document.getElementById('cardMetricsWrap'); if(mw) mw.hidden=!metrics.length;
+  var me=document.getElementById('cardMetricsEmpty'); if(me) me.hidden=!!metrics.length;
+  var mb=document.getElementById('cardMetricsBody');
+  if(mb){
+    var nextMb=mb.cloneNode(false);
+    metrics.forEach(function(m){ nextMb.appendChild(cardinalityRow(m,limit,false)); });
+    morphChildren(mb,nextMb);
+  }
+}
 var lastHealthReasons=(function(){ var e=document.getElementById('healthReasonsText'); return e?e.textContent:''; })();
 function setHealth(d,quiet){
   var cls=d.health==='healthy'?'ok':d.health==='degraded'?'err':'pending';
@@ -1214,20 +1253,27 @@ function setStale(on,quiet){
   return msg;
 }
 
+async function fetchJSON(url){
+  var r=await fetch(url,{cache:'no-store'});
+  if(!r.ok) throw new Error(url+' '+r.status);
+  return r.json();
+}
 async function refresh(){
   var id=++issuedRefresh;
   try {
-    var r=await fetch('/api/status.json',{cache:'no-store'});
-    if(!r.ok) throw new Error('status '+r.status);
-    var d=await r.json();
+    var res=await Promise.all([
+      fetchJSON('/api/status.json'),
+      fetchJSON('/api/cardinality.json')
+    ]);
+    var d=res[0], card=res[1];
     if(id<=settledRefresh) return;
     lastOkMs=Date.now();
     var notes=[], sMsg=setStale(false,true); if(sMsg) notes.push(sMsg);
     lastData=d;
     var hMsg=setHealth(d,true); if(hMsg) notes.push(hMsg);
     if(notes.length) announce(notes.join(' '));
-    setReadiness(d); updateRollup(d); updateTrends(d); updateDelivery(d); rebuildCapacity(d.capacity); redrawCharts();
-    if(d.service) setText('uptime', d.service.uptime);
+    setReadiness(d); updateRollup(d); updateTrends(d); updateDelivery(d); rebuildCapacity(d.capacity); updateCardinality(card); redrawCharts();
+    if(d.service){ setText('uptime', d.service.uptime); setText('headerUptime', d.service.uptime); }
     setText('generatedAt', d.generated_at);
     rebuildThrottle(d.tenants); rebuildTenants(d.tenants);
   } catch(e){

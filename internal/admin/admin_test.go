@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -734,6 +735,61 @@ func TestHandleIndex_RendersHTML(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToLower(body), "healthy") {
 		t.Errorf("body does not contain health state %q", "healthy")
+	}
+}
+
+func TestHandleIndex_HeroRollupSumsPerTenantCountsBeforeFirstSample(t *testing.T) {
+	trA, regA := runOnceAndTrack(t, "signins", errors.New("boom"))
+	regA.Register(&fakeCollector{name: "users"}, time.Hour)
+	trB, regB := runOnceAndTrack(t, "auditlogs", nil)
+	regB.Register(&fakeCollector{name: "groups"}, time.Hour)
+	regB.Register(&fakeCollector{name: "apps"}, time.Hour)
+
+	s := New(config.AdminConfig{Enabled: true, Addr: ":0"}, []CollectorSource{
+		{TenantID: "tenant-a", Registry: regA, Status: trA},
+		{TenantID: "tenant-b", Registry: regB, Status: trB},
+	}, nil, nil, nil, nil, nil)
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want %d", w.Code, http.StatusOK)
+	}
+	body := w.Body.String()
+	for _, want := range []string{
+		`<span class="rv" id="ruEnabled">5</span>`,
+		`<span class="rv err" id="ruFailing">1</span>`,
+		`<span class="rv" id="ruPending">3</span>`,
+		`id="headerUptime"`,
+		`<span class="tabcount" id="tabOffenders" hidden title="high-cardinality offenders">`,
+		`<span id="tabOffendersN">0</span>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("GET / HTML missing %q", want)
+		}
+	}
+
+	// Zero failing collectors across two tenants omits the err class on #ruFailing.
+	trOk, regOk := runOnceAndTrack(t, "devices", nil)
+	sOk := New(config.AdminConfig{Enabled: true, Addr: ":0"}, []CollectorSource{
+		{TenantID: "tenant-a", Registry: regOk, Status: trOk},
+		{TenantID: "tenant-b", Registry: regB, Status: trB},
+	}, nil, nil, nil, nil, nil)
+	wOk := httptest.NewRecorder()
+	sOk.Handler().ServeHTTP(wOk, httptest.NewRequest(http.MethodGet, "/", nil))
+	if wOk.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want %d", wOk.Code, http.StatusOK)
+	}
+	okBody := wOk.Body.String()
+	for _, want := range []string{
+		`<span class="rv" id="ruEnabled">4</span>`,
+		`<span class="rv" id="ruFailing">0</span>`,
+		`<span class="rv" id="ruPending">2</span>`,
+	} {
+		if !strings.Contains(okBody, want) {
+			t.Errorf("GET / (healthy) HTML missing %q", want)
+		}
 	}
 }
 
