@@ -93,7 +93,7 @@ func deriveActivity(rec map[string]any, _ telemetry.Event) []blobpipeline.Metric
 		Name:  "entra.graph_activity.requests",
 		Kind:  blobpipeline.MetricCounter,
 		Unit:  "{request}",
-		Desc:  "Microsoft Graph API calls against the tenant, by method, response status, caller identity type, and replay flag (#128).",
+		Desc:  "Microsoft Graph API calls against the tenant, by method, response status, caller identity type, and replay flag.",
 		Value: 1,
 		Attrs: attrs,
 	}}
@@ -110,7 +110,7 @@ func deriveActivity(rec map[string]any, _ telemetry.Event) []blobpipeline.Metric
 			Name:  "entra.graph_activity.request.duration",
 			Kind:  blobpipeline.MetricNativeHistogram,
 			Unit:  "ms",
-			Desc:  "Server-side duration of Microsoft Graph API calls against the tenant, by method (#186).",
+			Desc:  "Server-side duration of Microsoft Graph API calls against the tenant, by method.",
 			Value: ms,
 			Attrs: methodAttrs,
 		})
@@ -120,7 +120,7 @@ func deriveActivity(rec map[string]any, _ telemetry.Event) []blobpipeline.Metric
 			Name:  "entra.graph_activity.response.size",
 			Kind:  blobpipeline.MetricNativeHistogram,
 			Unit:  "By",
-			Desc:  "Response size of Microsoft Graph API calls against the tenant, by method (#186).",
+			Desc:  "Response size of Microsoft Graph API calls against the tenant, by method.",
 			Value: float64(sz),
 			Attrs: methodAttrs,
 		})

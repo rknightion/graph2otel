@@ -552,8 +552,8 @@ RULES = [
         "degraded or failed. The two causes worth separating are a REVOKED Graph consent "
         "grant (actionable: re-consent the app role) and an endpoint the tenant is simply "
         "not licensed for (not actionable: the collector correctly declines it forever, "
-        "which is why g2o-collector-staleness deliberately stays silent for that case since "
-        "#408). A collector whose endpoint Microsoft does not support app-only is off "
+        "which is why g2o-collector-staleness deliberately stays silent for that case). "
+        "A collector whose endpoint Microsoft does not support app-only is off "
         "unless config enables it. Read cause= on the WARN 'collector completed with degraded outcome' line, or "
         "graph2otel_collection_outcomes_total, to tell them apart. Warning rather than critical "
         "because neither cause is a 3am page: the unlicensed one can never be actioned at "
@@ -600,8 +600,8 @@ RULES = [
         "interval behind now (tenant {{ $labels.tenant_id }})",
         "The durable checkpoint watermark for collector={{ $labels.io_m7kni_exporter_collector_name }}, tenant "
         "{{ $labels.tenant_id }} has stopped advancing: it is more than 20x that "
-        "COLLECTOR'S OWN effective poll interval behind wall-clock. This is the #417 "
-        "fingerprint — a livelocked window poller that re-fetches one frozen range every "
+        "COLLECTOR'S OWN effective poll interval behind wall-clock. This indicates "
+        "a livelocked window poller that re-fetches one frozen range every "
         "tick, dedupes it, and reports a perfectly healthy collection. Expect "
         "graph2otel_collection_success_ratio to be 1, availability to read healthy, and "
         "graph2otel_record_outcomes_total to show fetched == mapped == deduped with NO "
@@ -616,9 +616,8 @@ RULES = [
         "clear the per-collector SafetyLag (which is subtracted from the watermark and is "
         "NOT exported, so it inflates this ratio by an unknown amount that hurts the "
         "fastest collectors most) — it is not a measured bound. Enabling it before that "
-        "measurement risks firing on correct data, which is the specific failure #422 "
-        "names: an alert that fires on correct data trains the reader to ignore the "
-        "signal, and that is how the next 11-day freeze goes unnoticed.",
+        "measurement risks firing on correct data, which trains the reader to ignore the "
+        "signal.",
         True,
     ),
     _alert(
@@ -780,7 +779,7 @@ RULES = [
         "the last hour while the upload almost certainly reported HTTP 200. The template "
         "label names which failure (e.g. "
         "REPOOPER_COMPLETION_STATUS_BASELOGPARSER_UNEXPECTED_FORMAT = malformed log "
-        "format). This is the 22-silent-failures outage from #145. Default-enabled; pair "
+        "format). Default-enabled; pair "
         "with g2o-mdca-uploads-stopped, which catches a dead uploader this rule cannot see.",
         False,
     ),
@@ -800,12 +799,11 @@ RULES = [
         "Collector {{ $labels.io_m7kni_exporter_collector_name }} emitted an oversized record on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
         "At least one log record exceeded the backend's structured-metadata size limit in "
-        "the last 15m and had its largest attribute values shortened to fit (#419). This is "
+        "the last 15m and had its largest attribute values shortened to fit. This is "
         "CONTENT loss, not record loss: the record landed, but one or more fields are "
         "truncated. Default-enabled at >0 for two reasons — the measured rate is 2-3 records "
         "per day, so it is not noisy, and the clipped record's attrs_truncated_keys is "
-        "currently the ONLY way to identify which record shape is oversized, since #419's "
-        "live-wire sweep cleared every reachable source. Treat the first firing as the "
+        "the ONLY way to identify which record shape is oversized. Treat the first firing as the "
         "diagnostic it is.",
         False,
     ),
@@ -821,11 +819,11 @@ RULES = [
         "Collector {{ $labels.io_m7kni_exporter_collector_name }} dropped over-age records on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
         "Records were dropped because their event time was older than the fixed 165h emit "
-        "horizon (#401); some may still have been accepted by the backend. This is real "
+        "horizon; some may still have been accepted by the backend. This is real "
         "record loss. PAUSED by default on purpose: a nonzero value is EXPECTED on a "
         "blob-derived stream, which replays historical records and can age one past 165h "
-        "by ordinary aging with nothing misconfigured (#297 measured graph2otel's "
-        "blob-ingested Intune stream at 6.95 days at the oldest). Enabling it as-is would "
+        "by ordinary aging with nothing misconfigured (a blob-ingested Intune stream has "
+        "been measured up to 6.95 days old). Enabling it as-is would "
         "page on normal behaviour. Unblock condition: measure your own steady-state rate on "
         "the 'Emit horizon' tab, raise the threshold above it, then enable.",
         True,
@@ -845,20 +843,17 @@ RULES = [
         "payload cap, a limit the backend adds in future — with no requirement that anyone "
         "predicted it first. The per-limit rules (g2o-record-attrs-truncated, "
         "g2o-record-over-horizon) each guard ONE known limit; this one is the backstop "
-        "behind all of them, and it is what would have caught #419 on the day it started "
-        "instead of a container-log grep days later. Enabled at >0 with no baseline needed: "
+        "behind all of them. Enabled at >0 with no baseline needed: "
         "an export failure is never a normal steady state. Held 20m (the window is 15m) so a network blip, such as a switch firmware reboot, does not fire it; only failures that keep recurring do, and a one-off rejected batch will not alert. Grouped by signal because a "
         "metrics-side failure and a logs-side failure are different investigations. "
         "Deliberately watches export_failures ONLY — shutdown_failures moves on an ordinary "
         "restart, and a rule that fires on every deploy is a rule people learn to ignore. "
-        "KNOWN BLIND SPOT, and it is why a delivery alert was originally forbidden outright "
-        "(#268/#421): this rule's own evidence travels through the METRICS exporter, so it "
+        "KNOWN BLIND SPOT: this rule's own evidence travels through the METRICS exporter, so it "
         "cannot be the metrics-path watchdog and its SILENCE is not proof that delivery is "
         "healthy. A total metrics outage takes the counter with it. That is what "
         "g2o-collector-staleness, /readyz and the process-local admin status are for. What "
         "this rule does cover is everything that reports itself: every logs-side failure "
-        "(the metrics path is healthy throughout, which is exactly how #419 stayed queryable "
-        "while being invisible), and every partial metrics-side rejection, whose accepted "
+        "(where the metrics path stays healthy throughout), and every partial metrics-side rejection, whose accepted "
         "batches carry the counter.",
         False,
     ),

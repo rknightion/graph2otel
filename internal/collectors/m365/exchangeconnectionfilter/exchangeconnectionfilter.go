@@ -214,17 +214,17 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}})
 	}
 	e.GaugeSnapshot(metricPolicies, unitPolicy,
-		"Exchange Online connection filter policies by whether each is the tenant's default policy and whether Microsoft's dynamic safe list is enabled. Both dimensions are strict booleans; the policy NAME/identity and its IP lists live on the m365.exchange_connection_filter_policy log twin only, never here (#112).",
+		"Exchange Online connection filter policies by whether each is the tenant's default policy and whether Microsoft's dynamic safe list is enabled. Both dimensions are strict booleans; the policy NAME/identity and its IP lists live on the m365.exchange_connection_filter_policy log twin only, never here.",
 		policyPoints)
 
 	if defaultPolicy != nil {
 		allowLen := float64(len(strs(defaultPolicy, fieldIPAllowList)))
 		blockLen := float64(len(strs(defaultPolicy, fieldIPBlockList)))
 		e.GaugeSnapshot(metricIPAllowListLength, unitIP,
-			"The tenant's DEFAULT connection filter policy's IPAllowList entry count. Emitted as a measured 0 when empty (this project's healthy default), never omitted — a vanished series and a measured zero are different facts. Individual IPs are per-entity data and are never a label here (#112); see the m365.exchange_connection_filter_policy log twin.",
+			"The tenant's DEFAULT connection filter policy's IPAllowList entry count. Emitted as a measured 0 when empty (this project's healthy default), never omitted — a vanished series and a measured zero are different facts. Individual IPs are per-entity data and are never a label here; see the m365.exchange_connection_filter_policy log twin.",
 			[]telemetry.GaugePoint{{Value: allowLen}})
 		e.GaugeSnapshot(metricIPBlockListLength, unitIP,
-			"The tenant's DEFAULT connection filter policy's IPBlockList entry count. Emitted as a measured 0 when empty, never omitted. Individual IPs are per-entity data and are never a label here (#112); see the m365.exchange_connection_filter_policy log twin.",
+			"The tenant's DEFAULT connection filter policy's IPBlockList entry count. Emitted as a measured 0 when empty, never omitted. Individual IPs are per-entity data and are never a label here; see the m365.exchange_connection_filter_policy log twin.",
 			[]telemetry.GaugePoint{{Value: blockLen}})
 	}
 

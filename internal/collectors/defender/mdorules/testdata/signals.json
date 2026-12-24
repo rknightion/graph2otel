@@ -14,7 +14,7 @@
       "Name": "defender.mdo.rules.conditions",
       "Unit": "{rule}",
       "Kind": "gauge",
-      "Description": "MDO/EOP rules by rule family and which recipient condition they carry (sent_to, sent_to_member_of, recipient_domain_is, except_sent_to, except_sent_to_member_of, except_recipient_domain_is). The recipient VALUES are twin-only (#112); this counts only which condition KIND is present.",
+      "Description": "MDO/EOP rules by rule family and which recipient condition they carry (sent_to, sent_to_member_of, recipient_domain_is, except_sent_to, except_sent_to_member_of, except_recipient_domain_is). The recipient VALUES are twin-only; this counts only which condition KIND is present.",
       "AttrKeys": [
         "condition",
         "rule_family"

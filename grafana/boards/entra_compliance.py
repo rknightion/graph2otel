@@ -345,8 +345,7 @@ LOGS = [
         "event": "entra.signin",
         "title": "Failed sign-ins — which user, which IP, which error",
         "filters": [f("status_error_code", "ne", "0")],
-        "desc": "The metric says how many sign-ins failed. This says whose. Error 53004 is "
-        "the Tor/anonymous-IP case #129 used to prove risk detection fires.",
+        "desc": "The metric says how many sign-ins failed. This says whose.",
         "w": 24,
         "h": 12,
     },
@@ -369,7 +368,7 @@ LOGS = [
         "event": "entra.network_access_traffic",
         "title": "GSA blocked connections — which device reached for which host",
         "filters": [f("action", "eq", "block")],
-        "desc": "Global Secure Access per-connection logs (#338, HighVolume + Experimental, OFF by "
+        "desc": "Global Secure Access per-connection logs (HighVolume + Experimental, OFF by "
         "default). The only signal here that names a host a managed device connected to. "
         "operation_status is GSA's OWN processing status, NOT the connection's — a blocked "
         "connection reads operation_status=success, which is the obvious and wrong reading. "
@@ -384,7 +383,7 @@ LOGS = [
         "by": ["traffic_type", "action"],
         "desc": "This panel is why no bounded counter is emitted: a LogQL count-by answers it for "
         "free, and every other dimension worth slicing (destination FQDN, user, policy rule) "
-        "is unbounded and could never be a metric label (#112).",
+        "is unbounded and could never be a metric label.",
     },
     {
         "kind": "table",
@@ -399,7 +398,7 @@ LOGS = [
         "kind": "logs",
         "event": "entra.risk_detection",
         "title": "Risk detections — MITRE ATT&CK technique, IP, user",
-        "desc": "mitre_techniques is on every risk detection (#153). Add "
+        "desc": "mitre_techniques is on every risk detection. Add "
         '`| mitre_techniques=~"T1090.*"` to this panel\'s query to filter to '
         "proxy/tunnelling techniques.",
         "w": 24,

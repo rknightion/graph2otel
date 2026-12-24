@@ -230,7 +230,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}})
 	}
 	e.GaugeSnapshot(metricPolicies, unitPolicy,
-		"Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here (#112).",
+		"Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here.",
 		policyPoints)
 
 	e.GaugeSnapshot(metricRecipientLimit, unitRecipient,

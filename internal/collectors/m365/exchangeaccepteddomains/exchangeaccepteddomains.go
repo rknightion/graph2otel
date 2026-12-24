@@ -195,7 +195,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 
 	e.GaugeSnapshot(metricDomains, unitDomain,
-		"Exchange Online accepted domains by domain type and whether each is the tenant's default domain. domain_type and is_default_domain are both bounded by the API (a small enum and a strict boolean); the domain NAME itself lives on the m365.exchange_accepted_domain log twin only, never here (#112).",
+		"Exchange Online accepted domains by domain type and whether each is the tenant's default domain. domain_type and is_default_domain are both bounded by the API (a small enum and a strict boolean); the domain NAME itself lives on the m365.exchange_accepted_domain log twin only, never here.",
 		points)
 	return nil
 }

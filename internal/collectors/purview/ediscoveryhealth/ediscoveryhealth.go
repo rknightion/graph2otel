@@ -374,7 +374,7 @@ func (c *HealthCollector) Collect(ctx context.Context, e telemetry.Emitter, outc
 		})
 	}
 	e.GaugeSnapshot(metricLegalHolds, unitHold,
-		"eDiscovery legal holds across every covered case, counted by isEnabled and whether the hold's errors array is non-empty. legalHold.status is null on every hold observed live, so it does not bucket this gauge — see AttrHoldState on the log twin. Never labeled by case or hold identity (#112).",
+		"eDiscovery legal holds across every covered case, counted by isEnabled and whether the hold's errors array is non-empty. legalHold.status is null on every hold observed live, so it does not bucket this gauge — see AttrHoldState on the log twin. Never labeled by case or hold identity.",
 		holdPoints)
 
 	sourcePoints := make([]telemetry.GaugePoint, 0, len(sourceCounts))
@@ -388,7 +388,7 @@ func (c *HealthCollector) Collect(ctx context.Context, e telemetry.Emitter, outc
 		})
 	}
 	e.GaugeSnapshot(metricHoldSources, unitSource,
-		"eDiscovery legal-hold data sources (userSources + siteSources) across every covered case, counted by which collection the row came from and its dataSourceHoldStatus. Never labeled by case, hold or source identity (#112).",
+		"eDiscovery legal-hold data sources (userSources + siteSources) across every covered case, counted by which collection the row came from and its dataSourceHoldStatus. Never labeled by case, hold or source identity.",
 		sourcePoints)
 
 	opPoints := make([]telemetry.GaugePoint, 0, len(opCounts))
@@ -402,14 +402,14 @@ func (c *HealthCollector) Collect(ctx context.Context, e telemetry.Emitter, outc
 		})
 	}
 	e.GaugeSnapshot(metricCaseOperations, unitOperation,
-		"eDiscovery case operations across every covered case, counted by action and status. Never labeled by case or operation identity (#112).",
+		"eDiscovery case operations across every covered case, counted by action and status. Never labeled by case or operation identity.",
 		opPoints)
 
 	e.GaugeSnapshot(metricCustodians, unitCustodian,
-		"eDiscovery custodians across every covered case — a plain count, no field mapper. Every case observed live returns zero rows; see the package doc for why no ediscoveryCustodian shape is mapped. Absent entirely when no case's fetch succeeded, so a total read failure never reads as a measured zero (#240).",
+		"eDiscovery custodians across every covered case — a plain count, no field mapper. Every case observed live returns zero rows; see the package doc for why no ediscoveryCustodian shape is mapped. Absent entirely when no case's fetch succeeded, so a total read failure never reads as a measured zero.",
 		custodians.points())
 	e.GaugeSnapshot(metricNoncustodial, unitSource,
-		"eDiscovery non-custodial data sources across every covered case — a plain count, no field mapper. Absent entirely when no case's fetch succeeded (#240).",
+		"eDiscovery non-custodial data sources across every covered case — a plain count, no field mapper. Absent entirely when no case's fetch succeeded.",
 		noncustodial.points())
 
 	e.GaugeSnapshot(metricCasesCovered, unitCase,

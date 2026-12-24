@@ -161,7 +161,7 @@ var metricOrder = []string{metricSignins, metricNAApps, metricNAUsers, metricNAB
 var metricMeta = map[string]struct{ unit, desc string }{
 	metricSignins: {
 		"{signin}",
-		"Count of tenant sign-ins in the latest complete 30-minute bucket, by activity (MFA success/failure, SAML, Conditional Access outcome). Beta M365 monitoring serviceActivity surface (#368) — measured sign-in experience, distinct from m365.service_health's declared incidents. See the package doc.",
+		"Count of tenant sign-ins in the latest complete 30-minute bucket, by activity (MFA success/failure, SAML, Conditional Access outcome). Beta M365 monitoring serviceActivity surface — measured sign-in experience, distinct from m365.service_health's declared incidents. See the package doc.",
 	},
 	metricNAApps: {
 		"{app}",

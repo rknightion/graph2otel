@@ -462,7 +462,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		})
 	}
 	e.GaugeSnapshot(metricConditions, unitRule,
-		"MDO/EOP rules by rule family and which recipient condition they carry (sent_to, sent_to_member_of, recipient_domain_is, except_sent_to, except_sent_to_member_of, except_recipient_domain_is). The recipient VALUES are twin-only (#112); this counts only which condition KIND is present.",
+		"MDO/EOP rules by rule family and which recipient condition they carry (sent_to, sent_to_member_of, recipient_domain_is, except_sent_to, except_sent_to_member_of, except_recipient_domain_is). The recipient VALUES are twin-only; this counts only which condition KIND is present.",
 		conditionPoints)
 
 	unscopedPoints := make([]telemetry.GaugePoint, 0, len(unscopedCounts))

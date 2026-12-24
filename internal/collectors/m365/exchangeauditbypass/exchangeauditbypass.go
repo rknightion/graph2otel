@@ -221,7 +221,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		[]telemetry.GaugePoint{{Value: examined}})
 
 	e.GaugeSnapshot(metricBypassed, unitAssociation,
-		"Exchange Online mailbox audit-bypass associations with AuditBypassEnabled=true — mailboxes producing NO mailbox audit records. The healthy steady state is zero. Per-mailbox identity is never a label here (#112); see the m365.exchange_audit_bypass log twin, emitted only for associations counted in this gauge.",
+		"Exchange Online mailbox audit-bypass associations with AuditBypassEnabled=true — mailboxes producing NO mailbox audit records. The healthy steady state is zero. Per-mailbox identity is never a label here; see the m365.exchange_audit_bypass log twin, emitted only for associations counted in this gauge.",
 		[]telemetry.GaugePoint{{Value: bypassed}})
 
 	return nil

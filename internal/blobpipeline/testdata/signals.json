@@ -16,7 +16,7 @@
       "Name": "graph2otel.blob.event_age",
       "Unit": "s",
       "Kind": "gauge",
-      "Description": "Freshest blob event age this tick — the metric propagation floor (#128).",
+      "Description": "Freshest blob event age this tick — the metric propagation floor.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
@@ -26,7 +26,7 @@
       "Name": "graph2otel.blob.metric_emitted",
       "Unit": "{record}",
       "Kind": "sum",
-      "Description": "Blob records that reached the metrics path (#128).",
+      "Description": "Blob records that reached the metrics path.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
@@ -36,7 +36,7 @@
       "Name": "graph2otel.blob.metric_gated",
       "Unit": "{record}",
       "Kind": "sum",
-      "Description": "Blob records too old for the metrics path, taken log-only (#128).",
+      "Description": "Blob records too old for the metrics path, taken log-only.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
@@ -46,7 +46,7 @@
       "Name": "graph2otel.blob.records_dropped",
       "Unit": "{record}",
       "Kind": "sum",
-      "Description": "Blob records dropped because they had no parseable event time (#275).",
+      "Description": "Blob records dropped because they had no parseable event time.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
@@ -56,7 +56,7 @@
       "Name": "graph2otel.blob.self_excluded",
       "Unit": "{record}",
       "Kind": "sum",
-      "Description": "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
+      "Description": "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
