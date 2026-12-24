@@ -219,6 +219,23 @@ test('health reasons announce only when joined text changes and respect SSR seed
   assert.deepEqual(seeded.announcements, [], 'first poll must not re-announce SSR-rendered health reasons');
 });
 
+test('reconnect and changed health reasons in one poll combine into one announcement', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0', { health: 'healthy', health_reasons: [] });
+  assert.deepEqual(ui.announcements, []);
+
+  ui.advance(pollMs);
+  ui.requests[1].fail();
+  await flush();
+  assert.deepEqual(ui.announcements, ['Disconnected.']);
+
+  ui.advance(pollMs);
+  await reply(ui.requests[2], 't2', { health: 'degraded', health_reasons: ['collector a failed'] });
+  assert.deepEqual(ui.announcements, ['Disconnected.', 'Reconnected. collector a failed']);
+  assert.ok(ui.text('announcer').includes('Reconnected.'), 'announcer must retain reconnect message');
+  assert.ok(ui.text('announcer').includes('collector a failed'), 'announcer must include updated health reason');
+});
+
 test('filter count announces on user input and stays silent on background applyFilter', () => {
   const rows = [
     { textContent: 'users', style: { display: '' } },
