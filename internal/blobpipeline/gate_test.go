@@ -2,8 +2,12 @@ package blobpipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/telemetry"
@@ -140,4 +144,278 @@ func TestPoll_RestartNoDoubleCount(t *testing.T) {
 	if total != 2 {
 		t.Fatalf("counter total across restart = %v, want exactly 2 (no record counted twice)", total)
 	}
+}
+
+type slowSource struct {
+	*fakeSource
+	delay     time.Duration
+	attempted []string
+}
+
+func (s *slowSource) ReadRange(ctx context.Context, container, name string, offset, count int64) ([]byte, error) {
+	s.attempted = append(s.attempted, name)
+	if s.delay > 0 {
+		time.Sleep(s.delay)
+	}
+	return s.fakeSource.ReadRange(ctx, container, name, offset, count)
+}
+
+type capturedLog struct {
+	level slog.Level
+	msg   string
+	attrs map[string]any
+}
+
+type captureLogHandler struct {
+	records *[]capturedLog
+}
+
+func newCaptureLogger() (*slog.Logger, *captureLogHandler) {
+	var records []capturedLog
+	h := &captureLogHandler{records: &records}
+	return slog.New(h), h
+}
+
+func (h *captureLogHandler) Enabled(context.Context, slog.Level) bool { return true }
+
+func (h *captureLogHandler) Handle(_ context.Context, r slog.Record) error {
+	attrs := make(map[string]any, r.NumAttrs())
+	r.Attrs(func(a slog.Attr) bool {
+		attrs[a.Key] = a.Value.Resolve().Any()
+		return true
+	})
+	*h.records = append(*h.records, capturedLog{
+		level: r.Level,
+		msg:   r.Message,
+		attrs: attrs,
+	})
+	return nil
+}
+
+func (h *captureLogHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h *captureLogHandler) WithGroup(string) slog.Handler      { return h }
+
+func (h *captureLogHandler) deferredInfoCounts() []int64 {
+	var out []int64
+	for _, r := range *h.records {
+		if r.level != slog.LevelInfo {
+			continue
+		}
+		v, ok := r.attrs["deferred"]
+		if !ok {
+			continue
+		}
+		if n, ok := v.(int64); ok {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// With Derive set, Poll reads growing blobs newest first so fresh records reach
+// the recency gate ahead of older backfill (#1072).
+func TestPoll_DeriveReadsNewestBlobsFirst(t *testing.T) {
+	src := &fakeSource{blobs: map[string]string{
+		"tenantId=t1/y=2026/m=07/d=16/h=02/m=00/PT1H.json": tsRec(5*time.Minute, "earlier"),
+		"tenantId=t1/y=2026/m=07/d=16/h=13/m=00/PT1H.json": tsRec(5*time.Minute, "later"),
+	}}
+	r := telemetrytest.New()
+	if err := Poll(context.Background(), gatedConfig(20*time.Minute), newCursor(), src, r.Emitter(), discardLogger(), nil, nil); err != nil {
+		t.Fatalf("Poll: %v", err)
+	}
+	got := bodies(r)
+	want := []string{"later", "earlier"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("emitted %v, want %v (newest first when Derive is set)", got, want)
+	}
+}
+
+// With Derive set and slow reads, Poll stops starting growing blobs once the
+// tick has run for MetricDerivingInterval (5m), logs the count of remaining
+// growing blobs (excluding unchanged ones), keeps fresh records in the newest
+// blob inside the recency gate, and finishes the rest on the next tick without
+// loss or duplication (#1072).
+func TestPoll_DeriveBoundsTickAndKeepsFreshMetrics(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const (
+			h01 = "tenantId=t1/y=2026/m=07/d=16/h=01/m=00/PT1H.json"
+			h02 = "tenantId=t1/y=2026/m=07/d=16/h=02/m=00/PT1H.json"
+			h03 = "tenantId=t1/y=2026/m=07/d=16/h=03/m=00/PT1H.json"
+			h04 = "tenantId=t1/y=2026/m=07/d=16/h=04/m=00/PT1H.json"
+			h05 = "tenantId=t1/y=2026/m=07/d=16/h=05/m=00/PT1H.json"
+		)
+		unchanged := tsRec(2*time.Hour, "already-read")
+		src := &slowSource{
+			fakeSource: &fakeSource{blobs: map[string]string{
+				h01: tsRec(3*time.Hour, "b1"),
+				h02: unchanged,
+				h03: tsRec(time.Hour, "b3"),
+				h04: tsRec(30*time.Minute, "b4"),
+				h05: tsRec(10*time.Minute, "fresh"),
+			}},
+			delay: 4 * time.Minute,
+		}
+		cur := newCursor()
+		cur.Offsets[h02] = int64(len(unchanged))
+
+		cfg := gatedConfig(20 * time.Minute)
+		r1 := telemetrytest.New()
+		log1, logs1 := newCaptureLogger()
+		if err := Poll(context.Background(), cfg, cur, src, r1.Emitter(), log1, nil, nil); err != nil {
+			t.Fatalf("Poll 1: %v", err)
+		}
+
+		// Tick 1 reads h05 (0m->4m) and h04 (4m->8m), then stops before h03 (>=5m).
+		if got, want := bodies(r1), []string{"fresh", "b4"}; !slices.Equal(got, want) {
+			t.Errorf("tick 1 emitted %v, want %v", got, want)
+		}
+		if cur.Offsets[h03] != 0 || cur.Offsets[h01] != 0 {
+			t.Errorf("deferred blob offsets mutated on tick 1: h03=%d h01=%d", cur.Offsets[h03], cur.Offsets[h01])
+		}
+		if cur.Offsets[h02] != int64(len(unchanged)) {
+			t.Errorf("unchanged blob offset = %d, want %d", cur.Offsets[h02], len(unchanged))
+		}
+		// Fresh record in h05 was read at t+4m (age 14m <= 20m); on base (oldest-first,
+		// unbounded) it is read at t+16m (age 26m > 20m) and gated out of metrics.
+		if got := metricSum(r1, "entra.test.count"); got != 1 {
+			t.Errorf("entra.test.count = %v, want 1 (fresh record must reach derived counter)", got)
+		}
+		if got := metricSum(r1, metricEmitted); got != 1 {
+			t.Errorf("%s = %v, want 1 (reportGate must run on early stop)", metricEmitted, got)
+		}
+		if got := metricSum(r1, metricGated); got != 1 {
+			t.Errorf("%s = %v, want 1 (reportGate must run on early stop)", metricGated, got)
+		}
+		// Only h03 and h01 are growing; unchanged h02 must not count as deferred.
+		if got, want := logs1.deferredInfoCounts(), []int64{2}; !slices.Equal(got, want) {
+			t.Errorf("tick 1 deferred Info counts = %v, want %v", got, want)
+		}
+
+		// Tick 2 with the same cursor emits the deferred growing blobs and skips unchanged ones.
+		r2 := telemetrytest.New()
+		log2, logs2 := newCaptureLogger()
+		if err := Poll(context.Background(), cfg, cur, src, r2.Emitter(), log2, nil, nil); err != nil {
+			t.Fatalf("Poll 2: %v", err)
+		}
+		if got, want := bodies(r2), []string{"b3", "b1"}; !slices.Equal(got, want) {
+			t.Fatalf("tick 2 emitted %v, want %v", got, want)
+		}
+		if got := logs2.deferredInfoCounts(); len(got) != 0 {
+			t.Fatalf("tick 2 deferred Info counts = %v, want none", got)
+		}
+		if got, want := src.attempted, []string{h05, h04, h03, h01}; !slices.Equal(got, want) {
+			t.Fatalf("ReadRange attempts across ticks = %v, want %v", got, want)
+		}
+		all := append(bodies(r1), bodies(r2)...)
+		if want := []string{"fresh", "b4", "b3", "b1"}; !slices.Equal(all, want) {
+			t.Fatalf("total emitted across ticks = %v, want %v", all, want)
+		}
+	})
+}
+
+// Stopping early at the deriving tick budget must still run reportGate and
+// return any joined errors collected from earlier blobs in the same tick (#1072).
+func TestPoll_DeriveEarlyStopStillReportsGateAndJoinedErrors(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const (
+			h01 = "tenantId=t1/y=2026/m=07/d=16/h=01/m=00/PT1H.json"
+			h02 = "tenantId=t1/y=2026/m=07/d=16/h=02/m=00/PT1H.json"
+			h03 = "tenantId=t1/y=2026/m=07/d=16/h=03/m=00/PT1H.json"
+		)
+		readErr := errors.New("storage read failed")
+		src := &slowSource{
+			fakeSource: &fakeSource{
+				blobs: map[string]string{
+					h01: tsRec(time.Hour, "deferred"),
+					h02: tsRec(30*time.Minute, "broken"),
+					h03: tsRec(5*time.Minute, "fresh"),
+				},
+				readErr: map[string]error{h02: readErr},
+			},
+			delay: 3 * time.Minute,
+		}
+		cur := newCursor()
+		r := telemetrytest.New()
+		logger, logs := newCaptureLogger()
+
+		err := Poll(context.Background(), gatedConfig(20*time.Minute), cur, src, r.Emitter(), logger, nil, nil)
+		if !errors.Is(err, readErr) {
+			t.Fatalf("Poll error = %v, want joined %v", err, readErr)
+		}
+		if got, want := src.attempted, []string{h03, h02}; !slices.Equal(got, want) {
+			t.Fatalf("ReadRange attempts = %v, want %v (h01 must be deferred)", got, want)
+		}
+		if cur.Offsets[h01] != 0 {
+			t.Fatalf("deferred h01 offset = %d, want 0", cur.Offsets[h01])
+		}
+		if got := metricSum(r, "entra.test.count"); got != 1 {
+			t.Fatalf("entra.test.count = %v, want 1", got)
+		}
+		if got := metricSum(r, metricEmitted); got != 1 {
+			t.Fatalf("%s = %v, want 1 (reportGate must still run)", metricEmitted, got)
+		}
+		if got, want := logs.deferredInfoCounts(), []int64{1}; !slices.Equal(got, want) {
+			t.Fatalf("deferred Info counts = %v, want %v", got, want)
+		}
+	})
+}
+
+// When the tick passes MetricDerivingInterval on the last growing blob and only
+// unchanged blobs remain, Poll must not log deferred work (#1072).
+func TestPoll_DeriveDoesNotDeferWhenOnlyUnchangedBlobsRemain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const (
+			h01 = "tenantId=t1/y=2026/m=07/d=16/h=01/m=00/PT1H.json"
+			h02 = "tenantId=t1/y=2026/m=07/d=16/h=02/m=00/PT1H.json"
+		)
+		done := tsRec(time.Hour, "done")
+		src := &slowSource{
+			fakeSource: &fakeSource{blobs: map[string]string{
+				h01: done,
+				h02: tsRec(5*time.Minute, "fresh"),
+			}},
+			delay: 6 * time.Minute,
+		}
+		cur := newCursor()
+		cur.Offsets[h01] = int64(len(done))
+		r := telemetrytest.New()
+		logger, logs := newCaptureLogger()
+
+		if err := Poll(context.Background(), gatedConfig(20*time.Minute), cur, src, r.Emitter(), logger, nil, nil); err != nil {
+			t.Fatalf("Poll: %v", err)
+		}
+		if got, want := bodies(r), []string{"fresh"}; !slices.Equal(got, want) {
+			t.Fatalf("emitted %v, want %v", got, want)
+		}
+		if got := logs.deferredInfoCounts(); len(got) != 0 {
+			t.Fatalf("deferred Info counts = %v, want none when only unchanged blobs remain", got)
+		}
+	})
+}
+
+// With Derive nil, Poll keeps chronological order and does not cap tick duration (#1072).
+func TestPoll_NoDeriveDoesNotBoundTickDuration(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		src := &slowSource{
+			fakeSource: &fakeSource{blobs: map[string]string{
+				"tenantId=t1/y=2026/m=07/d=16/h=01/m=00/PT1H.json": tsRec(2*time.Hour, "first"),
+				"tenantId=t1/y=2026/m=07/d=16/h=02/m=00/PT1H.json": tsRec(time.Hour, "second"),
+			}},
+			delay: 6 * time.Minute,
+		}
+		cfg := gatedConfig(20 * time.Minute)
+		cfg.Derive = nil
+		r := telemetrytest.New()
+		logger, logs := newCaptureLogger()
+
+		if err := Poll(context.Background(), cfg, newCursor(), src, r.Emitter(), logger, nil, nil); err != nil {
+			t.Fatalf("Poll: %v", err)
+		}
+		if got, want := bodies(r), []string{"first", "second"}; !slices.Equal(got, want) {
+			t.Fatalf("emitted %v, want %v (chronological and unbounded when Derive is nil)", got, want)
+		}
+		if got := logs.deferredInfoCounts(); len(got) != 0 {
+			t.Fatalf("deferred Info counts = %v, want none when Derive is nil", got)
+		}
+	})
 }
