@@ -67,32 +67,29 @@ func installedAppsURL(id string) string {
 }
 func channelsURL(id string) string { return betaBase + "/teams/" + id + "/channels" }
 
-// m7kni is the real team id the #247 samples were captured from (2026-07-23).
-const m7kni = "5bd47737-231d-48e5-b6a0-0c5740d762c1"
+// sampleTeamID is a synthetic team ID used across the installed-apps and
+// channels fixtures.
+const sampleTeamID = "00000000-0000-0000-0000-000000000001"
 
-// installedAppsBody is two VERBATIM store apps from 247-installedApps.json (RSC
-// empty, distributionMethod=store — the only shape observed live on m7kni) plus
-// ONE synthetic sideloaded app carrying an RSC grant. A live sideloaded/RSC app
-// can't be produced on m7kni (all 63 were store/0-RSC), so the actionable shape
-// is exercised synthetically, exactly as the ownerless-team fixture is.
+// installedAppsBody exercises two store apps (RSC empty,
+// distributionMethod=store) plus one sideloaded app carrying an RSC grant.
 const installedAppsBody = `{"@odata.count":3,"value":[
 	{"id":"inst-activity","grantedResourceSpecificApplicationPermissions":[],"consentedPermissionSet":null,
-	 "scopeInfo":{"scope":"team","teamId":"` + m7kni + `"},
-	 "teamsApp":{"id":"14d6962d-6eeb-4f48-8890-de55454bb136","externalId":null,"displayName":"Activity","distributionMethod":"store"}},
+	 "scopeInfo":{"scope":"team","teamId":"` + sampleTeamID + `"},
+	 "teamsApp":{"id":"00000000-0000-0000-0000-000000000002","externalId":null,"displayName":"Activity","distributionMethod":"store"}},
 	{"id":"inst-calling","grantedResourceSpecificApplicationPermissions":[],"consentedPermissionSet":null,
-	 "scopeInfo":{"scope":"team","teamId":"` + m7kni + `"},
-	 "teamsApp":{"id":"20c3440d-c67e-4420-9f80-0e50c39693df","externalId":null,"displayName":"Calling","distributionMethod":"store"}},
+	 "scopeInfo":{"scope":"team","teamId":"` + sampleTeamID + `"},
+	 "teamsApp":{"id":"00000000-0000-0000-0000-000000000003","externalId":null,"displayName":"Calling","distributionMethod":"store"}},
 	{"id":"inst-side","grantedResourceSpecificApplicationPermissions":["ChannelMessage.Read.Group","TeamMember.Read.Group"],"consentedPermissionSet":null,
-	 "scopeInfo":{"scope":"team","teamId":"` + m7kni + `"},
+	 "scopeInfo":{"scope":"team","teamId":"` + sampleTeamID + `"},
 	 "teamsApp":{"id":"synthetic-sideloaded-id","externalId":"ext-123","displayName":"g2o-sideloaded-probe","distributionMethod":"sideloaded"}}
 ]}`
 
-// channelsBody is the VERBATIM live standard channel plus ONE synthetic private
-// channel (private/shared membership was unobservable on m7kni — n=1 standard).
+// channelsBody exercises one standard channel plus one private channel.
 const channelsBody = `{"@odata.count":2,"value":[
-	{"id":"19:standard@thread.tacv2","createdDateTime":"2026-07-23T08:23:24.837Z","displayName":"gayyyy","description":"teamtest",
-	 "email":"teamtest@m7kni.io","tenantId":"4b8c18bd-2f9f-4227-af55-9f1061cf9c32",
-	 "filesFolderWebUrl":"https://m7knio.sharepoint.com/sites/teamtest/Shared Documents/gayyyy",
+	{"id":"19:standard@thread.tacv2","createdDateTime":"2026-07-23T08:23:24.837Z","displayName":"general","description":"teamtest",
+	 "email":"teamtest@example.invalid","tenantId":"00000000-0000-0000-0000-000000000010",
+	 "filesFolderWebUrl":"https://example.invalid/sites/teamtest/Shared Documents/general",
 	 "membershipType":"standard","isArchived":false},
 	{"id":"19:private@thread.tacv2","displayName":"secret-chan","email":"","membershipType":"private","isArchived":false}
 ]}`
@@ -101,10 +98,10 @@ const channelsBody = `{"@odata.count":2,"value":[
 // channels endpoints, for the #247 signals.
 func appsChannelsSample() *fakeGraph {
 	return &fakeGraph{bodies: map[string]string{
-		listURL:                 `{"value":[{"id":"` + m7kni + `","displayName":"g2o-teamtest","description":"x","visibility":"public"}]}`,
-		detailURL(m7kni):        `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":1,"guestsCount":0}}`,
-		installedAppsURL(m7kni): installedAppsBody,
-		channelsURL(m7kni):      channelsBody,
+		listURL:                        `{"value":[{"id":"` + sampleTeamID + `","displayName":"g2o-teamtest","description":"x","visibility":"public"}]}`,
+		detailURL(sampleTeamID):        `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":1,"guestsCount":0}}`,
+		installedAppsURL(sampleTeamID): installedAppsBody,
+		channelsURL(sampleTeamID):      channelsBody,
 	}}
 }
 
@@ -357,7 +354,7 @@ func TestChannelTwins(t *testing.T) {
 			continue
 		}
 		chans++
-		if l.Attrs[semconv.AttrDisplayName] == "gayyyy" {
+		if l.Attrs[semconv.AttrDisplayName] == "general" {
 			r := l
 			standard = &r
 		}
@@ -366,14 +363,14 @@ func TestChannelTwins(t *testing.T) {
 		t.Fatalf("channel twins = %d, want 2", chans)
 	}
 	if standard == nil {
-		t.Fatal("live standard channel twin missing")
+		t.Fatal("standard channel twin missing")
 	}
 	// Per-entity detail carried on the twin, never a metric label.
-	if standard.Attrs[semconv.AttrEmailAddress] != "teamtest@m7kni.io" {
+	if standard.Attrs[semconv.AttrEmailAddress] != "teamtest@example.invalid" {
 		t.Errorf("channel email = %q", standard.Attrs[semconv.AttrEmailAddress])
 	}
-	if standard.Attrs[semconv.AttrFilesFolderWebUrl] == "" {
-		t.Error("channel files_folder_web_url missing on twin")
+	if standard.Attrs[semconv.AttrFilesFolderWebUrl] != "https://example.invalid/sites/teamtest/Shared Documents/general" {
+		t.Errorf("channel files_folder_web_url = %q", standard.Attrs[semconv.AttrFilesFolderWebUrl])
 	}
 	if standard.Attrs[semconv.AttrMembershipType] != "standard" {
 		t.Errorf("channel membership_type = %q, want standard", standard.Attrs[semconv.AttrMembershipType])
@@ -386,8 +383,8 @@ func TestChannelTwins(t *testing.T) {
 func TestForbiddenSubResourceSkipsGauge(t *testing.T) {
 	g := appsChannelsSample()
 	g.errs = map[string]error{
-		installedAppsURL(m7kni): errors.New("graphclient: GET x: status 403: Forbidden"),
-		channelsURL(m7kni):      errors.New("graphclient: GET x: status 403: Forbidden"),
+		installedAppsURL(sampleTeamID): errors.New("graphclient: GET x: status 403: Forbidden"),
+		channelsURL(sampleTeamID):      errors.New("graphclient: GET x: status 403: Forbidden"),
 	}
 	rec := telemetrytest.New()
 	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), nil); err != nil {
