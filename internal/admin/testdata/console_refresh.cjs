@@ -1568,3 +1568,82 @@ test('rebuildThrottle renders severity glyphs matching headroom thresholds and u
   checkHeadroomCell(rows[4], 'hr-warn', '40%', '#i-warning');
   checkHeadroomCell(rows[5], 'hr-ok', '80%', null);
 });
+
+test('rebuildThrottle renders muted empty state when no tenant has rate limits and swaps across polls', async () => {
+  const emptyLine = 'No throttle buckets in use yet.';
+  const throttleSection = page.match(/<div id="throttle"[^>]*>([\s\S]*?)<\/div>/);
+  assert.ok(throttleSection, 'SSR page must include #throttle');
+  assert.match(throttleSection[1], /<p class="muted">No throttle buckets in use yet\.<\/p>/, 'SSR #throttle must show muted empty state');
+
+  const ui = openConsole();
+
+  // Initial poll with a tenant that has no rate-limit buckets renders the muted empty line.
+  await reply(ui.requests[0], 't1', {
+    tenants: [{ tenant_id: 'tenant-a', rate_limits: [] }],
+  });
+  let throttle = ui.node('throttle');
+  assert.equal(findRows(throttle).length, 0);
+  assert.equal(throttle.childNodes.length, 1);
+  assert.equal(throttle.childNodes[0].nodeName, 'P');
+  assert.equal(throttle.childNodes[0].className, 'muted');
+  assert.equal(throttle.childNodes[0].textContent, emptyLine);
+  const firstEmptyNode = throttle.childNodes[0];
+
+  // Steady empty poll preserves the same muted node via morphChildren.
+  ui.advance(pollMs);
+  await reply(ui.requests[1], 't2', { tenants: [] });
+  assert.equal(throttle.childNodes.length, 1);
+  assert.equal(throttle.childNodes[0], firstEmptyNode, 'morphChildren must preserve unchanged empty-state node');
+
+  // Empty -> rows replaces the muted line with the throttle heading and table.
+  ui.advance(pollMs);
+  await reply(ui.requests[2], 't3', {
+    tenants: [
+      { tenant_id: 'tenant-idle', rate_limits: [] },
+      {
+        tenant_id: 'tenant-a',
+        rate_limits: [{
+          workload: 'reporting',
+          limit_per_sec: 0.5,
+          burst: 5,
+          tokens_available: 4,
+          headroom_pct: 80,
+          headroom_series: [100, 80],
+        }],
+      },
+    ],
+  });
+  assert.equal(findRows(throttle).length, 1);
+  assert.equal(throttle.querySelector('.muted'), null, 'muted empty state must disappear when rate limits exist');
+  assert.equal(throttle.childNodes.filter(n => n.nodeName === 'H3').length, 1);
+
+  // Rows -> empty replaces the throttle table with the muted empty line.
+  ui.advance(pollMs);
+  await reply(ui.requests[3], 't4', {
+    tenants: [{ tenant_id: 'tenant-a', rate_limits: [] }],
+  });
+  assert.equal(findRows(throttle).length, 0);
+  assert.equal(throttle.childNodes.length, 1);
+  assert.equal(throttle.childNodes[0].nodeName, 'P');
+  assert.equal(throttle.childNodes[0].className, 'muted');
+  assert.equal(throttle.childNodes[0].textContent, emptyLine);
+
+  // Empty -> rows again restores the throttle table cleanly.
+  ui.advance(pollMs);
+  await reply(ui.requests[4], 't5', {
+    tenants: [{
+      tenant_id: 'tenant-b',
+      rate_limits: [{
+        workload: 'ipc',
+        limit_per_sec: 1,
+        burst: 5,
+        tokens_available: 3,
+        headroom_pct: 60,
+        headroom_series: [80, 60],
+      }],
+    }],
+  });
+  assert.equal(findRows(throttle).length, 1);
+  assert.equal(throttle.querySelector('.muted'), null, 'muted empty state must disappear on empty -> rows');
+  assert.equal(throttle.childNodes.filter(n => n.nodeName === 'H3').length, 1);
+});

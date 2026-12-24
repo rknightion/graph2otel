@@ -961,3 +961,115 @@ func TestSparkline_TextAlternatives(t *testing.T) {
 		t.Errorf("sparkline(>40 samples) = %q, want last 40 samples summarized", durLong)
 	}
 }
+
+func TestRender_ThrottleHeadroomEmptyState(t *testing.T) {
+	const emptyLine = "No throttle buckets in use yet."
+
+	for _, tc := range []struct {
+		name      string
+		tenants   []TenantStatus
+		wantEmpty bool
+	}{
+		{
+			name:      "no tenants",
+			tenants:   nil,
+			wantEmpty: true,
+		},
+		{
+			name: "tenants without rate limits",
+			tenants: []TenantStatus{
+				{TenantID: "t-a", EnabledCount: 1},
+				{TenantID: "t-b", EnabledCount: 1, RateLimits: []RateLimitStatus{}},
+			},
+			wantEmpty: true,
+		},
+		{
+			name: "at least one tenant has rate limits",
+			tenants: []TenantStatus{
+				{TenantID: "t-idle", EnabledCount: 1},
+				{
+					TenantID:     "t-active",
+					EnabledCount: 1,
+					RateLimits: []RateLimitStatus{
+						{Workload: "reporting", LimitPerSec: 0.5, Burst: 5, Tokens: 4, HeadroomPct: 80},
+					},
+				},
+			},
+			wantEmpty: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := renderString(t, Status{
+				Service:     ServiceInfo{Version: "0.1.0", GoVersion: "go1.24"},
+				Health:      healthHealthy,
+				Tenants:     tc.tenants,
+				GeneratedAt: "2026-07-19T12:00:00Z",
+			})
+			if n := strings.Count(body, "Throttle headroom"); n != 1 {
+				t.Errorf("Throttle headroom count = %d, want 1", n)
+			}
+
+			doc, err := html.Parse(strings.NewReader(body))
+			if err != nil {
+				t.Fatalf("parse HTML: %v", err)
+			}
+			var throttle *html.Node
+			var findThrottle func(*html.Node)
+			findThrottle = func(n *html.Node) {
+				if n.Type == html.ElementNode {
+					if id, ok := htmlAttr(n, "id"); ok && id == "throttle" {
+						throttle = n
+						return
+					}
+				}
+				for c := n.FirstChild; c != nil && throttle == nil; c = c.NextSibling {
+					findThrottle(c)
+				}
+			}
+			findThrottle(doc)
+			if throttle == nil {
+				t.Fatal("missing #throttle element")
+			}
+
+			var mutedPs []*html.Node
+			var tables []*html.Node
+			var collect func(*html.Node)
+			collect = func(n *html.Node) {
+				if n.Type == html.ElementNode {
+					if n.Data == "p" && htmlHasClass(n, "muted") {
+						mutedPs = append(mutedPs, n)
+					}
+					if n.Data == "table" && htmlHasClass(n, "rl") {
+						tables = append(tables, n)
+					}
+				}
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					collect(c)
+				}
+			}
+			collect(throttle)
+
+			if tc.wantEmpty {
+				if len(tables) != 0 {
+					t.Errorf("throttle table count = %d, want 0", len(tables))
+				}
+				if len(mutedPs) != 1 {
+					t.Fatalf("#throttle p.muted count = %d, want 1", len(mutedPs))
+				}
+				if got := htmlText(mutedPs[0]); got != emptyLine {
+					t.Errorf("#throttle p.muted text = %q, want %q", got, emptyLine)
+				}
+			} else {
+				if len(tables) != 1 {
+					t.Errorf("throttle table count = %d, want 1", len(tables))
+				}
+				if len(mutedPs) != 0 {
+					t.Errorf("#throttle p.muted count = %d, want 0", len(mutedPs))
+				}
+				if strings.Contains(htmlText(throttle), emptyLine) {
+					t.Errorf("#throttle unexpectedly contains %q when rate limits exist", emptyLine)
+				}
+			}
+		})
+	}
+}
