@@ -8,9 +8,9 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 const pollMs = 4000; // The test's AdminConfig.RefreshInterval.
 
 function deferred() {
-  let resolve;
-  const promise = new Promise(r => { resolve = r; });
-  return { promise, resolve };
+  let resolve, reject;
+  const promise = new Promise((r, rej) => { resolve = r; reject = rej; });
+  return { promise, resolve, reject };
 }
 
 class FakeNode extends EventTarget {
@@ -59,6 +59,11 @@ class FakeNode extends EventTarget {
   set hidden(v) {
     if (v) this.setAttribute('hidden', '');
     else this.removeAttribute('hidden');
+  }
+  get disabled() { return this.hasAttribute('disabled'); }
+  set disabled(v) {
+    if (v) this.setAttribute('disabled', '');
+    else this.removeAttribute('disabled');
   }
   get title() { return this.getAttribute('title') || ''; }
   set title(v) { this.setAttribute('title', v); }
@@ -316,6 +321,8 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
         sendHeaders: () => headers.resolve({ ok: true, json: () => body.promise }),
         sendBody: data => body.resolve(data),
         fail: (code = 503) => headers.resolve({ ok: false, status: code }),
+        reject: (err = new TypeError('Failed to fetch')) => headers.reject(err),
+        rejectBody: (err = new SyntaxError('Unexpected token <')) => body.reject(err),
       };
       fetches.push(entry);
       if (url === '/api/status.json') {
@@ -333,6 +340,10 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
           fail(code = 503) {
             poll.status.fail(code);
             poll.cardinality.fail(code);
+          },
+          reject(err) {
+            poll.status.reject(err);
+            poll.cardinality.reject(err);
           },
         };
         requests.push(poll);
@@ -449,8 +460,9 @@ test('pause discards pending results and resume does not revive them', async () 
 
 test('older successes and failures cannot replace a newer result', async () => {
   const ui = openConsole();
+  ui.advance(pollMs);
   ui.click('refreshNow');
-  ui.click('refreshNow');
+  assert.equal(ui.requests.length, 3);
   await reply(ui.requests[2], 'newer snapshot');
   assert.equal(ui.text('generatedAt'), 'newer snapshot');
   ui.requests[0].fail();
@@ -1102,4 +1114,177 @@ test('refreshNow click does not require preventDefault on native button', () => 
   const ev = ui.click('refreshNow');
   assert.equal(ev.defaultPrevented, false);
   assert.equal(ui.requests.length, before + 1);
+});
+
+test('manual Refresh and Retry mark only the clicked control busy and ignore repeat clicks while in flight', async () => {
+  const ui = openConsole();
+  const rn = ui.node('refreshNow');
+  const rt = ui.node('retryNow');
+
+  // Scheduled poll on load leaves both controls untouched.
+  assert.equal(rn.getAttribute('aria-busy'), null);
+  assert.equal(rn.disabled, false);
+  assert.equal(rt.getAttribute('aria-busy'), null);
+  assert.equal(rt.disabled, false);
+  await reply(ui.requests[0], 't0');
+
+  // Scheduled timer poll also leaves both controls untouched.
+  ui.advance(pollMs);
+  assert.equal(ui.requests.length, 2);
+  assert.equal(rn.getAttribute('aria-busy'), null);
+  assert.equal(rn.disabled, false);
+  assert.equal(rt.getAttribute('aria-busy'), null);
+  assert.equal(rt.disabled, false);
+  await reply(ui.requests[1], 't1');
+
+  // Clicking Refresh sets aria-busy and disables only #refreshNow, ignores repeat clicks,
+  // and does NOT block scheduled polls.
+  ui.click('refreshNow');
+  assert.equal(ui.requests.length, 3);
+  assert.equal(rn.getAttribute('aria-busy'), 'true');
+  assert.equal(rn.disabled, true);
+  assert.equal(rt.getAttribute('aria-busy'), null);
+  assert.equal(rt.disabled, false);
+
+  ui.click('refreshNow');
+  assert.equal(ui.requests.length, 3, 'repeat click on busy #refreshNow must be ignored');
+
+  ui.advance(pollMs);
+  assert.equal(ui.requests.length, 4, 'scheduled poll must not be blocked by in-flight manual refresh');
+  assert.equal(rn.getAttribute('aria-busy'), 'true', 'in-flight manual refresh stays busy until its own request settles');
+
+  await reply(ui.requests[2], 't2-manual');
+  assert.equal(rn.getAttribute('aria-busy'), null, 'aria-busy must clear after manual refresh succeeds');
+  assert.equal(rn.disabled, false, 'disabled must clear after manual refresh succeeds');
+  await reply(ui.requests[3], 't3-poll');
+
+  // Failing manual Retry sets aria-busy and disables only #retryNow, and clears on failure too.
+  ui.advance(pollMs);
+  ui.requests[4].fail(503);
+  await flush();
+  assert.ok(ui.disconnected());
+
+  ui.click('retryNow');
+  assert.equal(ui.requests.length, 6);
+  assert.equal(rt.getAttribute('aria-busy'), 'true');
+  assert.equal(rt.disabled, true);
+  assert.equal(rn.getAttribute('aria-busy'), null);
+  assert.equal(rn.disabled, false);
+
+  ui.click('retryNow');
+  assert.equal(ui.requests.length, 6, 'repeat click on busy #retryNow must be ignored');
+
+  ui.requests[5].fail(503);
+  await flush();
+  assert.equal(rt.getAttribute('aria-busy'), null, 'aria-busy must clear after failed retry');
+  assert.equal(rt.disabled, false, 'disabled must clear after failed retry');
+
+  // Pausing while a manual refresh is in flight still clears busy state when the request settles.
+  ui.click('refreshNow');
+  assert.equal(rn.getAttribute('aria-busy'), 'true');
+  assert.equal(rn.disabled, true);
+  ui.click('pauseBtn');
+  await reply(ui.requests[6], 'discarded-after-pause');
+  assert.equal(rn.getAttribute('aria-busy'), null);
+  assert.equal(rn.disabled, false);
+});
+
+test('stale banner shows sanitized HTTP status or network error and preserves it across 1s ticks', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0');
+
+  // Non-OK status on /api/status.json shows HTTP 503 and survives 1s freshness ticks.
+  ui.advance(pollMs);
+  ui.requests[1].fail(503);
+  await flush();
+  assert.ok(ui.disconnected());
+  assert.ok(ui.text('staleMsg').includes('HTTP 503'), `expected HTTP 503 in ${ui.text('staleMsg')}`);
+  assert.deepEqual(ui.announcements, ['Disconnected.']);
+  const at0 = ui.text('staleMsg');
+  ui.advance(1000);
+  const at1 = ui.text('staleMsg');
+  assert.notEqual(at1, at0, 'tickFreshness must update relative age');
+  assert.ok(at1.includes('HTTP 503'), `tickFreshness must preserve HTTP 503: ${at1}`);
+
+  // Non-OK status on /api/cardinality.json alone shows HTTP 502 and survives ticks.
+  ui.advance(pollMs - 1000);
+  ui.requests[2].status.sendHeaders();
+  ui.requests[2].status.sendBody({ ...status, generated_at: 't2' });
+  ui.requests[2].cardinality.fail(502);
+  await flush();
+  assert.ok(ui.text('staleMsg').includes('HTTP 502'), `expected HTTP 502 in ${ui.text('staleMsg')}`);
+  ui.advance(1000);
+  assert.ok(ui.text('staleMsg').includes('HTTP 502'), `tickFreshness must preserve HTTP 502: ${ui.text('staleMsg')}`);
+
+  // Fetch rejection shows sanitized "network error" without leaking raw exception text.
+  ui.advance(pollMs - 1000);
+  ui.requests[3].reject(new TypeError('ECONNREFUSED secret-internal-host:9999'));
+  await flush();
+  const netMsg = ui.text('staleMsg');
+  assert.ok(netMsg.includes('network error'), `expected network error in ${netMsg}`);
+  assert.equal(netMsg.includes('secret-internal-host'), false, 'raw exception text must never appear in stale banner');
+  assert.equal(netMsg.includes('TypeError'), false, 'raw exception type must never appear in stale banner');
+  ui.advance(1000);
+  assert.ok(ui.text('staleMsg').includes('network error'), 'tickFreshness must preserve network error');
+
+  // JSON parse rejection shows sanitized "network error" without leaking raw SyntaxError text.
+  ui.advance(pollMs - 1000);
+  ui.requests[4].status.sendHeaders();
+  ui.requests[4].status.rejectBody(new SyntaxError('Unexpected token < at secret-payload'));
+  ui.requests[4].cardinality.sendHeaders();
+  ui.requests[4].cardinality.sendBody(cardinality);
+  await flush();
+  const parseMsg = ui.text('staleMsg');
+  assert.ok(parseMsg.includes('network error'), `expected network error on parse rejection in ${parseMsg}`);
+  assert.equal(parseMsg.includes('secret-payload'), false, 'raw parse error text must never appear in stale banner');
+  ui.advance(1000);
+  assert.ok(ui.text('staleMsg').includes('network error'), 'tickFreshness must preserve network error after parse failure');
+
+  // Recovery clears the banner and its previous reason.
+  ui.advance(pollMs - 1000);
+  await reply(ui.requests[5], 'recovered');
+  assert.ok(!ui.disconnected());
+});
+
+test('manual refresh while paused updates footer age once without restarting timers', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0');
+  ui.advance(3000);
+  assert.equal(ui.text('updatedAgo'), '3s ago');
+
+  ui.click('pauseBtn');
+  ui.advance(10000);
+  assert.equal(ui.text('updatedAgo'), '3s ago', 'paused footer age stays frozen before manual refresh');
+
+  ui.click('refreshNow');
+  await reply(ui.requests[1], 't1');
+  assert.equal(ui.text('generatedAt'), 't1');
+  assert.equal(ui.text('updatedAgo'), '0s ago', 'manual refresh while paused must update footer age once');
+
+  const beforeWait = ui.requests.length;
+  ui.advance(2 * pollMs);
+  assert.equal(ui.text('updatedAgo'), '0s ago', 'manual refresh while paused must not restart freshness timer');
+  assert.equal(ui.requests.length, beforeWait, 'manual refresh while paused must not restart polling timer');
+
+  // Same for #retryNow after a failure while paused.
+  ui.click('pauseBtn');
+  await reply(ui.requests[2], 't2');
+  ui.advance(2000);
+  assert.equal(ui.text('updatedAgo'), '2s ago');
+  ui.advance(pollMs - 2000);
+  ui.requests[3].fail(503);
+  await flush();
+  ui.advance(1000);
+  assert.equal(ui.text('updatedAgo'), '5s ago');
+
+  ui.click('pauseBtn');
+  ui.advance(6000);
+  ui.click('retryNow');
+  await reply(ui.requests[4], 't3');
+  assert.ok(!ui.disconnected());
+  assert.equal(ui.text('updatedAgo'), '0s ago', 'manual retry while paused must update footer age once');
+  const afterRetry = ui.requests.length;
+  ui.advance(2 * pollMs);
+  assert.equal(ui.text('updatedAgo'), '0s ago', 'manual retry while paused must not restart freshness timer');
+  assert.equal(ui.requests.length, afterRetry, 'manual retry while paused must not restart polling timer');
 });
