@@ -68,8 +68,8 @@ type horizonEmitter struct {
 }
 
 // WithEventHorizon returns an emitter that refuses to send log records older
-// than horizon. A zero or negative horizon disables the guard, which is what a
-// self-hosted Loki or a non-Loki OTLP sink with a wider accept window wants.
+// than horizon. A zero or negative horizon disables the guard (used in tests;
+// production callers pass EventHorizon, which is fixed at 165h).
 func WithEventHorizon(
 	e Emitter,
 	horizon time.Duration,
@@ -115,8 +115,7 @@ func (e *horizonEmitter) LogEvent(ev Event) {
 	e.Counter(
 		metricOverHorizon,
 		semconv.UnitRecords,
-		"Log records dropped because their event time was older than the backend's accept window, "+
-			"so sending them would have been rejected per-entry and lost anyway.",
+		telesemconv.EventOverHorizonDescription,
 		1,
 		eventTimeAttrs(ev, e.collector, e.tenant, e.defaultTransport),
 	)

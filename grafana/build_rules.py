@@ -811,7 +811,7 @@ RULES = [
     ),
     _alert(
         "g2o-record-over-horizon",
-        "graph2otel dropped records older than the backend accept window",
+        "graph2otel dropped records older than the fixed 165h emit horizon",
         f"sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) "
         f"(increase({_m('graph2otel.event.over_horizon')}[15m]))",
         "gt",
@@ -820,11 +820,11 @@ RULES = [
         {"severity": "warning", "category": "record-integrity", "source": "graph2otel"},
         "Collector {{ $labels.io_m7kni_exporter_collector_name }} dropped over-age records on "
         "{{ $labels.ingest_transport }} (tenant {{ $labels.tenant_id }})",
-        "Records were dropped because their event time was older than the backend's 7-day "
-        "accept window, so sending them would have been rejected per-entry and lost anyway "
-        "(#401). This is real record loss. PAUSED by default on purpose: a nonzero value is "
-        "EXPECTED on a blob-derived stream, which replays historical records and can age one "
-        "past 7 days by ordinary aging with nothing misconfigured (#297 measured graph2otel's "
+        "Records were dropped because their event time was older than the fixed 165h emit "
+        "horizon (#401); some may still have been accepted by the backend. This is real "
+        "record loss. PAUSED by default on purpose: a nonzero value is EXPECTED on a "
+        "blob-derived stream, which replays historical records and can age one past 165h "
+        "by ordinary aging with nothing misconfigured (#297 measured graph2otel's "
         "blob-ingested Intune stream at 6.95 days at the oldest). Enabling it as-is would "
         "page on normal behaviour. Unblock condition: measure your own steady-state rate on "
         "the 'Backend accept window' panel, raise the threshold above it, then enable.",
