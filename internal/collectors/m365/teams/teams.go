@@ -332,7 +332,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	for start := 0; start < len(teams); start += teamFetchChunkSize {
 		if err := ctx.Err(); err != nil {
-			outcomes.Add(recordoutcome.OutcomeErrored, uint64(len(teams)-start))
+			outcomes.Add(recordoutcome.OutcomeErrored, uint64(len(teams[start:])))
 			outcomes.Cause(recordoutcome.CauseForError(err))
 			return err
 		}
