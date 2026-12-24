@@ -27,9 +27,7 @@ class TeamsAppQueryTests(unittest.TestCase):
             for row in rows
             for item in row["spec"]["layout"]["spec"]["items"]
         ]
-        [cls.panel] = [
-            panel for panel in panels if panel["title"] == "Latest Teams app observations in range"
-        ]
+        [cls.panel] = [panel for panel in panels if panel["id"] == 1040]
         [target] = cls.panel["data"]["spec"]["queries"]
         cls.target = target["spec"]["query"]["spec"]
         stack = ExitStack()
@@ -68,6 +66,15 @@ class TeamsAppQueryTests(unittest.TestCase):
             row(-25, tenant="ab"),
             row(-20, distribution_method="sideloaded"),
             row(-20, distribution_method="sideloaded"),  # Same displayed details, not a conflict.
+            row(-18, app="A4", distribution_method="store", has_rsc_permissions="false"),
+            row(
+                -17,
+                app="A5",
+                distribution_method="store",
+                has_rsc_permissions="true",
+                rsc_permissions="[ChannelMessage.Read.Group]",
+            ),
+            row(-16, app="A6", distribution_method="organization", has_rsc_permissions="false"),
             row(-15, app="A2", has_rsc_permissions="true", rsc_permissions="[one]"),
             row(-15, app="A2", has_rsc_permissions="true", rsc_permissions="[two]"),
             row(-15, app="A3", has_rsc_permissions="false"),
@@ -103,9 +110,17 @@ class TeamsAppQueryTests(unittest.TestCase):
         return [(item["metric"], float(item["value"][1])) for item in result["data"]["result"]]
 
     def test_latest_app_observations_preserve_exact_identity_without_inventing_metadata(self):
+        self.assertEqual(
+            self.panel["title"], "Latest non-store or RSC Teams app observations in range"
+        )
         viz = self.panel["vizConfig"]
         self.assertEqual(viz["group"], "table")
-        self.assertEqual(viz["spec"]["fieldConfig"]["defaults"]["unit"], "dateTimeAsIso")
+        obs_time_override = next(
+            override["properties"]
+            for override in viz["spec"]["fieldConfig"]["overrides"]
+            if override["matcher"] == {"id": "byName", "options": "Observation time"}
+        )
+        self.assertIn({"id": "unit", "value": "dateTimeAsIso"}, obs_time_override)
 
         def sample(offset, tenant, team, app, **details):
             return (
@@ -118,6 +133,25 @@ class TeamsAppQueryTests(unittest.TestCase):
                 -20, "a", "T1", "A1", app_display_name="Same name", distribution_method="sideloaded"
             ),
             sample(-40, "a", "T2", "A1", app_display_name="Same name"),
+            sample(
+                -17,
+                "a",
+                "T1",
+                "A5",
+                app_display_name="Same name",
+                distribution_method="store",
+                has_rsc_permissions="true",
+                rsc_permissions="[ChannelMessage.Read.Group]",
+            ),
+            sample(
+                -16,
+                "a",
+                "T1",
+                "A6",
+                app_display_name="Same name",
+                distribution_method="organization",
+                has_rsc_permissions="false",
+            ),
             sample(-15, "a", "T1", "A2", observation_status="Conflicting observations"),
             sample(-15, "a", "T1", "A3", observation_status="Conflicting observations"),
         ]
