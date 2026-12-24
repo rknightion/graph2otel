@@ -342,8 +342,8 @@ func (c *Collector) classifyFullAccess(e telemetry.Emitter, mb exofanout.Mailbox
 		return 0, 1, 0
 	}
 
-	trustee := str(r, fieldMailboxPermUser)
-	sid := str(r, fieldMailboxPermUserSid)
+	trustee := collectors.Str(r, fieldMailboxPermUser)
+	sid := collectors.Str(r, fieldMailboxPermUserSid)
 	self := isSelfTrustee(sid, trustee)
 	inheritedPtr := boolPtr(r, fieldMailboxPermIsInherited)
 	denyPtr := boolPtr(r, fieldMailboxPermDeny)
@@ -368,8 +368,8 @@ func (c *Collector) classifySendAs(e telemetry.Emitter, mb exofanout.Mailbox, r 
 		return 0, 1, 0
 	}
 
-	trustee := str(r, fieldRecipientPermTrustee)
-	sid := str(r, fieldRecipientPermTrusteeSid)
+	trustee := collectors.Str(r, fieldRecipientPermTrustee)
+	sid := collectors.Str(r, fieldRecipientPermTrusteeSid)
 	self := isSelfTrustee(sid, trustee)
 	// Get-RecipientPermission carries no IsInherited field, live-measured —
 	// nil here is what buckets to "unknown" rather than a fabricated false.
@@ -382,7 +382,7 @@ func (c *Collector) classifySendAs(e telemetry.Emitter, mb exofanout.Mailbox, r 
 		return 0, 1, 0
 	}
 
-	accessControlType := str(r, fieldRecipientPermAccessControlType)
+	accessControlType := collectors.Str(r, fieldRecipientPermAccessControlType)
 	e.LogEvent(delegationTwin(kindSendAs, mb.PrimarySmtpAddress, trustee, sid, rights, nil, accessControlType))
 	return 1, 0, 1
 }
@@ -484,13 +484,6 @@ func boolPtr(m map[string]any, key string) *bool {
 		return nil
 	}
 	return &b
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact
-// name ignores the "<Name>@data.type"/"@odata.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

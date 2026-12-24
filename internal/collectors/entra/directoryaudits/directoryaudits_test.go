@@ -276,7 +276,7 @@ func depsWith(t *testing.T, f *recordingFetcher) collectors.WindowDeps {
 // This test asserts the wire only. What the mapper should do about it is #165's
 // question, not this test's.
 func TestLiveDirectoryAuditAppInitiatorHasNoAppID(t *testing.T) {
-	app := nested(nested(decodeLive(t, liveDirectoryAudit), "initiatedBy"), "app")
+	app := collectors.Nested(collectors.Nested(decodeLive(t, liveDirectoryAudit), "initiatedBy"), "app")
 	if app == nil {
 		t.Fatal("live record has no initiatedBy.app")
 	}
@@ -284,7 +284,7 @@ func TestLiveDirectoryAuditAppInitiatorHasNoAppID(t *testing.T) {
 		t.Fatalf("initiatedBy.app.appId = %#v; this record was captured with it null, and "+
 			"initiator_app_id's mapping assumes otherwise", v)
 	}
-	if got := str(app, "servicePrincipalId"); got != "8ab73e2f-f11f-4bf3-a693-7a9d37bd5b49" {
+	if got := collectors.Str(app, "servicePrincipalId"); got != "8ab73e2f-f11f-4bf3-a693-7a9d37bd5b49" {
 		t.Errorf("initiatedBy.app.servicePrincipalId = %q, want the initiator's object id — "+
 			"the only identifier on this record", got)
 	}

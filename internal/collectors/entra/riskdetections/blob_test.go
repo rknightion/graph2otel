@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/semconv"
 )
 
@@ -70,7 +71,7 @@ func TestMapBlobRiskDetectionReusesMapperAndBindsTimestamp(t *testing.T) {
 	}
 
 	// Same record the polled path would produce (delegation, not a second mapper).
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	_, want := mapRiskDetection(props)
 	if ev.Attrs[semconv.AttrRiskEventType] != want.Attrs[semconv.AttrRiskEventType] ||
 		ev.Attrs[semconv.AttrRiskEventType] != "maliciousIPAddress" {

@@ -60,7 +60,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 
 	return telemetry.Event{
 		Name:      eventName,
-		Body:      fmt.Sprintf("URL %s in Teams message %s", defender.Str(props, "Url"), defender.Str(props, "TeamsMessageId")),
+		Body:      fmt.Sprintf("URL %s in Teams message %s", collectors.Str(props, "Url"), collectors.Str(props, "TeamsMessageId")),
 		Severity:  telemetry.SeverityInfo,
 		Timestamp: ts,
 		Attrs:     attrs,

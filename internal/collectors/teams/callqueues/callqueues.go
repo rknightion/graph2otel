@@ -268,9 +268,9 @@ func diagnostics(in []teamsadminclient.Diagnostic) []telemetry.Event {
 // gauge label.
 func (c *Collector) twin(e telemetry.Emitter, r map[string]any) (telemetry.Event, string) {
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrCallQueueId, str(r, "Identity"))
+	telemetry.SetStr(attrs, semconv.AttrCallQueueId, collectors.Str(r, "Identity"))
 	for _, f := range stringFields {
-		telemetry.SetStr(attrs, f.key, str(r, f.field))
+		telemetry.SetStr(attrs, f.key, collectors.Str(r, f.field))
 	}
 	for _, f := range boolFields {
 		if b, ok := r[f.field].(bool); ok {
@@ -304,7 +304,7 @@ func (c *Collector) twin(e telemetry.Emitter, r map[string]any) (telemetry.Event
 		ids, optIn := make([]string, 0, len(agents)), 0
 		for _, a := range agents {
 			m, _ := a.(map[string]any)
-			if id := str(m, "ObjectId"); id != "" {
+			if id := collectors.Str(m, "ObjectId"); id != "" {
 				ids = append(ids, id)
 			}
 			if b, _ := m["OptIn"].(bool); b {
@@ -324,7 +324,7 @@ func (c *Collector) twin(e telemetry.Emitter, r map[string]any) (telemetry.Event
 
 	return telemetry.Event{
 		Name:     eventName,
-		Body:     "call queue " + str(r, "Name"),
+		Body:     "call queue " + collectors.Str(r, "Name"),
 		Severity: telemetry.SeverityInfo,
 		Attrs:    attrs,
 	}, method
@@ -336,12 +336,12 @@ func (c *Collector) twin(e telemetry.Emitter, r map[string]any) (telemetry.Event
 func (c *Collector) family(e telemetry.Emitter, attrs telemetry.Attrs, r map[string]any, prefix, targetIDKey, targetTypeKey, textsKey, filesKey string) {
 	if raw, present := r[prefix+"ActionTarget"]; present && raw != nil {
 		target, isObj := raw.(map[string]any)
-		id := str(target, "Id")
+		id := collectors.Str(target, "Id")
 		if !isObj || id == "" {
 			c.watch.MissingField(e, prefix+"ActionTarget.Id")
 		} else {
 			telemetry.SetStr(attrs, targetIDKey, id)
-			telemetry.SetStr(attrs, targetTypeKey, str(target, "Type"))
+			telemetry.SetStr(attrs, targetTypeKey, collectors.Str(target, "Type"))
 		}
 	}
 	names := make([]string, 0, len(r))
@@ -355,11 +355,11 @@ func (c *Collector) family(e telemetry.Emitter, attrs telemetry.Attrs, r map[str
 	for _, k := range names {
 		switch {
 		case strings.HasSuffix(k, suffixTTS):
-			if s := str(r, k); s != "" {
+			if s := collectors.Str(r, k); s != "" {
 				texts = append(texts, s)
 			}
 		case strings.HasSuffix(k, suffixFileName):
-			if s := str(r, k); s != "" {
+			if s := collectors.Str(r, k); s != "" {
 				files = append(files, s)
 			}
 		}
@@ -374,12 +374,6 @@ func number(f float64) any {
 		return int(f)
 	}
 	return f
-}
-
-// str reads a string field, "" when absent, null or not a string.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 // strList returns the strings of a JSON array: nil when the field is absent or

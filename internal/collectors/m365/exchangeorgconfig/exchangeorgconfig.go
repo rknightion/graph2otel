@@ -221,37 +221,37 @@ func configTwin(r map[string]any) telemetry.Event {
 	auditDisabled, _ := r[fieldAuditDisabled].(bool)
 
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrName, str(r, fieldName))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldGuid))
-	telemetry.SetStr(attrs, semconv.AttrDisplayName, str(r, fieldDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrName, collectors.Str(r, fieldName))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrDisplayName, collectors.Str(r, fieldDisplayName))
 	telemetry.SetBool(attrs, semconv.AttrOauth2ClientProfileEnabled, modernAuth)
 	telemetry.SetBool(attrs, semconv.AttrAuditDisabled, auditDisabled)
-	telemetry.SetBool(attrs, semconv.AttrCustomerLockboxEnabled, boolVal(r, fieldCustomerLockboxEnabled))
-	telemetry.SetBool(attrs, semconv.AttrEwsEnabled, boolVal(r, fieldEwsEnabled))
-	telemetry.SetBool(attrs, semconv.AttrIsMixedMode, boolVal(r, fieldIsMixedMode))
-	telemetry.SetBool(attrs, semconv.AttrIsDehydrated, boolVal(r, fieldIsDehydrated))
+	telemetry.SetBool(attrs, semconv.AttrCustomerLockboxEnabled, collectors.Bool(r, fieldCustomerLockboxEnabled))
+	telemetry.SetBool(attrs, semconv.AttrEwsEnabled, collectors.Bool(r, fieldEwsEnabled))
+	telemetry.SetBool(attrs, semconv.AttrIsMixedMode, collectors.Bool(r, fieldIsMixedMode))
+	telemetry.SetBool(attrs, semconv.AttrIsDehydrated, collectors.Bool(r, fieldIsDehydrated))
 	// Non-boolean and tri-state configuration: verbatim, and omitted when null.
-	telemetry.SetStr(attrs, semconv.AttrPublicFoldersEnabled, str(r, fieldPublicFoldersEnabled))
-	telemetry.SetStr(attrs, semconv.AttrActivityBasedAuthTimeoutInterval, str(r, fieldActivityTimeoutInterval))
-	telemetry.SetStr(attrs, semconv.AttrDefaultAuthenticationPolicy, str(r, fieldDefaultAuthenticationPolic))
-	telemetry.SetStr(attrs, semconv.AttrHierarchicalAddressBookRoot, str(r, fieldHierarchicalAddressBook))
-	telemetry.SetStr(attrs, semconv.AttrFocusedInboxOn, str(r, fieldFocusedInboxOn))
-	telemetry.SetStr(attrs, semconv.AttrEwsApplicationAccessPolicy, str(r, fieldEwsApplicationAccessPolicy))
-	telemetry.SetStr(attrs, semconv.AttrEwsAllowOutlook, str(r, fieldEwsAllowOutlook))
-	telemetry.SetStr(attrs, semconv.AttrEwsAllowMacOutlook, str(r, fieldEwsAllowMacOutlook))
+	telemetry.SetStr(attrs, semconv.AttrPublicFoldersEnabled, collectors.Str(r, fieldPublicFoldersEnabled))
+	telemetry.SetStr(attrs, semconv.AttrActivityBasedAuthTimeoutInterval, collectors.Str(r, fieldActivityTimeoutInterval))
+	telemetry.SetStr(attrs, semconv.AttrDefaultAuthenticationPolicy, collectors.Str(r, fieldDefaultAuthenticationPolic))
+	telemetry.SetStr(attrs, semconv.AttrHierarchicalAddressBookRoot, collectors.Str(r, fieldHierarchicalAddressBook))
+	telemetry.SetStr(attrs, semconv.AttrFocusedInboxOn, collectors.Str(r, fieldFocusedInboxOn))
+	telemetry.SetStr(attrs, semconv.AttrEwsApplicationAccessPolicy, collectors.Str(r, fieldEwsApplicationAccessPolicy))
+	telemetry.SetStr(attrs, semconv.AttrEwsAllowOutlook, collectors.Str(r, fieldEwsAllowOutlook))
+	telemetry.SetStr(attrs, semconv.AttrEwsAllowMacOutlook, collectors.Str(r, fieldEwsAllowMacOutlook))
 	telemetry.SetStr(attrs, semconv.AttrIpListBlocked, joinStrings(r, fieldIPListBlocked))
 	optBool(attrs, semconv.AttrMessageRecallEnabled, r, fieldMessageRecallEnabled)
 
 	sev := telemetry.SeverityInfo
 	body := fmt.Sprintf("exchange org config %s: modern_auth=%t audit_disabled=%t",
-		str(r, fieldName), modernAuth, auditDisabled)
+		collectors.Str(r, fieldName), modernAuth, auditDisabled)
 	switch {
 	case modernAuthKnown && !modernAuth:
 		sev = telemetry.SeverityError
-		body = fmt.Sprintf("exchange org config %s: modern authentication is OFF — clients can fall back to legacy protocols that carry no conditional-access or MFA evaluation", str(r, fieldName))
+		body = fmt.Sprintf("exchange org config %s: modern authentication is OFF — clients can fall back to legacy protocols that carry no conditional-access or MFA evaluation", collectors.Str(r, fieldName))
 	case auditDisabled:
 		sev = telemetry.SeverityWarn
-		body = fmt.Sprintf("exchange org config %s: org-wide mailbox auditing is disabled — mailbox activity is not recorded", str(r, fieldName))
+		body = fmt.Sprintf("exchange org config %s: org-wide mailbox auditing is disabled — mailbox activity is not recorded", collectors.Str(r, fieldName))
 	}
 	return telemetry.Event{Name: eventName, Body: body, Severity: sev, Attrs: attrs}
 }
@@ -262,20 +262,6 @@ func b2f(b bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-// str reads a string column, "" when absent, null or non-string. Reading by
-// exact name ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool. Only used for
-// fields live-verified to be real booleans; tri-state fields go through optBool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
 }
 
 // optBool stamps a boolean ONLY when the wire carried a real bool, so a

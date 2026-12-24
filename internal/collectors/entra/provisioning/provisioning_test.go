@@ -18,7 +18,7 @@ import (
 // liveProvisioning is a VERBATIM GET /auditLogs/provisioning record from the
 // m7kni tenant, read as graph2otel-poller on 2026-07-17
 // `[live-measured 2026-07-17, #165]`. It is the richest of the 5 rows the
-// endpoint returned: a SCIM group sync through the "Grafana PS" enterprise app,
+// endpoint returned: a SCIM group sync through an enterprise app,
 // with all four provisioningSteps and a populated targetIdentity.id.
 //
 // It CORRECTS #165's own body, which assumed this endpoint "needs SCIM
@@ -106,7 +106,7 @@ const liveProvisioning = `{
     }
   ],
   "servicePrincipal": {
-    "displayName": "Grafana PS",
+    "displayName": "Example Provisioning App",
     "id": "e7e9d06f-8673-4759-bfed-67d499095d2f"
   },
   "sourceIdentity": {
@@ -133,7 +133,7 @@ const liveProvisioning = `{
   "targetSystem": {
     "details": {
       "ApplicationId": "8adf8e6e-67b2-4cf2-a259-e3dc5476c621",
-      "ServicePrincipalDisplayName": "Grafana PS",
+      "ServicePrincipalDisplayName": "Example Provisioning App",
       "ServicePrincipalId": "e7e9d06f-8673-4759-bfed-67d499095d2f"
     },
     "displayName": "customappsso",
@@ -188,7 +188,7 @@ func depsWith(t *testing.T, f *recordingFetcher) collectors.WindowDeps {
 //     whole block — so service_principal_id and service_principal_name are NEVER
 //     emitted from a real record, on any of the 5 rows captured.
 //  2. FIELD NAME: the object's name field is "displayName", not "name". So even
-//     once the shape is fixed, str(sp, "name") returns "" and setStr drops
+//     once the shape is fixed, collectors.Str(sp, "name") returns "" and setStr drops
 //     service_principal_name. Two independent defects on the same two attributes.
 //
 // The old hand-written fixture encoded BOTH mistakes as `"servicePrincipal":
@@ -214,11 +214,11 @@ func TestLiveProvisioningServicePrincipalIsSingleObject(t *testing.T) {
 		t.Fatalf("servicePrincipal = %#v, want a single JSON object", raw)
 	}
 
-	if got := str(sp, "id"); got != "e7e9d06f-8673-4759-bfed-67d499095d2f" {
-		t.Errorf("servicePrincipal.id = %q, want the Grafana PS service principal GUID", got)
+	if got := collectors.Str(sp, "id"); got != "e7e9d06f-8673-4759-bfed-67d499095d2f" {
+		t.Errorf("servicePrincipal.id = %q, want the enterprise app service principal GUID", got)
 	}
-	if got := str(sp, "displayName"); got != "Grafana PS" {
-		t.Errorf("servicePrincipal.displayName = %q, want \"Grafana PS\"", got)
+	if got := collectors.Str(sp, "displayName"); got != "Example Provisioning App" {
+		t.Errorf("servicePrincipal.displayName = %q, want \"Example Provisioning App\"", got)
 	}
 	if v, present := sp["name"]; present {
 		t.Errorf("servicePrincipal.name = %v; the mapper reads \"name\", and this test "+
@@ -227,8 +227,8 @@ func TestLiveProvisioningServicePrincipalIsSingleObject(t *testing.T) {
 
 	// The fix, pinned so it cannot be lost: nested — the accessor the mapper
 	// actually uses now — reads the object straight off the record.
-	if got := nested(rec, "servicePrincipal"); got == nil {
-		t.Error("nested(servicePrincipal) = nil, want the single JSON object")
+	if got := collectors.Nested(rec, "servicePrincipal"); got == nil {
+		t.Error("collectors.Nested(servicePrincipal) = nil, want the single JSON object")
 	}
 }
 
@@ -295,7 +295,7 @@ func TestMapProvisioningAgainstLiveRecord(t *testing.T) {
 		"source_identity_display_name": "macos-servers-dynamic",
 		"target_identity_id":           "ffsdj2g8zwtfkd",
 		"service_principal_id":         "e7e9d06f-8673-4759-bfed-67d499095d2f",
-		"service_principal_name":       "Grafana PS",
+		"service_principal_name":       "Example Provisioning App",
 	}
 	for k, want := range wantScalars {
 		if got := ev.Attrs[k]; got != want {
@@ -308,14 +308,14 @@ func TestMapProvisioningAgainstLiveRecord(t *testing.T) {
 // non-failure record carries: provisioningStatusInfo.errorInformation is present
 // as a key but holds JSON null, on all 5 captured rows.
 //
-// nested() type asserts to map[string]any, which a nil interface fails, so the
+// collectors.Nested() type asserts to map[string]any, which a nil interface fails, so the
 // block is skipped and no empty status_info/status_error_code is emitted. A
 // mapper that gated on key presence instead would emit two empty attributes on
 // every successful record.
 func TestMapProvisioningToleratesNullErrorInformation(t *testing.T) {
 	rec := decodeLive(t, liveProvisioning)
 
-	statusInfo := nested(rec, "provisioningStatusInfo")
+	statusInfo := collectors.Nested(rec, "provisioningStatusInfo")
 	if statusInfo == nil {
 		t.Fatal("live record has no provisioningStatusInfo object")
 	}
@@ -382,7 +382,7 @@ func TestCollectorEmitsLiveRecordEndToEnd(t *testing.T) {
 		"source_identity_display_name": "macos-servers-dynamic",
 		"target_identity_id":           "ffsdj2g8zwtfkd",
 		"service_principal_id":         "e7e9d06f-8673-4759-bfed-67d499095d2f",
-		"service_principal_name":       "Grafana PS",
+		"service_principal_name":       "Example Provisioning App",
 	}
 	for k, want := range wantAttrs {
 		if v := got.Attrs[k]; v != want {

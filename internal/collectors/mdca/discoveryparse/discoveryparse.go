@@ -240,7 +240,7 @@ func (c *Collector) CollectWindow(
 	for _, rec := range page.Records {
 		outcomes.Add(recordoutcome.OutcomeFetched, 1)
 		// CLIENT-SIDE taskName filter — a server-side one returns empty silently.
-		if str(rec, "taskName") != taskNameFilter {
+		if collectors.Str(rec, "taskName") != taskNameFilter {
 			outcomes.Add(recordoutcome.OutcomeFiltered, 1)
 			continue
 		}
@@ -392,8 +392,8 @@ func parseTask(rec map[string]any) (taskMeta, bool) {
 	}
 
 	m := taskMeta{
-		id:           str(rec, "_id"),
-		streamID:     str(rec, "inputStreamId"),
+		id:           collectors.Str(rec, "_id"),
+		streamID:     collectors.Str(rec, "inputStreamId"),
 		eventTime:    eventTime,
 		createdTime:  created,
 		updateMillis: updateMillis,
@@ -408,7 +408,7 @@ func parseTask(rec map[string]any) (taskMeta, bool) {
 	m.terminal = true
 	m.success, _ = status["isSuccess"].(bool)
 	if tmpl, ok := status["templateMessage"].(map[string]any); ok {
-		m.template = str(tmpl, "template")
+		m.template = collectors.Str(tmpl, "template")
 		if params, ok := tmpl["parameters"].(map[string]any); ok {
 			m.transactionsCount, _ = numOf(params["transactionsCount"])
 			m.cloudServicesCount, _ = numOf(params["cloudServicesCount"])
@@ -423,11 +423,6 @@ func parseTask(rec map[string]any) (taskMeta, bool) {
 }
 
 // --- small defensive accessors for untyped JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
 
 // numOf coerces a JSON number to int64. encoding/json decodes every JSON number
 // into map[string]any as float64, so that is the case that actually happens; the

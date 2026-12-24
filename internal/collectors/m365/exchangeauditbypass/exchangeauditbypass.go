@@ -233,20 +233,20 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // so every twin this collector emits carries Warn severity: an audit-bypassed
 // mailbox is a security-relevant state by construction, not a graded one.
 func bypassTwin(r map[string]any) telemetry.Event {
-	name := str(r, fieldName)
-	identity := str(r, fieldIdentity)
+	name := collectors.Str(r, fieldName)
+	identity := collectors.Str(r, fieldIdentity)
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrName, name)
 	telemetry.SetStr(attrs, semconv.AttrIdentity, identity)
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldId))
-	telemetry.SetStr(attrs, semconv.AttrGuid, str(r, fieldGuid))
-	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, str(r, fieldExchangeObjectId))
-	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, str(r, fieldDistinguishedName))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldId))
+	telemetry.SetStr(attrs, semconv.AttrGuid, collectors.Str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, collectors.Str(r, fieldExchangeObjectId))
+	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, collectors.Str(r, fieldDistinguishedName))
 	telemetry.SetStrs(attrs, semconv.AttrObjectClass, strs(r, fieldObjectClass))
-	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, str(r, fieldWhenChangedUTC))
-	telemetry.SetStr(attrs, semconv.AttrOrganizationId, str(r, fieldOrganizationId))
-	telemetry.SetBool(attrs, semconv.AttrIsValid, boolVal(r, fieldIsValid))
+	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, collectors.Str(r, fieldWhenChangedUTC))
+	telemetry.SetStr(attrs, semconv.AttrOrganizationId, collectors.Str(r, fieldOrganizationId))
+	telemetry.SetBool(attrs, semconv.AttrIsValid, collectors.Bool(r, fieldIsValid))
 
 	body := fmt.Sprintf("mailbox audit bypass ENABLED for %q (identity=%s): this mailbox produces no mailbox audit records", name, identity)
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityWarn, Attrs: attrs}
@@ -265,19 +265,6 @@ func boolPtr(m map[string]any, key string) (*bool, bool) {
 		return nil, false
 	}
 	return &b, true
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact
-// name ignores the "<Name>@data.type"/"@odata.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 // strs reads a JSON array-of-string column (decoded as []any by

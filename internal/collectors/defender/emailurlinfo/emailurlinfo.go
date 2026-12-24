@@ -68,7 +68,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 
 	return telemetry.Event{
 		Name:      eventName,
-		Body:      fmt.Sprintf("URL %s in message %s", defender.Str(props, "Url"), defender.Str(props, "NetworkMessageId")),
+		Body:      fmt.Sprintf("URL %s in message %s", collectors.Str(props, "Url"), collectors.Str(props, "NetworkMessageId")),
 		Severity:  telemetry.SeverityInfo,
 		Timestamp: ts,
 		Attrs:     attrs,

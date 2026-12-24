@@ -372,7 +372,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			// anything unrecognized to "unknown", and re-comparing that against
 			// stateEnabled would wrongly treat a real-but-differently-cased
 			// "Enabled" variant as disabled.
-			enabled := strings.EqualFold(str(r, "State"), stateEnabled)
+			enabled := strings.EqualFold(collectors.Str(r, "State"), stateEnabled)
 			refs := referencedPolicyNames(rf, r)
 			if enabled {
 				for _, name := range refs {
@@ -419,7 +419,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		for _, pf := range policyFetches {
 			unrefCounts[pf.policyType] = 0
 			for _, r := range policiesByType[pf.policyType] {
-				name := str(r, "Name")
+				name := collectors.Str(r, "Name")
 				if name == "" || referencedPolicies[strings.ToLower(name)] {
 					outcomes.Add(recordoutcome.OutcomeFiltered, 1)
 					continue
@@ -487,7 +487,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 func referencedPolicyNames(rf ruleFamily, r map[string]any) []string {
 	var out []string
 	for _, field := range rf.policyFields {
-		if name := str(r, field); name != "" {
+		if name := collectors.Str(r, field); name != "" {
 			out = append(out, name)
 		}
 	}
@@ -518,22 +518,22 @@ func isUnscoped(r map[string]any) bool {
 // the RECOMMENDED configuration, not a finding; only a disabled state escalates
 // here, never the scope itself.
 func ruleTwin(family string, refs []string, r map[string]any) telemetry.Event {
-	state := str(r, "State")
-	name := str(r, "Name")
+	state := collectors.Str(r, "State")
+	name := collectors.Str(r, "Name")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrRuleFamily, family)
 	telemetry.SetStr(attrs, semconv.AttrRuleName, name)
-	telemetry.SetStr(attrs, semconv.AttrRuleIdentity, str(r, "Identity"))
-	telemetry.SetStr(attrs, semconv.AttrGuid, str(r, "Guid"))
+	telemetry.SetStr(attrs, semconv.AttrRuleIdentity, collectors.Str(r, "Identity"))
+	telemetry.SetStr(attrs, semconv.AttrGuid, collectors.Str(r, "Guid"))
 	telemetry.SetStr(attrs, semconv.AttrState, state)
 	telemetry.SetNum(attrs, semconv.AttrPriority, r, "Priority")
-	telemetry.SetStr(attrs, semconv.AttrRuleVersion, str(r, "RuleVersion"))
+	telemetry.SetStr(attrs, semconv.AttrRuleVersion, collectors.Str(r, "RuleVersion"))
 	if b, ok := r["IsValid"].(bool); ok {
 		telemetry.SetBool(attrs, semconv.AttrIsValid, b)
 	}
-	telemetry.SetStr(attrs, semconv.AttrWhenChanged, str(r, "WhenChanged"))
-	telemetry.SetStr(attrs, semconv.AttrDescription, str(r, "Description"))
+	telemetry.SetStr(attrs, semconv.AttrWhenChanged, collectors.Str(r, "WhenChanged"))
+	telemetry.SetStr(attrs, semconv.AttrDescription, collectors.Str(r, "Description"))
 	telemetry.SetStrs(attrs, semconv.AttrReferencedPolicies, refs)
 	// policy_name carries the single referenced policy's name when the family
 	// names exactly one — eop_protection/atp_protection/atp_built_in reference
@@ -588,14 +588,6 @@ func priorityString(r map[string]any) string {
 	return "?"
 }
 
-// str reads a string column, "" when absent, null or non-string. The API
-// decorates several columns with sidecar "<Name>@data.type"/"<Name>@odata.type"
-// keys; reading by exact name ignores them.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
 // ruleStateLabel reads r's State and buckets it under the metricRules state
 // label: the two recognized values verbatim, or stateUnknown for anything
 // else — including a missing/empty State, which would otherwise mint a
@@ -606,7 +598,7 @@ func str(m map[string]any, key string) string {
 // empty-string rule only ever omits the attribute for a truly blank State, it
 // never substitutes "unknown" there.
 func ruleStateLabel(r map[string]any) string {
-	switch s := str(r, "State"); s {
+	switch s := collectors.Str(r, "State"); s {
 	case stateEnabled, stateDisabled:
 		return s
 	default:

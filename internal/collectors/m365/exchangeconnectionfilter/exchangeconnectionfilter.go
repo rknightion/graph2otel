@@ -195,8 +195,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	var defaultPolicy map[string]any
 
 	for _, r := range recs {
-		isDefault := boolVal(r, fieldIsDefault)
-		safeList := boolVal(r, fieldEnableSafeList)
+		isDefault := collectors.Bool(r, fieldIsDefault)
+		safeList := collectors.Bool(r, fieldEnableSafeList)
 		counts[bucketKey{boolStr(isDefault), boolStr(safeList)}]++
 		if isDefault && defaultPolicy == nil {
 			defaultPolicy = r
@@ -235,27 +235,27 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // DirectoryBasedEdgeBlockMode is carried verbatim with no severity
 // classification attached — see the package doc's wirecheck-restraint note.
 func policyTwin(r map[string]any) telemetry.Event {
-	name := str(r, fieldName)
-	isDefault := boolVal(r, fieldIsDefault)
+	name := collectors.Str(r, fieldName)
+	isDefault := collectors.Bool(r, fieldIsDefault)
 
 	allow := strs(r, fieldIPAllowList)
 	block := strs(r, fieldIPBlockList)
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrName, name)
-	telemetry.SetStr(attrs, semconv.AttrIdentity, str(r, fieldIdentity))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldId))
-	telemetry.SetStr(attrs, semconv.AttrGuid, str(r, fieldGuid))
-	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, str(r, fieldAdminDisplayName))
-	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, str(r, fieldDistinguishedName))
-	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, str(r, fieldExchangeObjectId))
-	telemetry.SetStr(attrs, semconv.AttrOrganizationId, str(r, fieldOrganizationId))
-	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, str(r, fieldWhenChangedUTC))
-	telemetry.SetBool(attrs, semconv.AttrIsValid, boolVal(r, fieldIsValid))
+	telemetry.SetStr(attrs, semconv.AttrIdentity, collectors.Str(r, fieldIdentity))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldId))
+	telemetry.SetStr(attrs, semconv.AttrGuid, collectors.Str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, collectors.Str(r, fieldAdminDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, collectors.Str(r, fieldDistinguishedName))
+	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, collectors.Str(r, fieldExchangeObjectId))
+	telemetry.SetStr(attrs, semconv.AttrOrganizationId, collectors.Str(r, fieldOrganizationId))
+	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, collectors.Str(r, fieldWhenChangedUTC))
+	telemetry.SetBool(attrs, semconv.AttrIsValid, collectors.Bool(r, fieldIsValid))
 
 	telemetry.SetBool(attrs, semconv.AttrIsDefault, isDefault)
-	telemetry.SetBool(attrs, semconv.AttrEnableSafeList, boolVal(r, fieldEnableSafeList))
-	telemetry.SetStr(attrs, semconv.AttrDirectoryBasedEdgeBlockMode, str(r, fieldDirectoryBasedEdgeBlockMode))
+	telemetry.SetBool(attrs, semconv.AttrEnableSafeList, collectors.Bool(r, fieldEnableSafeList))
+	telemetry.SetStr(attrs, semconv.AttrDirectoryBasedEdgeBlockMode, collectors.Str(r, fieldDirectoryBasedEdgeBlockMode))
 
 	// The TRUE counts are always stamped, even zero and even when the list
 	// attribute below gets capped — see the package doc.
@@ -269,21 +269,8 @@ func policyTwin(r map[string]any) telemetry.Event {
 	}
 
 	body := fmt.Sprintf("connection filter policy %q: default=%t allow=%d block=%d safe_list=%t",
-		name, isDefault, len(allow), len(block), boolVal(r, fieldEnableSafeList))
+		name, isDefault, len(allow), len(block), collectors.Bool(r, fieldEnableSafeList))
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact
-// name ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
 }
 
 // boolStr renders a bool as the "true"/"false" string used for metric label

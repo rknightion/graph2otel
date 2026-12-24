@@ -83,7 +83,7 @@ func blobPrefix(tenantID string) string {
 // at-least-once (#138), so this transport can pass a duplicate through;
 // properties.id equals the polled id, so downstream dedupe on `id` works.
 func mapBlobDirectoryAudit(rec map[string]any) (telemetry.Event, bool) {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return telemetry.Event{}, false
 	}
@@ -105,7 +105,7 @@ func mapBlobDirectoryAudit(rec map[string]any) (telemetry.Event, bool) {
 // as an instant, never string-compared (the string test lies — #135). No
 // fallback: an unparseable timestamp drops the record rather than mis-dating it.
 func blobEventTime(props map[string]any) (time.Time, bool) {
-	raw := str(props, "activityDateTime")
+	raw := collectors.Str(props, "activityDateTime")
 	if raw == "" {
 		return time.Time{}, false
 	}

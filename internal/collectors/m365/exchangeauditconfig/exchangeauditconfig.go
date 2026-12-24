@@ -116,8 +116,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	outcomes.Add(recordoutcome.OutcomeEmitted, 1)
 	outcomes.Add(recordoutcome.OutcomeFiltered, uint64(len(recs))-1)
 
-	unifiedOn := boolVal(r, fieldUnifiedAudit)
-	adminOn := boolVal(r, fieldAdminAudit)
+	unifiedOn := collectors.Bool(r, fieldUnifiedAudit)
+	adminOn := collectors.Bool(r, fieldAdminAudit)
 
 	e.GaugeSnapshot(metricEnabled, unitSetting,
 		"Exchange Online audit posture as a 0/1 flag per setting: unified_audit_log_ingestion (when off, m365.activity and m365.unified_audit silently return nothing) and admin_audit_log.",
@@ -137,10 +137,10 @@ func configTwin(r map[string]any, unifiedOn, adminOn bool) telemetry.Event {
 	attrs := telemetry.Attrs{}
 	telemetry.SetBool(attrs, semconv.AttrUnifiedAuditLogIngestionEnabled, unifiedOn)
 	telemetry.SetBool(attrs, semconv.AttrAdminAuditLogEnabled, adminOn)
-	telemetry.SetBool(attrs, semconv.AttrTestCmdletLoggingEnabled, boolVal(r, "TestCmdletLoggingEnabled"))
-	telemetry.SetStr(attrs, semconv.AttrLogLevel, str(r, "LogLevel"))
-	telemetry.SetStr(attrs, semconv.AttrAdminAuditLogAgeLimit, str(r, "AdminAuditLogAgeLimit"))
-	telemetry.SetStr(attrs, semconv.AttrUnifiedAuditLogFirstOptInDate, str(r, "UnifiedAuditLogFirstOptInDate"))
+	telemetry.SetBool(attrs, semconv.AttrTestCmdletLoggingEnabled, collectors.Bool(r, "TestCmdletLoggingEnabled"))
+	telemetry.SetStr(attrs, semconv.AttrLogLevel, collectors.Str(r, "LogLevel"))
+	telemetry.SetStr(attrs, semconv.AttrAdminAuditLogAgeLimit, collectors.Str(r, "AdminAuditLogAgeLimit"))
+	telemetry.SetStr(attrs, semconv.AttrUnifiedAuditLogFirstOptInDate, collectors.Str(r, "UnifiedAuditLogFirstOptInDate"))
 
 	sev := telemetry.SeverityInfo
 	if !unifiedOn {
@@ -160,20 +160,6 @@ func b2f(b bool) float64 {
 		return 1
 	}
 	return 0
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
-// str reads a string column, "" when absent or non-string. The API decorates
-// several columns with "<Name>@data.type" sidecar keys; reading by exact name
-// ignores them.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

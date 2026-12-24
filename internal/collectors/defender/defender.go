@@ -96,7 +96,7 @@ func Props(rec map[string]any) map[string]any {
 // as an instant. No fallback: absent or unparseable drops the record. See the
 // package doc for why `time`/`_TimeReceivedBySvc` are never used.
 func EventTime(props map[string]any) (time.Time, bool) {
-	raw := Str(props, "Timestamp")
+	raw := collectors.Str(props, "Timestamp")
 	if raw == "" {
 		return time.Time{}, false
 	}
@@ -105,12 +105,6 @@ func EventTime(props map[string]any) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return t, true
-}
-
-// Str reads a string column, "" when absent or non-string.
-func Str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 // StrField maps one advanced-hunting string column (Src) to its attribute key
@@ -139,7 +133,7 @@ type BoolField struct {
 // StampStrings applies every StrField in fields, reading from props.
 func StampStrings(attrs telemetry.Attrs, props map[string]any, fields []StrField) {
 	for _, f := range fields {
-		telemetry.SetStr(attrs, f.Attr, Str(props, f.Src))
+		telemetry.SetStr(attrs, f.Attr, collectors.Str(props, f.Src))
 	}
 }
 

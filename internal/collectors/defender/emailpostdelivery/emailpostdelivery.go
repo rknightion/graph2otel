@@ -150,8 +150,8 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 
 	return telemetry.Event{
 		Name:      eventName,
-		Body:      fmt.Sprintf("%s (%s) for %s: %s", defender.Str(props, "Action"), defender.Str(props, "ActionType"), defender.Str(props, "RecipientEmailAddress"), defender.Str(props, "ActionResult")),
-		Severity:  severity(defender.Str(props, "ActionResult")),
+		Body:      fmt.Sprintf("%s (%s) for %s: %s", collectors.Str(props, "Action"), collectors.Str(props, "ActionType"), collectors.Str(props, "RecipientEmailAddress"), collectors.Str(props, "ActionResult")),
+		Severity:  severity(collectors.Str(props, "ActionResult")),
 		Timestamp: ts,
 		Attrs:     attrs,
 	}, true
@@ -164,7 +164,7 @@ func checkWire(r *wirecheck.Reporter, e telemetry.Emitter, props map[string]any)
 	// The join key. Every other quarantine-relevant signal graph2otel emits keys
 	// on this id, so a record without it describes an action against a message
 	// nothing can name.
-	if defender.Str(props, "NetworkMessageId") == "" {
+	if collectors.Str(props, "NetworkMessageId") == "" {
 		r.MissingField(e, semconv.AttrNetworkMessageId)
 	}
 

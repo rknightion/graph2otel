@@ -142,7 +142,7 @@ func newCollector(s spec, d collectors.WindowDeps) *collectorImpl {
 		// from WindowDeps).
 		cfg.ExcludeSelf = d.ExcludeSelf
 		cfg.SelfClientID = d.SelfClientID
-		cfg.SelfAppID = func(rec map[string]any) string { return str(rec, "appId") }
+		cfg.SelfAppID = func(rec map[string]any) string { return collectors.Str(rec, "appId") }
 		cfg.CollectorName = s.name
 	}
 	lc := logpipeline.NewLogCollector(s.name, interval, lag, d.TenantID, cfg, d.Fetcher, d.Store)
@@ -171,27 +171,27 @@ func mapSignInFor(streamEventType string) func(map[string]any) (string, telemetr
 // one. The same signIn resource shape serves all four streams; streamEventType
 // is the caller's slice, applied only where the wire omits signInEventTypes.
 func mapSignIn(rec map[string]any, streamEventType string) (string, telemetry.Event) {
-	id := str(rec, "id")
+	id := collectors.Str(rec, "id")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(rec, "correlationId"))
-	telemetry.SetStr(attrs, semconv.AttrUserPrincipalName, str(rec, "userPrincipalName"))
-	telemetry.SetStr(attrs, semconv.AttrUserId, str(rec, "userId"))
-	telemetry.SetStr(attrs, semconv.AttrAppId, str(rec, "appId"))
-	telemetry.SetStr(attrs, semconv.AttrAppDisplayName, str(rec, "appDisplayName"))
-	telemetry.SetStr(attrs, semconv.AttrResourceDisplayName, str(rec, "resourceDisplayName"))
-	telemetry.SetStr(attrs, semconv.AttrResourceId, str(rec, "resourceId"))
-	telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, str(rec, "servicePrincipalId"))
-	telemetry.SetStr(attrs, semconv.AttrServicePrincipalName, str(rec, "servicePrincipalName"))
-	telemetry.SetStr(attrs, semconv.AttrIpAddress, str(rec, "ipAddress"))
-	telemetry.SetStr(attrs, semconv.AttrClientAppUsed, str(rec, "clientAppUsed"))
-	telemetry.SetStr(attrs, semconv.AttrConditionalAccessStatus, str(rec, "conditionalAccessStatus"))
-	telemetry.SetStr(attrs, semconv.AttrRiskLevelDuringSignIn, str(rec, "riskLevelDuringSignIn"))
-	telemetry.SetStr(attrs, semconv.AttrRiskState, str(rec, "riskState"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(rec, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrUserPrincipalName, collectors.Str(rec, "userPrincipalName"))
+	telemetry.SetStr(attrs, semconv.AttrUserId, collectors.Str(rec, "userId"))
+	telemetry.SetStr(attrs, semconv.AttrAppId, collectors.Str(rec, "appId"))
+	telemetry.SetStr(attrs, semconv.AttrAppDisplayName, collectors.Str(rec, "appDisplayName"))
+	telemetry.SetStr(attrs, semconv.AttrResourceDisplayName, collectors.Str(rec, "resourceDisplayName"))
+	telemetry.SetStr(attrs, semconv.AttrResourceId, collectors.Str(rec, "resourceId"))
+	telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, collectors.Str(rec, "servicePrincipalId"))
+	telemetry.SetStr(attrs, semconv.AttrServicePrincipalName, collectors.Str(rec, "servicePrincipalName"))
+	telemetry.SetStr(attrs, semconv.AttrIpAddress, collectors.Str(rec, "ipAddress"))
+	telemetry.SetStr(attrs, semconv.AttrClientAppUsed, collectors.Str(rec, "clientAppUsed"))
+	telemetry.SetStr(attrs, semconv.AttrConditionalAccessStatus, collectors.Str(rec, "conditionalAccessStatus"))
+	telemetry.SetStr(attrs, semconv.AttrRiskLevelDuringSignIn, collectors.Str(rec, "riskLevelDuringSignIn"))
+	telemetry.SetStr(attrs, semconv.AttrRiskState, collectors.Str(rec, "riskState"))
 
-	if loc := nested(rec, "location"); loc != nil {
-		telemetry.SetStr(attrs, semconv.AttrLocationCountryOrRegion, str(loc, "countryOrRegion"))
+	if loc := collectors.Nested(rec, "location"); loc != nil {
+		telemetry.SetStr(attrs, semconv.AttrLocationCountryOrRegion, collectors.Str(loc, "countryOrRegion"))
 	}
 	// The wire always wins, so a future v1.0 that starts returning the property
 	// is picked up with no code change, and a mislabelled stream can never
@@ -205,12 +205,12 @@ func mapSignIn(rec map[string]any, streamEventType string) (string, telemetry.Ev
 	// status is a nested object with a numeric errorCode; 0 means success.
 	errorCode := 0
 	sev := telemetry.SeverityInfo
-	if st := nested(rec, "status"); st != nil {
+	if st := collectors.Nested(rec, "status"); st != nil {
 		if f, ok := st["errorCode"].(float64); ok {
 			errorCode = int(f)
 			attrs[semconv.AttrStatusErrorCode] = errorCode
 		}
-		telemetry.SetStr(attrs, semconv.AttrStatusFailureReason, str(st, "failureReason"))
+		telemetry.SetStr(attrs, semconv.AttrStatusFailureReason, collectors.Str(st, "failureReason"))
 		if errorCode != 0 {
 			sev = telemetry.SeverityWarn
 		}
@@ -226,16 +226,16 @@ func mapSignIn(rec map[string]any, streamEventType string) (string, telemetry.Ev
 
 // signInBody builds a short human-readable summary line for a sign-in record.
 func signInBody(rec map[string]any, errorCode int) string {
-	who := str(rec, "userPrincipalName")
+	who := collectors.Str(rec, "userPrincipalName")
 	if who == "" {
-		who = str(rec, "servicePrincipalName")
+		who = collectors.Str(rec, "servicePrincipalName")
 	}
 	if who == "" {
 		who = "unknown principal"
 	}
-	app := str(rec, "appDisplayName")
+	app := collectors.Str(rec, "appDisplayName")
 	if app == "" {
-		app = str(rec, "resourceDisplayName")
+		app = collectors.Str(rec, "resourceDisplayName")
 	}
 	result := "success"
 	if errorCode != 0 {
@@ -245,16 +245,6 @@ func signInBody(rec map[string]any, errorCode int) string {
 }
 
 // --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
-}
 
 func strSlice(m map[string]any, key string) []string {
 	raw, ok := m[key].([]any)

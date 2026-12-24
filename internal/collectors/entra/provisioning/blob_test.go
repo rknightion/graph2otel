@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/rknightion/graph2otel/internal/collectors"
 )
 
 // blobProvisioningRecord is a diagnostic-settings ProvisioningLogs envelope
@@ -51,7 +53,7 @@ func TestMapBlobProvisioningReusesMapperAndBindsTimestamp(t *testing.T) {
 		t.Errorf("event name = %q, want %q", ev.Name, eventName)
 	}
 
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	_, want := mapProvisioning(props)
 	if !reflect.DeepEqual(ev.Attrs, want.Attrs) {
 		t.Errorf("blob attrs != polled attrs (delegation broken):\n blob=%v\n want=%v", ev.Attrs, want.Attrs)

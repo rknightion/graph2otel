@@ -166,35 +166,35 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 func regionTwin(r map[string]any) telemetry.Event {
 	a := telemetry.Attrs{}
-	telemetry.SetStr(a, semconv.AttrNetworkRegionIdentity, str(r, "Identity"))
-	telemetry.SetStr(a, semconv.AttrNetworkRegionDescription, str(r, "Description"))
-	telemetry.SetStr(a, semconv.AttrNetworkRegionCentralSite, str(r, "CentralSite"))
+	telemetry.SetStr(a, semconv.AttrNetworkRegionIdentity, collectors.Str(r, "Identity"))
+	telemetry.SetStr(a, semconv.AttrNetworkRegionDescription, collectors.Str(r, "Description"))
+	telemetry.SetStr(a, semconv.AttrNetworkRegionCentralSite, collectors.Str(r, "CentralSite"))
 	telemetry.SetStr(a, semconv.AttrNetworkRegionAuthority, authority(r))
-	return twin(eventRegion, "network region "+str(r, "Identity"), a)
+	return twin(eventRegion, "network region "+collectors.Str(r, "Identity"), a)
 }
 
 func siteTwin(r map[string]any) telemetry.Event {
 	a := telemetry.Attrs{}
-	telemetry.SetStr(a, semconv.AttrNetworkSiteIdentity, str(r, "Identity"))
-	telemetry.SetStr(a, semconv.AttrNetworkSiteNetworkRegionId, str(r, "NetworkRegionID"))
-	telemetry.SetStr(a, semconv.AttrNetworkSiteDescription, str(r, "Description"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteIdentity, collectors.Str(r, "Identity"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteNetworkRegionId, collectors.Str(r, "NetworkRegionID"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteDescription, collectors.Str(r, "Description"))
 	if b, ok := r["EnableLocationBasedRouting"].(bool); ok {
 		telemetry.SetBool(a, semconv.AttrNetworkSiteEnableLocationBasedRouting, b)
 	}
-	telemetry.SetStr(a, semconv.AttrNetworkSiteLocationPolicy, str(r, "LocationPolicy"))
-	telemetry.SetStr(a, semconv.AttrNetworkSiteEmergencyCallRoutingPolicy, str(r, "EmergencyCallRoutingPolicy"))
-	telemetry.SetStr(a, semconv.AttrNetworkSiteEmergencyCallingPolicy, str(r, "EmergencyCallingPolicy"))
-	telemetry.SetStr(a, semconv.AttrNetworkSiteNetworkRoamingPolicy, str(r, "NetworkRoamingPolicy"))
-	telemetry.SetStr(a, semconv.AttrNetworkSiteSiteAddress, str(r, "SiteAddress"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteLocationPolicy, collectors.Str(r, "LocationPolicy"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteEmergencyCallRoutingPolicy, collectors.Str(r, "EmergencyCallRoutingPolicy"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteEmergencyCallingPolicy, collectors.Str(r, "EmergencyCallingPolicy"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteNetworkRoamingPolicy, collectors.Str(r, "NetworkRoamingPolicy"))
+	telemetry.SetStr(a, semconv.AttrNetworkSiteSiteAddress, collectors.Str(r, "SiteAddress"))
 	telemetry.SetStr(a, semconv.AttrNetworkSiteAuthority, authority(r))
-	return twin(eventSite, "network site "+str(r, "Identity"), a)
+	return twin(eventSite, "network site "+collectors.Str(r, "Identity"), a)
 }
 
 // subnetTwin maps one subnet and returns its coverage class.
 func (c *Collector) subnetTwin(e telemetry.Emitter, r map[string]any, table *sites.Table) (telemetry.Event, string) {
 	a := telemetry.Attrs{}
-	telemetry.SetStr(a, semconv.AttrNetworkSubnetIdentity, str(r, "Identity"))
-	subnetID := str(r, "SubnetID")
+	telemetry.SetStr(a, semconv.AttrNetworkSubnetIdentity, collectors.Str(r, "Identity"))
+	subnetID := collectors.Str(r, "SubnetID")
 	telemetry.SetStr(a, semconv.AttrNetworkSubnetSubnetId, subnetID)
 	if subnetID == "" {
 		c.watch.MissingField(e, "SubnetID")
@@ -205,8 +205,8 @@ func (c *Collector) subnetTwin(e telemetry.Emitter, r map[string]any, table *sit
 	} else {
 		c.watch.MissingField(e, "MaskBits")
 	}
-	telemetry.SetStr(a, semconv.AttrNetworkSubnetNetworkSiteId, str(r, "NetworkSiteID"))
-	telemetry.SetStr(a, semconv.AttrNetworkSubnetDescription, str(r, "Description"))
+	telemetry.SetStr(a, semconv.AttrNetworkSubnetNetworkSiteId, collectors.Str(r, "NetworkSiteID"))
+	telemetry.SetStr(a, semconv.AttrNetworkSubnetDescription, collectors.Str(r, "Description"))
 	telemetry.SetStr(a, semconv.AttrNetworkSubnetAuthority, authority(r))
 
 	cidr := ""
@@ -217,7 +217,7 @@ func (c *Collector) subnetTwin(e telemetry.Emitter, r map[string]any, table *sit
 
 	label := cidr
 	if label == "" {
-		label = str(r, "Identity")
+		label = collectors.Str(r, "Identity")
 	}
 	// Hash first: coverage is derived from the operator's sites CSV, not from
 	// Teams, so a CSV edit must not read as a Teams configuration change.
@@ -246,16 +246,10 @@ func twin(name, body string, a telemetry.Attrs) telemetry.Event {
 	return telemetry.Event{Name: name, Body: body, Severity: telemetry.SeverityInfo, Attrs: a}
 }
 
-// str reads a string field, "" when absent, null or not a string.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
 // authority reads ConfigMetadata.Authority.
 func authority(m map[string]any) string {
 	meta, _ := m["ConfigMetadata"].(map[string]any)
-	return str(meta, "Authority")
+	return collectors.Str(meta, "Authority")
 }
 
 // wholeNumber reads a JSON number with no fractional part.

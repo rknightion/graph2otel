@@ -97,7 +97,7 @@ func TestLiveRiskDetectionCarriesNoRiskTypeField(t *testing.T) {
 	if v, present := rec["riskType"]; present {
 		t.Fatalf("live riskDetection carries riskType = %v; #153's premise (and this package's mapper) assumes it does not", v)
 	}
-	if got := str(rec, "riskEventType"); got != "anonymizedIPAddress" {
+	if got := collectors.Str(rec, "riskEventType"); got != "anonymizedIPAddress" {
 		t.Errorf("riskEventType = %q, want anonymizedIPAddress (the value a risk_type line would have duplicated)", got)
 	}
 }

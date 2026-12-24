@@ -134,21 +134,21 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // customTags/systemTags, or priorityScore simply omits those attributes rather
 // than emitting empty/zero ones.
 func mapIncident(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	lastUpdate := str(rec, "lastUpdateDateTime")
-	displayName := str(rec, "displayName")
-	severity := str(rec, "severity")
-	status := str(rec, "status")
+	id := collectors.Str(rec, "id")
+	lastUpdate := collectors.Str(rec, "lastUpdateDateTime")
+	displayName := collectors.Str(rec, "displayName")
+	severity := collectors.Str(rec, "severity")
+	status := collectors.Str(rec, "status")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrDisplayName, displayName)
 	telemetry.SetStr(attrs, semconv.AttrSeverity, severity)
 	telemetry.SetStr(attrs, semconv.AttrStatus, status)
-	telemetry.SetStr(attrs, semconv.AttrClassification, str(rec, "classification"))
-	telemetry.SetStr(attrs, semconv.AttrDetermination, str(rec, "determination"))
-	telemetry.SetStr(attrs, semconv.AttrAssignedTo, str(rec, "assignedTo"))
-	telemetry.SetStr(attrs, semconv.AttrCreatedTime, str(rec, "createdDateTime"))
+	telemetry.SetStr(attrs, semconv.AttrClassification, collectors.Str(rec, "classification"))
+	telemetry.SetStr(attrs, semconv.AttrDetermination, collectors.Str(rec, "determination"))
+	telemetry.SetStr(attrs, semconv.AttrAssignedTo, collectors.Str(rec, "assignedTo"))
+	telemetry.SetStr(attrs, semconv.AttrCreatedTime, collectors.Str(rec, "createdDateTime"))
 	telemetry.SetStr(attrs, semconv.AttrLastUpdateTime, lastUpdate)
 
 	// The record's own `tenantId` is deliberately NOT emitted — it is OURS, not
@@ -204,11 +204,6 @@ func severityFor(incidentSeverity string) telemetry.Severity {
 
 // --- small defensive accessors for untyped Graph JSON ---
 
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
 // intField reads a whole-number field. JSON numbers decode as float64, so it
 // accepts float64 (and int, defensively) and reports ok=false when absent or
 // non-numeric.
@@ -250,7 +245,7 @@ func alertIDs(m map[string]any) []string {
 	out := make([]string, 0, len(raw))
 	for _, e := range raw {
 		if am, ok := e.(map[string]any); ok {
-			if id := str(am, "id"); id != "" {
+			if id := collectors.Str(am, "id"); id != "" {
 				out = append(out, id)
 			}
 		}
