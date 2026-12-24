@@ -575,6 +575,45 @@ func TestCollectPagesDeviceIdentitiesToExhaustion(t *testing.T) {
 	}
 }
 
+func TestCollectDevicesPageTwoFailureEmitsNoGauges(t *testing.T) {
+	page2URL := devicesURL() + "?$skiptoken=page-2"
+	gone := errors.New("page 2 unavailable")
+	g := &fakeGraph{
+		bodies: map[string]string{
+			devicesURL():  `{"value":[{"enrollmentState":"enrolled","groupTag":"a","lastContactedDateTime":"2026-07-15T12:00:00Z"},{"enrollmentState":"failed","groupTag":"b","lastContactedDateTime":"2026-01-01T00:00:00Z"},"not an object"],"@odata.nextLink":"` + page2URL + `"}`,
+			profilesURL(): `{"value":[]}`,
+		},
+		errs: map[string]error{
+			page2URL:          gone,
+			syncSettingsURL(): errors.New("graph request failed: status 404"),
+		},
+	}
+
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	err := newTestCollector(g).Collect(context.Background(), rec.Emitter(), outcomes)
+	if !errors.Is(err, gone) {
+		t.Fatalf("Collect error = %v, want %v", err, gone)
+	}
+	if pts := rec.MetricPoints(devicesMetricName); len(pts) != 0 {
+		t.Errorf("published partial devices gauge: %+v", pts)
+	}
+	if pts := rec.MetricPoints(staleContactMetricName); len(pts) != 0 {
+		t.Errorf("published partial stale_contact gauge: %+v", pts)
+	}
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+	wantCounts := recordoutcome.Counts{Fetched: 3, Errored: 3}
+	if snap.Counts != wantCounts {
+		t.Errorf("outcomes = %+v, want %+v", snap.Counts, wantCounts)
+	}
+	if summary := snap.Summarize(err, false); summary.Result != recordoutcome.ResultFailure || summary.Cause != recordoutcome.CauseSourceError {
+		t.Errorf("summary = %+v, want failure/source_error", summary)
+	}
+}
+
 func TestCollectIsResilientToDeviceIdentitiesFailure(t *testing.T) {
 	bodies := baseFixtures()
 	g := &fakeGraph{
