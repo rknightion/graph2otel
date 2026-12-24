@@ -1647,3 +1647,225 @@ test('rebuildThrottle renders muted empty state when no tenant has rate limits a
   assert.equal(throttle.querySelector('.muted'), null, 'muted empty state must disappear on empty -> rows');
   assert.equal(throttle.childNodes.filter(n => n.nodeName === 'H3').length, 1);
 });
+
+test('applyFilter excludes .ocount failure tallies on first load and after live polls', async () => {
+  const ui = openConsole();
+  const ssrHealthy = fakeEl('tr', null,
+    fakeEl('td', null, fakeEl('code', null, fakeText('users'))),
+    fakeEl('td', { class: 'sans' },
+      fakeEl('span', { class: 'badge ok', 'data-state': 'healthy' }, fakeText('healthy')),
+      fakeEl('span', { class: 'sub' }, fakeText('running · via graph')),
+    ),
+    fakeEl('td', { class: 'recent' },
+      fakeEl('span', { class: 'outcome' }, fakeEl('i', null), fakeEl('i', null)),
+      fakeEl('span', { class: 'ocount' }, fakeText('0 of 5 failed')),
+    ),
+    fakeEl('td', { class: 'err' }, fakeEl('span', { class: 'muted' }, fakeText('—'))),
+  );
+  const ssrFailed = fakeEl('tr', { class: 't2o-row--alert' },
+    fakeEl('td', null, fakeEl('code', null, fakeText('signins'))),
+    fakeEl('td', { class: 'sans' },
+      fakeEl('span', { class: 'badge err', 'data-state': 'failed' }, fakeText('failed')),
+      fakeEl('span', { class: 'sub' }, fakeText('source_error · via graph')),
+    ),
+    fakeEl('td', { class: 'recent' },
+      fakeEl('span', { class: 'outcome' }, fakeEl('i', { class: 'f' })),
+      fakeEl('span', { class: 'ocount' }, fakeText('1 of 5 failed')),
+    ),
+    fakeEl('td', { class: 'err' }, fakeText('upstream error')),
+  );
+  ui.node('tenants').replaceChildren(
+    fakeEl('table', { class: 'ctable' }, fakeEl('tbody', null, ssrHealthy, ssrFailed)),
+  );
+
+  // First load: filtering "failed" excludes healthy row's "0 of 5 failed" (.ocount).
+  ui.setFilter('failed');
+  assert.equal(ui.applyFilter(), '1 of 2');
+  assert.equal(ssrHealthy.style.display, 'none', 'healthy SSR row with .ocount "0 of 5 failed" must hide');
+  assert.equal(ssrFailed.style.display, '', 'failed SSR row must stay visible');
+
+  // After a live poll: rebuildTenants + applyFilter keeps only the failed row visible.
+  await reply(ui.requests[0], 't1', {
+    tenants: [{
+      tenant_id: 'tenant-a',
+      enabled_count: 2,
+      failing_count: 1,
+      collectors: [
+        {
+          name: 'users',
+          enabled: true,
+          has_run: true,
+          last_success: true,
+          interval_seconds: 300,
+          runs: 5,
+          success_rate_pct: 100,
+          last_duration_ms: 15,
+          outcome_series: [true, true, true, true, true],
+          transport: 'graph',
+          availability: { state: 'healthy', reason: 'running', transport: 'graph', limitations: [], missing_capabilities: [] },
+        },
+        {
+          name: 'signins',
+          enabled: true,
+          has_run: true,
+          last_success: false,
+          interval_seconds: 300,
+          runs: 5,
+          failures: 1,
+          success_rate_pct: 80,
+          last_duration_ms: 25,
+          outcome_series: [true, true, true, true, false],
+          last_error: 'upstream error',
+          transport: 'graph',
+          availability: { state: 'failed', reason: 'source_error', transport: 'graph', limitations: [], missing_capabilities: [] },
+        },
+      ],
+    }],
+  });
+
+  const polledRows = findRows(ui.node('tenants'));
+  assert.equal(polledRows.length, 2);
+  assert.equal(ui.text('filterCount'), '1 of 2');
+  assert.equal(polledRows[0].style.display, 'none', 'healthy polled row with "0 of 5 failed" must hide');
+  assert.equal(polledRows[1].style.display, '', 'failed polled row must stay visible');
+
+  ui.setFilter('');
+  assert.equal(ui.applyFilter(), '2 of 2');
+  assert.equal(polledRows[0].style.display, '');
+  assert.equal(polledRows[1].style.display, '');
+});
+
+test('applyFilter excludes empty-tenant placeholder rows from counts and hides them on non-empty queries', async () => {
+  const ui = openConsole();
+  const ssrPlaceholder = fakeEl('tr', { 'data-placeholder': 'true' },
+    fakeEl('td', { colspan: '11', class: 'muted' }, fakeText('No collectors registered or skipped for this tenant.')),
+  );
+  const ssrCollector = fakeEl('tr', null,
+    fakeEl('td', null, fakeEl('code', null, fakeText('devices'))),
+    fakeEl('td', { class: 'sans' }, fakeEl('span', { class: 'badge ok', 'data-state': 'healthy' }, fakeText('healthy'))),
+  );
+  ui.node('tenants').replaceChildren(
+    fakeEl('table', { class: 'ctable' }, fakeEl('tbody', null, ssrPlaceholder)),
+    fakeEl('table', { class: 'ctable' }, fakeEl('tbody', null, ssrCollector)),
+  );
+
+  // SSR empty query: placeholder visible, excluded from N of M.
+  assert.equal(ui.applyFilter(), '1 of 1');
+  assert.equal(ssrPlaceholder.style.display, '');
+  assert.equal(ssrCollector.style.display, '');
+
+  // SSR non-empty query matching placeholder text: placeholder hidden, count stays 0 of 1.
+  ui.setFilter('no collectors');
+  assert.equal(ui.applyFilter(), '0 of 1');
+  assert.equal(ssrPlaceholder.style.display, 'none');
+  assert.equal(ssrCollector.style.display, 'none');
+
+  // After a live poll with one empty tenant and two real collectors.
+  ui.setFilter('');
+  await reply(ui.requests[0], 't1', {
+    tenants: [
+      { tenant_id: 'empty-tenant', collectors: [] },
+      {
+        tenant_id: 'active-tenant',
+        enabled_count: 2,
+        collectors: [
+          { name: 'devices', enabled: true, has_run: true, last_success: true, interval_seconds: 300, runs: 1, success_rate_pct: 100 },
+          { name: 'groups', enabled: true, has_run: true, last_success: true, interval_seconds: 300, runs: 1, success_rate_pct: 100 },
+        ],
+      },
+    ],
+  });
+
+  const rows = findRows(ui.node('tenants'));
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].getAttribute('data-placeholder'), 'true');
+  assert.equal(ui.text('filterCount'), '2 of 2');
+  assert.equal(rows[0].style.display, '', 'placeholder must stay visible when query is empty');
+
+  ui.setFilter('no collectors');
+  assert.equal(ui.applyFilter(), '0 of 2');
+  assert.equal(rows[0].style.display, 'none', 'placeholder must hide when query is non-empty');
+
+  ui.setFilter('devices');
+  assert.equal(ui.applyFilter(), '1 of 2');
+  assert.equal(rows[0].style.display, 'none');
+  assert.equal(rows[1].style.display, '');
+  assert.equal(rows[2].style.display, 'none');
+
+  ui.setFilter('');
+  assert.equal(ui.applyFilter(), '2 of 2');
+  assert.equal(rows[0].style.display, '');
+});
+
+test('rebuildTenants renders missing_capabilities on enabled, covered, and skipped rows', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't1', {
+    tenants: [{
+      tenant_id: 'tenant-a',
+      enabled_count: 2,
+      covered_count: 1,
+      skipped_count: 1,
+      collectors: [
+        {
+          name: 'enabled-blocked',
+          enabled: true,
+          transport: 'graph',
+          availability: {
+            state: 'blocked',
+            reason: 'permission_denied',
+            transport: 'graph',
+            limitations: ['partial_scope'],
+            missing_capabilities: ['a', 'b'],
+          },
+        },
+        {
+          name: 'enabled-missing-only',
+          enabled: true,
+          transport: 'graph',
+          availability: {
+            state: 'blocked',
+            reason: '',
+            transport: 'graph',
+            limitations: [],
+            missing_capabilities: ['a', 'b'],
+          },
+        },
+        {
+          name: 'covered-missing',
+          enabled: false,
+          transport: 'graph',
+          covered_by: { collector: 'blob-twin', transport: 'blob' },
+          availability: {
+            state: 'covered',
+            reason: 'covered_by_alternative',
+            transport: 'graph',
+            limitations: [],
+            missing_capabilities: ['a', 'b'],
+          },
+        },
+        {
+          name: 'skipped-missing',
+          enabled: false,
+          transport: 'graph',
+          availability: {
+            state: 'blocked',
+            reason: 'license_unavailable',
+            transport: 'graph',
+            limitations: [],
+            missing_capabilities: ['a', 'b'],
+          },
+        },
+      ],
+    }],
+  });
+
+  const rows = findRows(ui.node('tenants'));
+  assert.equal(rows.length, 4);
+  assert.ok(rows[0].childNodes[1].textContent.includes('permission_denied · partial_scope · missing: a, b · via graph'));
+  assert.equal(rows[1].childNodes[1].querySelector('.sub').textContent, 'missing: a, b · via graph');
+  assert.ok(rows[2].childNodes[2].textContent.includes('covered_by_alternative · missing: a, b'));
+  assert.equal(rows[3].childNodes[2].textContent, 'license_unavailable · missing: a, b · via graph');
+
+  ui.setFilter('missing: a, b');
+  assert.equal(ui.applyFilter(), '4 of 4');
+});

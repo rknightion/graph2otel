@@ -68,6 +68,8 @@ var funcs = template.FuncMap{
 	"sparklineF": sparklineF,
 	// outcomeStrip renders recent run outcomes as a row of ok/fail ticks.
 	"outcomeStrip": outcomeStrip,
+	// availabilityDetail formats availability reason, limitations, and missing capabilities.
+	"availabilityDetail": availabilityDetail,
 	// rollupCounts sums per-tenant collector counts for the first-paint hero
 	// rollup before the background sampler populates FleetInfo.
 	"rollupCounts": rollupCounts,
@@ -283,6 +285,35 @@ func iconUse(id, class string) template.HTML {
 	}
 	return template.HTML(fmt.Sprintf( //nolint:gosec // G203: id and class are fixed internal literals
 		`<svg class="%s" aria-hidden="true"><use href="#%s"/></svg>`, class, id))
+}
+
+// availabilityDetail formats an availability point's reason, limitations, and
+// missing capabilities into a middle-dot-separated detail string for SSR rows.
+func availabilityDetail(a *CollectorAvailability) string {
+	if a == nil {
+		return ""
+	}
+	var parts []string
+	if a.Reason != "" {
+		parts = append(parts, string(a.Reason))
+	}
+	for _, lim := range a.Limitations {
+		if lim != "" {
+			parts = append(parts, string(lim))
+		}
+	}
+	if len(a.MissingCapabilities) > 0 {
+		caps := make([]string, 0, len(a.MissingCapabilities))
+		for _, c := range a.MissingCapabilities {
+			if c != "" {
+				caps = append(caps, string(c))
+			}
+		}
+		if len(caps) > 0 {
+			parts = append(parts, "missing: "+strings.Join(caps, ", "))
+		}
+	}
+	return strings.Join(parts, " \u00b7 ")
 }
 
 // render writes the HTML status page for p to w.
