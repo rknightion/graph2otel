@@ -55,6 +55,10 @@ var funcs = template.FuncMap{
 	"shapeFor": func(class string) template.HTML { return iconUse(shapeName(class), "gl") },
 	// headroomClass is the throttle headroom color ramp (state class).
 	"headroomClass": headroomClass,
+	// headroomGlyph renders the severity glyph before a throttle headroom
+	// percentage: warning for warn (20..60), warning-circle for critical (<20),
+	// and nothing for ok (>60).
+	"headroomGlyph": func(pct float64) template.HTML { return iconUse(headroomGlyphName(pct), "gl") },
 	// sparkline renders a recent-duration trend as an inline SVG polyline.
 	// Returns "" for fewer than two points (nothing meaningful to draw).
 	"sparkline": sparkline,
@@ -243,6 +247,20 @@ func headroomClass(pct float64) string {
 		return "warn"
 	default:
 		return "err"
+	}
+}
+
+// headroomGlyphName maps a throttle headroom percentage to its sprite glyph id,
+// matching headroomClass boundaries: warn (20..60) -> i-warning, err (<20) ->
+// i-warning-circle, ok (>60) -> "".
+func headroomGlyphName(pct float64) string {
+	switch headroomClass(pct) {
+	case "warn":
+		return "i-warning"
+	case "err":
+		return "i-warning-circle"
+	default:
+		return ""
 	}
 }
 
