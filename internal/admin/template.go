@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"io"
 	"math"
+	"strconv"
 	"strings"
 )
 
@@ -75,6 +76,18 @@ var funcs = template.FuncMap{
 	"rollupCounts": rollupCounts,
 	// hasRateLimits reports whether any tenant has active throttle buckets.
 	"hasRateLimits": hasRateLimits,
+	// formatCost formats microunits (10^-6 currency units) to 6 decimal places.
+	"formatCost": formatCost,
+	// formatBytes formats byte counts as human-readable whole units plus exact bytes.
+	"formatBytes": formatBytes,
+	// formatCount formats integer counts with comma thousands separators.
+	"formatCount": formatCount,
+	// formatToken replaces underscores with spaces in operator-visible enum tokens.
+	"formatToken": formatToken,
+	// formatInterval formats a collector interval in seconds as a short duration.
+	"formatInterval": formatInterval,
+	// formatDurationMs formats a run duration in ms below 1s, else seconds with 1 decimal.
+	"formatDurationMs": formatDurationMs,
 }
 
 func hasRateLimits(tenants []TenantStatus) bool {
@@ -295,11 +308,11 @@ func availabilityDetail(a *CollectorAvailability) string {
 	}
 	var parts []string
 	if a.Reason != "" {
-		parts = append(parts, string(a.Reason))
+		parts = append(parts, formatToken(string(a.Reason)))
 	}
 	for _, lim := range a.Limitations {
 		if lim != "" {
-			parts = append(parts, string(lim))
+			parts = append(parts, formatToken(string(lim)))
 		}
 	}
 	if len(a.MissingCapabilities) > 0 {
@@ -314,6 +327,204 @@ func availabilityDetail(a *CollectorAvailability) string {
 		}
 	}
 	return strings.Join(parts, " \u00b7 ")
+}
+
+func formatToken(v any) string {
+	if v == nil {
+		return ""
+	}
+	return strings.ReplaceAll(fmt.Sprint(v), "_", " ")
+}
+
+func groupDigits(digits string) string {
+	if len(digits) <= 3 {
+		return digits
+	}
+	var b strings.Builder
+	b.Grow(len(digits) + (len(digits)-1)/3)
+	rem := len(digits) % 3
+	if rem > 0 {
+		b.WriteString(digits[:rem])
+	}
+	for i := rem; i < len(digits); i += 3 {
+		if b.Len() > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(digits[i : i+3])
+	}
+	return b.String()
+}
+
+func formatCount(v any) string {
+	switch n := v.(type) {
+	case uint64:
+		return groupDigits(strconv.FormatUint(n, 10))
+	case uint:
+		return groupDigits(strconv.FormatUint(uint64(n), 10))
+	case uint32:
+		return groupDigits(strconv.FormatUint(uint64(n), 10))
+	case int64:
+		if n < 0 {
+			u := uint64(-(n + 1)) + 1
+			return "-" + groupDigits(strconv.FormatUint(u, 10))
+		}
+		return groupDigits(strconv.FormatUint(uint64(n), 10))
+	case int:
+		return formatCount(int64(n))
+	case int32:
+		return formatCount(int64(n))
+	case float64:
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			return "0"
+		}
+		return formatCount(int64(math.Trunc(n)))
+	default:
+		return "0"
+	}
+}
+
+func formatCost(v any, currency string) string {
+	var neg bool
+	var abs uint64
+	switch n := v.(type) {
+	case uint64:
+		abs = n
+	case uint:
+		abs = uint64(n)
+	case uint32:
+		abs = uint64(n)
+	case int64:
+		if n < 0 {
+			neg = true
+			abs = uint64(-(n + 1)) + 1
+		} else {
+			abs = uint64(n)
+		}
+	case int:
+		return formatCost(int64(n), currency)
+	case int32:
+		return formatCost(int64(n), currency)
+	case float64:
+		if !math.IsNaN(n) && !math.IsInf(n, 0) {
+			if n < 0 {
+				neg = true
+				abs = uint64(math.Round(-n))
+			} else {
+				abs = uint64(math.Round(n))
+			}
+		}
+	}
+	if abs == 0 {
+		neg = false
+	}
+	whole := abs / 1_000_000
+	frac := abs % 1_000_000
+	amount := fmt.Sprintf("%s.%06d", groupDigits(strconv.FormatUint(whole, 10)), frac)
+	if neg {
+		amount = "-" + amount
+	}
+	if code := strings.TrimSpace(currency); code != "" {
+		return code + " " + amount
+	}
+	return amount
+}
+
+func formatBytes(v any) string {
+	var b uint64
+	switch n := v.(type) {
+	case uint64:
+		b = n
+	case uint:
+		b = uint64(n)
+	case uint32:
+		b = uint64(n)
+	case int64:
+		if n > 0 {
+			b = uint64(n)
+		}
+	case int:
+		if n > 0 {
+			b = uint64(n)
+		}
+	}
+	if b < 1024 {
+		return strconv.FormatUint(b, 10) + " B"
+	}
+	return fmt.Sprintf("%s (%s B)", humanBytes(b), groupDigits(strconv.FormatUint(b, 10)))
+}
+
+func toInt64(v any) int64 {
+	switch n := v.(type) {
+	case int:
+		return int64(n)
+	case int8:
+		return int64(n)
+	case int16:
+		return int64(n)
+	case int32:
+		return int64(n)
+	case int64:
+		return n
+	case uint:
+		if uint64(n) > math.MaxInt64 {
+			return math.MaxInt64
+		}
+		return int64(n)
+	case uint64:
+		if n > math.MaxInt64 {
+			return math.MaxInt64
+		}
+		return int64(n)
+	case float64:
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			return 0
+		}
+		return int64(math.Round(n))
+	default:
+		return 0
+	}
+}
+
+func formatInterval(v any) string {
+	sec := toInt64(v)
+	if sec == 0 {
+		return "0s"
+	}
+	sign := ""
+	var u uint64
+	if sec < 0 {
+		sign = "-"
+		u = uint64(-(sec + 1)) + 1
+	} else {
+		u = uint64(sec)
+	}
+	h := u / 3600
+	m := (u % 3600) / 60
+	s := u % 60
+	var b strings.Builder
+	b.WriteString(sign)
+	if h > 0 {
+		fmt.Fprintf(&b, "%dh", h)
+	}
+	if m > 0 {
+		fmt.Fprintf(&b, "%dm", m)
+	}
+	if s > 0 {
+		fmt.Fprintf(&b, "%ds", s)
+	}
+	return b.String()
+}
+
+func formatDurationMs(v any) string {
+	ms := toInt64(v)
+	if ms < 0 {
+		ms = 0
+	}
+	if ms < 1000 {
+		return fmt.Sprintf("%dms", ms)
+	}
+	tenths := (uint64(ms) + 50) / 100
+	return fmt.Sprintf("%d.%ds", tenths/10, tenths%10)
 }
 
 // render writes the HTML status page for p to w.

@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs');
 const test = require('node:test');
 const { runInNewContext } = require('node:vm');
 
-const { page, status, cardinality } = JSON.parse(readFileSync(0, 'utf8'));
+const { page, status, cardinality, richPage, richStatus, richCardinality } = JSON.parse(readFileSync(0, 'utf8'));
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const pollMs = 4000; // The test's AdminConfig.RefreshInterval.
 
@@ -191,17 +191,14 @@ function findRows(root) {
 function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark = false } = {}) {
   const requests = [], fetches = [], timers = new Map(), nodes = new Map();
   let now = 0, timerId = 0;
-  for (const id of [
-    'themeToggle', 'pauseBtn', 'refreshNow', 'retryNow', 'generatedAt', 'updatedAgo',
-    'staleBanner', 'staleMsg', 'announcer', 'healthReasons', 'healthReasonsText',
-    'readinessBadge', 'ruReadiness', 'ruReadinessReason',
-    'collectorFilter', 'filterCount', 'uptime', 'headerUptime',
-    'cardTotalSeries', 'cardMetricCount',
-    'cardPerMetricLimit', 'cardOffenderCount', 'cardOffendersHeading',
-    'cardOffendersWrap', 'cardOffendersBody', 'cardMetricsWrap',
-    'cardMetricsEmpty', 'cardMetricsBody', 'tenants', 'throttle', 'skipLink', 'main',
-  ]) {
+  const decodeHtml = s => s
+    .replace(/&middot;/g, '·')
+    .replace(/&mdash;/g, '—')
+    .replace(/&infin;/g, '∞')
+    .replace(/&amp;/g, '&');
+  const mountId = (id, required) => {
     const markup = pageHtml.match(new RegExp(`<([a-z0-9-]+)([^>]* id="${id}"[^>]*)>([^<]*)`, 'i'));
+    if (!required && !markup) return;
     assert.ok(markup, `page is missing #${id}`);
     const node = new FakeNode(1, markup[1].toUpperCase());
     if (/\bhidden\b/.test(markup[2])) node.hidden = true;
@@ -211,9 +208,30 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
     if (ariaLabelMatch) node.setAttribute('aria-label', ariaLabelMatch[1]);
     const typeMatch = markup[2].match(/\btype="([^"]*)"/i);
     if (typeMatch) node.setAttribute('type', typeMatch[1]);
-    if (markup[3]) node.textContent = markup[3];
+    if (markup[3]) node.textContent = decodeHtml(markup[3]);
     nodes.set(id, node);
-  }
+  };
+  for (const id of [
+    'themeToggle', 'pauseBtn', 'refreshNow', 'retryNow', 'generatedAt', 'updatedAgo',
+    'staleBanner', 'staleMsg', 'announcer', 'healthReasons', 'healthReasonsText',
+    'readinessBadge', 'ruReadiness', 'ruReadinessReason',
+    'collectorFilter', 'filterCount', 'uptime', 'headerUptime',
+    'cardTotalSeries', 'cardMetricCount',
+    'cardPerMetricLimit', 'cardOffenderCount', 'cardOffendersHeading',
+    'cardOffendersWrap', 'cardOffendersBody', 'cardMetricsWrap',
+    'cardMetricsEmpty', 'cardMetricsBody', 'tenants', 'throttle', 'skipLink', 'main',
+  ]) mountId(id, true);
+  for (const id of [
+    'deliveryStatus', 'metricDeliveryState', 'metricDeliveryAttempts', 'metricDeliverySuccesses',
+    'metricDeliveryFailures', 'metricDeliveryFlushLine', 'metricDeliveryFlushFailures',
+    'metricDeliveryShutdownFailures', 'metricDeliveryLastSuccess', 'metricDeliveryLastFailure',
+    'logDeliveryState', 'logDeliveryAttempts', 'logDeliverySuccesses',
+    'logDeliveryFailures', 'logDeliveryFlushLine', 'logDeliveryFlushFailures',
+    'logDeliveryShutdownFailures', 'logDeliveryLastSuccess', 'logDeliveryLastFailure',
+    'capacityStatus', 'capacityMetricBytes', 'capacityMetricRetries',
+    'capacityLogBytes', 'capacityLogRetries', 'capacityVolumeBody',
+    'costStatus', 'costProjected', 'costInterval', 'costBudget', 'costBudgetDetail', 'capacityCostBody',
+  ]) mountId(id, false);
   for (const badge of [
     { id: 'tabFailing', countId: 'tabFailingN' },
     { id: 'tabOffenders', countId: 'tabOffendersN' },
@@ -384,6 +402,13 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
     morphChildren: browser.morphChildren,
     applyFilter: browser.applyFilter,
     filterAll: browser.filterAll,
+    formatCost: browser.formatCost,
+    formatBytes: browser.formatBytes,
+    humanBytes: browser.humanBytes,
+    formatCount: browser.formatCount,
+    formatToken: browser.formatToken,
+    formatInterval: browser.formatInterval,
+    formatDurationMs: browser.formatDurationMs,
     setFilter: v => { nodes.get('collectorFilter').value = v; },
     click: id => {
       const ev = new Event('click', { cancelable: true });
@@ -1014,7 +1039,7 @@ test('setReadiness shows reason below #ruReadiness when not ready and hides it w
       reason: 'waiting for the first successful collector run',
     },
   });
-  assert.equal(ui.node('ruReadiness').textContent, 'waiting_for_first_success');
+  assert.equal(ui.node('ruReadiness').textContent, 'waiting for first success');
   assert.equal(ui.node('ruReadinessReason').hidden, false);
   assert.equal(ui.node('ruReadinessReason').textContent, 'waiting for the first successful collector run');
   assert.equal(ui.node('readinessBadge').title, 'waiting for the first successful collector run');
@@ -1861,11 +1886,229 @@ test('rebuildTenants renders missing_capabilities on enabled, covered, and skipp
 
   const rows = findRows(ui.node('tenants'));
   assert.equal(rows.length, 4);
-  assert.ok(rows[0].childNodes[1].textContent.includes('permission_denied · partial_scope · missing: a, b · via graph'));
+  assert.ok(rows[0].childNodes[1].textContent.includes('permission denied · partial scope · missing: a, b · via graph'));
   assert.equal(rows[1].childNodes[1].querySelector('.sub').textContent, 'missing: a, b · via graph');
-  assert.ok(rows[2].childNodes[2].textContent.includes('covered_by_alternative · missing: a, b'));
-  assert.equal(rows[3].childNodes[2].textContent, 'license_unavailable · missing: a, b · via graph');
+  assert.ok(rows[2].childNodes[2].textContent.includes('covered by alternative · missing: a, b'));
+  assert.equal(rows[3].childNodes[2].textContent, 'license unavailable · missing: a, b · via graph');
 
   ui.setFilter('missing: a, b');
   assert.equal(ui.applyFilter(), '4 of 4');
+});
+
+test('JS formatters match Go formatting across edge cases', () => {
+  const ui = openConsole();
+
+  assert.equal(ui.formatCost(1234567, 'USD'), 'USD 1.234567');
+  assert.equal(ui.formatCost(0, 'USD'), 'USD 0.000000');
+  assert.equal(ui.formatCost(-500000, 'USD'), 'USD -0.500000');
+  assert.equal(ui.formatCost(-1234567, 'GBP'), 'GBP -1.234567');
+  assert.equal(ui.formatCost(-0, 'USD'), 'USD 0.000000');
+  assert.equal(ui.formatCost(1234567890123, 'USD'), 'USD 1,234,567.890123');
+  assert.equal(ui.formatCost(1234567, ''), '1.234567');
+  assert.equal(ui.formatCost(-42, '  '), '-0.000042');
+
+  assert.equal(ui.formatBytes(0), '0 B');
+  assert.equal(ui.formatBytes(512), '512 B');
+  assert.equal(ui.formatBytes(1023), '1023 B');
+  assert.equal(ui.formatBytes(1024), '1K (1,024 B)');
+  assert.equal(ui.formatBytes(1572864), '1M (1,572,864 B)');
+  assert.equal(ui.formatBytes(1073741824), '1G (1,073,741,824 B)');
+  assert.equal(ui.formatBytes(1125899906842624), '1P (1,125,899,906,842,624 B)');
+
+  assert.equal(ui.formatCount(0), '0');
+  assert.equal(ui.formatCount(999), '999');
+  assert.equal(ui.formatCount(1000), '1,000');
+  assert.equal(ui.formatCount(1572864), '1,572,864');
+  assert.equal(ui.formatCount(-12345), '-12,345');
+
+  assert.equal(ui.formatToken('waiting_for_first_success'), 'waiting for first success');
+  assert.equal(ui.formatToken('healthy_empty'), 'healthy empty');
+  assert.equal(ui.formatToken('steady_state'), 'steady state');
+  assert.equal(ui.formatToken('shutdown_failed'), 'shutdown failed');
+  assert.equal(ui.formatToken(''), '');
+  assert.equal(ui.formatToken(null), '');
+
+  assert.equal(ui.formatInterval(0), '0s');
+  assert.equal(ui.formatInterval(-30), '-30s');
+  assert.equal(ui.formatInterval(-300), '-5m');
+  assert.equal(ui.formatInterval(30), '30s');
+  assert.equal(ui.formatInterval(60), '1m');
+  assert.equal(ui.formatInterval(90), '1m30s');
+  assert.equal(ui.formatInterval(300), '5m');
+  assert.equal(ui.formatInterval(3600), '1h');
+  assert.equal(ui.formatInterval(5400), '1h30m');
+  assert.equal(ui.formatInterval(3605), '1h5s');
+  assert.equal(ui.formatInterval(90000), '25h');
+
+  assert.equal(ui.formatDurationMs(-5), '0ms');
+  assert.equal(ui.formatDurationMs(0), '0ms');
+  assert.equal(ui.formatDurationMs(250), '250ms');
+  assert.equal(ui.formatDurationMs(999), '999ms');
+  assert.equal(ui.formatDurationMs(1000), '1.0s');
+  assert.equal(ui.formatDurationMs(1500), '1.5s');
+  assert.equal(ui.formatDurationMs(14523), '14.5s');
+  assert.equal(ui.formatDurationMs(14550), '14.6s');
+});
+
+test('SSR-to-poll parity keeps formatted cost, bytes, counts, durations, and state tokens with zero flicker', async () => {
+  const ui = openConsole({ pageHtml: richPage });
+  const ssrCostProjected = ui.text('costProjected');
+  const ssrCostInterval = ui.text('costInterval');
+  const ssrCostBudget = ui.text('costBudget');
+  const ssrCostBudgetDetail = ui.text('costBudgetDetail');
+  const ssrMetricBytes = ui.text('capacityMetricBytes');
+  const ssrMetricRetries = ui.text('capacityMetricRetries');
+  const ssrLogBytes = ui.text('capacityLogBytes');
+  const ssrLogRetries = ui.text('capacityLogRetries');
+  const ssrCardTotal = ui.text('cardTotalSeries');
+  const ssrCardLimit = ui.text('cardPerMetricLimit');
+
+  assert.match(ssrCostProjected, /^GBP \d+\.\d{6}$/, `SSR costProjected = ${ssrCostProjected}`);
+  assert.match(ssrCostInterval, /^GBP \d+\.\d{6}$/, `SSR costInterval = ${ssrCostInterval}`);
+  assert.ok(ssrCostBudgetDetail.startsWith('recurring steady state only · '), `SSR costBudgetDetail = ${ssrCostBudgetDetail}`);
+  assert.equal(ssrCostBudgetDetail.includes('microunits'), false);
+  assert.equal(ssrMetricBytes, '1M (1,573,888 B)');
+  assert.equal(ssrMetricRetries, '1,200');
+  assert.equal(ssrLogBytes, '2K (2,048 B)');
+  assert.equal(ssrCardTotal, '1,500');
+  assert.equal(ssrCardLimit, '2,000');
+  assert.ok(richPage.includes('last failure 2026-07-26T10:01:00Z &middot; shutdown failed'));
+  assert.ok(richPage.includes('Per-metric series limit (per_metric_limit)'));
+  assert.ok(richPage.includes('series limit per metric'));
+
+  // First live poll with the identical snapshot must produce identical formatted strings.
+  await reply(ui.requests[0], richStatus.generated_at, richStatus, richCardinality);
+  assert.equal(ui.text('costProjected'), ssrCostProjected);
+  assert.equal(ui.text('costInterval'), ssrCostInterval);
+  assert.equal(ui.text('costBudget'), ssrCostBudget);
+  assert.equal(ui.text('costBudgetDetail'), ssrCostBudgetDetail);
+  assert.equal(ui.text('capacityMetricBytes'), ssrMetricBytes);
+  assert.equal(ui.text('capacityMetricRetries'), ssrMetricRetries);
+  assert.equal(ui.text('capacityLogBytes'), ssrLogBytes);
+  assert.equal(ui.text('capacityLogRetries'), ssrLogRetries);
+  assert.equal(ui.text('cardTotalSeries'), ssrCardTotal);
+  assert.equal(ui.text('cardPerMetricLimit'), ssrCardLimit);
+  assert.equal(ui.text('metricDeliveryAttempts'), '1,200');
+  assert.equal(ui.text('metricDeliveryLastFailure'), 'last failure 2026-07-26T10:01:00Z · shutdown failed');
+  assert.equal(ui.text('ruReadiness'), 'ready');
+
+  const volCells = findRows(ui.node('capacityVolumeBody'))[0].childNodes.map(td => td.textContent);
+  assert.deepEqual(volCells, ['tenant-a', 'devices', 'graph', 'steady state', '13,345', '24,456', '35,567']);
+
+  const costCells = findRows(ui.node('capacityCostBody'))[0].childNodes.map(td => td.textContent);
+  assert.equal(costCells[3], 'steady state');
+  assert.match(costCells[5], /^(?:\d+ B|\d+[KMGTP] \([\d,]+ B\))$/);
+  assert.match(costCells[6], /^GBP \d+\.\d{6}$/);
+  assert.match(costCells[7], /^GBP \d+\.\d{6}$/);
+
+  const tenantRows = findRows(ui.node('tenants'));
+  assert.equal(tenantRows.length, 2);
+  const devicesBadge = tenantRows[0].childNodes[1].querySelector('.badge');
+  assert.equal(devicesBadge.getAttribute('data-state'), 'healthy_empty');
+  assert.equal(devicesBadge.textContent, 'healthy empty');
+  assert.equal(tenantRows[0].childNodes[2].textContent, '1h');
+  const riskBadge = tenantRows[1].childNodes[1].querySelector('.badge');
+  assert.equal(riskBadge.getAttribute('data-state'), 'limited');
+  assert.equal(riskBadge.textContent, 'limited');
+  assert.ok(tenantRows[1].childNodes[1].textContent.includes('partial license · risky users · missing: entra_p2'));
+
+  // Second poll with varied intervals, durations, cost values, and readiness confirms live formatting.
+  ui.advance(pollMs);
+  await reply(ui.requests[1], 't2', {
+    ...richStatus,
+    readiness: { ready: false, state: 'no_working_tenants', reason: 'no configured tenant has working collectors' },
+    capacity: {
+      volume: [{
+        tenant_id: 'tenant-a',
+        collector: 'entra.signins',
+        ingest_transport: 'graph',
+        traffic_class: 'cold_start_backfill',
+        source_records: 50000,
+        metric_points: 1000,
+        log_points: 2000000,
+      }],
+      transport: {
+        metrics: { transmitted_payload_bytes: 1572864, retry_attempts: 42 },
+        logs: { transmitted_payload_bytes: 512, retry_attempts: 1001 },
+      },
+      cost: {
+        currency: 'USD',
+        version: 'v2',
+        source: 'finops',
+        effective_at: '2026-07-26T00:00:00Z',
+        period: '24h',
+        interval_microunits: 1234567,
+        projected_period_microunits: 2500000,
+        budget_microunits: 5000000,
+        budget_ratio: 0.5,
+        rows: [{
+          tenant_id: 'tenant-a',
+          collector: 'entra.signins',
+          ingest_transport: 'graph',
+          traffic_class: 'cold_start_backfill',
+          attribution: 'estimated',
+          allocated_payload_bytes: 1572864,
+          interval_microunits: 1234567,
+          projected_period_microunits: 2500000,
+        }],
+      },
+    },
+    tenants: [{
+      tenant_id: 'tenant-a',
+      enabled_count: 2,
+      collectors: [
+        {
+          name: 'entra.signins',
+          enabled: true,
+          has_run: true,
+          last_success: true,
+          interval_seconds: 5400,
+          runs: 2500,
+          failures: 0,
+          success_rate_pct: 100,
+          last_duration_ms: 14523,
+          availability: { state: 'healthy_empty', reason: 'empty', transport: 'graph', limitations: [], missing_capabilities: [] },
+        },
+        {
+          name: 'entra.devices',
+          enabled: true,
+          has_run: true,
+          last_success: false,
+          interval_seconds: 300,
+          runs: 10,
+          failures: 1,
+          success_rate_pct: 90,
+          last_duration_ms: 250,
+          availability: { state: 'startup_failed', reason: 'graph_client_initialization_failed', transport: 'graph', limitations: [], missing_capabilities: [] },
+        },
+      ],
+    }],
+  }, richCardinality);
+
+  assert.equal(ui.text('ruReadiness'), 'no working tenants');
+  assert.equal(ui.text('readinessBadge'), 'no working tenants');
+  assert.equal(ui.text('capacityMetricBytes'), '1M (1,572,864 B)');
+  assert.equal(ui.text('capacityLogBytes'), '512 B');
+  assert.equal(ui.text('capacityLogRetries'), '1,001');
+  assert.equal(ui.text('costProjected'), 'USD 2.500000');
+  assert.equal(ui.text('costInterval'), 'USD 1.234567');
+  assert.equal(ui.text('costBudgetDetail'), 'recurring steady state only · USD 2.500000 / USD 5.000000');
+  assert.deepEqual(
+    findRows(ui.node('capacityVolumeBody'))[0].childNodes.map(td => td.textContent),
+    ['tenant-a', 'entra.signins', 'graph', 'cold start backfill', '50,000', '1,000', '2,000,000']
+  );
+  assert.deepEqual(
+    findRows(ui.node('capacityCostBody'))[0].childNodes.map(td => td.textContent),
+    ['tenant-a', 'entra.signins', 'graph', 'cold start backfill', 'estimated', '1M (1,572,864 B)', 'USD 1.234567', 'USD 2.500000']
+  );
+  const rows2 = findRows(ui.node('tenants'));
+  assert.equal(rows2[0].childNodes[1].querySelector('.badge').getAttribute('data-state'), 'healthy_empty');
+  assert.equal(rows2[0].childNodes[1].querySelector('.badge').textContent, 'healthy empty');
+  assert.equal(rows2[0].childNodes[2].textContent, '1h30m');
+  assert.equal(rows2[0].childNodes[4].textContent, '2,500');
+  assert.equal(rows2[0].childNodes[7].textContent, '14.5s');
+  assert.equal(rows2[1].childNodes[1].querySelector('.badge').getAttribute('data-state'), 'startup_failed');
+  assert.equal(rows2[1].childNodes[1].querySelector('.badge').textContent, 'startup failed');
+  assert.equal(rows2[1].childNodes[2].textContent, '5m');
+  assert.equal(rows2[1].childNodes[7].textContent, '250ms');
 });
