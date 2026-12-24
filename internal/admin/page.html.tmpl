@@ -239,6 +239,18 @@
 
   *{box-sizing:border-box}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+  .skip-link{
+    position:fixed;left:12px;top:12px;z-index:100;
+    width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  .skip-link:focus{
+    width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;
+    padding:8px 14px;border-radius:var(--t2o-radius-control);
+    background:var(--t2o-accent);color:var(--t2o-on-accent);
+    font:600 var(--t2o-fs-md)/1.3 var(--t2o-sans);text-decoration:none;
+    outline-color:var(--t2o-nav-selected);
+  }
+  .skip-link:hover{color:var(--t2o-on-accent)}
   body{
     --rail:clamp(204px,16.8vw,244px);
     --gutter:clamp(20px,3vw,48px);
@@ -303,6 +315,7 @@
   main,footer{width:100%;max-width:1680px;margin:auto;padding:24px var(--gutter)}
   footer{border-top:1px solid var(--t2o-line);font-size:var(--t2o-fs-sm);color:var(--t2o-fg-muted)}
   section{margin:0 0 26px}
+  h2,h3{margin:0}
   .sub-h{color:var(--t2o-fg);font-size:22px;letter-spacing:-.025em;line-height:1.25;margin:24px 0 12px;font-weight:650}
   .sub-h:first-child{margin-top:0}
   #throttle .sub-h{font-size:var(--t2o-fs-md);letter-spacing:0;color:var(--t2o-fg-muted)}
@@ -411,10 +424,10 @@
   #staleBanner.show{display:flex}
   #staleBanner button{margin-left:auto}
   /* Read-only configuration. */
-  .kv{background:var(--t2o-surface);border:1px solid var(--t2o-line);border-radius:var(--t2o-radius-container);max-width:100%}
+  .kv{margin:0;background:var(--t2o-surface);border:1px solid var(--t2o-line);border-radius:var(--t2o-radius-container);max-width:100%}
   .kvr{display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px;padding:8px 12px;border-bottom:1px solid var(--t2o-line);font-family:var(--t2o-mono);font-size:var(--t2o-fs-sm)}
   .kvr:last-child{border-bottom:0}
-  .kvr .kk{color:var(--t2o-fg-muted)} .kvr .kvv{color:var(--t2o-fg);overflow-wrap:anywhere}
+  .kvr .kk{color:var(--t2o-fg-muted)} .kvr .kvv{margin:0;color:var(--t2o-fg);overflow-wrap:anywhere}
   @media(max-width:1180px){
     .rollup{grid-template-columns:repeat(3,minmax(0,1fr))}
     .rollup .rc:nth-child(4){border-left:0}
@@ -457,6 +470,7 @@
 <noscript><style>section[data-tab]{display:block!important;margin-bottom:34px} nav.tabs{display:none}</style></noscript>
 </head>
 <body>
+<a class="skip-link" id="skipLink" href="#main">Skip to content</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <symbol id="i-warning" viewBox="0 0 256 256" fill="currentColor"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"/></symbol>
 <symbol id="i-warning-circle" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z"/></symbol>
@@ -494,7 +508,7 @@
 <div class="reasons" id="healthReasons"{{if not .HealthReasons}} hidden{{end}}><svg aria-hidden="true"><use href="#i-warning-circle"/></svg><span id="healthReasonsText">{{range $i, $r := .HealthReasons}}{{if $i}} &middot; {{end}}{{$r}}{{end}}</span></div>
 <div id="staleBanner"><svg aria-hidden="true"><use href="#i-warning"/></svg><span id="staleMsg"></span><button class="ctl" id="retryNow" type="button">Retry now</button></div>
 <div id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-<main>
+<main id="main" tabindex="-1">
 
   <!-- ═══ OVERVIEW ═══ -->
   <section data-tab="overview" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
@@ -509,10 +523,10 @@
     </div>
 
     <!-- Throttle headroom lives at the TOP of the page (#206). -->
-    <div class="sub-h" id="throttle-title">Throttle headroom</div>
+    <h2 class="sub-h" id="throttle-title">Throttle headroom</h2>
     <div id="throttle" class="table-scroll" tabindex="0" role="region" aria-labelledby="throttle-title">
     {{range .Tenants}}{{if .RateLimits}}
-      <div class="sub-h" style="margin:14px 0 4px">Tenant <code>{{.TenantID}}</code></div>
+      <h3 class="sub-h" style="margin:14px 0 4px">Tenant <code>{{.TenantID}}</code></h3>
       <table class="rl">
         <thead><tr><th>Workload</th><th class="num">limit/s</th><th class="num">burst</th><th class="num">tokens</th><th class="num">headroom</th><th>trend</th></tr></thead>
         <tbody>
@@ -524,7 +538,7 @@
     {{end}}{{else}}{{end}}
     </div>
 
-    <div class="sub-h">Service</div>
+    <h2 class="sub-h">Service</h2>
     <div class="cards">
       <div class="card"><div class="k">Version</div><div class="v">{{.Service.Version}}</div><div class="sub">{{.Service.GoVersion}}</div></div>
       <div class="card"><div class="k">Uptime</div><div class="v" id="uptime">{{.Service.Uptime}}</div><div class="sub">since {{.Service.StartedAt}}</div></div>
@@ -534,7 +548,7 @@
     <!-- Runtime, throughput and fleet trends (#227). Every value is
          server-rendered first so the page is meaningful before the first poll,
          then updated in place by refresh(). -->
-    <div class="sub-h">Runtime trend (~10 min)</div>
+    <h2 class="sub-h">Runtime trend (~10 min)</h2>
     <div class="cards">
       <div class="card"><div class="k">Goroutines</div><div class="v" id="goroutines">{{.Runtime.Goroutines}}</div><div class="sub">GOMAXPROCS <span id="gomaxprocs">{{.Runtime.GOMAXPROCS}}</span></div>
         <div class="legend" id="lgGoroutines"></div><div class="chart-wrap"><svg class="chart" id="chGoroutines"></svg><div class="chart-tip"></div></div></div>
@@ -544,7 +558,7 @@
         <div class="legend" id="lgGC"></div><div class="chart-wrap"><svg class="chart" id="chGC"></svg><div class="chart-tip"></div></div></div>
     </div>
 
-    <div class="sub-h">Throughput &amp; fleet trend (~10 min)</div>
+    <h2 class="sub-h">Throughput &amp; fleet trend (~10 min)</h2>
     <div class="cards c2">
       <div class="card"><div class="k">Emitted to SDK</div><div class="v" id="metricRate">{{printf "%.1f" .Throughput.MetricPointsPerSec}}</div><div class="sub">metric points/sec &middot; <span id="logRate">{{printf "%.1f" .Throughput.LogRecordsPerSec}}</span> log records/sec</div>
         <div class="legend" id="lgEmit"></div><div class="chart-wrap"><svg class="chart" id="chEmit"></svg><div class="chart-tip"></div></div></div>
@@ -557,7 +571,7 @@
     </div>
 
     {{with .Delivery}}
-    <div class="sub-h">Exporter accepted</div>
+    <h2 class="sub-h">Exporter accepted</h2>
     <div class="cards c2" id="deliveryStatus">
       <div class="card">
         <div class="k">Metrics</div>
@@ -579,12 +593,12 @@
     {{end}}
 
     {{with .Capacity}}
-    <div class="sub-h">Capacity <span class="tsum">Exact cumulative counters</span></div>
+    <h2 class="sub-h">Capacity <span class="tsum">Exact cumulative counters</span></h2>
     <div class="cards c2" id="capacityStatus">
       <div class="card"><div class="k">Metrics transmitted payload</div><div class="v" id="capacityMetricBytes">{{.Transport.Metrics.TransmittedPayloadBytes}}</div><div class="sub">post-compression bytes &middot; <span id="capacityMetricRetries">{{.Transport.Metrics.RetryAttempts}}</span> exporter retries</div></div>
       <div class="card"><div class="k">Logs transmitted payload</div><div class="v" id="capacityLogBytes">{{.Transport.Logs.TransmittedPayloadBytes}}</div><div class="sub">post-compression bytes &middot; <span id="capacityLogRetries">{{.Transport.Logs.RetryAttempts}}</span> exporter retries</div></div>
     </div>
-    <div class="table-scroll" tabindex="0"><table id="capacityVolume">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Capacity volume"><table id="capacityVolume">
       <thead><tr><th>Tenant</th><th>Collector</th><th>Transport</th><th>Traffic class</th><th class="num">Source records</th><th class="num">Metric points</th><th class="num">Log points</th></tr></thead>
       <tbody id="capacityVolumeBody">
       {{range .Volume}}
@@ -596,14 +610,14 @@
     </table></div>
 
     {{with .Cost}}
-    <div class="sub-h">Estimate, not invoice <span class="tsum">operator-supplied pricing; observational only</span></div>
+    <h2 class="sub-h">Estimate, not invoice <span class="tsum">operator-supplied pricing; observational only</span></h2>
     <p class="muted">Observed interval cost includes all observed traffic. Period projection and budget ratio include recurring steady_state only.</p>
     <div class="cards" id="costStatus">
       <div class="card"><div class="k">Recurring projected {{.Period}}</div><div class="v" id="costProjected">{{.ProjectedPeriodMicrounits}}</div><div class="sub">{{.Currency}} microunits &middot; <span id="costInterval">{{.IntervalMicrounits}}</span> observed interval cost across all traffic</div></div>
       <div class="card"><div class="k">Budget ratio</div><div class="v" id="costBudget">{{if .BudgetRatio}}{{printf "%.0f" .BudgetPercent}}%{{else}}&mdash;{{end}}</div><div class="sub" id="costBudgetDetail">recurring steady_state only &middot; {{if .BudgetRatio}}{{.ProjectedPeriodMicrounits}} / {{.BudgetMicrounits}} microunits{{else if .BudgetMicrounits}}collecting the first estimate{{else}}no budget comparison configured{{end}}</div></div>
       <div class="card"><div class="k">Price metadata</div><div class="v">{{.Version}}</div><div class="sub">{{.Source}} &middot; effective {{.EffectiveAt}}</div></div>
     </div>
-    <div class="table-scroll" tabindex="0"><table id="capacityCost">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Cost estimate"><table id="capacityCost">
       <thead><tr><th>Tenant</th><th>Collector</th><th>Transport</th><th>Traffic class</th><th>Attribution</th><th class="num">Allocated payload bytes</th><th class="num">Observed interval cost</th><th class="num">Recurring projected {{.Period}}</th></tr></thead>
       <tbody id="capacityCostBody">
       {{range .Rows}}
@@ -625,9 +639,9 @@
     </div>
     <div id="tenants" class="table-scroll" tabindex="0" role="region" aria-labelledby="tab-collectors">
     {{range .Tenants}}
-      <div class="sub-h">Tenant <code>{{.TenantID}}</code>
+      <h2 class="sub-h">Tenant <code>{{.TenantID}}</code>
         <span class="tsum">{{.EnabledCount}} active{{if .FailingCount}} &middot; {{.FailingCount}} failing{{end}}{{if .PendingCount}} &middot; {{.PendingCount}} starting{{end}}{{if .CoveredCount}} &middot; {{.CoveredCount}} covered{{end}}{{if .SkippedCount}} &middot; {{.SkippedCount}} skipped{{end}}</span>
-      </div>
+      </h2>
       {{with .StartupFailure}}<div class="reasons"><span class="badge err">{{shapeFor "err"}}startup failed</span> <code>{{.Code}}</code> &middot; {{.Reason}}</div>{{end}}
       <table class="ctable">
         <thead><tr>
@@ -681,37 +695,37 @@
 
   <!-- ═══ CONFIG ═══ -->
   <section data-tab="config" id="panel-config" role="tabpanel" aria-labelledby="tab-config">
-    <div class="sub-h">Effective configuration<span class="tsum">secrets shown presence-only, never their value</span></div>
-    <div class="kv">
-      <div class="kvr"><span class="kk">Log level</span><span class="kvv">{{if .Config.LogLevel}}{{.Config.LogLevel}}{{else}}<span class="muted">&mdash;</span>{{end}}</span></div>
-      <div class="kvr"><span class="kk">Tenants</span><span class="kvv">{{.Config.TenantCount}}</span></div>
-      <div class="kvr"><span class="kk">Checkpoint dir</span><span class="kvv">{{if .Config.CheckpointDir}}{{.Config.CheckpointDir}}{{else}}<span class="muted">&mdash;</span>{{end}}</span></div>
-      {{if .Config.RefreshInterval}}<div class="kvr"><span class="kk">Admin refresh interval</span><span class="kvv">{{.Config.RefreshInterval}}</span></div>{{end}}
-      {{if .Config.BackfillInitialLookback}}<div class="kvr"><span class="kk">Backfill lookback</span><span class="kvv">{{.Config.BackfillInitialLookback}}</span></div>{{end}}
-      <div class="kvr"><span class="kk">Cardinality per_metric_limit</span><span class="kvv">{{if .Config.Cardinality.PerMetricLimit}}{{.Config.Cardinality.PerMetricLimit}}{{else}}unlimited{{end}}</span></div>
-    </div>
+    <h2 class="sub-h">Effective configuration<span class="tsum">secrets shown presence-only, never their value</span></h2>
+    <dl class="kv">
+      <div class="kvr"><dt class="kk">Log level</dt><dd class="kvv">{{if .Config.LogLevel}}{{.Config.LogLevel}}{{else}}<span class="muted">&mdash;</span>{{end}}</dd></div>
+      <div class="kvr"><dt class="kk">Tenants</dt><dd class="kvv">{{.Config.TenantCount}}</dd></div>
+      <div class="kvr"><dt class="kk">Checkpoint dir</dt><dd class="kvv">{{if .Config.CheckpointDir}}{{.Config.CheckpointDir}}{{else}}<span class="muted">&mdash;</span>{{end}}</dd></div>
+      {{if .Config.RefreshInterval}}<div class="kvr"><dt class="kk">Admin refresh interval</dt><dd class="kvv">{{.Config.RefreshInterval}}</dd></div>{{end}}
+      {{if .Config.BackfillInitialLookback}}<div class="kvr"><dt class="kk">Backfill lookback</dt><dd class="kvv">{{.Config.BackfillInitialLookback}}</dd></div>{{end}}
+      <div class="kvr"><dt class="kk">Cardinality per_metric_limit</dt><dd class="kvv">{{if .Config.Cardinality.PerMetricLimit}}{{.Config.Cardinality.PerMetricLimit}}{{else}}unlimited{{end}}</dd></div>
+    </dl>
 
-    <div class="sub-h">OTLP</div>
-    <div class="kv">
-      <div class="kvr"><span class="kk">Protocol</span><span class="kvv">{{.Config.OTLP.Protocol}}</span></div>
-      <div class="kvr"><span class="kk">Endpoint</span><span class="kvv">{{.Config.OTLP.Endpoint}}</span></div>
-      {{if .Config.OTLP.GrafanaInstanceID}}<div class="kvr"><span class="kk">Grafana Cloud instance</span><span class="kvv">{{.Config.OTLP.GrafanaInstanceID}}</span></div>{{end}}
-      <div class="kvr"><span class="kk">Grafana Cloud token</span><span class="kvv">{{if .Config.OTLP.GrafanaTokenSet}}<span class="badge ok">{{shapeFor "ok"}}set</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}unset</span>{{end}}</span></div>
-    </div>
+    <h2 class="sub-h">OTLP</h2>
+    <dl class="kv">
+      <div class="kvr"><dt class="kk">Protocol</dt><dd class="kvv">{{.Config.OTLP.Protocol}}</dd></div>
+      <div class="kvr"><dt class="kk">Endpoint</dt><dd class="kvv">{{.Config.OTLP.Endpoint}}</dd></div>
+      {{if .Config.OTLP.GrafanaInstanceID}}<div class="kvr"><dt class="kk">Grafana Cloud instance</dt><dd class="kvv">{{.Config.OTLP.GrafanaInstanceID}}</dd></div>{{end}}
+      <div class="kvr"><dt class="kk">Grafana Cloud token</dt><dd class="kvv">{{if .Config.OTLP.GrafanaTokenSet}}<span class="badge ok">{{shapeFor "ok"}}set</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}unset</span>{{end}}</dd></div>
+    </dl>
 
-    <div class="sub-h">Profiling</div>
-    <div class="kv">
-      <div class="kvr"><span class="kk">Pyroscope</span><span class="kvv">{{if .Config.Profiling.PyroscopeEnabled}}<span class="badge ok">{{shapeFor "ok"}}on</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}off</span>{{end}}</span></div>
-      {{if .Config.Profiling.PyroscopeServerAddress}}<div class="kvr"><span class="kk">Server address</span><span class="kvv">{{.Config.Profiling.PyroscopeServerAddress}}</span></div>{{end}}
-      {{if .Config.Profiling.PyroscopeBasicAuthUser}}<div class="kvr"><span class="kk">Basic-auth user</span><span class="kvv">{{.Config.Profiling.PyroscopeBasicAuthUser}}</span></div>{{end}}
-      <div class="kvr"><span class="kk">Basic-auth password</span><span class="kvv">{{if .Config.Profiling.PyroscopeBasicAuthPasswordSet}}<span class="badge ok">{{shapeFor "ok"}}set</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}unset</span>{{end}}</span></div>
-      <div class="kvr"><span class="kk">Mutex profile fraction</span><span class="kvv">{{.Config.Profiling.MutexProfileFraction}}</span></div>
-      <div class="kvr"><span class="kk">Block profile rate</span><span class="kvv">{{.Config.Profiling.BlockProfileRate}}</span></div>
-    </div>
+    <h2 class="sub-h">Profiling</h2>
+    <dl class="kv">
+      <div class="kvr"><dt class="kk">Pyroscope</dt><dd class="kvv">{{if .Config.Profiling.PyroscopeEnabled}}<span class="badge ok">{{shapeFor "ok"}}on</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}off</span>{{end}}</dd></div>
+      {{if .Config.Profiling.PyroscopeServerAddress}}<div class="kvr"><dt class="kk">Server address</dt><dd class="kvv">{{.Config.Profiling.PyroscopeServerAddress}}</dd></div>{{end}}
+      {{if .Config.Profiling.PyroscopeBasicAuthUser}}<div class="kvr"><dt class="kk">Basic-auth user</dt><dd class="kvv">{{.Config.Profiling.PyroscopeBasicAuthUser}}</dd></div>{{end}}
+      <div class="kvr"><dt class="kk">Basic-auth password</dt><dd class="kvv">{{if .Config.Profiling.PyroscopeBasicAuthPasswordSet}}<span class="badge ok">{{shapeFor "ok"}}set</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}unset</span>{{end}}</dd></div>
+      <div class="kvr"><dt class="kk">Mutex profile fraction</dt><dd class="kvv">{{.Config.Profiling.MutexProfileFraction}}</dd></div>
+      <div class="kvr"><dt class="kk">Block profile rate</dt><dd class="kvv">{{.Config.Profiling.BlockProfileRate}}</dd></div>
+    </dl>
 
     {{if .Config.Collectors}}
-    <div class="sub-h">Collector overrides <span class="tsum">global</span></div>
-    <div class="table-scroll" tabindex="0"><table>
+    <h2 class="sub-h" id="configOverridesHeading">Collector overrides <span class="tsum">global</span></h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="configOverridesHeading"><table>
       <thead><tr><th>Collector</th><th>Enabled</th><th>Interval</th><th>Source</th></tr></thead>
       <tbody>
       {{range .Config.Collectors}}
@@ -722,8 +736,8 @@
     {{end}}
 
     {{if .Config.Tenants}}
-    <div class="sub-h">Tenants</div>
-    <div class="table-scroll" tabindex="0"><table>
+    <h2 class="sub-h" id="configTenantsHeading">Tenants</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="configTenantsHeading"><table>
       <thead><tr><th>Tenant</th><th>Client ID</th><th>Exclude self</th><th>Blob ingest</th><th>Collector overrides</th></tr></thead>
       <tbody>
       {{range .Config.Tenants}}
@@ -750,8 +764,8 @@
     </div>
     <p class="muted" style="margin:0 0 8px">Output-side active series (the series graph2otel is about to ship this export interval), after cardinality limiting — what actually gets billed. Push-based, so this is not a <code>/metrics</code> collection.</p>
 
-    <div class="sub-h" id="cardOffendersHeading"{{if not .Cardinality.Offenders}} hidden{{end}}>High-cardinality offenders</div>
-    <div class="table-scroll" id="cardOffendersWrap" tabindex="0"{{if not .Cardinality.Offenders}} hidden{{end}}><table>
+    <h2 class="sub-h" id="cardOffendersHeading"{{if not .Cardinality.Offenders}} hidden{{end}}>High-cardinality offenders</h2>
+    <div class="table-scroll" id="cardOffendersWrap" tabindex="0" role="region" aria-labelledby="cardOffendersHeading"{{if not .Cardinality.Offenders}} hidden{{end}}><table>
       <thead><tr><th>Metric</th><th>Level</th><th class="num">Series</th><th class="num">Headroom</th></tr></thead>
       <tbody id="cardOffendersBody">
       {{range .Cardinality.Offenders}}
@@ -760,8 +774,8 @@
       </tbody>
     </table></div>
 
-    <div class="sub-h">Active series per metric</div>
-    <div class="table-scroll" id="cardMetricsWrap" tabindex="0"{{if not .Cardinality.Metrics}} hidden{{end}}><table>
+    <h2 class="sub-h" id="cardMetricsHeading">Active series per metric</h2>
+    <div class="table-scroll" id="cardMetricsWrap" tabindex="0" role="region" aria-labelledby="cardMetricsHeading"{{if not .Cardinality.Metrics}} hidden{{end}}><table>
       <thead><tr><th>Metric</th><th>Level</th><th class="num">Series</th><th class="num">Headroom</th></tr></thead>
       <tbody id="cardMetricsBody">
       {{range .Cardinality.Metrics}}
@@ -1046,7 +1060,7 @@ function rebuildTenants(tenants){
   var next=host.cloneNode(false);
   if(!tenants||!tenants.length){ next.appendChild(el('p',{'class':'muted'},'No tenants configured.')); morphChildren(host,next); applyFilter(); return; }
   tenants.forEach(function(t){
-    var h=el('div',{'class':'sub-h'}); h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); h.appendChild(el('span',{'class':'tsum'}, tenantSummary(t))); next.appendChild(h);
+    var h=el('h2',{'class':'sub-h'}); h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); h.appendChild(el('span',{'class':'tsum'}, tenantSummary(t))); next.appendChild(h);
     if(t.startup_failure){ var sf=el('div',{'class':'reasons'}); sf.appendChild(badge('err','startup failed','s-diamond')); sf.appendChild(document.createTextNode(' ')); sf.appendChild(el('code',null,t.startup_failure.code)); sf.appendChild(document.createTextNode(' · '+t.startup_failure.reason)); next.appendChild(sf); }
     var table=el('table',{'class':'ctable'}); var thead=el('thead'); thead.innerHTML='<tr><th>Collector</th><th>State</th><th class="num">Interval</th><th class="num">Success</th><th class="num">Runs</th><th class="num">Failures</th><th class="num">Next run</th><th class="num">Duration</th><th>Recent</th><th>Staleness</th><th>Last error</th></tr>'; table.appendChild(thead);
     var tb=el('tbody');
@@ -1063,7 +1077,7 @@ function rebuildThrottle(tenants){
   var next=host.cloneNode(false);
   (tenants||[]).forEach(function(t){
     if(!t.rate_limits || !t.rate_limits.length) return;
-    var h=el('div',{'class':'sub-h'}); h.style.margin='14px 0 4px'; h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); next.appendChild(h);
+    var h=el('h3',{'class':'sub-h'}); h.style.margin='14px 0 4px'; h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); next.appendChild(h);
     var table=el('table',{'class':'rl'}); var thead=el('thead'); thead.innerHTML='<tr><th>Workload</th><th class="num">limit/s</th><th class="num">burst</th><th class="num">tokens</th><th class="num">headroom</th><th>trend</th></tr>'; table.appendChild(thead);
     var tb=el('tbody');
     t.rate_limits.forEach(function(r){
@@ -1316,6 +1330,7 @@ function initCharts(){
 
 (function init(){
   initTabs(); initCharts(); applyFilter();
+  var sl=document.getElementById('skipLink'); if(sl) sl.addEventListener('click',function(ev){ var m=document.getElementById('main'); if(m){ ev.preventDefault(); m.focus(); } });
   var tt=document.getElementById('themeToggle'); if(tt) tt.addEventListener('click',toggleTheme);
   var p=document.getElementById('pauseBtn'); if(p) p.addEventListener('click',togglePause);
   var rn=document.getElementById('refreshNow'); if(rn) rn.addEventListener('click',function(ev){ ev.preventDefault(); refresh(); });
