@@ -1186,3 +1186,15 @@ class TestAppPlatformProjection(unittest.TestCase):
         for ref in ("A", "B", "C"):
             self.assertEqual(exprs[ref]["model"]["intervalMs"], 1000, ref)
             self.assertEqual(exprs[ref]["model"]["maxDataPoints"], 43200, ref)
+
+
+class TestDiagnosticDetectionGuidance(unittest.TestCase):
+    """Detections over diagnostic factories must document Event Hub alongside blob (#932)."""
+
+    def test_diagnostic_detections_document_blob_and_event_hub(self):
+        by_uid = {r["uid"]: r for r in build_rules.DETECTIONS}
+        for uid in ("g2o-detect-graph-403-burst", "g2o-detect-mail-remediation-failed"):
+            with self.subTest(uid=uid):
+                tuning = by_uid[uid]["annotations"]["tuning_required"].lower()
+                self.assertIn("blob", tuning)
+                self.assertIn("event hub", tuning)
