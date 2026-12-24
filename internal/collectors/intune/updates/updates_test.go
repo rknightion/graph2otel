@@ -540,3 +540,45 @@ func TestNameIntervalPermissionsAndExperimental(t *testing.T) {
 		t.Error("Experimental() = false, want true (beta profile families make this opt-in)")
 	}
 }
+
+func TestCollectRingStatusOverviewExcludes403FromNonFatalErrors(t *testing.T) {
+	t.Run("403 permission denied does not count non-fatal error", func(t *testing.T) {
+		bodies := fullFixtureBodies()
+		g := &fakeGraph{
+			bodies: bodies,
+			errs:   map[string]error{statusOverviewURL("ring-1"): errors.New("status 403: forbidden")},
+		}
+		rec := telemetrytest.New()
+		outcomes := recordoutcome.NewRecorder()
+
+		if err := newTestCollector(g).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		snap := outcomes.Snapshot()
+		if got := snap.Summarize(nil, false).Cause; got != recordoutcome.CausePermissionDenied {
+			t.Fatalf("cause = %q, want %q", got, recordoutcome.CausePermissionDenied)
+		}
+		if snap.NonFatalErrors != (recordoutcome.ErrorCounts{}) {
+			t.Fatalf("NonFatalErrors = %+v, want zero on handled 403", snap.NonFatalErrors)
+		}
+	})
+
+	t.Run("non-403 failure counts non-fatal error", func(t *testing.T) {
+		bodies := fullFixtureBodies()
+		g := &fakeGraph{
+			bodies: bodies,
+			errs:   map[string]error{statusOverviewURL("ring-1"): errors.New("status 500: server error")},
+		}
+		rec := telemetrytest.New()
+		outcomes := recordoutcome.NewRecorder()
+
+		if err := newTestCollector(g).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		snap := outcomes.Snapshot()
+		want := recordoutcome.ErrorCounts{Generic: 1}
+		if snap.NonFatalErrors != want {
+			t.Fatalf("NonFatalErrors = %+v, want %+v", snap.NonFatalErrors, want)
+		}
+	})
+}

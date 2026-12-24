@@ -340,7 +340,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			// never take the CA expiry signal down with it.
 			c.logger.Warn("cloudpki: leaf certificate fetch failed; that authority's leaves are omitted this cycle",
 				"collector", collectorName, "certification_authority_id", ca.ID, "error", lerr)
-			outcome.RecordError(outcomes, lerr)
 			continue
 		}
 		for i := range leaves {
@@ -390,6 +389,7 @@ func (c *Collector) listLeaves(ctx context.Context, caID string) ([]leafCertific
 	url := c.baseURL + authoritiesPath + "/" + caID + leafCertificatesSegment
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, url, nil, c.outcomes)
 	if err != nil {
+		c.outcomes.NonFatalError(err)
 		return nil, err
 	}
 	out := make([]leafCertificate, 0, len(raws))

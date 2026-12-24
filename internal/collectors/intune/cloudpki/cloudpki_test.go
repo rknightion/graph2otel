@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
@@ -506,6 +507,40 @@ func TestLeafFetchFailureDoesNotDropAuthorities(t *testing.T) {
 	if n := len(rec.MetricPoints(leafCertificatesMetricName)); n != 0 {
 		t.Errorf("got %d leaf series, want none — a failed fetch must not report a false zero", n)
 	}
+}
+
+func TestLeafDecodeFailureDoesNotCountNonFatalError(t *testing.T) {
+	t.Run("malformed leaf record does not count non-fatal error", func(t *testing.T) {
+		g := liveGraph(t, 90*24*time.Hour)
+		g.bodies[leavesURL(issuerCAID)] = `{"value":[{"id":123}]}`
+		rec := telemetrytest.New()
+		outcomes := recordoutcome.NewRecorder()
+		if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		snap := outcomes.Snapshot()
+		if snap.NonFatalErrors != (recordoutcome.ErrorCounts{}) {
+			t.Fatalf("NonFatalErrors = %+v, want zero for bad leaf record decode", snap.NonFatalErrors)
+		}
+		if got := snap.Summarize(nil, false).Cause; got != recordoutcome.CauseDecodeError {
+			t.Fatalf("cause = %q, want %q", got, recordoutcome.CauseDecodeError)
+		}
+	})
+
+	t.Run("leaf fetch failure counts non-fatal error", func(t *testing.T) {
+		g := liveGraph(t, 90*24*time.Hour)
+		g.errs = map[string]error{leavesURL(issuerCAID): errors.New("status 500: server error")}
+		rec := telemetrytest.New()
+		outcomes := recordoutcome.NewRecorder()
+		if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+			t.Fatalf("Collect: %v", err)
+		}
+		snap := outcomes.Snapshot()
+		want := recordoutcome.ErrorCounts{Generic: 1}
+		if snap.NonFatalErrors != want {
+			t.Fatalf("NonFatalErrors = %+v, want %+v", snap.NonFatalErrors, want)
+		}
+	})
 }
 
 func TestForbiddenSkipsGracefully(t *testing.T) {

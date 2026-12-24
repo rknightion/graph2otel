@@ -411,10 +411,11 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 				finishedAt: finishedWall,
 				staleness:  staleness,
 
-				lastSuccess: lastSucceeded,
-				err:         runErr,
-				panicked:    panicked,
-				outcome:     outcome,
+				lastSuccess:    lastSucceeded,
+				err:            runErr,
+				panicked:       panicked,
+				outcome:        outcome,
+				nonFatalErrors: outcomeSnapshot.NonFatalErrors,
 			})
 			emitOutcomeMetrics(
 				s.emitter,

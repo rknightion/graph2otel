@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"strings"
@@ -1452,5 +1453,184 @@ func TestScheduler_ClipsOversizedRecordAttributes(t *testing.T) {
 	assertGaugeAttrs(t, rec, "graph2otel.event.attrs_truncated", 1, map[string]string{
 		telemetry.AttrCollector: "defender.device_event",
 		semconv.AttrTenantID:    "acme",
+	})
+}
+
+// TestScheduler_ErrorsCounterCountsJoinedLeavesAndKeepsOneDuration pins #1075:
+// a collector returning a joined error increments io.m7kni.exporter.collector.errors
+// once per leaf error under each leaf's own error.type, while keeping a single
+// duration observation for the run.
+func TestScheduler_ErrorsCounterCountsJoinedLeavesAndKeepsOneDuration(t *testing.T) {
+	rec := telemetrytest.New()
+	now := time.Unix(1_000_000, 0).UTC()
+	s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithClock(func() time.Time { return now }))
+	e := collector.Entry{
+		Collector: snapFunc{
+			name: "policies",
+			def:  time.Minute,
+			fn: func(context.Context, telemetry.Emitter, *recordoutcome.Recorder) error {
+				return errors.Join(
+					errors.New("endpoint a failed"),
+					fmt.Errorf("endpoint b: %w", context.DeadlineExceeded),
+					fmt.Errorf("nested: %w", errors.Join(errors.New("endpoint c failed"))),
+				)
+			},
+		},
+		Interval: time.Minute,
+	}
+	var lastSuccess time.Time
+	s.RunTick(context.Background(), e, &lastSuccess)
+
+	durationPoints := rec.MetricPoints(collector.MetricCollectorDuration)
+	if len(durationPoints) != 1 || durationPoints[0].Attrs["error.type"] != "timeout" {
+		t.Fatalf("MetricCollectorDuration points = %v, want 1 point with error.type=timeout", durationPoints)
+	}
+
+	errPoints := rec.MetricPoints(collector.MetricCollectorErrors)
+	if len(errPoints) != 2 {
+		t.Fatalf("MetricCollectorErrors series = %d, want 2 (one per leaf error.type): %v", len(errPoints), errPoints)
+	}
+	assertMetricSeries(t, rec, collector.MetricCollectorErrors, 2, map[string]string{
+		telemetry.AttrCollector: "policies",
+		"error.type":            "error",
+	})
+	assertMetricSeries(t, rec, collector.MetricCollectorErrors, 1, map[string]string{
+		telemetry.AttrCollector: "policies",
+		"error.type":            "timeout",
+	})
+}
+
+// TestScheduler_ErrorsCounterSkipsBadRecordPartialWithoutCollectorError pins
+// #1075: partial runs caused only by bad source records or field type mismatches
+// (with no returned or logged collector error) must not increment the shared
+// collector error counter.
+func TestScheduler_ErrorsCounterSkipsBadRecordPartialWithoutCollectorError(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		fn   func(context.Context, telemetry.Emitter, *recordoutcome.Recorder) error
+	}{
+		{
+			name: "dropped bad record",
+			fn: func(_ context.Context, _ telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
+				outcomes.Add(recordoutcome.OutcomeFetched, 2)
+				outcomes.Add(recordoutcome.OutcomeMapped, 1)
+				outcomes.Add(recordoutcome.OutcomeEmitted, 1)
+				outcomes.Add(recordoutcome.OutcomeDropped, 1)
+				outcomes.Cause(recordoutcome.CauseMissingEventTime)
+				return nil
+			},
+		},
+		{
+			name: "payload type mismatch",
+			fn: func(_ context.Context, _ telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
+				outcomes.Add(recordoutcome.OutcomeFetched, 1)
+				outcomes.Add(recordoutcome.OutcomeMapped, 1)
+				outcomes.Add(recordoutcome.OutcomeEmitted, 1)
+				outcomes.TypeMismatch("optional_field", "string", "array")
+				return nil
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := telemetrytest.New()
+			now := time.Unix(1_000_000, 0).UTC()
+			s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithClock(func() time.Time { return now }))
+			e := collector.Entry{
+				Collector: snapFunc{name: "devices", def: time.Minute, fn: tc.fn},
+				Interval:  time.Minute,
+			}
+			var lastSuccess time.Time
+			s.RunTick(context.Background(), e, &lastSuccess)
+
+			assertMetricSeries(t, rec, collector.MetricCollectionOutcomes, 1, map[string]string{
+				telemetry.AttrCollector:     "devices",
+				semconv.AttrIngestTransport: "graph",
+				"result":                    "partial",
+			})
+			assertGaugeAttrs(t, rec, collector.MetricCollectionSuccess, 0, map[string]string{
+				telemetry.AttrCollector: "devices",
+			})
+			durationPoints := rec.MetricPoints(collector.MetricCollectorDuration)
+			if len(durationPoints) != 1 || durationPoints[0].Attrs["error.type"] != "error" {
+				t.Fatalf("MetricCollectorDuration points = %v, want 1 point with error.type=error", durationPoints)
+			}
+			if got := rec.MetricPoints(collector.MetricCollectorErrors); len(got) != 0 {
+				t.Fatalf("MetricCollectorErrors points = %v, want 0 for bad-record partial run with no collector error", got)
+			}
+		})
+	}
+}
+
+// TestScheduler_ErrorsCounterCountsNonFatalErrors pins #1075 for collectors
+// that log-and-continue past non-fatal subrequest errors (including in an
+// otherwise successful run) and for export-job collectors that record a timeout
+// cause and return nil.
+func TestScheduler_ErrorsCounterCountsNonFatalErrors(t *testing.T) {
+	t.Run("non-fatal subrequest errors on successful run", func(t *testing.T) {
+		rec := telemetrytest.New()
+		now := time.Unix(1_000_000, 0).UTC()
+		s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithClock(func() time.Time { return now }))
+		e := collector.Entry{
+			Collector: snapFunc{
+				name: "teams",
+				def:  time.Minute,
+				fn: func(_ context.Context, _ telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
+					outcomes.Add(recordoutcome.OutcomeFetched, 1)
+					outcomes.Add(recordoutcome.OutcomeMapped, 1)
+					outcomes.Add(recordoutcome.OutcomeEmitted, 1)
+					outcomes.NonFatalError(errors.New("subrequest a failed"))
+					outcomes.NonFatalError(fmt.Errorf("subrequest b: %w", context.DeadlineExceeded))
+					outcomes.NonFatalError(errors.New("subrequest c failed"))
+					return nil
+				},
+			},
+			Interval: time.Minute,
+		}
+		var lastSuccess time.Time
+		s.RunTick(context.Background(), e, &lastSuccess)
+
+		durationPoints := rec.MetricPoints(collector.MetricCollectorDuration)
+		if len(durationPoints) != 1 {
+			t.Fatalf("MetricCollectorDuration points = %d, want 1", len(durationPoints))
+		}
+		if _, hasErrType := durationPoints[0].Attrs["error.type"]; hasErrType {
+			t.Fatalf("successful run duration attrs = %v, want no error.type", durationPoints[0].Attrs)
+		}
+		assertMetricSeries(t, rec, collector.MetricCollectorErrors, 2, map[string]string{
+			telemetry.AttrCollector: "teams",
+			"error.type":            "error",
+		})
+		assertMetricSeries(t, rec, collector.MetricCollectorErrors, 1, map[string]string{
+			telemetry.AttrCollector: "teams",
+			"error.type":            "timeout",
+		})
+	})
+
+	t.Run("export failure recorded via cause returning nil", func(t *testing.T) {
+		rec := telemetrytest.New()
+		now := time.Unix(1_000_000, 0).UTC()
+		s := collector.NewScheduler(rec.Emitter(), collector.NewMemoryStore(), collector.WithClock(func() time.Time { return now }))
+		e := collector.Entry{
+			Collector: snapFunc{
+				name: "intune.export",
+				def:  time.Minute,
+				fn: func(_ context.Context, _ telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
+					outcomes.Cause(recordoutcome.CauseTimeout)
+					return nil
+				},
+			},
+			Interval: time.Minute,
+		}
+		var lastSuccess time.Time
+		s.RunTick(context.Background(), e, &lastSuccess)
+
+		durationPoints := rec.MetricPoints(collector.MetricCollectorDuration)
+		if len(durationPoints) != 1 || durationPoints[0].Attrs["error.type"] != "timeout" {
+			t.Fatalf("MetricCollectorDuration points = %v, want 1 point with error.type=timeout", durationPoints)
+		}
+		assertMetricSeries(t, rec, collector.MetricCollectorErrors, 1, map[string]string{
+			telemetry.AttrCollector: "intune.export",
+			"error.type":            "timeout",
+		})
 	})
 }

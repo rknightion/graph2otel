@@ -373,7 +373,7 @@ them. `io.m7kni.exporter.collector.name` names the collector on every metric tha
 | Metric | Meaning |
 | --- | --- |
 | `io.m7kni.exporter.collector.duration` | Histogram of run time. A failed run's point also carries `error.type` |
-| `io.m7kni.exporter.collector.errors` | Counter of failed runs, by `error.type` |
+| `io.m7kni.exporter.collector.errors` | Counter of errors a collector met (each returned leaf error and each logged non-fatal subrequest error; never per bad record), by `error.type` |
 | `io.m7kni.exporter.collector.last_success.timestamp` | Unix time of the last successful run. Absent until the first success |
 
 `graph2otel.collection.staleness` counts from process start until a collector succeeds, so it

@@ -249,7 +249,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		if lerr != nil {
 			c.logger.Warn("rbac: role definition assignments navigation failed; its assignments stay unresolved",
 				"collector", collectorName, "role_definition_id", def.ID, "error", lerr)
-			outcome.RecordError(outcomes, lerr)
 			continue
 		}
 		assignmentsPerDef[def.ID] = len(ids)
@@ -334,6 +333,7 @@ func (c *Collector) listAssignmentIDs(ctx context.Context, defID string) ([]stri
 	url := c.baseURL + roleDefinitionsPath + "/" + defID + roleAssignmentsSegment
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, url, nil, c.outcomes)
 	if err != nil {
+		c.outcomes.NonFatalError(err)
 		return nil, err
 	}
 	ids := make([]string, 0, len(raws))
