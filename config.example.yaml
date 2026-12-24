@@ -60,7 +60,8 @@ tenants:
     # exclude_self: false
     # Optional per-tenant collector overrides. These layer on top of the global
     # `collectors` block below, winning field-by-field, so one tenant can
-    # disable a collector (or retune its interval) that the rest keep enabled.
+    # disable a collector (or retune its interval or overlap) that the rest keep
+    # enabled.
     # collectors:
     #   "entra.signins.interactive":
     #     enabled: false
@@ -218,13 +219,14 @@ otlp:
 # an explicit false); `interval` unset (or 0) means "use the collector default".
 # Names must match the generated collector reference exactly; an unambiguous
 # typo gets a "did you mean" suggestion. The only dynamic env form is
-# G2O_COLLECTORS__<NAME>__(ENABLED|INTERVAL|SOURCE), with the collector name
-# uppercased and otherwise preserved, e.g.
+# G2O_COLLECTORS__<NAME>__(ENABLED|INTERVAL|OVERLAP|SOURCE), with the collector
+# name uppercased and otherwise preserved, e.g.
 # G2O_COLLECTORS__ENTRA.SIGNINS.INTERACTIVE__ENABLED=false.
 collectors: {}
 #   "entra.signins.interactive":
 #     enabled: true
 #     interval: "5m"  # duration string: "30s", "5m", "168h" (minimum 1s)
+#     overlap: "5m"   # optional duration in [1m, 24h] (default 2h); only entra.signins.* Graph streams and entra.directory_audits
 #
 # `source` is optional. Diagnostic collectors listed in the collector reference
 # accept `blob` or `eventhub`. Only entra.directory_audits, entra.provisioning,

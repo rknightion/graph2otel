@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rknightion/graph2otel/internal/auth"
 	"github.com/rknightion/graph2otel/internal/config"
@@ -20,7 +21,7 @@ import (
 )
 
 func TestCollectorOverrideInventoryHas183LogicalNamesAcrossAllSevenPaths(t *testing.T) {
-	known, _, _ := collectorOverrideInventory()
+	known, _, _, _ := collectorOverrideInventory()
 
 	if got, want := len(known), 183; got != want {
 		t.Fatalf("logical collector names = %d, want %d", got, want)
@@ -41,7 +42,7 @@ func TestCollectorOverrideInventoryHas183LogicalNamesAcrossAllSevenPaths(t *test
 }
 
 func TestCollectorOverrideInventoryDerivesSwitchableNamesFromPolledBlobIntersection(t *testing.T) {
-	_, got, diagnostic := collectorOverrideInventory()
+	_, got, diagnostic, overlapConfigurable := collectorOverrideInventory()
 	wantNames := map[string]bool{
 		"entra.directory_audits": true,
 		"entra.provisioning":     true,
@@ -49,6 +50,16 @@ func TestCollectorOverrideInventoryDerivesSwitchableNamesFromPolledBlobIntersect
 	}
 	if !maps.Equal(got, wantNames) {
 		t.Errorf("source-switchable inventory = %v, want %v", got, wantNames)
+	}
+	wantOverlap := map[string]bool{
+		"entra.signins.interactive":       true,
+		"entra.signins.non_interactive":   true,
+		"entra.signins.service_principal": true,
+		"entra.signins.managed_identity":  true,
+		"entra.directory_audits":          true,
+	}
+	if !maps.Equal(overlapConfigurable, wantOverlap) {
+		t.Errorf("overlap-configurable inventory = %v, want %v", overlapConfigurable, wantOverlap)
 	}
 
 	snapshot, window, blob, _, _, _, _ := registrySnapshot()
@@ -72,7 +83,7 @@ func TestCollectorOverrideInventoryDerivesSwitchableNamesFromPolledBlobIntersect
 func TestShippedCollectorOverrideExamplesUseRuntimeName(t *testing.T) {
 	const collectorName = "entra.signins.interactive"
 
-	known, _, _ := collectorOverrideInventory()
+	known, _, _, _ := collectorOverrideInventory()
 	if !known[collectorName] {
 		t.Fatalf("shipped example collector %q is absent from the runtime inventory", collectorName)
 	}
@@ -149,15 +160,17 @@ func TestHelmCollectorSchemaMatchesRuntimeInventory(t *testing.T) {
 		t.Fatalf("decode Helm values schema: %v", err)
 	}
 
-	known, sourceSwitchable, diagnostic := collectorOverrideInventory()
+	known, sourceSwitchable, diagnostic, overlapConfigurable := collectorOverrideInventory()
 	definitions := schemaObjectAt(t, schema, "definitions")
 	collectorNames := schemaStringSet(t, schemaObjectAt(t, definitions, "collectorName"), "enum")
 	assertSameStringSet(t, "Helm collector-name enum", collectorNames, known)
 
 	collectorOverrides := schemaObjectAt(t, definitions, "collectorOverrides")
-	switchableProperties := schemaObjectAt(t, collectorOverrides, "properties")
-	schemaSwitchable := make(map[string]bool, len(switchableProperties))
-	for name, rawProperty := range switchableProperties {
+	specialProperties := schemaObjectAt(t, collectorOverrides, "properties")
+	schemaSwitchable := make(map[string]bool)
+	schemaDiagnostic := make(map[string]bool)
+	schemaOverlap := make(map[string]bool)
+	for name, rawProperty := range specialProperties {
 		property, ok := rawProperty.(map[string]any)
 		if !ok {
 			t.Errorf("definitions.collectorOverrides.properties[%q] = %T, want object", name, rawProperty)
@@ -166,20 +179,25 @@ func TestHelmCollectorSchemaMatchesRuntimeInventory(t *testing.T) {
 		switch got := schemaRefAt(t, property); got {
 		case "#/definitions/sourceSwitchableCollectorOverride":
 			schemaSwitchable[name] = true
+			schemaDiagnostic[name] = true
+		case "#/definitions/sourceSwitchableOverlapCollectorOverride":
+			schemaSwitchable[name] = true
+			schemaDiagnostic[name] = true
+			schemaOverlap[name] = true
+		case "#/definitions/overlapCollectorOverride":
+			schemaOverlap[name] = true
 		case "#/definitions/diagnosticCollectorOverride":
 			if sourceSwitchable[name] {
 				t.Errorf("Helm diagnostic %q does not support its Graph source", name)
 			}
+			schemaDiagnostic[name] = true
 		default:
-			t.Errorf("definitions.collectorOverrides.properties[%q].$ref = %q, want diagnostic source override", name, got)
+			t.Errorf("definitions.collectorOverrides.properties[%q].$ref = %q, want collector override definition", name, got)
 		}
 	}
 	assertSameStringSet(t, "Helm Graph source-switchable names", schemaSwitchable, sourceSwitchable)
-	schemaDiagnostic := make(map[string]bool, len(switchableProperties))
-	for name := range switchableProperties {
-		schemaDiagnostic[name] = true
-	}
 	assertSameStringSet(t, "Helm Event Hub source-switchable names", schemaDiagnostic, diagnostic)
+	assertSameStringSet(t, "Helm overlap-configurable names", schemaOverlap, overlapConfigurable)
 
 	additional := schemaObjectAt(t, collectorOverrides, "additionalProperties")
 	if got := schemaRefAt(t, additional); got != "#/definitions/collectorOverride" {
@@ -540,4 +558,129 @@ func assertSourceValidationDiagnostic(t *testing.T, diagnostic, collectorName st
 	if strings.Contains(diagnostic, "constructor sentinel") {
 		t.Errorf("diagnostic %q came from a constructor after override validation", diagnostic)
 	}
+}
+
+func TestRunAndCheckValidateCollectorOverlapBeforeConstructors(t *testing.T) {
+	const tenantID = "00000000-0000-0000-0000-000000000000"
+	base := "otlp:\n  protocol: stdout\ntenants:\n  - tenant_id: " + tenantID + "\n"
+
+	invalid := []struct {
+		name      string
+		yaml      string
+		wantPath  string
+		envName   string
+		envValue  string
+		wantInErr string
+	}{
+		{
+			name:     "unsupported snapshot collector",
+			yaml:     base + "collectors:\n  entra.users:\n    overlap: 5m\n",
+			wantPath: `collectors["entra.users"].overlap`,
+		},
+		{
+			name:     "unsupported blob sign-in collector",
+			yaml:     base + "collectors:\n  entra.signins.non_interactive.blob:\n    overlap: 5m\n",
+			wantPath: `collectors["entra.signins.non_interactive.blob"].overlap`,
+		},
+		{
+			name:     "unsupported other Graph window collector",
+			yaml:     base + "collectors:\n  entra.provisioning:\n    overlap: 5m\n",
+			wantPath: `collectors["entra.provisioning"].overlap`,
+		},
+		{
+			name:     "below minimum 1m",
+			yaml:     base + "collectors:\n  entra.signins.interactive:\n    overlap: 30s\n",
+			wantPath: `collectors["entra.signins.interactive"].overlap`,
+		},
+		{
+			name:     "above maximum 24h",
+			yaml:     base + "collectors:\n  entra.directory_audits:\n    overlap: 25h\n",
+			wantPath: `collectors["entra.directory_audits"].overlap`,
+		},
+		{
+			name:     "tenant override out of range",
+			yaml:     base + "    collectors:\n      entra.signins.non_interactive:\n        overlap: 0s\n",
+			wantPath: `tenants[0].collectors["entra.signins.non_interactive"].overlap`,
+		},
+		{
+			name:      "env unsupported collector",
+			yaml:      base,
+			envName:   "G2O_COLLECTORS__ENTRA.USERS__OVERLAP",
+			envValue:  "5m",
+			wantInErr: "G2O_COLLECTORS__ENTRA.USERS__OVERLAP",
+		},
+	}
+
+	for _, tc := range invalid {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.envName != "" {
+				t.Setenv(tc.envName, tc.envValue)
+			}
+			path := writeTempConfig(t, tc.yaml)
+			want := tc.wantPath
+			if tc.wantInErr != "" {
+				want = tc.wantInErr
+			}
+
+			originalTelemetry, originalAuth := buildTelemetryProvider, buildTenantAuths
+			buildTelemetryProvider = func(context.Context, *config.Config, io.Writer) (*telemetry.Provider, error) {
+				return nil, errors.New("constructor sentinel")
+			}
+			buildTenantAuths = func([]config.TenantConfig) ([]*auth.TenantAuth, error) {
+				return nil, errors.New("constructor sentinel")
+			}
+			t.Cleanup(func() { buildTelemetryProvider, buildTenantAuths = originalTelemetry, originalAuth })
+
+			for _, prefix := range [][]string{nil, {"check"}} {
+				var stdout, stderr bytes.Buffer
+				code := dispatch(t.Context(), append(prefix, "-config", path), &stdout, &stderr)
+				if code != 1 {
+					t.Errorf("dispatch(%v) = %d, want 1; stderr=%s", prefix, code, stderr.String())
+				}
+				if !strings.Contains(stderr.String(), want) {
+					t.Errorf("dispatch(%v) stderr = %q, want %q", prefix, stderr.String(), want)
+				}
+				if strings.Contains(stderr.String(), "constructor sentinel") {
+					t.Errorf("dispatch(%v) reached constructors before overlap validation", prefix)
+				}
+			}
+		})
+	}
+
+	t.Run("valid global tenant and env overlap reach startup", func(t *testing.T) {
+		t.Setenv("G2O_COLLECTORS__ENTRA.SIGNINS.SERVICE_PRINCIPAL__OVERLAP", "8m")
+		path := writeTempConfig(t, base+`    collectors:
+      entra.signins.interactive:
+        overlap: 10m
+collectors:
+  entra.signins.interactive:
+    overlap: 5m
+  entra.directory_audits:
+    overlap: 15m
+`)
+		original := buildTelemetryProvider
+		var got *config.Config
+		buildTelemetryProvider = func(_ context.Context, cfg *config.Config, _ io.Writer) (*telemetry.Provider, error) {
+			got = cfg
+			return nil, errors.New("constructor sentinel")
+		}
+		t.Cleanup(func() { buildTelemetryProvider = original })
+
+		var stdout, stderr bytes.Buffer
+		if code := dispatch(t.Context(), []string{"-config", path}, &stdout, &stderr); code != 1 || got == nil || !strings.Contains(stderr.String(), "constructor sentinel") {
+			t.Fatalf("dispatch = %d, stderr=%q; want valid overlap config to reach constructors", code, stderr.String())
+		}
+		if d := got.CollectorOverlap(tenantID, "entra.signins.interactive"); d != 10*time.Minute {
+			t.Errorf("tenant interactive overlap = %v, want 10m", d)
+		}
+		if d := got.CollectorOverlap(tenantID, "entra.directory_audits"); d != 15*time.Minute {
+			t.Errorf("directory_audits overlap = %v, want 15m", d)
+		}
+		if d := got.CollectorOverlap(tenantID, "entra.signins.service_principal"); d != 8*time.Minute {
+			t.Errorf("env service_principal overlap = %v, want 8m", d)
+		}
+		if d := got.CollectorOverlap(tenantID, "entra.signins.managed_identity"); d != 0 {
+			t.Errorf("unset managed_identity overlap = %v, want 0", d)
+		}
+	})
 }

@@ -121,6 +121,10 @@ func (c *collectorImpl) RequiredPermissions() []string { return []string{"AuditL
 // opt-in; the interactive (v1.0) stream returns false and stays default-on.
 func (c *collectorImpl) Experimental() bool { return c.beta }
 
+// OverlapConfigurable reports that the four Graph sign-in streams honor a
+// configured steady-state overlap override (#907).
+func (*collectorImpl) OverlapConfigurable() bool { return true }
+
 // newCollector builds one sign-in stream's WindowCollector from its spec.
 func newCollector(s spec, d collectors.WindowDeps) *collectorImpl {
 	cfg := logpipeline.EndpointConfig{
@@ -129,6 +133,7 @@ func newCollector(s spec, d collectors.WindowDeps) *collectorImpl {
 		TimeField:       "createdDateTime",
 		Flavor:          logpipeline.FlavorGeLe,
 		OrderByReliable: true, // $orderby createdDateTime asc is reliable on signIns
+		Overlap:         d.OverlapFor(s.name),
 		Map:             mapSignInFor(s.slice()),
 	}
 	if s.eventType != "" {
@@ -275,7 +280,8 @@ func init() {
 // Compile-time checks that the sign-in collector satisfies every interface the
 // composition root type-asserts on.
 var (
-	_ collector.WindowCollector  = (*collectorImpl)(nil)
-	_ license.CapabilityRequirer = (*collectorImpl)(nil)
-	_ collectors.Experimental    = (*collectorImpl)(nil)
+	_ collector.WindowCollector      = (*collectorImpl)(nil)
+	_ license.CapabilityRequirer     = (*collectorImpl)(nil)
+	_ collectors.Experimental        = (*collectorImpl)(nil)
+	_ collectors.OverlapConfigurable = (*collectorImpl)(nil)
 )

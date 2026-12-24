@@ -3,6 +3,7 @@ package signins
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"reflect"
 	"sort"
 	"strings"
@@ -615,5 +616,91 @@ func TestMapSignInForPrefersWireEventTypes(t *testing.T) {
 
 	if got := ev.Attrs[semconv.AttrSignInEventTypes]; !reflect.DeepEqual(got, []string{"servicePrincipal"}) {
 		t.Errorf("sign_in_event_types = %#v, want the wire value to win", got)
+	}
+}
+
+// TestOverlapDefaultAndOverride verifies #907 across all four Graph sign-in
+// streams: when CollectorOverlap is unset, poll 2 rewinds watermark by 2h;
+// when set to 5m, poll 2 rewinds watermark by 5m, deduplicates already-seen
+// records, and emits a late record inside that 5m window exactly once.
+func TestOverlapDefaultAndOverride(t *testing.T) {
+	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
+	event1Time := base.Add(30 * time.Minute)
+	wantWatermark := event1Time.Add(-logpipelineDefaultSafetyLag) // 10:15:00Z
+	lateTime := wantWatermark.Add(-2 * time.Minute)               // 10:13:00Z (inside 5m overlap)
+
+	for _, s := range specs {
+		t.Run(s.name+"/unset_keeps_2h", func(t *testing.T) {
+			f := &recordingFetcher{records: []map[string]any{
+				{"id": "first", "createdDateTime": event1Time.Format(time.RFC3339)},
+			}}
+			c := newCollector(s, depsWith(t, f))
+			rec := telemetrytest.New()
+
+			if _, err := c.CollectWindow(context.Background(), base, base.Add(time.Hour), rec.Emitter(), nil); err != nil {
+				t.Fatalf("poll 1: %v", err)
+			}
+			if _, err := c.CollectWindow(context.Background(), base.Add(time.Hour), base.Add(2*time.Hour), rec.Emitter(), nil); err != nil {
+				t.Fatalf("poll 2: %v", err)
+			}
+
+			u, err := url.Parse(f.seenURLs[1])
+			if err != nil {
+				t.Fatalf("url.Parse: %v", err)
+			}
+			wantStart := wantWatermark.Add(-2 * time.Hour).Format(time.RFC3339)
+			if filter := u.Query().Get("$filter"); !strings.Contains(filter, "createdDateTime ge "+wantStart) {
+				t.Errorf("poll 2 $filter = %q, want default 2h rewind %s", filter, wantStart)
+			}
+		})
+
+		t.Run(s.name+"/override_5m_emits_late_once", func(t *testing.T) {
+			f := &recordingFetcher{records: []map[string]any{
+				{"id": "first", "createdDateTime": event1Time.Format(time.RFC3339)},
+			}}
+			d := depsWith(t, f)
+			d.CollectorOverlap = func(collectorName string) time.Duration {
+				if collectorName == s.name {
+					return 5 * time.Minute
+				}
+				return 0
+			}
+			c := newCollector(s, d)
+			rec := telemetrytest.New()
+
+			if _, err := c.CollectWindow(context.Background(), base, base.Add(time.Hour), rec.Emitter(), nil); err != nil {
+				t.Fatalf("poll 1: %v", err)
+			}
+			// Poll 2 surfaces both the already-seen record and a late record inside [watermark-5m, watermark].
+			f.records = []map[string]any{
+				{"id": "late", "createdDateTime": lateTime.Format(time.RFC3339)},
+				{"id": "first", "createdDateTime": event1Time.Format(time.RFC3339)},
+			}
+			if _, err := c.CollectWindow(context.Background(), base.Add(time.Hour), base.Add(2*time.Hour), rec.Emitter(), nil); err != nil {
+				t.Fatalf("poll 2: %v", err)
+			}
+			// Poll 3 returns the same records again: neither may re-emit.
+			if _, err := c.CollectWindow(context.Background(), base.Add(2*time.Hour), base.Add(3*time.Hour), rec.Emitter(), nil); err != nil {
+				t.Fatalf("poll 3: %v", err)
+			}
+
+			u, err := url.Parse(f.seenURLs[1])
+			if err != nil {
+				t.Fatalf("url.Parse: %v", err)
+			}
+			wantStart := wantWatermark.Add(-5 * time.Minute).Format(time.RFC3339)
+			if filter := u.Query().Get("$filter"); !strings.Contains(filter, "createdDateTime ge "+wantStart) {
+				t.Errorf("poll 2 $filter = %q, want 5m rewind %s", filter, wantStart)
+			}
+
+			logs := rec.LogRecords()
+			gotIDs := make([]string, 0, len(logs))
+			for _, l := range logs {
+				gotIDs = append(gotIDs, l.Attrs["id"])
+			}
+			if !reflect.DeepEqual(gotIDs, []string{"first", "late"}) {
+				t.Errorf("emitted ids = %v, want [first late] (each emitted once)", gotIDs)
+			}
+		})
 	}
 }

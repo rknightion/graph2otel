@@ -14,6 +14,7 @@ type Scenario struct {
 	SinkLatency    time.Duration `json:"otlp_log_response_latency_ns"`
 	Batch429Every  int           `json:"batch_429_every"`
 	Lookback       time.Duration `json:"lookback_ns"`
+	Overlap        time.Duration `json:"overlap_ns,omitempty"`
 	Duration       time.Duration `json:"collection_deadline_ns"`
 	WindowRuns     int64         `json:"target_window_runs"`
 	LossProbe      bool          `json:"loss_probe"`

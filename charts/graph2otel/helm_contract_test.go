@@ -462,17 +462,28 @@ func TestCollectorOverrideSchemaHasBoundedNamesAndSourceEnum(t *testing.T) {
 	override := schemaObject(t, definitions, "collectorOverride")
 	assertCollectorOverrideProperties(t, override, []string{"enabled", "interval"})
 
-	const graphOverride = "sourceSwitchableCollectorOverride"
-	const diagnosticOverride = "diagnosticCollectorOverride"
+	const (
+		overlapOverride      = "overlapCollectorOverride"
+		graphOverride        = "sourceSwitchableCollectorOverride"
+		graphOverlapOverride = "sourceSwitchableOverlapCollectorOverride"
+		diagnosticOverride   = "diagnosticCollectorOverride"
+	)
+	assertCollectorOverrideProperties(
+		t,
+		schemaObject(t, definitions, overlapOverride),
+		[]string{"enabled", "interval", "overlap"},
+	)
 	for _, row := range []struct {
 		definition string
+		props      []string
 		sources    []string
 	}{
-		{graphOverride, []string{"graph", "blob", "eventhub"}},
-		{diagnosticOverride, []string{"blob", "eventhub"}},
+		{graphOverride, []string{"enabled", "interval", "source"}, []string{"graph", "blob", "eventhub"}},
+		{graphOverlapOverride, []string{"enabled", "interval", "overlap", "source"}, []string{"graph", "blob", "eventhub"}},
+		{diagnosticOverride, []string{"enabled", "interval", "source"}, []string{"blob", "eventhub"}},
 	} {
 		definition := schemaObject(t, definitions, row.definition)
-		assertCollectorOverrideProperties(t, definition, []string{"enabled", "interval", "source"})
+		assertCollectorOverrideProperties(t, definition, row.props)
 		source := schemaObject(t, definition, "properties", "source")
 		if got := schemaStrings(t, source, "enum"); !slices.Equal(got, row.sources) {
 			t.Errorf("%s source enum = %v, want %v", row.definition, got, row.sources)
@@ -486,20 +497,25 @@ func TestCollectorOverrideSchemaHasBoundedNamesAndSourceEnum(t *testing.T) {
 	if got := schemaRef(t, overrides, "additionalProperties"); got != "#/definitions/collectorOverride" {
 		t.Errorf("collector overrides additionalProperties ref = %q, want collectorOverride", got)
 	}
-	switchableProperties := schemaObject(t, overrides, "properties")
-	var gotSwitchable []string
-	for name := range switchableProperties {
-		switch got := schemaRef(t, switchableProperties, name); got {
+	specialProperties := schemaObject(t, overrides, "properties")
+	var gotSwitchable, gotOverlap []string
+	for name := range specialProperties {
+		switch got := schemaRef(t, specialProperties, name); got {
 		case "#/definitions/" + graphOverride:
 			gotSwitchable = append(gotSwitchable, name)
+		case "#/definitions/" + graphOverlapOverride:
+			gotSwitchable = append(gotSwitchable, name)
+			gotOverlap = append(gotOverlap, name)
+		case "#/definitions/" + overlapOverride:
+			gotOverlap = append(gotOverlap, name)
 		case "#/definitions/" + diagnosticOverride:
 			// The full diagnostic name set is checked against the runtime
 			// registry by TestHelmCollectorSchemaMatchesRuntimeInventory.
 		default:
-			t.Errorf("source-switchable collector %q ref = %q, want a source override definition", name, got)
+			t.Errorf("collector override %q ref = %q, want a known collector override definition", name, got)
 		}
 	}
-	if got := schemaRef(t, switchableProperties, "defender.email_post_delivery"); got != "#/definitions/"+diagnosticOverride {
+	if got := schemaRef(t, specialProperties, "defender.email_post_delivery"); got != "#/definitions/"+diagnosticOverride {
 		t.Errorf("post-delivery source ref = %q, want %s", got, diagnosticOverride)
 	}
 	slices.Sort(gotSwitchable)
@@ -509,6 +525,16 @@ func TestCollectorOverrideSchemaHasBoundedNamesAndSourceEnum(t *testing.T) {
 		"entra.risk_detections",
 	}; !slices.Equal(gotSwitchable, want) {
 		t.Errorf("source-switchable collector names = %v, want %v", gotSwitchable, want)
+	}
+	slices.Sort(gotOverlap)
+	if want := []string{
+		"entra.directory_audits",
+		"entra.signins.interactive",
+		"entra.signins.managed_identity",
+		"entra.signins.non_interactive",
+		"entra.signins.service_principal",
+	}; !slices.Equal(gotOverlap, want) {
+		t.Errorf("overlap-configurable collector names = %v, want %v", gotOverlap, want)
 	}
 
 	names := schemaObject(t, definitions, "collectorName")
@@ -539,6 +565,79 @@ func TestCollectorOverrideSchemaHasBoundedNamesAndSourceEnum(t *testing.T) {
 		if _, found := slices.BinarySearch(gotNames, name); !found {
 			t.Errorf("collector name inventory is missing %q", name)
 		}
+	}
+}
+
+func TestHelmAllowsOverlapOnlyOnSupportedCollectors(t *testing.T) {
+	valid := writeValues(t, `config:
+  collectors:
+    entra.signins.interactive:
+      overlap: 5m
+    entra.signins.non_interactive:
+      enabled: true
+      overlap: 5m
+    entra.signins.service_principal:
+      enabled: true
+      overlap: 10m
+    entra.signins.managed_identity:
+      enabled: true
+      overlap: 15m
+    entra.directory_audits:
+      overlap: 5m
+      source: graph
+  tenants:
+    - tenant_id: 00000000-0000-0000-0000-000000000000
+      collectors:
+        entra.signins.interactive:
+          overlap: 20m
+`)
+	for _, command := range []string{"lint", "template"} {
+		t.Run("valid/"+command, func(t *testing.T) {
+			args := []string{command}
+			if command == "template" {
+				args = append(args, "test")
+			}
+			args = append(args, ".", "-f", valid)
+			output, err := runHelm(t, args...)
+			if err != nil {
+				t.Fatalf("helm %s rejected valid overlap config: %v\n%s", command, err, output)
+			}
+			if command == "template" && !strings.Contains(string(output), "overlap: 20m") {
+				t.Errorf("helm template dropped tenant overlap override:\n%s", output)
+			}
+		})
+	}
+
+	for _, rejected := range []struct {
+		name       string
+		collector  string
+		diagnostic string
+	}{
+		{"snapshot collector", "entra.users", "/config/collectors/entra.users"},
+		{"source-switchable non-overlap collector", "entra.provisioning", "/config/collectors/entra.provisioning"},
+		{"diagnostic sign-in blob collector", "entra.signins.non_interactive.blob", "/config/collectors/entra.signins.non_interactive.blob"},
+	} {
+		t.Run("reject/"+rejected.name, func(t *testing.T) {
+			values := writeValues(t, fmt.Sprintf(`config:
+  collectors:
+    %s:
+      overlap: 5m
+`, rejected.collector))
+			for _, command := range []string{"lint", "template"} {
+				args := []string{command}
+				if command == "template" {
+					args = append(args, "test")
+				}
+				args = append(args, ".", "-f", values)
+				output, err := runHelm(t, args...)
+				if err == nil {
+					t.Fatalf("helm %s accepted overlap on unsupported collector %s:\n%s", command, rejected.collector, output)
+				}
+				if !strings.Contains(string(output), rejected.diagnostic) {
+					t.Errorf("helm %s diagnostic does not name %q:\n%s", command, rejected.diagnostic, output)
+				}
+			}
+		})
 	}
 }
 

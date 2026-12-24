@@ -54,6 +54,7 @@ func run() error {
 	flag.DurationVar(&s.SinkLatency, "sink-latency", 20*time.Millisecond, "delay before acknowledging each OTLP log export")
 	flag.IntVar(&s.Batch429Every, "batch-429-every", 997, "throttle the first hardware subrequest for every Nth device; 0 disables")
 	flag.DurationVar(&s.Lookback, "lookback", 5*time.Minute, "initial window lookback")
+	flag.DurationVar(&s.Overlap, "overlap", 0, "steady-state overlap override for sign-in and directory-audit windows (0 = collector default 2h)")
 	flag.DurationVar(&s.Duration, "duration", 12*time.Minute, "bounded collection time (excludes up to 1 minute to drain)")
 	flag.Int64Var(&s.WindowRuns, "window-runs", 1, "how many completed ticks each window collector should have")
 	flag.BoolVar(&s.LossProbe, "loss-probe", false, "run only the interactive sign-in collector, once")
@@ -135,6 +136,9 @@ func validate(s scalegraph.Scenario, app, expect string) error {
 		s.WindowRuns < 1 || s.Lookback <= 0 || s.Lookback > 24*time.Hour || s.Duration <= 0 || s.Duration > 2*time.Hour ||
 		s.PageLatency < 0 || s.PageLatency > 5*time.Second || s.SinkLatency < 0 || s.SinkLatency > 5*time.Second || s.Batch429Every < 0 {
 		return errors.New("invalid population, event rate, time bound, batch throttle or run count")
+	}
+	if s.Overlap != 0 && (s.Overlap < time.Minute || s.Overlap > 24*time.Hour) {
+		return errors.New("overlap must be 0 (collector default) or within [1m, 24h]")
 	}
 	if (expect != "observe" && expect != "loss" && expect != "lossless") ||
 		(!s.LossProbe && expect != "observe") || (s.LossProbe && s.WindowRuns != 1) {

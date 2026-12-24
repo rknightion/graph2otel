@@ -3,6 +3,7 @@ package directoryaudits
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"reflect"
 	"slices"
 	"sort"
@@ -763,3 +764,90 @@ func TestCollectorDrainsEmitsAndPersistsWatermark(t *testing.T) {
 // margin the engine trails the watermark by when EndpointConfig.SafetyLag is
 // left at its default.
 const logpipelineDefaultSafetyLag = 15 * time.Minute
+
+// TestOverlapDefaultAndOverride verifies #907 on entra.directory_audits:
+// unset CollectorOverlap keeps the 2h default rewind on poll 2; setting 5m
+// rewinds watermark by 5m and emits a late record inside that window once.
+func TestOverlapDefaultAndOverride(t *testing.T) {
+	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
+	event1Time := base.Add(30 * time.Minute)
+	wantWatermark := event1Time.Add(-logpipelineDefaultSafetyLag) // 10:15:00Z
+	lateTime := wantWatermark.Add(-2 * time.Minute)               // 10:13:00Z (inside 5m overlap)
+
+	makeAudit := func(id string, ts time.Time) map[string]any {
+		return map[string]any{
+			"id":                  id,
+			"activityDateTime":    ts.Format(time.RFC3339),
+			"category":            "UserManagement",
+			"activityDisplayName": "Reset password",
+			"result":              "success",
+		}
+	}
+
+	t.Run("unset_keeps_2h", func(t *testing.T) {
+		f := &recordingFetcher{records: []map[string]any{makeAudit("first", event1Time)}}
+		c := newCollector(depsWith(t, f))
+		rec := telemetrytest.New()
+
+		if _, err := c.CollectWindow(context.Background(), base, base.Add(time.Hour), rec.Emitter(), nil); err != nil {
+			t.Fatalf("poll 1: %v", err)
+		}
+		if _, err := c.CollectWindow(context.Background(), base.Add(time.Hour), base.Add(2*time.Hour), rec.Emitter(), nil); err != nil {
+			t.Fatalf("poll 2: %v", err)
+		}
+
+		u, err := url.Parse(f.seenURLs[1])
+		if err != nil {
+			t.Fatalf("url.Parse: %v", err)
+		}
+		wantStart := wantWatermark.Add(-2 * time.Hour).Format(time.RFC3339)
+		if filter := u.Query().Get("$filter"); !strings.Contains(filter, "activityDateTime ge "+wantStart) {
+			t.Errorf("poll 2 $filter = %q, want default 2h rewind %s", filter, wantStart)
+		}
+	})
+
+	t.Run("override_5m_emits_late_once", func(t *testing.T) {
+		f := &recordingFetcher{records: []map[string]any{makeAudit("first", event1Time)}}
+		d := depsWith(t, f)
+		d.CollectorOverlap = func(collectorName string) time.Duration {
+			if collectorName == name {
+				return 5 * time.Minute
+			}
+			return 0
+		}
+		c := newCollector(d)
+		rec := telemetrytest.New()
+
+		if _, err := c.CollectWindow(context.Background(), base, base.Add(time.Hour), rec.Emitter(), nil); err != nil {
+			t.Fatalf("poll 1: %v", err)
+		}
+		f.records = []map[string]any{
+			makeAudit("late", lateTime),
+			makeAudit("first", event1Time),
+		}
+		if _, err := c.CollectWindow(context.Background(), base.Add(time.Hour), base.Add(2*time.Hour), rec.Emitter(), nil); err != nil {
+			t.Fatalf("poll 2: %v", err)
+		}
+		if _, err := c.CollectWindow(context.Background(), base.Add(2*time.Hour), base.Add(3*time.Hour), rec.Emitter(), nil); err != nil {
+			t.Fatalf("poll 3: %v", err)
+		}
+
+		u, err := url.Parse(f.seenURLs[1])
+		if err != nil {
+			t.Fatalf("url.Parse: %v", err)
+		}
+		wantStart := wantWatermark.Add(-5 * time.Minute).Format(time.RFC3339)
+		if filter := u.Query().Get("$filter"); !strings.Contains(filter, "activityDateTime ge "+wantStart) {
+			t.Errorf("poll 2 $filter = %q, want 5m rewind %s", filter, wantStart)
+		}
+
+		logs := rec.LogRecords()
+		gotIDs := make([]string, 0, len(logs))
+		for _, l := range logs {
+			gotIDs = append(gotIDs, l.Attrs["id"])
+		}
+		if !reflect.DeepEqual(gotIDs, []string{"first", "late"}) {
+			t.Errorf("emitted ids = %v, want [first late] (each emitted once)", gotIDs)
+		}
+	})
+}
