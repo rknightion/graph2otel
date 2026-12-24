@@ -332,7 +332,8 @@ watermark is genuinely frozen, restart the exporter: a restart re-reads the
 checkpoint and resumes from `watermark − overlap`, which clears a livelock but
 does **not** clear a corrupt or future-dated watermark. For a watermark ahead of
 now, or one that re-freezes after a restart, the checkpoint file itself is the
-problem — capture it before touching it, then delete that collector's checkpoint
+problem: capture it before touching it, then move that collector's checkpoint
+aside (see [Rewinding one window collector](#rewinding-one-window-collector))
 to force a cold start from its initial lookback, accepting the gap between the
 frozen watermark and the lookback horizon.
 
@@ -1125,3 +1126,60 @@ Workload ID, a separate paid add-on. Without it there is no way to *stop* a
 leaked service-principal credential being used from anywhere, but the sign-in
 stream lets you *notice* within one evaluation interval at no extra licence cost.
 Build one rule per such application.
+
+## Rewinding one window collector
+
+No CLI command or flag resets a collector checkpoint. To rewind one window
+collector without resetting other collectors in the same tenant, remove only
+that collector's persisted state under `checkpoint_dir` (`./checkpoints` by
+default, configured via `G2O_CHECKPOINT_DIR`):
+
+1. **Stop `graph2otel`.** Stopping the process ensures no in-flight tick
+   overwrites the checkpoint files while you move or edit them.
+2. **Move that collector's checkpoint state aside (keep it, do not delete it).**
+   A window collector's cursor lives in two places inside `checkpoint_dir`:
+   - **Per-collector checkpoint file (`internal/checkpoint/store.go`):** named
+     `<sanitized_tenant_id>__<sanitized_endpoint>__<16_hex>.json` by `fileKey`,
+     where every character outside `[a-zA-Z0-9_-]` is replaced with `_` and the
+     suffix is the first 8 bytes (16 lowercase hex characters) of the SHA-256
+     digest of `tenantID + "\x00" + endpoint`. For example, synthetic tenant
+     `00000000-0000-0000-0000-000000000000` and checkpoint key
+     `/auditLogs/signIns#interactive` resolve to
+     `00000000-0000-0000-0000-000000000000___auditLogs_signIns_interactive__<16hex>.json`.
+     Move this file to a backup path outside `checkpoint_dir` so you can
+     inspect or restore the old watermark and `seen_ids` set if needed.
+   - **Scheduler cursor entry (`cmd/graph2otel/tenants.go`,
+     `internal/collector/scheduler.go`, `internal/collector/window.go`):**
+     `scheduler-<tenant_id>.json` maps `<tenant_id>/<collector_name>` to its
+     last completed window timestamp (and may also hold a
+     `\u0000graph2otel/cold-start-target/<tenant_id>/<collector_name>` entry if
+     a multi-slice cold start was interrupted). When an entry exists there,
+     `nextWindow` starts `from` at that timestamp instead of `initialLookback`.
+     Back up `scheduler-<tenant_id>.json` outside `checkpoint_dir` and delete
+     only the affected collector's keys from it so every other window collector
+     in the tenant keeps its cursor.
+3. **Optionally set `G2O_BACKFILL__INITIAL_LOOKBACK` (YAML: `backfill.initial_lookback`).**
+   By default (`0s`), each cold-starting window collector uses its own built-in
+   `InitialLookback`. Set a positive duration when you need to reach further
+   back than that default:
+   - It applies **only** to window collectors that have no checkpoint on startup;
+     collectors with an existing checkpoint keep resuming from their stored
+     watermark and cursor. Because `backfill.initial_lookback` is process-wide,
+     leaving all other collectors' checkpoints in place is what isolates the
+     rewind to the one collector.
+   - Negative values fail config validation (`internal/config/config.go`).
+   - `initialLookback` in `cmd/graph2otel/tenants.go` clamps the effective poll
+     lookback to `telemetry.EventHorizon` (`165h`, or 6 days 21 hours, defined
+     in `internal/telemetry/horizon.go`). Values above `165h` are valid and emit
+     a startup warning from `Config.Warnings`, because Grafana Cloud Loki's
+     measured accept window is `168h` (7 days) and `WithEventHorizon` drops any
+     emitted record older than `165h` anyway. If the effective lookback exceeds
+     the collector's `MaxWindow`, the scheduler freezes the cold-start upper
+     target and drains the range in `MaxWindow` slices across successive ticks.
+4. **Start `graph2otel` and revert any lookback override once caught up.**
+   Moving the per-collector checkpoint file aside also removes its persisted
+   `SeenIDs` dedupe set, so previously exported events inside the rewound
+   lookback window will be fetched and re-emitted as duplicates. If you set
+   `G2O_BACKFILL__INITIAL_LOOKBACK`, unset it (or set it back to `0s`) and
+   restart once the backfill finishes so future cold starts do not inherit the
+   wider window.
