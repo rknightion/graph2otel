@@ -45,8 +45,8 @@ Note that the two MDCA collectors sit on opposite sides of this line, and the do
 is the only thing they share. `mdca.cloud_discovery` is watched: it is ordinary Graph beta.
 Not covered, and not a gap in this canary: `mdca.discovery_parse` reaches the legacy
 Defender for Cloud Apps portal API, which publishes no machine-readable schema; the
-`defender.*` and blob-transport collectors read Azure Storage blobs, whose envelope shape
-is covered by `docs/blob-ingest.md` and the `internal/signalcapture` goldens instead.
+diagnostic collectors read Azure Storage blobs or Event Hub messages rather than Graph
+beta. Their shared diagnostic envelope is described in [Blob ingest](blob-ingest.md).
 
 ## The three artifacts
 

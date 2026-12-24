@@ -93,6 +93,6 @@ catch-up. Investigate a gap before resetting a checkpoint.
 Like blob ingest, the commit boundary is hand-off to telemetry, not durable
 OTLP delivery. `LogEvent` does not return a backend acknowledgement. An
 interruption after the cursor write but before a queued record is exported, a
-record outside the backend horizon, or an exhausted export retry can still
-lose a log downstream. Monitor exporter failures and record drops separately
+record outside the fixed [emit horizon](configuration.md#backfill), or an exhausted
+export retry can still lose a log downstream. Monitor exporter failures and record drops separately
 from hub progress.

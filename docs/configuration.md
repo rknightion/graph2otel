@@ -587,9 +587,9 @@ is no checkpoint to resume from.
 >
 > Accepted in-window backdated records can be **indexed later** than fresh records. An
 > immediately empty query is therefore not evidence of rejection; the explicit gateway
-> response is. See [Backdated log records](signals.md#backdated-log-records-accepted-to-7-days-but-not-queryable-immediately).
+> response is. See [Backdated log records](signals.md#backdated-log-records-horizon-and-indexing-delay).
 >
-> The value still loads and validates as written, but the **poll is clamped to 165h**
+> The value still loads and validates as written, but the **cold-start poll is clamped to 165h**
 > (#401) — deliberately 3h inside the 7-day window, because a rejection observed in
 > production on 2026-07-27 was only about an hour past the limit. Reaching further back is
 > not a longer recovery for Grafana Cloud. The emit horizon is fixed at 165h even if

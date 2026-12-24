@@ -373,8 +373,13 @@ them. `io.m7kni.exporter.collector.name` names the collector on every metric tha
 | Metric | Meaning |
 | --- | --- |
 | `io.m7kni.exporter.collector.duration` | Histogram of run time. A failed run's point also carries `error.type` |
-| `io.m7kni.exporter.collector.errors` | Counter of errors a collector met (each returned leaf error and each logged non-fatal subrequest error; never per bad record), by `error.type` |
+| `io.m7kni.exporter.collector.errors` | Counter of returned leaf errors, recorded non-fatal subrequest errors, recovered panics and some recorded run failure causes, by `error.type` |
 | `io.m7kni.exporter.collector.last_success.timestamp` | Unix time of the last successful run. Absent until the first success |
+
+The error counter can increase more than once per run, including on a successful run.
+A partial run caused by a bad record or a type mismatch does not increment it unless
+the collector also returns or records an error. The duration histogram has one
+observation per run; its `error.type` describes a failed or partial run.
 
 `graph2otel.collection.staleness` counts from process start until a collector succeeds, so it
 covers a collector that has never succeeded. A handled permission denial also resets staleness,
@@ -566,7 +571,7 @@ Per-entity identifiers are never metric labels (see [Cardinality shape](#cardina
 so this question has no metric answer and never will — which is exactly what the log twin is
 for.
 
-## Backdated log records: accepted to 7 days, but NOT queryable immediately
+## Backdated log records: horizon and indexing delay
 
 Two separate facts, and confusing them costs a day (#226 was filed on exactly that confusion,
 and then re-made during its own investigation).
@@ -587,10 +592,13 @@ past, and states the limit in the rejection body:
 - **Rejection is per-entry, not per-batch.** In the same push, the in-window records were
   accepted while the two out-of-window ones were refused. One over-old record cannot poison a
   batch of good ones.
-- **The error reaches the OTel error handler**, so it appears on stderr. A backfill past 7
-  days is not a silent failure.
+- **The error reaches the OTel error handler**, so it appears on stderr when the
+  backend rejects a record.
 
-`backfill.initial_lookback` beyond this window warns at startup for that reason.
+graph2otel drops records older than its fixed 165h emit horizon before sending them,
+even if the backend would accept them. A cold-start `backfill.initial_lookback` over
+165h warns at startup and is clamped to 165h. See [backfill configuration](configuration.md#backfill)
+and the [over-horizon runbook](runbooks.md#g2o-record-over-horizon).
 
 ### 2. A backdated record is not visible the moment it is accepted
 
@@ -606,8 +614,8 @@ seconds after each push. Every one of those "dropped" records was present when r
 later.
 
 **So: never conclude a backdated record was dropped from a query run right after emitting
-it.** Wait, re-query, and check for the explicit 400 — that error, not an empty result set,
-is the evidence of rejection.
+it.** Wait and re-query. Check the over-horizon counter for local drops and the explicit
+400 for backend rejections.
 
 A related query-side footgun that caused one of those wrong readings: `count_over_time({…}[24h])`
 looks back only 24h, so records timestamped 2–3 days ago are excluded **by the query**, not
@@ -1052,7 +1060,7 @@ there is no twin and the collector records `missing_event_time`, but complete pl
 still include the row.
 
 Widen the query to include the report refresh date rather than the last poll. For Grafana
-Cloud, [the backdated log accept window](#backdated-log-records-accepted-to-7-days-but-not-queryable-immediately)
+Cloud, [the backdated log accept window](#backdated-log-records-horizon-and-indexing-delay)
 applies to the refresh date, not the D7 lookback or the last activity date. A stale refresh
 can be rejected; a recent backdated snapshot can also take time to appear. Neither changes
 the platform gauges, and the collector does not move an old event to the time of polling.
