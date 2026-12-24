@@ -18,7 +18,7 @@
       "Name": "m365.inbox_rules.rules",
       "Unit": "{rule}",
       "Kind": "gauge",
-      "Description": "Inbox rules across every polled mailbox (Get-InboxRule -IncludeHidden), counted by enabled, has_forwarding (any of ForwardTo/ForwardAsAttachmentTo/RedirectTo non-empty) and deletes (DeleteMessage=true). Never labeled by mailbox or rule identity (#112) — see the m365.inbox_rule log twin for per-rule detail.",
+      "Description": "Inbox rules across every polled mailbox (Get-InboxRule -IncludeHidden), counted by enabled, has_forwarding (any of ForwardTo/ForwardAsAttachmentTo/RedirectTo non-empty) and deletes (DeleteMessage=true). Never labeled by mailbox or rule identity — see the m365.inbox_rule log twin for per-rule detail.",
       "AttrKeys": [
         "delete_message",
         "enabled",

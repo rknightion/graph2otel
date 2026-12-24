@@ -139,7 +139,7 @@ func (a *activityDeriver) derive(rec map[string]any, ev telemetry.Event) []blobp
 		Name:  "entra.graph_activity.endpoint_requests",
 		Kind:  blobpipeline.MetricCounter,
 		Unit:  "{request}",
-		Desc:  "Microsoft Graph API calls by normalized endpoint path, method, and status class (#185).",
+		Desc:  "Microsoft Graph API calls by normalized endpoint path, method, and status class.",
 		Value: 1,
 		Attrs: epAttrs,
 	})
@@ -151,7 +151,7 @@ func (a *activityDeriver) derive(rec map[string]any, ev telemetry.Event) []blobp
 		Name:  "graph2otel.blob.endpoint_paths",
 		Kind:  blobpipeline.MetricGauge,
 		Unit:  "{path}",
-		Desc:  "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap (#185).",
+		Desc:  "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap.",
 		Value: float64(n),
 		Attrs: telemetry.Attrs{telemetry.AttrCollector: collectorName},
 	})

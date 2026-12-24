@@ -973,7 +973,7 @@ class Builder:
                 label="Tenant",
                 multi=True,
                 include_all=True,
-                description="tenant_id is on every signal (#143). A single-tenant deployment "
+                description="tenant_id is on every signal. A single-tenant deployment "
                 "with no tenant id configured stamps no label; select All.",
             )
         )
@@ -1082,7 +1082,7 @@ def _loki_note() -> str:
         "\n\nNeeds a **Loki** datasource (selected above). Log attributes are Loki "
         "*structured metadata*, not stream labels: filter with "
         '`| event_name=…` after `{service_name="graph2otel"}`. A stream selector '
-        "on an attribute matches zero rows silently (#90)."
+        "on an attribute matches zero rows silently."
     )
 
 

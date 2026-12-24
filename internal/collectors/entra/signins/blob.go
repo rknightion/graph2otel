@@ -261,7 +261,7 @@ func deriveSignin(rec map[string]any, _ telemetry.Event) []blobpipeline.MetricPo
 		Name:  "entra.signin.count",
 		Kind:  blobpipeline.MetricCounter,
 		Unit:  "{signin}",
-		Desc:  "Sign-ins against the tenant, by result, conditional access status, risk level, and client app used (#187).",
+		Desc:  "Sign-ins against the tenant, by result, conditional access status, risk level, and client app used.",
 		Value: 1,
 		Attrs: attrs,
 	}}

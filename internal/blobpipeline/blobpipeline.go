@@ -363,7 +363,7 @@ const undatedMarker = "\x00undated"
 // thousands of per-record emissions.
 func reportGate(e telemetry.Emitter, log *slog.Logger, cfg ContainerConfig, stats gateStats) {
 	if stats.dropped > 0 {
-		e.Counter(metricRecordsDropped, "{record}", "Blob records dropped because they had no parseable event time (#275).",
+		e.Counter(metricRecordsDropped, "{record}", "Blob records dropped because they had no parseable event time.",
 			float64(stats.dropped), telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 	}
 	if cfg.Derive == nil {
@@ -372,13 +372,13 @@ func reportGate(e telemetry.Emitter, log *slog.Logger, cfg ContainerConfig, stat
 	cat := cfg.CollectorName
 	window := cfg.RecencyWindow
 	if stats.emitted > 0 {
-		e.Counter(metricEmitted, "{record}", "Blob records that reached the metrics path (#128).",
+		e.Counter(metricEmitted, "{record}", "Blob records that reached the metrics path.",
 			float64(stats.emitted), telemetry.Attrs{telemetry.AttrCollector: cat})
-		e.Gauge(metricEventAge, "s", "Freshest blob event age this tick — the metric propagation floor (#128).",
+		e.Gauge(metricEventAge, "s", "Freshest blob event age this tick — the metric propagation floor.",
 			stats.freshestAge.Seconds(), telemetry.Attrs{telemetry.AttrCollector: cat})
 	}
 	if stats.gated > 0 {
-		e.Counter(metricGated, "{record}", "Blob records too old for the metrics path, taken log-only (#128).",
+		e.Counter(metricGated, "{record}", "Blob records too old for the metrics path, taken log-only.",
 			float64(stats.gated), telemetry.Attrs{telemetry.AttrCollector: cat})
 	}
 	if stats.gated > 0 || stats.freshestSet {
@@ -545,7 +545,7 @@ func emitRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emitter, st
 				1, telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 		} else {
 			e.Counter(metricSelfExcluded, "{record}",
-				"Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
+				"Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID.",
 				1, telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 		}
 		outcomes.Add(recordoutcome.OutcomeFiltered, 1)

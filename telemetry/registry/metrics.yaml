@@ -66,7 +66,7 @@ groups:
     type: metric
     metric_name: graph2otel.blob.endpoint_paths
     stability: development
-    brief: "Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap (#185)."
+    brief: "Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap."
     instrument: gauge
     unit: "{path}"
     attributes:
@@ -79,7 +79,7 @@ groups:
     type: metric
     metric_name: graph2otel.blob.event_age
     stability: development
-    brief: "Freshest blob event age this tick - the metric propagation floor (#128)."
+    brief: "Freshest blob event age this tick - the metric propagation floor."
     instrument: gauge
     unit: "s"
     attributes:
@@ -92,7 +92,7 @@ groups:
     type: metric
     metric_name: graph2otel.blob.metric_emitted
     stability: development
-    brief: "Blob records that reached the metrics path (#128)."
+    brief: "Blob records that reached the metrics path."
     instrument: counter
     unit: "{record}"
     attributes:
@@ -105,7 +105,7 @@ groups:
     type: metric
     metric_name: graph2otel.blob.metric_gated
     stability: development
-    brief: "Blob records too old for the metrics path, taken log-only (#128)."
+    brief: "Blob records too old for the metrics path, taken log-only."
     instrument: counter
     unit: "{record}"
     attributes:
@@ -118,7 +118,7 @@ groups:
     type: metric
     metric_name: graph2otel.blob.records_dropped
     stability: development
-    brief: "Blob records dropped because they had no parseable event time (#275)."
+    brief: "Blob records dropped because they had no parseable event time."
     instrument: counter
     unit: "{record}"
     attributes:
@@ -131,7 +131,7 @@ groups:
     type: metric
     metric_name: graph2otel.blob.self_excluded
     stability: development
-    brief: "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154)."
+    brief: "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID."
     instrument: counter
     unit: "{record}"
     attributes:
@@ -593,7 +593,7 @@ groups:
     type: metric
     metric_name: graph2otel.logpipeline.self_excluded
     stability: development
-    brief: "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176)."
+    brief: "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID."
     instrument: counter
     unit: "{record}"
     attributes:

@@ -181,7 +181,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		})
 	}
 	e.GaugeSnapshot(metricDeletedItems, "{object}",
-		"Current count of recoverable soft-deleted directory objects, by type and near-purge state (#191).", points)
+		"Current count of recoverable soft-deleted directory objects, by type and near-purge state.", points)
 
 	return errors.Join(errs...)
 }

@@ -476,7 +476,7 @@ func Poll(
 	}
 	if selfExcluded > 0 {
 		e.Counter(metricSelfExcluded, "{record}",
-			"Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).",
+			"Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID.",
 			float64(selfExcluded), telemetry.Attrs{telemetry.AttrCollector: cfg.CollectorName})
 	}
 	for range undated {

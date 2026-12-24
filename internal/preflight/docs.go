@@ -6,11 +6,11 @@ import (
 	"strings"
 )
 
-// HelpText returns the static help/output text printed by `graph2otel check`
-// (both on -h and appended to a normal run): the two least-privilege traps to
-// avoid when provisioning the app registration, the admin-consent and
-// directory-role caveats this check cannot itself verify, and a
-// representative catalog of scopes collectors are expected to need.
+// HelpText returns the static help text printed by `graph2otel check -h`:
+// the two least-privilege traps to avoid when provisioning the app
+// registration, the admin-consent and directory-role caveats this check
+// cannot itself verify, and a representative catalog of scopes collectors are
+// expected to need.
 func HelpText() string {
 	var b strings.Builder
 

@@ -4,7 +4,7 @@
       "Name": "entra.graph_activity.endpoint_requests",
       "Unit": "{request}",
       "Kind": "sum",
-      "Description": "Microsoft Graph API calls by normalized endpoint path, method, and status class (#185).",
+      "Description": "Microsoft Graph API calls by normalized endpoint path, method, and status class.",
       "AttrKeys": [
         "normalized_path",
         "request_method",
@@ -16,7 +16,7 @@
       "Name": "entra.graph_activity.request.duration",
       "Unit": "ms",
       "Kind": "histogram",
-      "Description": "Server-side duration of Microsoft Graph API calls against the tenant, by method (#186).",
+      "Description": "Server-side duration of Microsoft Graph API calls against the tenant, by method.",
       "AttrKeys": [
         "request_method",
         "tenant_id"
@@ -26,7 +26,7 @@
       "Name": "entra.graph_activity.requests",
       "Unit": "{request}",
       "Kind": "sum",
-      "Description": "Microsoft Graph API calls against the tenant, by method, response status, caller identity type, and replay flag (#128).",
+      "Description": "Microsoft Graph API calls against the tenant, by method, response status, caller identity type, and replay flag.",
       "AttrKeys": [
         "identity_type",
         "is_replay",
@@ -39,7 +39,7 @@
       "Name": "entra.graph_activity.response.size",
       "Unit": "By",
       "Kind": "histogram",
-      "Description": "Response size of Microsoft Graph API calls against the tenant, by method (#186).",
+      "Description": "Response size of Microsoft Graph API calls against the tenant, by method.",
       "AttrKeys": [
         "request_method",
         "tenant_id"
@@ -49,7 +49,7 @@
       "Name": "graph2otel.blob.endpoint_paths",
       "Unit": "{path}",
       "Kind": "gauge",
-      "Description": "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap (#185).",
+      "Description": "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
@@ -59,7 +59,7 @@
       "Name": "graph2otel.blob.event_age",
       "Unit": "s",
       "Kind": "gauge",
-      "Description": "Freshest blob event age this tick — the metric propagation floor (#128).",
+      "Description": "Freshest blob event age this tick — the metric propagation floor.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
@@ -69,7 +69,7 @@
       "Name": "graph2otel.blob.metric_emitted",
       "Unit": "{record}",
       "Kind": "sum",
-      "Description": "Blob records that reached the metrics path (#128).",
+      "Description": "Blob records that reached the metrics path.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"
@@ -79,7 +79,7 @@
       "Name": "graph2otel.blob.metric_gated",
       "Unit": "{record}",
       "Kind": "sum",
-      "Description": "Blob records too old for the metrics path, taken log-only (#128).",
+      "Description": "Blob records too old for the metrics path, taken log-only.",
       "AttrKeys": [
         "io.m7kni.exporter.collector.name",
         "tenant_id"

@@ -166,7 +166,7 @@ LOGS = [
         "event": "defender.mdo_rule",
         "title": "MDO protection rules — which policy reaches whom, in what priority",
         "desc": "Recipient addresses, groups and domains are structured metadata here and "
-        "never metric labels (#112). Empty unless exchange_online.enabled is set.",
+        "never metric labels. Empty unless exchange_online.enabled is set.",
         "w": 24,
         "h": 10,
     },
