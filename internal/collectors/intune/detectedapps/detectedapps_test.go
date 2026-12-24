@@ -3,9 +3,11 @@ package detectedapps
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
 
@@ -279,5 +281,105 @@ func TestNameIntervalAndPermissions(t *testing.T) {
 	}
 	if c.DefaultInterval() <= 0 {
 		t.Error("DefaultInterval must be positive")
+	}
+}
+
+func TestCollectDetectedAppsBeyondThousandPages(t *testing.T) {
+	const pages = 1001
+	g := &fakeGraph{bodies: map[string]string{}}
+	pageURL := listURL
+	for i := range pages {
+		var row string
+		switch i {
+		case 0:
+			row = `{"id":"row-0","displayName":"Example App","deviceCount":2,"platform":"windows"}`
+		case 1:
+			row = `{"id":"row-1","displayName":"example app","deviceCount":3,"platform":"windows"}`
+		case 2:
+			row = `"not an object"`
+		case 3:
+			row = `{"id":"row-3","displayName":"   ","deviceCount":4,"platform":"windows"}`
+		case 4:
+			row = `{"id":"row-4","displayName":"Second App","deviceCount":1,"platform":"macOS"}`
+		default:
+			row = fmt.Sprintf(`{"id":"row-%d","displayName":"EXAMPLE APP","deviceCount":1,"platform":"windows"}`, i)
+		}
+		if i+1 == pages {
+			g.bodies[pageURL] = `{"value":[` + row + `]}`
+			break
+		}
+		next := fmt.Sprintf("%s?$skiptoken=page-%d", listURL, i+1)
+		g.bodies[pageURL] = fmt.Sprintf(`{"value":[%s],"@odata.nextLink":%q}`, row, next)
+		pageURL = next
+	}
+
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	catalog := rec.MetricPoints(catalogSizeMetric)
+	if len(catalog) != 1 || catalog[0].Value != pages {
+		t.Fatalf("catalog_size = %+v, want single point of %d", catalog, pages)
+	}
+
+	got := map[string]float64{}
+	for _, p := range rec.MetricPoints(deviceCountMetric) {
+		got[p.Attrs["app_name"]+"/"+p.Attrs["platform"]] = p.Value
+	}
+	// First-seen spelling ("Example App") is preserved across all case variants:
+	// 2 (page 0) + 3 (page 1) + 996 (pages 5..1000) = 1001.
+	if got["Example App/windows"] != 1001 {
+		t.Errorf("Example App/windows = %v, want 1001 (got %v)", got["Example App/windows"], got)
+	}
+	if got["Second App/macOS"] != 1 {
+		t.Errorf("Second App/macOS = %v, want 1", got["Second App/macOS"])
+	}
+	if len(got) != 2 {
+		t.Errorf("device_count buckets = %v, want 2", got)
+	}
+
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+	if snap.Counts.Fetched != pages || snap.Counts.Emitted != pages-1 || snap.Counts.Errored != 1 {
+		t.Errorf("outcomes = %+v, want fetched=%d emitted=%d errored=1", snap.Counts, pages, pages-1)
+	}
+}
+
+func TestCollectDetectedAppsPageTwoFailureEmitsNoGauges(t *testing.T) {
+	const second = listURL + "?$skiptoken=page-2"
+	gone := errors.New("page 2 unavailable")
+	g := &fakeGraph{
+		bodies: map[string]string{
+			listURL: `{"value":[{"id":"row-1","displayName":"Example App","deviceCount":5,"platform":"windows"},{"id":"row-2","displayName":"Second App","deviceCount":2,"platform":"macOS"},"not an object"],"@odata.nextLink":"` + second + `"}`,
+		},
+		errs: map[string]error{second: gone},
+	}
+
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes)
+	if !errors.Is(err, gone) {
+		t.Fatalf("Collect error = %v, want %v", err, gone)
+	}
+	if pts := rec.MetricPoints(deviceCountMetric); len(pts) != 0 {
+		t.Errorf("published partial device_count gauge: %+v", pts)
+	}
+	if pts := rec.MetricPoints(catalogSizeMetric); len(pts) != 0 {
+		t.Errorf("published partial catalog_size gauge: %+v", pts)
+	}
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+	wantCounts := recordoutcome.Counts{Fetched: 3, Errored: 3}
+	if snap.Counts != wantCounts {
+		t.Errorf("outcomes = %+v, want %+v", snap.Counts, wantCounts)
+	}
+	if summary := snap.Summarize(err, false); summary.Result != recordoutcome.ResultFailure || summary.Cause != recordoutcome.CauseSourceError {
+		t.Errorf("summary = %+v, want failure/source_error", summary)
 	}
 }

@@ -172,7 +172,29 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			continue
 		}
 		outcome.Filtered(outcomes, 1)
-		states, ferr := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+fmt.Sprintf(runStatesTmpl, rem.ID), nil, c.outcomes)
+		remCounts := map[[3]string]int64{}
+		var decodeErr error
+		ferr := collectors.WalkValues(ctx, c.g, c.baseURL+fmt.Sprintf(runStatesTmpl, rem.ID), nil, c.outcomes, func(page []json.RawMessage) error {
+			for i, sraw := range page {
+				var rs runState
+				if err := json.Unmarshal(sraw, &rs); err != nil {
+					outcome.Errored(outcomes, uint64(len(page[i:])), recordoutcome.CauseDecodeError)
+					decodeErr = fmt.Errorf("%s: decode run state: %w", collectorName, err)
+					return decodeErr
+				}
+				outcome.Emitted(outcomes, 1)
+				// detectionState/remediationState are metric labels passed raw — watch
+				// each against its CSDL set so a new Microsoft member surfaces (#234).
+				c.watch.Value(e, semconv.AttrDetectionState, rs.DetectionState, knownDetectionStates)
+				c.watch.Value(e, semconv.AttrRemediationState, rs.RemediationState, knownRemediationStates)
+				remCounts[[3]string{rem.DisplayName, rs.DetectionState, rs.RemediationState}]++
+				e.LogEvent(runStateTwin(rem, rs))
+			}
+			return nil
+		})
+		if decodeErr != nil {
+			return decodeErr
+		}
 		if ferr != nil {
 			if isForbidden(ferr) {
 				outcome.RecordError(c.outcomes, ferr)
@@ -185,19 +207,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			outcomes.NonFatalError(ferr)
 			continue
 		}
-		for _, sraw := range states {
-			var rs runState
-			if err := json.Unmarshal(sraw, &rs); err != nil {
-				outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-				return fmt.Errorf("%s: decode run state: %w", collectorName, err)
-			}
-			outcome.Emitted(outcomes, 1)
-			// detectionState/remediationState are metric labels passed raw — watch
-			// each against its CSDL set so a new Microsoft member surfaces (#234).
-			c.watch.Value(e, semconv.AttrDetectionState, rs.DetectionState, knownDetectionStates)
-			c.watch.Value(e, semconv.AttrRemediationState, rs.RemediationState, knownRemediationStates)
-			counts[[3]string{rem.DisplayName, rs.DetectionState, rs.RemediationState}]++
-			e.LogEvent(runStateTwin(rem, rs))
+		for k, v := range remCounts {
+			counts[k] += v
 		}
 	}
 

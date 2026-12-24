@@ -63,11 +63,7 @@ type users struct{ inventory.Snapshot }
 type userBucket struct{ accountType, voiceEnabled string }
 
 func (c users) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.Graph, usersEndpoint, nil, outcomes)
-	if err != nil {
-		return err
-	}
-	rows, err := inventory.DecodeRows[userConfiguration](raws, outcomes)
+	rows, err := inventory.WalkRows[userConfiguration](ctx, c.Graph, usersEndpoint, outcomes)
 	if err != nil {
 		return err
 	}

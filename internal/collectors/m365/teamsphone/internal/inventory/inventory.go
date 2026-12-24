@@ -3,12 +3,14 @@
 package inventory
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -62,20 +64,58 @@ func (s Snapshot) Bucket(e telemetry.Emitter, field, value string, allowed wirec
 // must not turn a population cut into a successful partial inventory.
 func DecodeRows[T any](raws []json.RawMessage, outcomes *recordoutcome.Recorder) ([]T, error) {
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))
-	rows := make([]T, len(raws))
-	for i, raw := range raws {
-		row := &rows[i]
+	rows, err := decodePage(make([]T, 0, len(raws)), raws, 0)
+	if err != nil {
+		outcomes.Add(recordoutcome.OutcomeErrored, uint64(len(raws)))
+		outcomes.Cause(recordoutcome.CauseDecodeError)
+		return nil, err
+	}
+	return rows, nil
+}
+
+// WalkRows streams a Graph collection page by page via WalkValues and decodes
+// each page into T so raw JSON pages are released between pages. The whole
+// snapshot still validates before returning: on any fetch or decode failure,
+// every row read so far is accounted as fetched and errored and nothing is
+// returned to publish.
+func WalkRows[T any](ctx context.Context, g collectors.GraphClient, url string, outcomes *recordoutcome.Recorder) ([]T, error) {
+	var rows []T
+	var read uint64
+	err := collectors.WalkValues(ctx, g, url, nil, outcomes, func(page []json.RawMessage) error {
+		offset := len(rows)
+		read += uint64(len(page))
+		var err error
+		rows, err = decodePage(rows, page, offset)
+		if err != nil {
+			outcomes.Cause(recordoutcome.CauseDecodeError)
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		outcomes.Add(recordoutcome.OutcomeFetched, read)
+		outcomes.Add(recordoutcome.OutcomeErrored, read)
+		return nil, err
+	}
+	outcomes.Add(recordoutcome.OutcomeFetched, read)
+	return rows, nil
+}
+
+func decodePage[T any](dst []T, page []json.RawMessage, offset int) ([]T, error) {
+	dst = slices.Grow(dst, len(page))
+	for i, raw := range page {
+		var item T
+		row := &item
 		err := json.Unmarshal(raw, &row)
 		if err == nil && row == nil {
 			err = errors.New("null row")
 		}
 		if err != nil {
-			outcomes.Add(recordoutcome.OutcomeErrored, uint64(len(raws)))
-			outcomes.Cause(recordoutcome.CauseDecodeError)
-			return nil, fmt.Errorf("decode Teams Phone inventory row %d: %w", i, err)
+			return nil, fmt.Errorf("decode Teams Phone inventory row %d: %w", offset+i, err)
 		}
+		dst = append(dst, item)
 	}
-	return rows, nil
+	return dst, nil
 }
 
 // CompletionEvent names a fully fetched and mapped inventory poll.
