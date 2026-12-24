@@ -10,10 +10,10 @@
 // visibility — summary and isArchived come back null on the list regardless of
 // $select (a documented Graph limitation, live-verified 2026-07-19). So the
 // membership counts and archived state need a per-team GET
-// /teams/{id}?$select=summary,isArchived. That fan-out is one request per team,
-// paced through the directory rate-limiter bucket (see graphclient workload
-// classification) and kept cheap by a long default interval — Teams inventory
-// is not a sub-hour signal.
+// /teams/{id}?$select=summary,isArchived. That fan-out runs in bounded chunks
+// of 4 teams (serial per team), paced through the Teams rate-limiter bucket
+// (see graphclient workload classification) and kept cheap by a long default
+// interval — Teams inventory is not a sub-hour signal.
 //
 // # Cardinality: metrics carry aggregates, logs carry entities
 //
@@ -37,7 +37,7 @@
 // each team we also GET /beta/teams/{id}/installedApps?$expand=teamsApp and
 // GET /beta/teams/{id}/channels. That takes the per-cycle cost from 1 GET/team
 // (the summary) to 3 GETs/team, so a tenant of N teams costs 1 (list) + 3·N
-// requests per cycle (was 1 + N). Both are paced through the same directory
+// requests per cycle (was 1 + N). Both are paced through the same Teams
 // rate-limiter bucket, which is why the interval stays long.
 //
 //   - installedApps surfaces two blind spots: SIDELOADED apps
@@ -82,9 +82,9 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"time"
-
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
@@ -129,6 +129,12 @@ const (
 	// metricChannels counts channels by membership_type × is_archived (both
 	// closed sets — bounded). (#247)
 	metricChannels = "m365.teams.channels.total"
+
+	// teamFetchChunkSize bounds concurrent per-team fan-out (#1036). Each team
+	// runs its three requests (detail, installedApps, channels) serially in one
+	// goroutine, keeping per-team request concurrency at 1 while overlapping
+	// network wait across up to 4 teams under the WorkloadTeams limiter.
+	teamFetchChunkSize = 4
 )
 
 // knownVisibilities is the closed set emitted as an explicit grid every cycle
@@ -308,6 +314,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 	var appsForbidden, channelsForbidden bool
 
+	teams := make([]team, 0, len(raws))
 	for _, raw := range raws {
 		var t team
 		if err := json.Unmarshal(raw, &t); err != nil {
@@ -320,49 +327,69 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			outcomes.Cause(recordoutcome.CauseMappingError)
 			continue
 		}
-		det, err := c.fetchDetail(ctx, t.ID)
-		if err != nil {
-			// One team's detail failing must not sink the whole inventory; log and
-			// skip it (it is absent from the aggregates this cycle, which the
-			// GaugeSnapshot semantics make self-healing next cycle).
-			c.logger.Warn("teams: summary fetch failed", "collector", collectorName, "team", t.ID, "error", err)
-			outcomes.Add(recordoutcome.OutcomeErrored, 1)
-			if errors.Is(err, errTeamDetailDecode) {
-				outcomes.Cause(recordoutcome.CauseDecodeError)
-			} else {
-				outcomes.Cause(recordoutcome.CauseSourceError)
-				outcomes.NonFatalError(err)
+		teams = append(teams, t)
+	}
+
+	for start := 0; start < len(teams); start += teamFetchChunkSize {
+		if err := ctx.Err(); err != nil {
+			outcomes.Add(recordoutcome.OutcomeErrored, uint64(len(teams)-start))
+			outcomes.Cause(recordoutcome.CauseForError(err))
+			return err
+		}
+		end := min(start+teamFetchChunkSize, len(teams))
+		results := c.fetchTeamChunk(ctx, teams[start:end], !appsForbidden, !channelsForbidden, outcomes != nil)
+
+		for _, res := range results {
+			t := res.team
+			if res.detailErr != nil {
+				// One team's detail failing must not sink the whole inventory; log and
+				// skip it (it is absent from the aggregates this cycle, which the
+				// GaugeSnapshot semantics make self-healing next cycle).
+				c.logger.Warn("teams: summary fetch failed", "collector", collectorName, "team", t.ID, "error", res.detailErr)
+				outcomes.Add(recordoutcome.OutcomeErrored, 1)
+				if errors.Is(res.detailErr, errTeamDetailDecode) {
+					outcomes.Cause(recordoutcome.CauseDecodeError)
+				} else {
+					outcomes.Cause(recordoutcome.CauseSourceError)
+					outcomes.NonFatalError(res.detailErr)
+				}
+				continue
 			}
-			continue
-		}
 
-		// Visibility bucket (normalize an unexpected value into the grid rather
-		// than minting a new label).
-		if _, known := byVisibility[t.Visibility]; known {
-			byVisibility[t.Visibility]++
-		} else {
-			byVisibility[t.Visibility] = byVisibility[t.Visibility] + 1
-		}
+			det := res.detail
+			// Visibility bucket (normalize an unexpected value into the grid rather
+			// than minting a new label).
+			if _, known := byVisibility[t.Visibility]; known {
+				byVisibility[t.Visibility]++
+			} else {
+				byVisibility[t.Visibility] = byVisibility[t.Visibility] + 1
+			}
 
-		membership["owner"] += det.Summary.OwnersCount
-		membership["member"] += det.Summary.MembersCount
-		membership["guest"] += det.Summary.GuestsCount
-		if det.Summary.GuestsCount > 0 {
-			withGuests++
-		}
-		// Ownerless: zero owners AND not archived (an archived team is a desired
-		// end-state, not an orphan).
-		if det.Summary.OwnersCount == 0 && !det.IsArchived {
-			ownerless++
-		}
+			membership["owner"] += det.Summary.OwnersCount
+			membership["member"] += det.Summary.MembersCount
+			membership["guest"] += det.Summary.GuestsCount
+			if det.Summary.GuestsCount > 0 {
+				withGuests++
+			}
+			// Ownerless: zero owners AND not archived (an archived team is a desired
+			// end-state, not an orphan).
+			if det.Summary.OwnersCount == 0 && !det.IsArchived {
+				ownerless++
+			}
 
-		e.LogEvent(logTwin(t, det))
-		outcomes.Add(recordoutcome.OutcomeMapped, 1)
-		outcomes.Add(recordoutcome.OutcomeEmitted, 1)
+			e.LogEvent(logTwin(t, det))
+			outcomes.Add(recordoutcome.OutcomeMapped, 1)
+			outcomes.Add(recordoutcome.OutcomeEmitted, 1)
 
-		// #247: installed apps + channels ride this same per-team fan-out.
-		c.collectInstalledApps(ctx, e, t, appsGrid, &appsForbidden, outcomes)
-		c.collectChannels(ctx, e, t, channelsGrid, &channelsForbidden, outcomes)
+			// #247: installed apps + channels ride this same per-team fan-out.
+			c.processInstalledApps(e, t, res.apps, res.appsErr, res.appsOutcomes, appsGrid, &appsForbidden, outcomes)
+			c.processChannels(e, t, res.channels, res.channelsErr, res.channelsOutcomes, channelsGrid, &channelsForbidden, outcomes)
+		}
+	}
+
+	if err := ctx.Err(); err != nil {
+		outcomes.Cause(recordoutcome.CauseForError(err))
+		return err
 	}
 
 	emitVisibilityGauge(e, byVisibility)
@@ -382,31 +409,111 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	return nil
 }
 
+// teamFetchResult holds the raw per-team responses collected concurrently in a
+// chunk before the calling goroutine maps, counts, and emits them in list order.
+type teamFetchResult struct {
+	team team
+
+	detail    teamDetail
+	detailErr error
+
+	apps         []json.RawMessage
+	appsErr      error
+	appsOutcomes *recordoutcome.Recorder
+
+	channels         []json.RawMessage
+	channelsErr      error
+	channelsOutcomes *recordoutcome.Recorder
+}
+
+// fetchTeamChunk fetches one bounded chunk of teams concurrently (one goroutine
+// per team, each making its detail -> installedApps -> channels calls serially)
+// and returns the results in chunk order.
+func (c *Collector) fetchTeamChunk(ctx context.Context, chunk []team, fetchApps, fetchChannels, recordOutcomes bool) []teamFetchResult {
+	results := make([]teamFetchResult, len(chunk))
+	var wg sync.WaitGroup
+	wg.Add(len(chunk))
+	for i, t := range chunk {
+		go func(idx int, tm team) {
+			defer wg.Done()
+			results[idx] = c.fetchTeam(ctx, tm, fetchApps, fetchChannels, recordOutcomes)
+		}(i, t)
+	}
+	wg.Wait()
+	return results
+}
+
+func (c *Collector) fetchTeam(ctx context.Context, t team, fetchApps, fetchChannels, recordOutcomes bool) teamFetchResult {
+	res := teamFetchResult{team: t}
+
+	det, err := c.fetchDetail(ctx, t.ID)
+	if err != nil {
+		res.detailErr = err
+		return res
+	}
+	res.detail = det
+
+	if fetchApps {
+		if recordOutcomes {
+			res.appsOutcomes = recordoutcome.NewRecorder()
+		}
+		// installedApps REJECTS $top — page via the nextLink walk, never $top.
+		url := c.betaURL + "/teams/" + t.ID + "/installedApps?$expand=teamsApp"
+		res.apps, res.appsErr = collectors.GetAllValuesRecorded(ctx, c.g, url, nil, res.appsOutcomes)
+	}
+
+	if fetchChannels {
+		if recordOutcomes {
+			res.channelsOutcomes = recordoutcome.NewRecorder()
+		}
+		url := c.betaURL + "/teams/" + t.ID + "/channels"
+		res.channels, res.channelsErr = collectors.GetAllValuesRecorded(ctx, c.g, url, nil, res.channelsOutcomes)
+	}
+
+	return res
+}
+
+// replayOutcomes copies partial-page failure counts and causes from a
+// per-request recorder onto the cycle's recorder on the calling goroutine.
+func replayOutcomes(dst, src *recordoutcome.Recorder) {
+	if dst == nil || src == nil {
+		return
+	}
+	snap := src.Snapshot()
+	if snap.Counts.Fetched > 0 {
+		dst.Add(recordoutcome.OutcomeFetched, snap.Counts.Fetched)
+	}
+	if snap.Counts.Errored > 0 {
+		dst.Add(recordoutcome.OutcomeErrored, snap.Counts.Errored)
+	}
+	for _, cause := range snap.Causes {
+		dst.Cause(cause)
+	}
+}
+
 // appKey / chanKey are the bounded composite grid keys for the #247 metrics.
 type appKey struct{ distribution, hasRSC string }
 type chanKey struct{ membership, archived string }
 
-// collectInstalledApps fetches one team's installed apps (beta, $expand=teamsApp),
-// buckets each into the bounded grid, and emits one m365.teams_app twin per app.
-// A 403 latches appsForbidden so the rest of the cycle skips the call; any other
-// error skips this team's apps only.
-func (c *Collector) collectInstalledApps(ctx context.Context, e telemetry.Emitter, t team, grid map[appKey]int64, forbidden *bool, outcomes *recordoutcome.Recorder) {
+// processInstalledApps accounts, buckets, and emits one team's pre-fetched
+// installed apps on the calling goroutine in list order. A 403 latches
+// appsForbidden so remaining teams in this chunk and all subsequent chunks skip
+// installed apps without logging again; any other error skips this team's apps.
+func (c *Collector) processInstalledApps(e telemetry.Emitter, t team, raws []json.RawMessage, fetchErr error, fetchOutcomes *recordoutcome.Recorder, grid map[appKey]int64, forbidden *bool, outcomes *recordoutcome.Recorder) {
 	if *forbidden {
 		return
 	}
-	// installedApps REJECTS $top — page via the nextLink walk, never $top.
-	url := c.betaURL + "/teams/" + t.ID + "/installedApps?$expand=teamsApp"
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, url, nil, outcomes)
-	if err != nil {
-		if isForbidden(err) {
+	replayOutcomes(outcomes, fetchOutcomes)
+	if fetchErr != nil {
+		if isForbidden(fetchErr) {
 			*forbidden = true
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping installed-apps: app installation read permission denied", "collector", collectorName)
 			return
 		}
 		outcomes.Cause(recordoutcome.CauseSourceError)
-		outcomes.NonFatalError(err)
-		c.logger.Warn("teams: installedApps fetch failed", "collector", collectorName, "team", t.ID, "error", err)
+		outcomes.NonFatalError(fetchErr)
+		c.logger.Warn("teams: installedApps fetch failed", "collector", collectorName, "team", t.ID, "error", fetchErr)
 		return
 	}
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))
@@ -425,25 +532,24 @@ func (c *Collector) collectInstalledApps(ctx context.Context, e telemetry.Emitte
 	}
 }
 
-// collectChannels fetches one team's channels (beta), buckets each into the
-// bounded grid, and emits one m365.team_channel twin per channel. Same 403
-// latching / per-team skip discipline as collectInstalledApps.
-func (c *Collector) collectChannels(ctx context.Context, e telemetry.Emitter, t team, grid map[chanKey]int64, forbidden *bool, outcomes *recordoutcome.Recorder) {
+// processChannels accounts, buckets, and emits one team's pre-fetched channels
+// on the calling goroutine in list order. Same 403 latching / per-team skip
+// discipline as processInstalledApps.
+func (c *Collector) processChannels(e telemetry.Emitter, t team, raws []json.RawMessage, fetchErr error, fetchOutcomes *recordoutcome.Recorder, grid map[chanKey]int64, forbidden *bool, outcomes *recordoutcome.Recorder) {
 	if *forbidden {
 		return
 	}
-	url := c.betaURL + "/teams/" + t.ID + "/channels"
-	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, url, nil, outcomes)
-	if err != nil {
-		if isForbidden(err) {
+	replayOutcomes(outcomes, fetchOutcomes)
+	if fetchErr != nil {
+		if isForbidden(fetchErr) {
 			*forbidden = true
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping channels: Channel.ReadBasic.All not granted", "collector", collectorName)
 			return
 		}
 		outcomes.Cause(recordoutcome.CauseSourceError)
-		outcomes.NonFatalError(err)
-		c.logger.Warn("teams: channels fetch failed", "collector", collectorName, "team", t.ID, "error", err)
+		outcomes.NonFatalError(fetchErr)
+		c.logger.Warn("teams: channels fetch failed", "collector", collectorName, "team", t.ID, "error", fetchErr)
 		return
 	}
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(raws)))

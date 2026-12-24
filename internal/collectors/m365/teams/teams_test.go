@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -572,5 +573,364 @@ func TestCollectConcurrentChunksBoundInFlightAndKeepPerTeamSerial(t *testing.T) 
 		if got := l.Attrs[semconv.AttrId]; got != wantID {
 			t.Errorf("log[%d] team id = %q, want %q (list order)", i, got, wantID)
 		}
+	}
+}
+
+// recordingGraph wraps fakeGraph with optional per-URL delays, an optional
+// post-response hook, and thread-safe call counting.
+type recordingGraph struct {
+	bodies map[string]string
+	errs   map[string]error
+	delays map[string]time.Duration
+	onDone func(url string)
+
+	mu    sync.Mutex
+	calls map[string]int
+}
+
+func (g *recordingGraph) RawGet(ctx context.Context, url string) ([]byte, error) {
+	return g.RawGetWithHeaders(ctx, url, nil)
+}
+
+func (g *recordingGraph) RawGetWithHeaders(ctx context.Context, url string, _ map[string]string) ([]byte, error) {
+	g.mu.Lock()
+	if g.calls == nil {
+		g.calls = make(map[string]int)
+	}
+	g.calls[url]++
+	g.mu.Unlock()
+
+	if d := g.delays[url]; d > 0 {
+		select {
+		case <-time.After(d):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	var body []byte
+	var err error
+	if e, ok := g.errs[url]; ok {
+		err = e
+	} else {
+		body = []byte(g.bodies[url])
+	}
+	if g.onDone != nil {
+		g.onDone(url)
+	}
+	return body, err
+}
+
+func (g *recordingGraph) callCount(url string) int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.calls[url]
+}
+
+// captureLogHandler records every slog message in a concurrency-safe slice.
+type captureLogHandler struct {
+	mu       sync.Mutex
+	messages []string
+}
+
+func (h *captureLogHandler) Enabled(context.Context, slog.Level) bool { return true }
+func (h *captureLogHandler) Handle(_ context.Context, r slog.Record) error {
+	h.mu.Lock()
+	h.messages = append(h.messages, r.Message)
+	h.mu.Unlock()
+	return nil
+}
+func (h *captureLogHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h *captureLogHandler) WithGroup(string) slog.Handler      { return h }
+
+func (h *captureLogHandler) countMessage(msg string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var n int
+	for _, m := range h.messages {
+		if m == msg {
+			n++
+		}
+	}
+	return n
+}
+
+func TestCollectMultipleChunksMixedResultsPreservesGaugesAndListOrder(t *testing.T) {
+	// 6 teams across 2 chunks (4 + 2). Deliberately stagger detail delays so
+	// later teams in each chunk complete first, verifying emission order still
+	// matches the original list order.
+	g := &recordingGraph{
+		bodies: map[string]string{
+			listURL: `{"value":[
+				{"id":"t-0","displayName":"team-0","description":"x","visibility":"public"},
+				{"id":"t-1","displayName":"team-1","description":"x","visibility":"private"},
+				{"id":"t-2","displayName":"team-2","description":"x","visibility":"private"},
+				{"id":"t-3","displayName":"team-3","description":"x","visibility":"private"},
+				{"id":"t-4","displayName":"team-4","description":"x","visibility":"public"},
+				{"id":"t-5","displayName":"team-5","description":"x","visibility":"hiddenMembership"}
+			]}`,
+			detailURL("t-0"): `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":2,"guestsCount":0}}`,
+			detailURL("t-2"): `{"isArchived":false,"summary":{"ownersCount":0,"membersCount":3,"guestsCount":0}}`,
+			detailURL("t-3"): `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":1,"guestsCount":2}}`,
+			detailURL("t-4"): `{"isArchived":true,"summary":{"ownersCount":0,"membersCount":2,"guestsCount":0}}`,
+			detailURL("t-5"): `{"isArchived":false,"summary":{"ownersCount":2,"membersCount":4,"guestsCount":1}}`,
+
+			installedAppsURL("t-0"): `{"value":[{"grantedResourceSpecificApplicationPermissions":[],"scopeInfo":{"scope":"team"},"teamsApp":{"id":"app-0","displayName":"App0","distributionMethod":"store"}}]}`,
+			installedAppsURL("t-2"): `{"value":[{"grantedResourceSpecificApplicationPermissions":["ChannelMessage.Read.Group"],"scopeInfo":{"scope":"team"},"teamsApp":{"id":"app-2","displayName":"App2","distributionMethod":"sideloaded"}}]}`,
+			installedAppsURL("t-3"): `{"value":[]}`,
+			installedAppsURL("t-4"): `{"value":[{"grantedResourceSpecificApplicationPermissions":[],"scopeInfo":{"scope":"team"},"teamsApp":{"id":"app-4","displayName":"App4","distributionMethod":"organization"}}]}`,
+			installedAppsURL("t-5"): `{"value":[]}`,
+
+			channelsURL("t-0"): `{"value":[{"id":"ch-0","displayName":"general","membershipType":"standard","isArchived":false}]}`,
+			channelsURL("t-3"): `{"value":[{"id":"ch-3","displayName":"secret","membershipType":"private","isArchived":false}]}`,
+			channelsURL("t-4"): `{"value":[{"id":"ch-4","displayName":"old","membershipType":"standard","isArchived":true}]}`,
+			channelsURL("t-5"): `{"value":[{"id":"ch-5","displayName":"partner","membershipType":"shared","isArchived":false}]}`,
+		},
+		errs: map[string]error{
+			detailURL("t-1"):   errors.New("graphclient: GET detail t-1: status 500: Internal Server Error"),
+			channelsURL("t-2"): errors.New("graphclient: GET channels t-2: status 500: Internal Server Error"),
+		},
+		delays: map[string]time.Duration{
+			detailURL("t-0"): 15 * time.Millisecond,
+			detailURL("t-2"): 10 * time.Millisecond,
+			detailURL("t-4"): 10 * time.Millisecond,
+		},
+	}
+
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	// Failed detail skips apps and channels for t-1.
+	if n := g.callCount(installedAppsURL("t-1")); n != 0 {
+		t.Errorf("t-1 installedApps calls = %d, want 0 after detail failure", n)
+	}
+	if n := g.callCount(channelsURL("t-1")); n != 0 {
+		t.Errorf("t-1 channels calls = %d, want 0 after detail failure", n)
+	}
+
+	// Gauges reflect the 5 surviving teams (t-1 excluded).
+	vis := gaugeBy(t, rec, metricTotal, semconv.AttrVisibility)
+	if vis["public"] != 2 || vis["private"] != 2 || vis["hiddenMembership"] != 1 {
+		t.Errorf("teams.total by visibility = %v, want public=2 private=2 hiddenMembership=1", vis)
+	}
+	mem := gaugeBy(t, rec, metricMembership, semconv.AttrRole)
+	if mem["owner"] != 4 || mem["member"] != 12 || mem["guest"] != 3 {
+		t.Errorf("membership = %v, want owner=4 member=12 guest=3", mem)
+	}
+	if got := gaugeScalar(t, rec, metricOwnerless); got != 1 {
+		t.Errorf("ownerless = %v, want 1 (t-2 only; t-4 is archived)", got)
+	}
+	if got := gaugeScalar(t, rec, metricWithGuests); got != 2 {
+		t.Errorf("with_guests = %v, want 2 (t-3, t-5)", got)
+	}
+	apps := gaugeByTwo(t, rec, metricInstalledApps, semconv.AttrDistributionMethod, semconv.AttrHasRscPermissions)
+	if apps[[2]string{"store", "false"}] != 1 || apps[[2]string{"sideloaded", "true"}] != 1 || apps[[2]string{"organization", "false"}] != 1 {
+		t.Errorf("installed_apps gauge = %v, want store/false=1 sideloaded/true=1 organization/false=1", apps)
+	}
+	chans := gaugeByTwo(t, rec, metricChannels, semconv.AttrMembershipType, semconv.AttrIsArchived)
+	if chans[[2]string{"standard", "false"}] != 1 || chans[[2]string{"private", "false"}] != 1 ||
+		chans[[2]string{"standard", "true"}] != 1 || chans[[2]string{"shared", "false"}] != 1 {
+		t.Errorf("channels gauge = %v, want standard/false=1 private/false=1 standard/true=1 shared/false=1", chans)
+	}
+
+	// Log twins must be emitted in original list order (team -> apps -> channels per team).
+	type wantTwin struct {
+		event string
+		id    string
+	}
+	wantOrder := []wantTwin{
+		{eventName, "t-0"},
+		{eventNameApp, "app-0"},
+		{eventNameChannel, "ch-0"},
+		{eventName, "t-2"},
+		{eventNameApp, "app-2"},
+		{eventName, "t-3"},
+		{eventNameChannel, "ch-3"},
+		{eventName, "t-4"},
+		{eventNameApp, "app-4"},
+		{eventNameChannel, "ch-4"},
+		{eventName, "t-5"},
+		{eventNameChannel, "ch-5"},
+	}
+	logs := rec.LogRecords()
+	if len(logs) != len(wantOrder) {
+		t.Fatalf("emitted %d log twins, want %d", len(logs), len(wantOrder))
+	}
+	for i, w := range wantOrder {
+		gotEvent := logs[i].EventName
+		var gotID string
+		if gotEvent == eventNameApp {
+			gotID = logs[i].Attrs[semconv.AttrAppId]
+		} else {
+			gotID = logs[i].Attrs[semconv.AttrId]
+		}
+		if gotEvent != w.event || gotID != w.id {
+			t.Errorf("log[%d] = (%s, %s), want (%s, %s)", i, gotEvent, gotID, w.event, w.id)
+		}
+	}
+
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Errorf("outcomes reconciliation failed: %v (snapshot=%+v)", err, snap)
+	}
+	if snap.NonFatalErrors.Generic != 2 {
+		t.Errorf("NonFatalErrors.Generic = %d, want 2 (1 detail + 1 channel error)", snap.NonFatalErrors.Generic)
+	}
+}
+
+func TestCollectAppsForbiddenAcrossChunksLogsOnceAndSkipsLaterChunks(t *testing.T) {
+	const teamCount = 6
+	var listItems []string
+	bodies := map[string]string{}
+	errs := map[string]error{}
+	for i := 0; i < teamCount; i++ {
+		id := fmt.Sprintf("t-%d", i)
+		listItems = append(listItems, fmt.Sprintf(
+			`{"id":%q,"displayName":"team-%d","description":"x","visibility":"public"}`, id, i,
+		))
+		bodies[detailURL(id)] = `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":1,"guestsCount":0}}`
+		errs[installedAppsURL(id)] = errors.New("graphclient: GET installedApps: status 403: Forbidden")
+		bodies[channelsURL(id)] = fmt.Sprintf(`{"value":[{"id":"ch-%d","displayName":"general","membershipType":"standard","isArchived":false}]}`, i)
+	}
+	bodies[listURL] = `{"value":[` + strings.Join(listItems, ",") + `]}`
+
+	g := &recordingGraph{bodies: bodies, errs: errs}
+	logs := &captureLogHandler{}
+	rec := telemetrytest.New()
+	if err := New(g, slog.New(logs)).Collect(context.Background(), rec.Emitter(), nil); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	const skipMsg = "skipping installed-apps: app installation read permission denied"
+	if got := logs.countMessage(skipMsg); got != 1 {
+		t.Errorf("logged %q %d times, want 1", skipMsg, got)
+	}
+	for i := teamFetchChunkSize; i < teamCount; i++ {
+		id := fmt.Sprintf("t-%d", i)
+		if n := g.callCount(installedAppsURL(id)); n != 0 {
+			t.Errorf("chunk-2 team %s installedApps calls = %d, want 0 after 403 latch", id, n)
+		}
+	}
+	if pts := rec.MetricPoints(metricInstalledApps); len(pts) != 0 {
+		t.Errorf("installed_apps gauge emitted %d points, want 0 when scope is denied", len(pts))
+	}
+	// Team inventory and channels still emit for all 6 teams.
+	vis := gaugeBy(t, rec, metricTotal, semconv.AttrVisibility)
+	if vis["public"] != teamCount {
+		t.Errorf("teams.total[public] = %v, want %d", vis["public"], teamCount)
+	}
+	chans := gaugeByTwo(t, rec, metricChannels, semconv.AttrMembershipType, semconv.AttrIsArchived)
+	if chans[[2]string{"standard", "false"}] != teamCount {
+		t.Errorf("channels[standard,false] = %v, want %d", chans[[2]string{"standard", "false"}], teamCount)
+	}
+}
+
+func TestCollectChannelsForbiddenAcrossChunksLogsOnceAndSkipsLaterChunks(t *testing.T) {
+	const teamCount = 6
+	var listItems []string
+	bodies := map[string]string{}
+	errs := map[string]error{}
+	for i := 0; i < teamCount; i++ {
+		id := fmt.Sprintf("t-%d", i)
+		listItems = append(listItems, fmt.Sprintf(
+			`{"id":%q,"displayName":"team-%d","description":"x","visibility":"public"}`, id, i,
+		))
+		bodies[detailURL(id)] = `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":1,"guestsCount":0}}`
+		bodies[installedAppsURL(id)] = `{"value":[]}`
+		errs[channelsURL(id)] = errors.New("graphclient: GET channels: status 403: Forbidden")
+	}
+	bodies[listURL] = `{"value":[` + strings.Join(listItems, ",") + `]}`
+
+	g := &recordingGraph{bodies: bodies, errs: errs}
+	logs := &captureLogHandler{}
+	rec := telemetrytest.New()
+	if err := New(g, slog.New(logs)).Collect(context.Background(), rec.Emitter(), nil); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	const skipMsg = "skipping channels: Channel.ReadBasic.All not granted"
+	if got := logs.countMessage(skipMsg); got != 1 {
+		t.Errorf("logged %q %d times, want 1", skipMsg, got)
+	}
+	for i := teamFetchChunkSize; i < teamCount; i++ {
+		id := fmt.Sprintf("t-%d", i)
+		if n := g.callCount(channelsURL(id)); n != 0 {
+			t.Errorf("chunk-2 team %s channels calls = %d, want 0 after 403 latch", id, n)
+		}
+	}
+	if pts := rec.MetricPoints(metricChannels); len(pts) != 0 {
+		t.Errorf("channels gauge emitted %d points, want 0 when scope is denied", len(pts))
+	}
+	if pts := rec.MetricPoints(metricInstalledApps); len(pts) == 0 {
+		t.Error("installed_apps gauge must still emit when only channels scope is denied")
+	}
+}
+
+func TestCollectStopsStartingChunksOnContextCancel(t *testing.T) {
+	const teamCount = 6
+	var listItems []string
+	bodies := map[string]string{}
+	for i := 0; i < teamCount; i++ {
+		id := fmt.Sprintf("t-%d", i)
+		listItems = append(listItems, fmt.Sprintf(
+			`{"id":%q,"displayName":"team-%d","description":"x","visibility":"private"}`, id, i,
+		))
+		bodies[detailURL(id)] = `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":1,"guestsCount":0}}`
+		bodies[installedAppsURL(id)] = `{"value":[]}`
+		bodies[channelsURL(id)] = `{"value":[]}`
+	}
+	bodies[listURL] = `{"value":[` + strings.Join(listItems, ",") + `]}`
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var chunk1Done sync.Mutex
+	var completedChannels int
+	g := &recordingGraph{
+		bodies: bodies,
+		onDone: func(u string) {
+			if !strings.Contains(u, "/channels") {
+				return
+			}
+			chunk1Done.Lock()
+			completedChannels++
+			if completedChannels == teamFetchChunkSize {
+				cancel()
+			}
+			chunk1Done.Unlock()
+		},
+	}
+
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	err := New(g, nil).Collect(ctx, rec.Emitter(), outcomes)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Collect err = %v, want context.Canceled", err)
+	}
+
+	for i := teamFetchChunkSize; i < teamCount; i++ {
+		id := fmt.Sprintf("t-%d", i)
+		if n := g.callCount(detailURL(id)); n != 0 {
+			t.Errorf("chunk-2 team %s detail calls = %d, want 0 after cancel", id, n)
+		}
+		if n := g.callCount(installedAppsURL(id)); n != 0 {
+			t.Errorf("chunk-2 team %s installedApps calls = %d, want 0 after cancel", id, n)
+		}
+		if n := g.callCount(channelsURL(id)); n != 0 {
+			t.Errorf("chunk-2 team %s channels calls = %d, want 0 after cancel", id, n)
+		}
+	}
+
+	snap := outcomes.Snapshot()
+	if vErr := snap.Validate(); vErr != nil {
+		t.Errorf("outcomes reconciliation failed on cancel: %v (snapshot=%+v)", vErr, snap)
+	}
+	if pts := rec.MetricPoints(metricTotal); len(pts) != 0 {
+		t.Errorf("teams.total emitted %d points on cancelled cycle, want 0", len(pts))
 	}
 }

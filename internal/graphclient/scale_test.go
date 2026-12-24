@@ -79,6 +79,9 @@ func TestScaleLimiterBudgetsMatchDocumentedCeilings(t *testing.T) {
 		// Deliberately half Microsoft's documented 48/min with a small burst:
 		// the documented ceiling 429s under the 6h export-tick burst.
 		{WorkloadIntuneExport, rate.Every(time.Minute / 24), 4, "intune-export 24/min burst 4"},
+		// Half Microsoft's documented 30/s per app per tenant ceiling for
+		// GET /teams/{id} (documented figure, not measured live; #1036).
+		{WorkloadTeams, rate.Limit(15), 15, "teams 15/s burst 15"},
 		{WorkloadTeamsPhone, rate.Every(time.Minute / 50), 1, "teams-phone 50/min burst 1"},
 		{WorkloadTeamsCallRecords, rate.Every(20 * time.Second / 30), 1, "teams-call-records 30/20s burst 1"},
 	}
