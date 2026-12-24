@@ -23,6 +23,7 @@ class FakeNode extends EventTarget {
     this.childNodes = [];
     this.style = { display: '' };
     this.value = '';
+    this.focused = false;
     this._innerHTML = '';
     if (nodeType === 3) {
       this.nodeValue = valueOrAttrs ?? '';
@@ -36,6 +37,7 @@ class FakeNode extends EventTarget {
       for (const ch of children) this.appendChild(ch);
     }
   }
+  focus() { this.focused = true; }
   get textContent() {
     if (this.nodeType === 3) return this.nodeValue;
     return this.childNodes.map(c => c.textContent).join('');
@@ -161,7 +163,7 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     'tabOffenders', 'tabOffendersN', 'cardTotalSeries', 'cardMetricCount',
     'cardPerMetricLimit', 'cardOffenderCount', 'cardOffendersHeading',
     'cardOffendersWrap', 'cardOffendersBody', 'cardMetricsWrap',
-    'cardMetricsEmpty', 'cardMetricsBody', 'tenants',
+    'cardMetricsEmpty', 'cardMetricsBody', 'tenants', 'throttle', 'skipLink', 'main',
   ]) {
     const markup = pageHtml.match(new RegExp(`<([a-z0-9-]+)([^>]* id="${id}"[^>]*)>([^<]*)`, 'i'));
     assert.ok(markup, `page is missing #${id}`);
@@ -248,12 +250,17 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     requests,
     fetches,
     announcements,
+    location: browser.location,
     node: id => nodes.get(id),
     morphChildren: browser.morphChildren,
     applyFilter: browser.applyFilter,
     filterAll: browser.filterAll,
     setFilter: v => { nodes.get('collectorFilter').value = v; },
-    click: id => nodes.get(id).dispatchEvent(new Event('click', { cancelable: true })),
+    click: id => {
+      const ev = new Event('click', { cancelable: true });
+      nodes.get(id).dispatchEvent(ev);
+      return ev;
+    },
     text: id => nodes.get(id).textContent,
     disconnected: () => nodes.get('staleBanner').className !== '',
     advance(ms) {
@@ -676,4 +683,46 @@ test('failed cardinality request shows stale banner even when status succeeds', 
   await reply(ui.requests[2], 't2');
   assert.ok(!ui.disconnected());
   assert.deepEqual(ui.announcements, ['Disconnected.', 'Reconnected.']);
+});
+
+test('skip link focuses main without changing the active tab hash', () => {
+  const ui = openConsole();
+  ui.location.hash = '#collectors';
+  const ev = ui.click('skipLink');
+  assert.equal(ev.defaultPrevented, true, 'skip link click must prevent hash navigation');
+  assert.equal(ui.node('main').focused, true, 'skip link click must focus #main');
+  assert.equal(ui.location.hash, '#collectors', 'skip link click must keep the active tab hash');
+});
+
+test('rebuildTenants and rebuildThrottle emit h2 and h3 headings instead of div.sub-h', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0', {
+    tenants: [{
+      tenant_id: 'tenant-a',
+      enabled_count: 1,
+      collectors: [{
+        name: 'devices',
+        enabled: true,
+        has_run: true,
+        last_success: true,
+        interval_seconds: 300,
+        runs: 1,
+        success_rate_pct: 100,
+      }],
+      rate_limits: [{
+        workload: 'reporting',
+        limit_per_sec: 0.5,
+        burst: 5,
+        tokens_available: 4,
+        headroom_pct: 80,
+        headroom_series: [100, 80],
+      }],
+    }],
+  });
+  const tenantHeadings = ui.node('tenants').childNodes.filter(n => n.className === 'sub-h');
+  assert.equal(tenantHeadings.length, 1);
+  assert.equal(tenantHeadings[0].nodeName, 'H2');
+  const throttleHeadings = ui.node('throttle').childNodes.filter(n => n.className === 'sub-h');
+  assert.equal(throttleHeadings.length, 1);
+  assert.equal(throttleHeadings[0].nodeName, 'H3');
 });

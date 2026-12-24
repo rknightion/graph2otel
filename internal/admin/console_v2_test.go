@@ -12,9 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rknightion/graph2otel/internal/availability"
 	"github.com/rknightion/graph2otel/internal/config"
+	"github.com/rknightion/graph2otel/internal/graphclient"
+	"github.com/rknightion/graph2otel/internal/telemetry"
+	"github.com/rknightion/graph2otel/internal/telemetrytest"
+	"golang.org/x/net/html"
 )
 
 // The console shares Orbit's family palette. Pin its bytes, theme selection,
@@ -576,5 +581,268 @@ func TestConsoleV3_RenderedFontURLsResolve(t *testing.T) {
 	}
 	for name := range want {
 		t.Errorf("page has no font source for %s", name)
+	}
+}
+
+func htmlAttr(n *html.Node, key string) (string, bool) {
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return a.Val, true
+		}
+	}
+	return "", false
+}
+
+func htmlHasClass(n *html.Node, cls string) bool {
+	val, ok := htmlAttr(n, "class")
+	if !ok {
+		return false
+	}
+	for _, c := range strings.Fields(val) {
+		if c == cls {
+			return true
+		}
+	}
+	return false
+}
+
+func htmlText(n *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(cur *html.Node) {
+		if cur.Type == html.TextNode {
+			b.WriteString(cur.Data)
+		}
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(n)
+	return strings.TrimSpace(b.String())
+}
+
+func TestConsoleV3_SemanticHeadingsScrollRegionsConfigDLAndSkipLink(t *testing.T) {
+	tr, reg := runOnceAndTrack(t, "devices", nil)
+	lim := fakeLimiter{headroom: []graphclient.WorkloadHeadroom{
+		{TenantID: "tenant-a", Workload: graphclient.WorkloadReporting, LimitPerSec: 0.5, Burst: 5, Tokens: 4},
+	}}
+	card := telemetry.NewCardinalityTrackerWithCap(10)
+	for i := range 9 {
+		card.Observe("graph2otel.users.total", telemetry.Attrs{"tenant": fmt.Sprintf("t-%d", i)})
+	}
+	card.Report(telemetrytest.New().Emitter())
+
+	rate := int64(1)
+	provider := &fakeCapacityTelemetryStatus{
+		volume: []telemetry.VolumeRow{{
+			Attribution: telemetry.Attribution{
+				TenantID:     "tenant-a",
+				Collector:    "devices",
+				Transport:    telemetry.TransportGraph,
+				TrafficClass: telemetry.TrafficClassSteadyState,
+			},
+			SourceRecords: 10,
+			MetricPoints:  5,
+			LogPoints:     2,
+		}},
+		transport: telemetry.OTLPTransportSnapshot{
+			Metrics: telemetry.OTLPTransportSignal{PayloadBytes: 100},
+			Logs:    telemetry.OTLPTransportSignal{PayloadBytes: 200},
+		},
+	}
+	cfg := &config.Config{
+		LogLevel:      "info",
+		CheckpointDir: "/tmp/ckpt",
+		OTLP:          config.OTLPConfig{Protocol: "grpc", Endpoint: "https://otlp.example.invalid"},
+		Cardinality:   config.CardinalityConfig{PerMetricLimit: 10},
+		Collectors:    map[string]config.CollectorConfig{"devices": {Interval: 5 * time.Minute}},
+		Tenants:       []config.TenantConfig{{TenantID: "tenant-a", ClientID: "client-1"}},
+		Cost:          *testCostConfig(2*time.Minute, 1000, &rate, &rate, &rate, &rate),
+		Admin:         config.AdminConfig{Enabled: true, Addr: "127.0.0.1:0"},
+	}
+
+	s := New(cfg.Admin, []CollectorSource{{TenantID: "tenant-a", Registry: reg, Status: tr}}, nil, lim, cfg, card, provider)
+	clk := newStepClock()
+	s.trend.now = clk.now
+	s.trend.sample()
+	provider.volume[0].SourceRecords = 12
+	provider.volume[0].MetricPoints = 8
+	provider.transport.Metrics.PayloadBytes = 120
+	clk.advance(2 * time.Minute)
+	s.trend.sample()
+
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET / = %d, want 200", w.Code)
+	}
+	body := w.Body.String()
+
+	if strings.Contains(body, `<div class="sub-h"`) {
+		t.Error("rendered GET / still contains <div class=\"sub-h\">")
+	}
+	if strings.Contains(body, `<div class="kv"`) {
+		t.Error("rendered GET / still contains <div class=\"kv\">")
+	}
+
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse GET / HTML: %v", err)
+	}
+
+	byID := map[string]*html.Node{}
+	var (
+		subHeadings      []*html.Node
+		scrollRegions    []*html.Node
+		dlKVs            []*html.Node
+		mainEl           *html.Node
+		firstFocusableEl *html.Node
+	)
+	inBody := false
+	isFocusable := func(n *html.Node) bool {
+		if n.Type != html.ElementNode {
+			return false
+		}
+		if tb, ok := htmlAttr(n, "tabindex"); ok && tb != "" {
+			return true
+		}
+		switch n.Data {
+		case "a":
+			_, ok := htmlAttr(n, "href")
+			return ok
+		case "button", "input", "select", "textarea":
+			_, disabled := htmlAttr(n, "disabled")
+			return !disabled
+		}
+		return false
+	}
+
+	var walk func(*html.Node, bool)
+	walk = func(n *html.Node, insideBody bool) {
+		if n.Type == html.ElementNode {
+			if n.Data == "body" {
+				insideBody = true
+			}
+			if id, ok := htmlAttr(n, "id"); ok && id != "" {
+				byID[id] = n
+			}
+			if insideBody && firstFocusableEl == nil && isFocusable(n) {
+				firstFocusableEl = n
+			}
+			if htmlHasClass(n, "sub-h") {
+				subHeadings = append(subHeadings, n)
+			}
+			if htmlHasClass(n, "table-scroll") {
+				if _, ok := htmlAttr(n, "tabindex"); ok {
+					scrollRegions = append(scrollRegions, n)
+				}
+			}
+			if n.Data == "dl" && htmlHasClass(n, "kv") {
+				dlKVs = append(dlKVs, n)
+			}
+			if n.Data == "main" {
+				mainEl = n
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c, insideBody)
+		}
+	}
+	walk(doc, inBody)
+
+	if firstFocusableEl == nil || firstFocusableEl.Data != "a" {
+		t.Fatalf("first focusable element = %v, want skip-link <a>", firstFocusableEl)
+	}
+	if href, _ := htmlAttr(firstFocusableEl, "href"); href != "#main" {
+		t.Errorf("first focusable link href = %q, want #main", href)
+	}
+	if !htmlHasClass(firstFocusableEl, "skip-link") {
+		t.Errorf("first focusable link missing skip-link class")
+	}
+	if mainEl == nil {
+		t.Fatal("missing <main> element")
+	}
+	if id, _ := htmlAttr(mainEl, "id"); id != "main" {
+		t.Errorf("<main> id = %q, want main", id)
+	}
+	if tb, _ := htmlAttr(mainEl, "tabindex"); tb != "-1" {
+		t.Errorf("<main> tabindex = %q, want -1", tb)
+	}
+
+	if len(subHeadings) < 10 {
+		t.Fatalf("expected >=10 .sub-h headings, got %d", len(subHeadings))
+	}
+	for _, h := range subHeadings {
+		if h.Data != "h2" && h.Data != "h3" {
+			t.Errorf(".sub-h element <%s> (%q) must be h2 or h3", h.Data, htmlText(h))
+		}
+	}
+
+	if len(scrollRegions) != 8 {
+		t.Fatalf("focusable .table-scroll count = %d, want 8", len(scrollRegions))
+	}
+	for _, r := range scrollRegions {
+		if role, _ := htmlAttr(r, "role"); role != "region" {
+			t.Errorf(".table-scroll role = %q, want region", role)
+		}
+		label, hasLabel := htmlAttr(r, "aria-label")
+		labelledBy, hasLabelledBy := htmlAttr(r, "aria-labelledby")
+		switch {
+		case hasLabel && strings.TrimSpace(label) != "":
+		case hasLabelledBy && strings.TrimSpace(labelledBy) != "":
+			target := byID[labelledBy]
+			if target == nil || htmlText(target) == "" {
+				t.Errorf(".table-scroll aria-labelledby=%q does not resolve to non-empty element", labelledBy)
+			}
+		default:
+			t.Errorf(".table-scroll missing accessible name (aria-label or aria-labelledby)")
+		}
+	}
+
+	if len(dlKVs) != 3 {
+		t.Fatalf("<dl class=\"kv\"> count = %d, want 3", len(dlKVs))
+	}
+	for _, dl := range dlKVs {
+		var rows int
+		for c := dl.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode {
+				continue
+			}
+			if c.Data != "div" || !htmlHasClass(c, "kvr") {
+				t.Errorf("<dl class=\"kv\"> child <%s> is not <div class=\"kvr\">", c.Data)
+				continue
+			}
+			rows++
+			var hasDT, hasDD bool
+			for gc := c.FirstChild; gc != nil; gc = gc.NextSibling {
+				if gc.Type == html.ElementNode && gc.Data == "dt" && htmlHasClass(gc, "kk") {
+					hasDT = true
+				}
+				if gc.Type == html.ElementNode && gc.Data == "dd" && htmlHasClass(gc, "kvv") {
+					hasDD = true
+				}
+			}
+			if !hasDT || !hasDD {
+				t.Errorf(".kvr row missing <dt class=\"kk\"> or <dd class=\"kvv\">")
+			}
+		}
+		if rows == 0 {
+			t.Errorf("<dl class=\"kv\"> has zero .kvr rows")
+		}
+	}
+
+	tmpl := readRepoFile(t, "internal/admin/page.html.tmpl")
+	if strings.Contains(tmpl, `el('div',{'class':'sub-h'})`) {
+		t.Error("JS rebuild helpers still emit div.sub-h")
+	}
+	for _, want := range []string{
+		"function rebuildTenants",
+		"el('h2',{'class':'sub-h'})",
+		"function rebuildThrottle",
+		"el('h3',{'class':'sub-h'})",
+	} {
+		if !strings.Contains(tmpl, want) {
+			t.Errorf("template missing %q", want)
+		}
 	}
 }
