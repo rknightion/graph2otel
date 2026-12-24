@@ -1,5 +1,49 @@
 # Changelog
 
+## [3.1.0](https://github.com/rknightion/graph2otel/compare/v3.0.4...v3.1.0) (2026-12-24)
+
+
+### Features
+
+* **admin:** add polite ARIA live announcer and DOM morphing ([#1128](https://github.com/rknightion/graph2otel/issues/1128)) ([5fd8038](https://github.com/rknightion/graph2otel/commit/5fd8038d9f0b2ff409b64d0b9d3f4a251406949e))
+* **admin:** add text alternatives to charts and trend sparklines ([#1154](https://github.com/rknightion/graph2otel/issues/1154)) ([4f8a324](https://github.com/rknightion/graph2otel/commit/4f8a32443725cfb61bbe91bcc3818b216090adc9))
+* **admin:** make chart tooltips keyboard and touch accessible and show readiness reason ([#1143](https://github.com/rknightion/graph2otel/issues/1143)) ([5305864](https://github.com/rknightion/graph2otel/commit/5305864b92cbcc234aea06f4d5eded67672f776e))
+* **config:** add opt-in overlap setting for sign-in and directory-audit collectors ([#1142](https://github.com/rknightion/graph2otel/issues/1142)) ([bc76e1d](https://github.com/rknightion/graph2otel/commit/bc76e1defa0f52e94fc62ad3255d02a13ff1dcf7))
+
+
+### Bug Fixes
+
+* **admin:** add persistent visible label for collector filter ([#1159](https://github.com/rknightion/graph2otel/issues/1159)) ([724243b](https://github.com/rknightion/graph2otel/commit/724243bf517c887da5d88a4ba7979c565950b7cf))
+* **admin:** add semantic headings, table region names, dl config list, and skip link ([#1141](https://github.com/rknightion/graph2otel/issues/1141)) ([fe5cf32](https://github.com/rknightion/graph2otel/commit/fe5cf32b94f99ae649df9e5ca47f56bfbdbc2498))
+* **admin:** differentiate outcome ticks by height and add throttle headroom glyphs ([#1155](https://github.com/rknightion/graph2otel/issues/1155)) ([0ae0c80](https://github.com/rknightion/graph2otel/commit/0ae0c8043e83f8c0fb5e5b06e0f6c884e836e2a4))
+* **admin:** exclude outcome counts and placeholders from filter and show missing capabilities ([#1157](https://github.com/rknightion/graph2otel/issues/1157)) ([e28091d](https://github.com/rknightion/graph2otel/commit/e28091dc3195a3cb28aa881b9af4a45227013e65))
+* **admin:** fix button, theme toggle, tab badge, and legend ARIA semantics ([#1147](https://github.com/rknightion/graph2otel/issues/1147)) ([5de2e5b](https://github.com/rknightion/graph2otel/commit/5de2e5bd33002ef98d864c45e6af4646ce842941))
+* **admin:** format console cost, bytes, durations, and state labels ([#1158](https://github.com/rknightion/graph2otel/issues/1158)) ([4f720a5](https://github.com/rknightion/graph2otel/commit/4f720a5f8b68eb171f3b638e348124a72ca3942c))
+* **admin:** refresh cardinality view, collector metadata, and header uptime live ([#1138](https://github.com/rknightion/graph2otel/issues/1138)) ([44f3d0d](https://github.com/rknightion/graph2otel/commit/44f3d0d8d2814227ee08209263c034978acff4d5))
+* **admin:** show empty state when no throttle buckets are active ([#1156](https://github.com/rknightion/graph2otel/issues/1156)) ([def16a3](https://github.com/rknightion/graph2otel/commit/def16a3394ee47954a92a8c0c92546280db8f578))
+* **admin:** show in-flight busy state, sanitized stale reason, and paused refresh age ([#1151](https://github.com/rknightion/graph2otel/issues/1151)) ([597c31c](https://github.com/rknightion/graph2otel/commit/597c31cc01b82ff1898dc85f9a2e159f010843a0))
+* **autopilot:** defer emitted outcome accounting until device walk succeeds ([#1149](https://github.com/rknightion/graph2otel/issues/1149)) ([c624b57](https://github.com/rknightion/graph2otel/commit/c624b57050aeecb416979a913442140bacbe02e3))
+* **blobpipeline:** process newest blobs first and bound deriving ticks ([#1130](https://github.com/rknightion/graph2otel/issues/1130)) ([cda53da](https://github.com/rknightion/graph2otel/commit/cda53da69be9053e18c9c6ca4b7ddee62813d7f7))
+* **ci:** re-vendor OTLP HTTP forks and wire fork and justfile checks ([#1124](https://github.com/rknightion/graph2otel/issues/1124)) ([afcb61f](https://github.com/rknightion/graph2otel/commit/afcb61f946aa3a01a1fed42edde422083101de2b))
+* **collectors:** do not fail collector tick on skipped malformed rows ([#1131](https://github.com/rknightion/graph2otel/issues/1131)) ([509ad8c](https://github.com/rknightion/graph2otel/commit/509ad8cd80a625c67019808c098bf23f0ba6d67e))
+* **config:** validate OTLP endpoint and Grafana Cloud pairing eagerly ([#1129](https://github.com/rknightion/graph2otel/issues/1129)) ([e2c1621](https://github.com/rknightion/graph2otel/commit/e2c16211654e6f9441c473899da3734db64db974))
+* **grafana:** remove dead issue numbers from dashboards, alerts, and preflight ([#1150](https://github.com/rknightion/graph2otel/issues/1150)) ([6243e59](https://github.com/rknightion/graph2otel/commit/6243e59569856979fe82ebf730b729abf5ff4a20))
+
+
+### Performance
+
+* **collectors:** stream tenant-sized Graph lists with WalkValues ([#1135](https://github.com/rknightion/graph2otel/issues/1135)) ([177758d](https://github.com/rknightion/graph2otel/commit/177758d3be3a946030bac6ff81748df3f29c9e69))
+* **teams:** fetch per-team details in bounded chunks with Teams rate limiter ([#1136](https://github.com/rknightion/graph2otel/issues/1136)) ([deb018e](https://github.com/rknightion/graph2otel/commit/deb018e1ef5937e50cc91142ea9dfd80f2b89cb1))
+
+
+### Refactoring
+
+* **adminhttp:** share HTTP transport, retry, and rate limiting across API clients ([#1134](https://github.com/rknightion/graph2otel/issues/1134)) ([49e5a47](https://github.com/rknightion/graph2otel/commit/49e5a47751089aa91a06cac6146732d966349cc2))
+* **collector:** remove unused no-op tracing plumbing from scheduler ([#1133](https://github.com/rknightion/graph2otel/issues/1133)) ([6ded58f](https://github.com/rknightion/graph2otel/commit/6ded58f052eb769080926feb5654ce0df28900e2))
+* **collectors:** share OrUnknown, strconv.FormatBool, and blobpipeline.TenantPrefix ([#1148](https://github.com/rknightion/graph2otel/issues/1148)) ([a969d1d](https://github.com/rknightion/graph2otel/commit/a969d1d88e0fed011de3d34a95bb8a5b6a20980c))
+* **collectors:** share untyped JSON map extraction helpers ([#1139](https://github.com/rknightion/graph2otel/issues/1139)) ([9ca77a0](https://github.com/rknightion/graph2otel/commit/9ca77a065908bb33f0226f0caee4664a9f4f79c0))
+* **graphclient:** share HTTP status error classifier across collectors ([#1144](https://github.com/rknightion/graph2otel/issues/1144)) ([f1f36c4](https://github.com/rknightion/graph2otel/commit/f1f36c4c65c5c4e1be6946f5d99530af598ede85))
+
 ## [3.0.4](https://github.com/rknightion/graph2otel/compare/v3.0.3...v3.0.4) (2026-12-24)
 
 
