@@ -846,3 +846,185 @@ func TestConsoleV3_SemanticHeadingsScrollRegionsConfigDLAndSkipLink(t *testing.T
 		}
 	}
 }
+
+func TestConsoleV3_ChartWrappersAndReadinessReasonAccessibility(t *testing.T) {
+	body := renderString(t, richStatus())
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	byID := map[string]*html.Node{}
+	var wraps []*html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if id, ok := htmlAttr(n, "id"); ok && id != "" {
+				byID[id] = n
+			}
+			if htmlHasClass(n, "chart-wrap") {
+				wraps = append(wraps, n)
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	if len(wraps) != 7 {
+		t.Fatalf(".chart-wrap count = %d, want 7", len(wraps))
+	}
+
+	wantCharts := map[string]string{
+		"chGoroutines": "Goroutines",
+		"chHeap":       "Heap in use",
+		"chGC":         "GC rate",
+		"chEmit":       "Emitted to SDK",
+		"chCard":       "Active series",
+		"chFailing":    "Collectors failing",
+		"chDuration":   "Mean run duration",
+	}
+	seenCharts := map[string]bool{}
+	for _, w := range wraps {
+		if tb, _ := htmlAttr(w, "tabindex"); tb != "0" {
+			t.Errorf(".chart-wrap tabindex = %q, want 0", tb)
+		}
+		if role, _ := htmlAttr(w, "role"); role != "group" {
+			t.Errorf(".chart-wrap role = %q, want group", role)
+		}
+		var accName string
+		if label, ok := htmlAttr(w, "aria-label"); ok && strings.TrimSpace(label) != "" {
+			accName = strings.TrimSpace(label)
+		} else if labelledBy, ok := htmlAttr(w, "aria-labelledby"); ok && strings.TrimSpace(labelledBy) != "" {
+			target := byID[labelledBy]
+			if target == nil || htmlText(target) == "" {
+				t.Errorf(".chart-wrap aria-labelledby=%q does not resolve to non-empty element", labelledBy)
+			} else {
+				accName = htmlText(target)
+			}
+		} else {
+			t.Error(".chart-wrap missing accessible name (aria-label or aria-labelledby)")
+		}
+
+		var svgID string
+		for c := w.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && c.Data == "svg" {
+				svgID, _ = htmlAttr(c, "id")
+				break
+			}
+		}
+		if svgID == "" {
+			t.Errorf(".chart-wrap missing child <svg> with id")
+			continue
+		}
+		seenCharts[svgID] = true
+		if wantTitle, ok := wantCharts[svgID]; !ok {
+			t.Errorf("unexpected chart id %q", svgID)
+		} else if accName != wantTitle {
+			t.Errorf("chart %s accessible name = %q, want %q", svgID, accName, wantTitle)
+		}
+	}
+	for id := range wantCharts {
+		if !seenCharts[id] {
+			t.Errorf("missing .chart-wrap for %s", id)
+		}
+	}
+
+	for _, tc := range []struct {
+		name        string
+		readiness   ReadinessStatus
+		wantVisible bool
+	}{
+		{
+			name: "not ready renders visible reason below ruReadiness",
+			readiness: ReadinessStatus{
+				Ready:  false,
+				State:  readinessWaitingForFirstSuccess,
+				Reason: "waiting for the first successful collector run",
+			},
+			wantVisible: true,
+		},
+		{
+			name: "ready hides reason while keeping badge title",
+			readiness: ReadinessStatus{
+				Ready:  true,
+				State:  readinessReady,
+				Reason: "ready: at least one tenant has completed a successful collector run",
+			},
+			wantVisible: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := richStatus()
+			st.Readiness = tc.readiness
+			rendered := renderString(t, st)
+			d, err := html.Parse(strings.NewReader(rendered))
+			if err != nil {
+				t.Fatalf("parse HTML: %v", err)
+			}
+			ids := map[string]*html.Node{}
+			var collect func(*html.Node)
+			collect = func(n *html.Node) {
+				if n.Type == html.ElementNode {
+					if id, ok := htmlAttr(n, "id"); ok && id != "" {
+						ids[id] = n
+					}
+				}
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					collect(c)
+				}
+			}
+			collect(d)
+
+			badge := ids["readinessBadge"]
+			if badge == nil {
+				t.Fatal("missing #readinessBadge")
+			}
+			if title, _ := htmlAttr(badge, "title"); title != tc.readiness.Reason {
+				t.Errorf("#readinessBadge title = %q, want %q", title, tc.readiness.Reason)
+			}
+
+			val := ids["ruReadiness"]
+			reason := ids["ruReadinessReason"]
+			if val == nil || reason == nil {
+				t.Fatalf("missing #ruReadiness (%v) or #ruReadinessReason (%v)", val != nil, reason != nil)
+			}
+			if reason.Parent != val.Parent {
+				t.Error("#ruReadinessReason must share .rc parent with #ruReadiness")
+			}
+			if htmlHasClass(reason, "rk") {
+				t.Error("#ruReadinessReason must not use .rk (which has CSS order:-1)")
+			}
+			seenVal := false
+			afterVal := false
+			for c := val.Parent.FirstChild; c != nil; c = c.NextSibling {
+				if c == val {
+					seenVal = true
+				}
+				if c == reason && seenVal {
+					afterVal = true
+				}
+			}
+			if !afterVal {
+				t.Error("#ruReadinessReason must follow #ruReadiness in DOM order")
+			}
+			_, isHidden := htmlAttr(reason, "hidden")
+			if tc.wantVisible {
+				if isHidden {
+					t.Error("#ruReadinessReason must not be hidden when not ready")
+				}
+				if got := htmlText(reason); got != tc.readiness.Reason {
+					t.Errorf("#ruReadinessReason text = %q, want %q", got, tc.readiness.Reason)
+				}
+			} else {
+				if !isHidden {
+					t.Error("#ruReadinessReason must be hidden when ready")
+				}
+				if got := htmlText(reason); got != "" {
+					t.Errorf("#ruReadinessReason visible text = %q, want empty when ready", got)
+				}
+			}
+		})
+	}
+}

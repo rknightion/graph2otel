@@ -138,6 +138,34 @@ class FakeNode extends EventTarget {
     if (this.childNodes.length !== other.childNodes.length) return false;
     return this.childNodes.every((c, i) => c.isEqualNode(other.childNodes[i]));
   }
+  getBoundingClientRect() {
+    return this._rect || { left: 0, top: 0, width: 300, height: 110 };
+  }
+  contains(other) {
+    let cur = other;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentNode;
+    }
+    return false;
+  }
+  querySelector(sel) {
+    const match = n => {
+      if (n.nodeType !== 1) return false;
+      if (sel.startsWith('.')) return n.className.split(/\s+/).includes(sel.slice(1));
+      if (sel.startsWith('#')) return n.getAttribute('id') === sel.slice(1);
+      return n.nodeName === sel.toUpperCase();
+    };
+    const walk = n => {
+      for (const c of n.childNodes) {
+        if (match(c)) return c;
+        const found = walk(c);
+        if (found) return found;
+      }
+      return null;
+    };
+    return walk(this);
+  }
 }
 
 function findRows(root) {
@@ -159,6 +187,7 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
   for (const id of [
     'pauseBtn', 'refreshNow', 'retryNow', 'generatedAt', 'updatedAgo',
     'staleBanner', 'staleMsg', 'announcer', 'healthReasons', 'healthReasonsText',
+    'readinessBadge', 'ruReadiness', 'ruReadinessReason',
     'collectorFilter', 'filterCount', 'uptime', 'headerUptime',
     'tabOffenders', 'tabOffendersN', 'cardTotalSeries', 'cardMetricCount',
     'cardPerMetricLimit', 'cardOffenderCount', 'cardOffendersHeading',
@@ -169,8 +198,30 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     assert.ok(markup, `page is missing #${id}`);
     const node = new FakeNode(1, markup[1].toUpperCase());
     if (/\bhidden\b/.test(markup[2])) node.hidden = true;
+    const titleMatch = markup[2].match(/\btitle="([^"]*)"/i);
+    if (titleMatch) node.title = titleMatch[1];
     if (markup[3]) node.textContent = markup[3];
     nodes.set(id, node);
+  }
+  const charts = {};
+  for (const name of ['Goroutines', 'Heap', 'GC', 'Emit', 'Card', 'Failing', 'Duration']) {
+    const svgId = 'ch' + name;
+    const lgId = 'lg' + name;
+    assert.ok(pageHtml.includes(`id="${lgId}"`), `page is missing #${lgId}`);
+    assert.ok(pageHtml.includes(`id="${svgId}"`), `page is missing #${svgId}`);
+    const card = new FakeNode(1, 'DIV', { class: 'card' });
+    const lg = new FakeNode(1, 'DIV', { class: 'legend', id: lgId });
+    const wrap = new FakeNode(1, 'DIV', { class: 'chart-wrap', tabindex: '0', role: 'group' });
+    const svg = new FakeNode(1, 'SVG', { class: 'chart', id: svgId });
+    svg.namespaceURI = 'http://www.w3.org/2000/svg';
+    const tip = new FakeNode(1, 'DIV', { class: 'chart-tip' });
+    wrap.appendChild(svg);
+    wrap.appendChild(tip);
+    card.appendChild(lg);
+    card.appendChild(wrap);
+    nodes.set(lgId, lg);
+    nodes.set(svgId, svg);
+    charts[svgId] = { card, lg, wrap, svg, tip };
   }
   const announcements = [];
   let announcerText = nodes.get('announcer').textContent;
@@ -183,9 +234,13 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     enumerable: true,
     configurable: true,
   });
+  const docTarget = new EventTarget();
   const browser = {
     window: new EventTarget(),
     document: {
+      addEventListener: docTarget.addEventListener.bind(docTarget),
+      removeEventListener: docTarget.removeEventListener.bind(docTarget),
+      dispatchEvent: docTarget.dispatchEvent.bind(docTarget),
       getElementById: id => nodes.get(id) ?? null,
       querySelector: () => null,
       querySelectorAll: sel => (sel === '#tenants table tbody tr' ? (rows ?? findRows(nodes.get('tenants'))) : []),
@@ -252,6 +307,8 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     announcements,
     location: browser.location,
     node: id => nodes.get(id),
+    chart: id => charts[id],
+    doc: docTarget,
     morphChildren: browser.morphChildren,
     applyFilter: browser.applyFilter,
     filterAll: browser.filterAll,
@@ -259,6 +316,27 @@ function openConsole({ pageHtml = page, rows = null } = {}) {
     click: id => {
       const ev = new Event('click', { cancelable: true });
       nodes.get(id).dispatchEvent(ev);
+      return ev;
+    },
+    keydown: (target, key) => {
+      const ev = new Event('keydown', { cancelable: true });
+      ev.key = key;
+      target.dispatchEvent(ev);
+      return ev;
+    },
+    blur: target => {
+      const ev = new Event('blur');
+      target.dispatchEvent(ev);
+      return ev;
+    },
+    pointer: (target, type, init = {}) => {
+      const { target: customTarget, ...rest } = init;
+      const ev = new Event(type, { cancelable: true });
+      Object.assign(ev, rest);
+      if (customTarget !== undefined) {
+        Object.defineProperty(ev, 'target', { value: customTarget, configurable: true });
+      }
+      target.dispatchEvent(ev);
       return ev;
     },
     text: id => nodes.get(id).textContent,
@@ -725,4 +803,159 @@ test('rebuildTenants and rebuildThrottle emit h2 and h3 headings instead of div.
   const throttleHeadings = ui.node('throttle').childNodes.filter(n => n.className === 'sub-h');
   assert.equal(throttleHeadings.length, 1);
   assert.equal(throttleHeadings[0].nodeName, 'H3');
+});
+
+test('chart keyboard navigation steps samples, announces on keys only, hides on Escape/blur, and survives redraws', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0', {
+    runtime: { ...status.runtime, goroutines_series: [10, 20, 30, 40] },
+    throughput: { ...status.throughput, metric_points_series: [1.0, 2.0, 3.0], log_records_series: [0.5, 1.5, 2.5] },
+    cardinality: { series: [42] },
+  });
+
+  const gor = ui.chart('chGoroutines');
+  const emit = ui.chart('chEmit');
+  const card = ui.chart('chCard');
+  assert.equal(gor.tip.style.display, '');
+
+  // Chart with < 2 samples (chCard) guards cleanly and makes no announcements.
+  ui.keydown(card.wrap, 'ArrowRight');
+  ui.keydown(card.wrap, 'End');
+  assert.notEqual(card.tip.style.display, 'block');
+  assert.deepEqual(ui.announcements, []);
+
+  // ArrowRight from unselected starts at index 0; ArrowRight/End/ArrowLeft/Home step and announce.
+  const evRight = ui.keydown(gor.wrap, 'ArrowRight');
+  assert.equal(evRight.defaultPrevented, true);
+  assert.equal(gor.tip.style.display, 'block');
+  assert.equal(gor.tip.textContent, 'goroutines 10');
+  const cross = () => gor.svg.querySelector('.cross');
+  const dot = () => gor.svg.querySelector('.dot');
+  assert.equal(cross().style.display, '');
+  assert.equal(dot().style.display, '');
+  assert.equal(cross().getAttribute('x1'), '44');
+
+  ui.keydown(gor.wrap, 'ArrowRight');
+  assert.equal(gor.tip.textContent, 'goroutines 20');
+
+  ui.keydown(gor.wrap, 'End');
+  assert.equal(gor.tip.textContent, 'goroutines 40');
+
+  ui.keydown(gor.wrap, 'ArrowLeft');
+  assert.equal(gor.tip.textContent, 'goroutines 30');
+
+  ui.keydown(gor.wrap, 'Home');
+  assert.equal(gor.tip.textContent, 'goroutines 10');
+  assert.deepEqual(ui.announcements, [
+    'goroutines 10',
+    'goroutines 20',
+    'goroutines 40',
+    'goroutines 30',
+    'goroutines 10',
+  ]);
+
+  // Multi-series chart formats both series; Escape hides without moving focus; blur hides.
+  ui.keydown(emit.wrap, 'ArrowLeft');
+  assert.equal(emit.tip.textContent, 'metrics/s 3.0 · logs/s 2.5');
+  assert.equal(ui.announcements[ui.announcements.length - 1], 'metrics/s 3.0 · logs/s 2.5');
+  ui.keydown(emit.wrap, 'Escape');
+  assert.equal(emit.tip.style.display, 'none');
+  assert.equal(emit.svg.querySelector('.cross').style.display, 'none');
+  assert.equal(emit.svg.querySelector('.dot').style.display, 'none');
+
+  ui.keydown(emit.wrap, 'Home');
+  assert.equal(emit.tip.style.display, 'block');
+  ui.blur(emit.wrap);
+  assert.equal(emit.tip.style.display, 'none');
+
+  // Redraw keeps selected sample index (clamped to available samples) without re-announcing.
+  ui.keydown(gor.wrap, 'End'); // index 3
+  const countBeforeRedraw = ui.announcements.length;
+  ui.advance(pollMs);
+  await reply(ui.requests[1], 't1', {
+    runtime: { ...status.runtime, goroutines_series: [15, 25, 35, 45] },
+    cardinality: null,
+  });
+  assert.equal(gor.tip.style.display, 'block');
+  assert.equal(gor.tip.textContent, 'goroutines 45');
+  assert.equal(ui.announcements.length, countBeforeRedraw, 'redraw must not call announce()');
+
+  // Clamping when series shrinks from 4 samples to 2 samples.
+  ui.advance(pollMs);
+  await reply(ui.requests[2], 't2', {
+    runtime: { ...status.runtime, goroutines_series: [50, 60] },
+    cardinality: null,
+  });
+  assert.equal(gor.tip.style.display, 'block');
+  assert.equal(gor.tip.textContent, 'goroutines 60');
+
+  // Chart switched off (series === null) guards cleanly on keys.
+  ui.keydown(card.wrap, 'ArrowLeft');
+  assert.notEqual(card.tip.style.display, 'block');
+  assert.equal(ui.announcements.length, countBeforeRedraw);
+});
+
+test('chart pointer events support mouse hover and touch tap without calling announce()', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0', {
+    runtime: { ...status.runtime, goroutines_series: [10, 20, 30] },
+  });
+  const gor = ui.chart('chGoroutines');
+  const overlay = () => gor.svg.querySelector('rect');
+
+  // Mouse pointermove shows tooltip without announcing; pointerleave hides it.
+  ui.pointer(overlay(), 'pointermove', { pointerType: 'mouse', clientX: 170 });
+  assert.equal(gor.tip.style.display, 'block');
+  assert.equal(gor.tip.textContent, 'goroutines 20');
+  assert.deepEqual(ui.announcements, [], 'pointermove must not call announce()');
+
+  ui.pointer(overlay(), 'pointerleave', { pointerType: 'mouse' });
+  assert.equal(gor.tip.style.display, 'none');
+
+  // Touch tap (pointerdown) shows tooltip and survives the synthetic pointerleave after pointerup.
+  ui.pointer(overlay(), 'pointerdown', { pointerType: 'touch', clientX: 292 });
+  assert.equal(gor.tip.style.display, 'block');
+  assert.equal(gor.tip.textContent, 'goroutines 30');
+  assert.deepEqual(ui.announcements, [], 'touch tap must not call announce()');
+
+  ui.pointer(overlay(), 'pointerleave', { pointerType: 'touch' });
+  assert.equal(gor.tip.style.display, 'block', 'touch pointerleave after tap must keep tooltip visible');
+
+  // Tapping outside dismisses the tooltip.
+  ui.pointer(ui.doc, 'pointerdown', { pointerType: 'touch', target: ui.node('main') });
+  assert.equal(gor.tip.style.display, 'none');
+
+  // pointercancel also dismisses cleanly.
+  ui.pointer(overlay(), 'pointerdown', { pointerType: 'touch', clientX: 44 });
+  assert.equal(gor.tip.style.display, 'block');
+  ui.pointer(overlay(), 'pointercancel', { pointerType: 'touch' });
+  assert.equal(gor.tip.style.display, 'none');
+});
+
+test('setReadiness shows reason below #ruReadiness when not ready and hides it when ready', async () => {
+  const ui = openConsole();
+  await reply(ui.requests[0], 't0', {
+    readiness: {
+      ready: false,
+      state: 'waiting_for_first_success',
+      reason: 'waiting for the first successful collector run',
+    },
+  });
+  assert.equal(ui.node('ruReadiness').textContent, 'waiting_for_first_success');
+  assert.equal(ui.node('ruReadinessReason').hidden, false);
+  assert.equal(ui.node('ruReadinessReason').textContent, 'waiting for the first successful collector run');
+  assert.equal(ui.node('readinessBadge').title, 'waiting for the first successful collector run');
+
+  ui.advance(pollMs);
+  await reply(ui.requests[1], 't1', {
+    readiness: {
+      ready: true,
+      state: 'ready',
+      reason: 'ready: at least one tenant has completed a successful collector run',
+    },
+  });
+  assert.equal(ui.node('ruReadiness').textContent, 'ready');
+  assert.equal(ui.node('ruReadinessReason').hidden, true);
+  assert.equal(ui.node('ruReadinessReason').textContent, '');
+  assert.equal(ui.node('readinessBadge').title, 'ready: at least one tenant has completed a successful collector run');
 });
