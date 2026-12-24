@@ -238,6 +238,7 @@
 .t2o-row--note>td:first-child{box-shadow:inset var(--t2o-row-marker) 0 0 var(--t2o-accent)}
 
   *{box-sizing:border-box}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
   body{
     --rail:clamp(204px,16.8vw,244px);
     --gutter:clamp(20px,3vw,48px);
@@ -492,6 +493,7 @@
 </header>
 <div class="reasons" id="healthReasons"{{if not .HealthReasons}} hidden{{end}}><svg aria-hidden="true"><use href="#i-warning-circle"/></svg><span id="healthReasonsText">{{range $i, $r := .HealthReasons}}{{if $i}} &middot; {{end}}{{$r}}{{end}}</span></div>
 <div id="staleBanner"><svg aria-hidden="true"><use href="#i-warning"/></svg><span id="staleMsg"></span><button class="ctl" id="retryNow" type="button">Retry now</button></div>
+<div id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <main>
 
   <!-- ═══ OVERVIEW ═══ -->
@@ -841,14 +843,40 @@ function toggleTheme(){ var next=currentTheme()==='light'?'dark':'light'; docume
 
 function el(tag,attrs,text){ var e=document.createElement(tag); if(attrs){ for(var k in attrs){ if(attrs.hasOwnProperty(k)) e.setAttribute(k,attrs[k]); } } if(text!=null) e.textContent=text; return e; }
 function setText(id,v){ var e=document.getElementById(id); if(e!=null && v!=null) e.textContent=v; }
+function announce(msg){ var n=document.getElementById('announcer'); if(!n || !msg) return; n.textContent=msg; }
+function syncAttrs(cur,next){
+  var i, ca=cur.attributes, na=next.attributes;
+  for(i=ca.length-1;i>=0;i--){ var k=ca[i].name; if(!next.hasAttribute(k)) cur.removeAttribute(k); }
+  for(i=0;i<na.length;i++){ var a=na[i]; if(cur.getAttribute(a.name)!==a.value) cur.setAttribute(a.name,a.value); }
+}
+function morphNode(cur,next){
+  if(cur.isEqualNode(next)) return true;
+  if(cur.nodeType!==next.nodeType || cur.nodeName!==next.nodeName || cur.namespaceURI!==next.namespaceURI || cur.childNodes.length!==next.childNodes.length) return false;
+  if(cur.nodeType===3 || cur.nodeType===8){ if(cur.nodeValue!==next.nodeValue) cur.nodeValue=next.nodeValue; return true; }
+  if(cur.nodeType===1){
+    syncAttrs(cur,next);
+    var curKids=[].slice.call(cur.childNodes), nextKids=[].slice.call(next.childNodes);
+    for(var i=0;i<curKids.length;i++){ if(!morphNode(curKids[i],nextKids[i])) cur.replaceChild(nextKids[i],curKids[i]); }
+    return true;
+  }
+  return false;
+}
+function morphChildren(host,next){
+  if(!host || !next) return;
+  var curKids=[].slice.call(host.childNodes), nextKids=[].slice.call(next.childNodes);
+  if(curKids.length!==nextKids.length){ host.replaceChildren.apply(host,nextKids); return; }
+  for(var i=0;i<curKids.length;i++){ if(!morphNode(curKids[i],nextKids[i])) host.replaceChild(nextKids[i],curKids[i]); }
+}
 function relMs(ms){ var s=Math.round((Date.now()-ms)/1000); if(s<0)s=0; if(s<60)return s+'s ago'; if(s<3600)return Math.floor(s/60)+'m ago'; if(s<86400)return Math.floor(s/3600)+'h ago'; return Math.floor(s/86400)+'d ago'; }
 function applyFilter(){
-  var input=document.getElementById('collectorFilter'); if(!input) return;
+  var input=document.getElementById('collectorFilter'); if(!input) return '';
   var q=input.value.toLowerCase(), rows=document.querySelectorAll('#tenants table tbody tr'), shown=0;
   for(var i=0;i<rows.length;i++){ var m=rows[i].textContent.toLowerCase().indexOf(q)>-1; rows[i].style.display=m?'':'none'; if(m) shown++; }
-  var c=document.getElementById('filterCount'); if(c) c.textContent=shown+' of '+rows.length;
+  var summary=shown+' of '+rows.length;
+  var c=document.getElementById('filterCount'); if(c) c.textContent=summary;
+  return summary;
 }
-function filterAll(){ applyFilter(); }
+function filterAll(){ var summary=applyFilter(); if(summary) announce(summary+' collectors shown'); }
 
 function drawSpark(svg,arr){
   if(!svg) return; while(svg.firstChild) svg.removeChild(svg.firstChild);
@@ -1018,25 +1046,28 @@ function tenantSummary(t){
   return parts.join(' · ');
 }
 function rebuildTenants(tenants){
-  var host=document.getElementById('tenants'); if(!host) return; host.textContent='';
-  if(!tenants||!tenants.length){ host.appendChild(el('p',{'class':'muted'},'No tenants configured.')); applyFilter(); return; }
+  var host=document.getElementById('tenants'); if(!host) return;
+  var next=host.cloneNode(false);
+  if(!tenants||!tenants.length){ next.appendChild(el('p',{'class':'muted'},'No tenants configured.')); morphChildren(host,next); applyFilter(); return; }
   tenants.forEach(function(t){
-    var h=el('div',{'class':'sub-h'}); h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); h.appendChild(el('span',{'class':'tsum'}, tenantSummary(t))); host.appendChild(h);
-    if(t.startup_failure){ var sf=el('div',{'class':'reasons'}); sf.appendChild(badge('err','startup failed','s-diamond')); sf.appendChild(document.createTextNode(' ')); sf.appendChild(el('code',null,t.startup_failure.code)); sf.appendChild(document.createTextNode(' · '+t.startup_failure.reason)); host.appendChild(sf); }
+    var h=el('div',{'class':'sub-h'}); h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); h.appendChild(el('span',{'class':'tsum'}, tenantSummary(t))); next.appendChild(h);
+    if(t.startup_failure){ var sf=el('div',{'class':'reasons'}); sf.appendChild(badge('err','startup failed','s-diamond')); sf.appendChild(document.createTextNode(' ')); sf.appendChild(el('code',null,t.startup_failure.code)); sf.appendChild(document.createTextNode(' · '+t.startup_failure.reason)); next.appendChild(sf); }
     var table=el('table',{'class':'ctable'}); var thead=el('thead'); thead.innerHTML='<tr><th>Collector</th><th>State</th><th class="num">Interval</th><th class="num">Success</th><th class="num">Runs</th><th class="num">Failures</th><th class="num">Next run</th><th class="num">Duration</th><th>Recent</th><th>Staleness</th><th>Last error</th></tr>'; table.appendChild(thead);
     var tb=el('tbody');
     var cols=(t.collectors||[]);
     if(!cols.length){ var tr0=el('tr'); tr0.appendChild(el('td',{'colspan':'11','class':'muted'},'No collectors registered or skipped for this tenant.')); tb.appendChild(tr0); }
     else cols.forEach(function(c){ tb.appendChild(collectorRow(c)); });
-    table.appendChild(tb); host.appendChild(table);
+    table.appendChild(tb); next.appendChild(table);
   });
+  morphChildren(host,next);
   applyFilter();
 }
 function rebuildThrottle(tenants){
-  var host=document.getElementById('throttle'); if(!host) return; host.textContent='';
+  var host=document.getElementById('throttle'); if(!host) return;
+  var next=host.cloneNode(false);
   (tenants||[]).forEach(function(t){
     if(!t.rate_limits || !t.rate_limits.length) return;
-    var h=el('div',{'class':'sub-h'}); h.style.margin='14px 0 4px'; h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); host.appendChild(h);
+    var h=el('div',{'class':'sub-h'}); h.style.margin='14px 0 4px'; h.appendChild(document.createTextNode('Tenant ')); h.appendChild(el('code',null,t.tenant_id)); next.appendChild(h);
     var table=el('table',{'class':'rl'}); var thead=el('thead'); thead.innerHTML='<tr><th>Workload</th><th class="num">limit/s</th><th class="num">burst</th><th class="num">tokens</th><th class="num">headroom</th><th>trend</th></tr>'; table.appendChild(thead);
     var tb=el('tbody');
     t.rate_limits.forEach(function(r){
@@ -1045,8 +1076,9 @@ function rebuildThrottle(tenants){
       var trTd=el('td',{'class':hc}); if(r.headroom_series && r.headroom_series.length>1){ var sp=newSpark(); trTd.appendChild(sp); drawSpark(sp,r.headroom_series); } tr.appendChild(trTd);
       tb.appendChild(tr);
     });
-    table.appendChild(tb); host.appendChild(table);
+    table.appendChild(tb); next.appendChild(table);
   });
+  morphChildren(host,next);
 }
 function updateTrends(d){
   if(d.runtime){
@@ -1104,7 +1136,7 @@ function rebuildCapacity(c){
   setText('capacityLogRetries',c.transport.logs.retry_attempts);
   var volume=document.getElementById('capacityVolumeBody');
   if(volume){
-    volume.textContent='';
+    var nextVolume=volume.cloneNode(false);
     (c.volume||[]).forEach(function(r){
       var tr=el('tr');
       [r.tenant_id,r.collector,r.ingest_transport,r.traffic_class,r.source_records,r.metric_points,r.log_points].forEach(function(v,i){
@@ -1112,9 +1144,10 @@ function rebuildCapacity(c){
         if(i<2) td.appendChild(el('code',null,String(v))); else td.textContent=String(v);
         tr.appendChild(td);
       });
-      volume.appendChild(tr);
+      nextVolume.appendChild(tr);
     });
-    if(!c.volume || !c.volume.length){ var empty=el('tr'); empty.appendChild(el('td',{'colspan':'7','class':'muted'},'No attributed volume recorded yet.')); volume.appendChild(empty); }
+    if(!c.volume || !c.volume.length){ var empty=el('tr'); empty.appendChild(el('td',{'colspan':'7','class':'muted'},'No attributed volume recorded yet.')); nextVolume.appendChild(empty); }
+    morphChildren(volume,nextVolume);
   }
   if(!c.cost || !document.getElementById('costStatus')) return;
   setText('costProjected',c.cost.projected_period_microunits);
@@ -1129,7 +1162,7 @@ function rebuildCapacity(c){
   ));
   var costs=document.getElementById('capacityCostBody');
   if(costs){
-    costs.textContent='';
+    var nextCosts=costs.cloneNode(false);
     (c.cost.rows||[]).forEach(function(r){
       var tr=el('tr');
       [r.tenant_id,r.collector,r.ingest_transport,r.traffic_class,r.attribution,r.allocated_payload_bytes,r.interval_microunits,r.projected_period_microunits].forEach(function(v,i){
@@ -1139,22 +1172,41 @@ function rebuildCapacity(c){
         else td.textContent=String(v);
         tr.appendChild(td);
       });
-      costs.appendChild(tr);
+      nextCosts.appendChild(tr);
     });
-    if(!c.cost.rows || !c.cost.rows.length){ var empty=el('tr'); empty.appendChild(el('td',{'colspan':'8','class':'muted'},'Collecting two complete metric intervals for the first estimate.')); costs.appendChild(empty); }
+    if(!c.cost.rows || !c.cost.rows.length){ var empty=el('tr'); empty.appendChild(el('td',{'colspan':'8','class':'muted'},'Collecting two complete metric intervals for the first estimate.')); nextCosts.appendChild(empty); }
+    morphChildren(costs,nextCosts);
   }
 }
+var lastHealthReasons=(function(){ var e=document.getElementById('healthReasonsText'); return e?e.textContent:''; })();
 function setHealth(d){
   var cls=d.health==='healthy'?'ok':d.health==='degraded'?'err':'pending';
   var b=document.getElementById('healthBadge'); if(b){ setBadge(b,cls,d.health,'chip'); b.title=(d.health_reasons||[]).join('\n'); }
-  var rb=document.getElementById('healthReasons'); if(rb){ if(d.health_reasons && d.health_reasons.length){ setText('healthReasonsText',d.health_reasons.join(' · ')); rb.hidden=false; } else { rb.hidden=true; } }
+  var reasons=(d.health_reasons && d.health_reasons.length)?d.health_reasons.join(' · '):'';
+  var rb=document.getElementById('healthReasons');
+  if(rb){
+    if(reasons){ setText('healthReasonsText',reasons); rb.hidden=false; }
+    else { setText('healthReasonsText',''); rb.hidden=true; }
+  }
+  if(reasons!==lastHealthReasons){
+    lastHealthReasons=reasons;
+    announce(reasons?reasons:'Healthy.');
+  }
 }
 function setReadiness(d){
   var r=d.readiness||{};
   var b=document.getElementById('readinessBadge'); if(b){ setBadge(b,r.ready?'ok':'err',r.state||'','chip'); b.title=r.reason||''; }
 }
-var lastOkMs=Date.now(), updateTimers=[], issuedRefresh=0, settledRefresh=0;
-function setStale(on){ var b=document.getElementById('staleBanner'); if(!b) return; if(on){ b.className='show'; setText('staleMsg','Disconnected. Last successful update '+relMs(lastOkMs)+'.'); } else { b.className=''; } }
+var lastOkMs=Date.now(), updateTimers=[], issuedRefresh=0, settledRefresh=0, isStale=false;
+function setStale(on){
+  var b=document.getElementById('staleBanner');
+  if(b){
+    if(on){ b.className='show'; setText('staleMsg','Disconnected. Last successful update '+relMs(lastOkMs)+'.'); }
+    else { b.className=''; }
+  }
+  if(on && !isStale){ isStale=true; announce('Disconnected.'); }
+  else if(!on && isStale){ isStale=false; announce('Reconnected.'); }
+}
 
 async function refresh(){
   var id=++issuedRefresh;
