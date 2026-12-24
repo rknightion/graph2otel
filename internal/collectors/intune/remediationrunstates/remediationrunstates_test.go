@@ -1,13 +1,16 @@
 package remediationrunstates
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 	"github.com/rknightion/graph2otel/internal/wirecheck"
@@ -263,5 +266,122 @@ func TestCollectorContract(t *testing.T) {
 	}
 	if c.DefaultInterval() != time.Hour {
 		t.Errorf("DefaultInterval = %v, want 1h", c.DefaultInterval())
+	}
+}
+
+func TestCollectRunStatesBeyondThousandPages(t *testing.T) {
+	const (
+		pages = 1001
+		remID = "rem-1"
+	)
+	g := &fakeGraph{bodies: map[string]string{
+		listURL(): `{"value":[{"id":"` + remID + `","displayName":"Example Remediation","publisher":"example"}]}`,
+	}}
+	pageURL := runURL(remID)
+	for i := range pages {
+		row := fmt.Sprintf(`{"id":"%s:dev-%d","detectionState":"fail","remediationState":"skipped","managedDevice":{"deviceName":"device-%d","operatingSystem":"Windows","osVersion":"10.0.26120.3281","managedDeviceOwnerType":"company"}}`, remID, i, i)
+		if i+1 == pages {
+			g.bodies[pageURL] = `{"value":[` + row + `]}`
+			break
+		}
+		next := fmt.Sprintf("%s&$skiptoken=page-%d", runURL(remID), i+1)
+		g.bodies[pageURL] = fmt.Sprintf(`{"value":[%s],"@odata.nextLink":%q}`, row, next)
+		pageURL = next
+	}
+
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	if err := New(g, logger).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	points := rec.MetricPoints(metricName)
+	if len(points) != 1 || points[0].Value != pages {
+		t.Fatalf("gauge points = %+v, want single count of %d (logs: %s)", points, pages, logBuf.String())
+	}
+	if points[0].Attrs[semconv.AttrRemediationName] != "Example Remediation" ||
+		points[0].Attrs[semconv.AttrDetectionState] != "fail" ||
+		points[0].Attrs[semconv.AttrRemediationState] != "skipped" {
+		t.Errorf("unexpected gauge attrs: %+v", points[0].Attrs)
+	}
+	if got := len(rec.LogRecords()); got != pages {
+		t.Fatalf("emitted %d twins, want %d", got, pages)
+	}
+	if err := outcomes.Snapshot().Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+}
+
+func TestCollectRunStatesPageTwoFailureDropsOnlyThatRemediationFromGauge(t *testing.T) {
+	const (
+		remFail = "rem-fail"
+		remOK   = "rem-ok"
+	)
+	second := runURL(remFail) + "&$skiptoken=page-2"
+	g := &fakeGraph{
+		bodies: map[string]string{
+			listURL(): `{"value":[
+				{"id":"` + remFail + `","displayName":"Failing Remediation","publisher":"example"},
+				{"id":"` + remOK + `","displayName":"Healthy Remediation","publisher":"example"}
+			]}`,
+			runURL(remFail): `{"value":[{"id":"` + remFail + `:dev-1","detectionState":"fail","remediationState":"skipped","managedDevice":{"deviceName":"device-1","operatingSystem":"Windows"}}],"@odata.nextLink":"` + second + `"}`,
+			runURL(remOK):   `{"value":[{"id":"` + remOK + `:dev-2","detectionState":"success","remediationState":"skipped","managedDevice":{"deviceName":"device-2","operatingSystem":"Windows"}}]}`,
+		},
+		errs: map[string]error{second: errors.New("page 2 unavailable")},
+	}
+
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err != nil {
+		t.Fatalf("Collect returned error, want nil (per-remediation fetch skip): %v", err)
+	}
+
+	points := rec.MetricPoints(metricName)
+	if len(points) != 1 {
+		t.Fatalf("gauge points = %+v, want only the healthy remediation", points)
+	}
+	if points[0].Attrs[semconv.AttrRemediationName] != "Healthy Remediation" || points[0].Value != 1 {
+		t.Errorf("gauge point = %+v, want Healthy Remediation=1", points[0])
+	}
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+	if snap.NonFatalErrors.Generic != 1 {
+		t.Errorf("NonFatalErrors.Generic = %d, want 1", snap.NonFatalErrors.Generic)
+	}
+}
+
+func TestCollectRunStatesDecodeErrorFailsRun(t *testing.T) {
+	const (
+		remBad = "rem-bad"
+		remOK  = "rem-ok"
+	)
+	second := runURL(remBad) + "&$skiptoken=page-2"
+	g := &fakeGraph{
+		bodies: map[string]string{
+			listURL(): `{"value":[
+				{"id":"` + remBad + `","displayName":"Bad Row Remediation","publisher":"example"},
+				{"id":"` + remOK + `","displayName":"Healthy Remediation","publisher":"example"}
+			]}`,
+			runURL(remBad): `{"value":[{"id":"` + remBad + `:dev-1","detectionState":"success","remediationState":"skipped"}],"@odata.nextLink":"` + second + `"}`,
+			second:         `{"value":["not an object"]}`,
+			runURL(remOK):  `{"value":[{"id":"` + remOK + `:dev-2","detectionState":"success","remediationState":"skipped"}]}`,
+		},
+	}
+
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); err == nil {
+		t.Fatal("Collect error = nil, want decode error to fail the run")
+	}
+	if pts := rec.MetricPoints(metricName); len(pts) != 0 {
+		t.Errorf("published partial gauge on decode error: %+v", pts)
+	}
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
 	}
 }

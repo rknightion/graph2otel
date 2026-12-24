@@ -2,6 +2,7 @@ package users
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"testing"
@@ -131,5 +132,128 @@ func TestUserConfigurationsPreserveObservedAssignments(t *testing.T) {
 	}
 	if want := (map[string]float64{"TeamsCallingPolicy": 1, "OnlineVoiceRoutingPolicy": 1, "unknown": 1}); !maps.Equal(got, want) {
 		t.Errorf("policy counts = %v, want %v", got, want)
+	}
+}
+
+func TestUserConfigurationsBeyondThousandPages(t *testing.T) {
+	const pages = 1001
+	graph := phonefixture.Graph{}
+	pageURL := userURL
+	for i := range pages {
+		row := fmt.Sprintf(`{"id":"example-user-%d","userPrincipalName":"user-%d@example.com","accountType":"user","isEnterpriseVoiceEnabled":true,"featureTypes":["Teams"],"effectivePolicyAssignments":[],"telephoneNumbers":[]}`, i, i)
+		if i+1 == pages {
+			graph[pageURL] = `{"value":[` + row + `]}`
+			break
+		}
+		next := fmt.Sprintf("%s?$skiptoken=page-%d", userURL, i+1)
+		graph[pageURL] = fmt.Sprintf(`{"value":[%s],"@odata.nextLink":%q}`, row, next)
+		pageURL = next
+	}
+
+	c := users{inventory.New(graph, usersName, usersScope, nil)}
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	if err := c.Collect(t.Context(), rec.Emitter(), outcomes); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	pts := rec.MetricPoints("m365.teams.user_configuration.users")
+	if len(pts) != 1 || pts[0].Value != pages ||
+		pts[0].Attrs["account_type"] != "user" || pts[0].Attrs["enterprise_voice_enabled"] != "true" {
+		t.Fatalf("user points = %+v, want single count of %d", pts, pages)
+	}
+	logs := rec.LogRecords()
+	if len(logs) != pages+1 {
+		t.Fatalf("got %d log records, want %d twins plus completion marker", len(logs), pages)
+	}
+	marker := logs[len(logs)-1]
+	if marker.EventName != inventory.CompletionEvent || marker.Attrs["entity_count"] != fmt.Sprint(pages) {
+		t.Fatalf("completion marker = %+v", marker)
+	}
+
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+	wantCounts := recordoutcome.Counts{Fetched: pages, Mapped: pages, Emitted: pages}
+	if snap.Counts != wantCounts {
+		t.Errorf("outcomes = %+v, want %+v", snap.Counts, wantCounts)
+	}
+}
+
+func TestUserConfigurationsPageTwoFailureEmitsNothingAndReconcilesOutcomes(t *testing.T) {
+	const second = userURL + "?$skiptoken=page-2"
+	graph := phonefixture.Graph{
+		userURL: `{"value":[{"id":"example-user-1","accountType":"user","isEnterpriseVoiceEnabled":true},{"id":"example-user-2","accountType":"user","isEnterpriseVoiceEnabled":false}],"@odata.nextLink":"` + second + `"}`,
+	}
+
+	c := users{inventory.New(graph, usersName, usersScope, nil)}
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	err := c.Collect(t.Context(), rec.Emitter(), outcomes)
+	if err == nil {
+		t.Fatal("Collect error = nil, want page 2 failure")
+	}
+	if logs := rec.LogRecords(); len(logs) != 0 {
+		t.Errorf("failed poll emitted %d log records, want 0", len(logs))
+	}
+	if names := rec.MetricNames(); len(names) != 0 {
+		t.Errorf("failed poll emitted metrics %v, want none", names)
+	}
+
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
+		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+	wantCounts := recordoutcome.Counts{Fetched: 2, Errored: 2}
+	if snap.Counts != wantCounts {
+		t.Errorf("outcomes = %+v, want %+v", snap.Counts, wantCounts)
+	}
+	if summary := snap.Summarize(err, false); summary.Result != recordoutcome.ResultFailure || summary.Cause != recordoutcome.CauseSourceError {
+		t.Errorf("summary = %+v, want failure/source_error", summary)
+	}
+}
+
+func TestUserConfigurationsPageTwoDecodeFailureEmitsNothingAndReconcilesOutcomes(t *testing.T) {
+	const second = userURL + "?$skiptoken=page-2"
+	for _, tc := range []struct {
+		name       string
+		secondBody string
+	}{
+		{"malformed row", `{"value":[{"id":"example-user-3"},{"id":23},{"id":"example-user-4"}]}`},
+		{"null row", `{"value":[{"id":"example-user-3"},null,{"id":"example-user-4"}]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			graph := phonefixture.Graph{
+				userURL: `{"value":[{"id":"example-user-1","accountType":"user","isEnterpriseVoiceEnabled":true},{"id":"example-user-2","accountType":"user","isEnterpriseVoiceEnabled":false}],"@odata.nextLink":"` + second + `"}`,
+				second:  tc.secondBody,
+			}
+
+			c := users{inventory.New(graph, usersName, usersScope, nil)}
+			rec := telemetrytest.New()
+			outcomes := recordoutcome.NewRecorder()
+			err := c.Collect(t.Context(), rec.Emitter(), outcomes)
+			if err == nil {
+				t.Fatal("Collect error = nil, want decode failure")
+			}
+			if logs := rec.LogRecords(); len(logs) != 0 {
+				t.Errorf("failed poll emitted %d log records, want 0", len(logs))
+			}
+			if names := rec.MetricNames(); len(names) != 0 {
+				t.Errorf("failed poll emitted metrics %v, want none", names)
+			}
+
+			snap := outcomes.Snapshot()
+			if err := snap.Validate(); err != nil {
+				t.Fatalf("outcomes.Validate() = %v", err)
+			}
+			wantCounts := recordoutcome.Counts{Fetched: 5, Errored: 5}
+			if snap.Counts != wantCounts {
+				t.Errorf("outcomes = %+v, want %+v", snap.Counts, wantCounts)
+			}
+			if summary := snap.Summarize(err, false); summary.Result != recordoutcome.ResultFailure || summary.Cause != recordoutcome.CauseDecodeError {
+				t.Errorf("summary = %+v, want failure/decode_error", summary)
+			}
+		})
 	}
 }
