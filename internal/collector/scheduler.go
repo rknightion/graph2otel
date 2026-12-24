@@ -10,19 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/trace"
-	tracenoop "go.opentelemetry.io/otel/trace/noop"
-
 	"github.com/rknightion/graph2otel/internal/availability"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetry"
-	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
-
-// noopSchedulerTracer is the shared fallback for a nil Scheduler.tracer, so span
-// creation in runTick never allocates a fresh no-op provider on every tick.
-var noopSchedulerTracer = tracenoop.NewTracerProvider().Tracer("")
 
 // Scheduler runs each registered collector or shared snapshot group on its own
 // goroutine and ticker, so one independent source cannot stop the others.
@@ -46,7 +37,6 @@ type Scheduler struct {
 	selfObs           bool
 	status            *StatusTracker // optional; records per-collector run outcomes for the status page
 	availability      *availability.Tracker
-	tracer            trace.Tracer // optional; emits one root span per collection cycle
 	// tenant, when non-empty, is the tenant ID this Scheduler instance polls.
 	// graph2otel runs one Scheduler per configured tenant, so this both (a)
 	// labels every self-obs metric with semconv.AttrTenantID alongside
@@ -123,11 +113,6 @@ func WithStatusTracker(t *StatusTracker) SchedulerOption { return func(s *Schedu
 func WithAvailabilityTracker(t *availability.Tracker) SchedulerOption {
 	return func(s *Scheduler) { s.availability = t }
 }
-
-// WithTracer sets the tracer used to emit one root span per collection cycle. A nil
-// tracer (the default) disables span emission via a package-level no-op tracer,
-// so callers and the tick path never need a nil check.
-func WithTracer(tr trace.Tracer) SchedulerOption { return func(s *Scheduler) { s.tracer = tr } }
 
 // WithTenant sets the tenant ID this Scheduler polls. It is added as
 // semconv.AttrTenantID to every self-obs metric alongside telemetry.AttrCollector,
@@ -324,21 +309,10 @@ func declinedPermission(outcome recordoutcome.Summary, runErr error, panicked bo
 // is treated as neither success nor failure: it is skipped entirely from
 // collection.* metrics, the StatusTracker, and WARN logging, so a routine shutdown
 // never leaves behind a false "collector failed" final sample.
-func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Time) (context.Context, *recordoutcome.Recorder, *telemetry.Attribution, func(error, any)) {
+func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Time) (*recordoutcome.Recorder, *telemetry.Attribution, func(error, any)) {
 	started := time.Now()  // monotonic: used for duration only
 	startedWall := s.now() // wall-clock: for the status page's LastStarted
 
-	// Start a root span for this collection cycle. API child spans nest under this
-	// automatically because the span-bearing ctx is threaded down through
-	// Collect / runWindow. When tracing is disabled, tr resolves to the
-	// package-level no-op tracer — zero allocation cost per tick.
-	tr := s.tracer
-	if tr == nil {
-		tr = noopSchedulerTracer
-	}
-	ctx, span := tr.Start(ctx, "collection "+e.Collector.Name(),
-		trace.WithSpanKind(trace.SpanKindInternal),
-		trace.WithAttributes(telesemconv.IoM7kniExporterCollectorNameKey.String(e.Collector.Name())))
 	outcomes := recordoutcome.NewRecorder()
 	attribution := telemetry.Attribution{
 		TenantID:     s.tenant,
@@ -356,24 +330,10 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 		outcome := outcomeSnapshot.Summarize(runErr, panicked)
 		healthy := outcome.Result == recordoutcome.ResultEmpty ||
 			outcome.Result == recordoutcome.ResultSuccess
-		// Finalize the collection span before emitting metrics so the span is ended
-		// (and therefore visible to any span processor) prior to the collection metrics.
-		switch {
-		case panicked:
-			span.SetStatus(codes.Error, fmt.Sprintf("panic: %v", panicVal))
-		case runErr != nil:
-			span.RecordError(runErr)
-			span.SetStatus(codes.Error, runErr.Error())
-		case !healthy:
-			span.SetStatus(codes.Error, string(outcome.Cause))
-		}
-		span.End()
 
 		if !panicked && isShutdownCancellation(ctx, runErr) {
 			// Shutdown, not a real failure: skip collection metrics, status
-			// tracking, and WARN logging entirely (the tracing span above is
-			// still recorded, since that's a per-run trace rather than a
-			// persisted last-sample metric).
+			// tracking, and WARN logging entirely.
 			return
 		}
 
@@ -446,11 +406,11 @@ func (s *Scheduler) startTick(ctx context.Context, e Entry, lastSuccess *time.Ti
 			s.logger.Warn(message, "collector", e.Collector.Name(), "cause", outcome.Cause)
 		}
 	}
-	return ctx, outcomes, &attribution, finish
+	return outcomes, &attribution, finish
 }
 
 func (s *Scheduler) runTick(ctx context.Context, e Entry, lastSuccess *time.Time) {
-	ctx, outcomes, attribution, finish := s.startTick(ctx, e, lastSuccess)
+	outcomes, attribution, finish := s.startTick(ctx, e, lastSuccess)
 	var runErr error
 	defer func() { finish(runErr, recover()) }()
 	switch c := e.Collector.(type) {

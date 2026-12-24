@@ -41,16 +41,12 @@ func (s *Scheduler) runGroupTick(ctx context.Context, group *snapshotGroup, last
 			finish(runErr, panicVal)
 		}
 	}()
-	collectCtx := ctx
 	for i, entry := range group.entries {
-		memberCtx, outcomes, attribution, finish := s.startTick(ctx, entry, &lastSuccess[i])
+		outcomes, attribution, finish := s.startTick(ctx, entry, &lastSuccess[i])
 		finishes = append(finishes, finish)
 		runs[entry.Collector.Name()] = SnapshotRun{Emitter: s.runEmitter(*attribution), Outcomes: outcomes}
-		if i == 0 {
-			collectCtx = memberCtx
-		}
 	}
-	runErr = group.collect(collectCtx, runs)
+	runErr = group.collect(ctx, runs)
 	if runErr != nil && !isShutdownCancellation(ctx, runErr) {
 		s.logger.Warn("shared collector read failed", "collector", group.entries[0].Collector.Name(), "error", runErr)
 	}
