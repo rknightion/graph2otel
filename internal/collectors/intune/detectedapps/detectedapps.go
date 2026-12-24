@@ -115,17 +115,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	local := *c
 	local.outcomes = outcomes
 	c = &local
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceManagement/detectedApps", nil, c.outcomes)
-	if err != nil {
-		if isForbidden(err) {
-			outcome.RecordError(c.outcomes, err)
-			c.logger.Info("detectedApps endpoint unavailable on this tenant; skipping",
-				"collector", collectorName, "error", err)
-			return nil
-		}
-		return err
-	}
-
 	// Keyed on the LOWERCASED name: Intune's catalog carries casing variants of
 	// one application ("Google Chrome" and "google chrome" are both real rows), so
 	// case-sensitive keys would double the series for no information. The retired
@@ -133,8 +122,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	// spelling; doing it explicitly keeps that behavior without the list.
 	//
 	// The emitted label is the FIRST spelling seen in catalog order, which is
-	// deterministic because the catalog is walked as a slice — picking from a map
-	// would make the label depend on Go's map iteration order and flip between
+	// deterministic because the catalog is walked in page order — picking from a
+	// map would make the label depend on Go's map iteration order and flip between
 	// runs, creating and retiring series for nothing.
 	type bucketKey struct{ appNameLower, platform string }
 	type bucket struct {
@@ -143,29 +132,43 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 	buckets := map[bucketKey]*bucket{}
 	var order []bucketKey
+	var catalogSize int64
 
-	for _, r := range raw {
-		var app detectedApp
-		if err := json.Unmarshal(r, &app); err != nil {
-			c.logger.Warn("detected_apps: skipping unparseable catalog entry", "collector", collectorName, "error", err)
-			outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
+	err = collectors.WalkValues(ctx, c.g, c.baseURL+"/deviceManagement/detectedApps", nil, c.outcomes, func(page []json.RawMessage) error {
+		catalogSize += int64(len(page))
+		for _, r := range page {
+			var app detectedApp
+			if err := json.Unmarshal(r, &app); err != nil {
+				c.logger.Warn("detected_apps: skipping unparseable catalog entry", "collector", collectorName, "error", err)
+				outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
+			}
+			outcome.Emitted(c.outcomes, 1)
+			name := strings.TrimSpace(app.DisplayName)
+			if name == "" {
+				// An unnamed catalog row cannot be attributed to anything; it still
+				// counts toward catalog_size.
+				continue
+			}
+			key := bucketKey{appNameLower: strings.ToLower(name), platform: orUnknown(app.Platform)}
+			b, ok := buckets[key]
+			if !ok {
+				b = &bucket{display: name}
+				buckets[key] = b
+				order = append(order, key)
+			}
+			b.count += app.DeviceCount
 		}
-		outcome.Emitted(c.outcomes, 1)
-		name := strings.TrimSpace(app.DisplayName)
-		if name == "" {
-			// An unnamed catalog row cannot be attributed to anything; it still
-			// counts toward catalog_size.
-			continue
+		return nil
+	})
+	if err != nil {
+		if isForbidden(err) {
+			outcome.RecordError(c.outcomes, err)
+			c.logger.Info("detectedApps endpoint unavailable on this tenant; skipping",
+				"collector", collectorName, "error", err)
+			return nil
 		}
-		key := bucketKey{appNameLower: strings.ToLower(name), platform: orUnknown(app.Platform)}
-		b, ok := buckets[key]
-		if !ok {
-			b = &bucket{display: name}
-			buckets[key] = b
-			order = append(order, key)
-		}
-		b.count += app.DeviceCount
+		return err
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(buckets))
@@ -183,7 +186,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	e.Gauge(catalogSizeMetric, "{app}",
 		"Total distinct app/version/platform rows in the Intune detectedApps catalog.",
-		float64(len(raw)), telemetry.Attrs{})
+		float64(catalogSize), telemetry.Attrs{})
 
 	return nil
 }

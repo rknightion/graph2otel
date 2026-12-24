@@ -783,67 +783,73 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // the startup-process fan-out (#255). See Collect for why this segment is the id
 // source.
 func (c *Collector) collectDeviceScores(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder, deviceIDs *[]string) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceManagement/userExperienceAnalyticsDeviceScores", nil, outcomes)
+	counts := map[string]int64{}
+	var ids []string
+	err := collectors.WalkValues(ctx, c.g, c.baseURL+"/deviceManagement/userExperienceAnalyticsDeviceScores", nil, outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var d deviceScore
+			if err := json.Unmarshal(r, &d); err != nil {
+				c.logger.Warn("endpoint_analytics: skipping malformed device score row", "collector", collectorName, "error", err)
+				outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
+			}
+			outcome.Emitted(outcomes, 1)
+			if deviceIDs != nil && d.ID != "" {
+				ids = append(ids, d.ID)
+			}
+			state := healthStateBucketFor(d.HealthStatus)
+			counts[state]++
+
+			// The per-device log twin: identity + every score the device actually
+			// reported. -1 sentinels are omitted (absence = not reported).
+			attrs := telemetry.Attrs{semconv.AttrHealthState: state}
+			telemetry.SetStr(attrs, semconv.AttrId, d.ID)
+			telemetry.SetStr(attrs, semconv.AttrDeviceName, d.DeviceName)
+			telemetry.SetStr(attrs, semconv.AttrModel, d.Model)
+			telemetry.SetStr(attrs, semconv.AttrManufacturer, d.Manufacturer)
+			for _, cs := range []struct {
+				category string
+				attr     string
+				score    *float64
+			}{
+				{"endpoint_analytics", semconv.AttrEndpointAnalyticsScore, d.EndpointAnalyticsScore},
+				{"startup_performance", semconv.AttrStartupPerformanceScore, d.StartupPerformanceScore},
+				{"app_reliability", semconv.AttrAppReliabilityScore, d.AppReliabilityScore},
+				{"work_from_anywhere", semconv.AttrWorkFromAnywhereScore, d.WorkFromAnywhereScore},
+				{"battery_health", semconv.AttrBatteryHealthScore, d.BatteryHealthScore},
+				{"mean_resource_spike_time", semconv.AttrMeanResourceSpikeTimeScore, d.MeanResourceSpikeTimeScore},
+			} {
+				// nil = the field was not on the wire at all; < 0 = the -1
+				// "not enough data" sentinel. Both mean "no score", both are excluded
+				// from the histogram AND omitted from the twin.
+				if cs.score == nil || *cs.score < 0 {
+					continue
+				}
+				e.Histogram(deviceScoreMetric, "{score}", "Intune Endpoint Analytics per-device score distribution (0-100), by score category.",
+					*cs.score, scoreBounds, telemetry.Attrs{semconv.AttrCategory: cs.category})
+				// String-valued so it lands as clean Loki structured metadata (a
+				// double would be stringified downstream anyway); FormatFloat(-1)
+				// gives the minimal form ("86.62", "63", not "63.000000").
+				attrs[cs.attr] = strconv.FormatFloat(*cs.score, 'f', -1, 64)
+			}
+			// Timestamp left zero (poll time): this is a STATE feed re-emitted every
+			// cycle, like entra/risk's twin - stamping the assessment time would pile
+			// repeats onto one instant and make "which device was failing at 14:00"
+			// unanswerable.
+			e.LogEvent(telemetry.Event{
+				Name:     eventDeviceScore,
+				Body:     fmt.Sprintf("endpoint analytics for %s: health=%s", deviceScoreDisplay(d), orUnknown(d.HealthStatus)),
+				Severity: telemetry.SeverityInfo,
+				Attrs:    attrs,
+			})
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	counts := map[string]int64{}
-	for _, r := range raw {
-		var d deviceScore
-		if err := json.Unmarshal(r, &d); err != nil {
-			c.logger.Warn("endpoint_analytics: skipping malformed device score row", "collector", collectorName, "error", err)
-			outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
-		}
-		outcome.Emitted(outcomes, 1)
-		if deviceIDs != nil && d.ID != "" {
-			*deviceIDs = append(*deviceIDs, d.ID)
-		}
-		state := healthStateBucketFor(d.HealthStatus)
-		counts[state]++
-
-		// The per-device log twin: identity + every score the device actually
-		// reported. -1 sentinels are omitted (absence = not reported).
-		attrs := telemetry.Attrs{semconv.AttrHealthState: state}
-		telemetry.SetStr(attrs, semconv.AttrId, d.ID)
-		telemetry.SetStr(attrs, semconv.AttrDeviceName, d.DeviceName)
-		telemetry.SetStr(attrs, semconv.AttrModel, d.Model)
-		telemetry.SetStr(attrs, semconv.AttrManufacturer, d.Manufacturer)
-		for _, cs := range []struct {
-			category string
-			attr     string
-			score    *float64
-		}{
-			{"endpoint_analytics", semconv.AttrEndpointAnalyticsScore, d.EndpointAnalyticsScore},
-			{"startup_performance", semconv.AttrStartupPerformanceScore, d.StartupPerformanceScore},
-			{"app_reliability", semconv.AttrAppReliabilityScore, d.AppReliabilityScore},
-			{"work_from_anywhere", semconv.AttrWorkFromAnywhereScore, d.WorkFromAnywhereScore},
-			{"battery_health", semconv.AttrBatteryHealthScore, d.BatteryHealthScore},
-			{"mean_resource_spike_time", semconv.AttrMeanResourceSpikeTimeScore, d.MeanResourceSpikeTimeScore},
-		} {
-			// nil = the field was not on the wire at all; < 0 = the -1
-			// "not enough data" sentinel. Both mean "no score", both are excluded
-			// from the histogram AND omitted from the twin.
-			if cs.score == nil || *cs.score < 0 {
-				continue
-			}
-			e.Histogram(deviceScoreMetric, "{score}", "Intune Endpoint Analytics per-device score distribution (0-100), by score category.",
-				*cs.score, scoreBounds, telemetry.Attrs{semconv.AttrCategory: cs.category})
-			// String-valued so it lands as clean Loki structured metadata (a
-			// double would be stringified downstream anyway); FormatFloat(-1)
-			// gives the minimal form ("86.62", "63", not "63.000000").
-			attrs[cs.attr] = strconv.FormatFloat(*cs.score, 'f', -1, 64)
-		}
-		// Timestamp left zero (poll time): this is a STATE feed re-emitted every
-		// cycle, like entra/risk's twin - stamping the assessment time would pile
-		// repeats onto one instant and make "which device was failing at 14:00"
-		// unanswerable.
-		e.LogEvent(telemetry.Event{
-			Name:     eventDeviceScore,
-			Body:     fmt.Sprintf("endpoint analytics for %s: health=%s", deviceScoreDisplay(d), orUnknown(d.HealthStatus)),
-			Severity: telemetry.SeverityInfo,
-			Attrs:    attrs,
-		})
+	if deviceIDs != nil {
+		*deviceIDs = append(*deviceIDs, ids...)
 	}
 	points := make([]telemetry.GaugePoint, 0, len(counts))
 	for state, n := range counts {
@@ -911,76 +917,74 @@ func (c *Collector) collectModelScores(ctx context.Context, e telemetry.Emitter,
 }
 
 func (c *Collector) collectStartupHistories(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+"/deviceManagement/userExperienceAnalyticsDeviceStartupHistory", nil, outcomes)
-	if err != nil {
-		return err
-	}
-	for _, r := range raw {
-		var h startupHistory
-		if err := json.Unmarshal(r, &h); err != nil {
-			c.logger.Warn("endpoint_analytics: skipping malformed startup history row", "collector", collectorName, "error", err)
-			outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
-		}
-		outcome.Emitted(outcomes, 1)
-		bucket := restartCategoryBucketFor(h.RestartCategory)
-		attrs := telemetry.Attrs{semconv.AttrRestartCategory: bucket}
-		// Per-FIELD sentinel guard, not per-row (#224): a live row routinely
-		// carries a real measurement in one timing field and -1 in the other,
-		// so dropping the whole row would discard genuine data. Omit rather
-		// than clamp — a 0ms boot is as wrong as -1 and harder to notice.
-		if h.TotalBootTimeInMs >= 0 {
-			e.Histogram(bootTimeMetric, "ms", "Intune Endpoint Analytics device boot time, by restart category; the -1 'not enough data' sentinel is excluded.", h.TotalBootTimeInMs, bootTimeBounds, attrs)
-		}
-		if h.TotalLoginTimeInMs >= 0 {
-			e.Histogram(loginTimeMetric, "ms", "Intune Endpoint Analytics device login time, by restart category; the -1 'not enough data' sentinel is excluded.", h.TotalLoginTimeInMs, bootTimeBounds, attrs)
-		}
-
-		// The per-boot twin (#225). Every timing field gets the same per-field
-		// sentinel guard as the two histogram fields above, so the twin never
-		// reports a -1 millisecond phase.
-		twin := telemetry.Attrs{semconv.AttrRestartCategory: bucket}
-		telemetry.SetStr(twin, semconv.AttrDeviceId, h.DeviceID)
-		telemetry.SetStr(twin, semconv.AttrOsVersion, h.OperatingSystemVersion)
-		telemetry.SetStr(twin, semconv.AttrRestartStopCode, h.RestartStopCode)
-		telemetry.SetStr(twin, semconv.AttrRestartFaultBucket, h.RestartFaultBucket)
-		telemetry.SetBool(twin, semconv.AttrIsFirstLogin, h.IsFirstLogin)
-		telemetry.SetBool(twin, semconv.AttrIsFeatureUpdate, h.IsFeatureUpdate)
-		for _, f := range []struct {
-			attr  string
-			value float64
-		}{
-			{semconv.AttrCoreBootTimeMs, h.CoreBootTimeInMs},
-			{semconv.AttrGroupPolicyBootTimeMs, h.GroupPolicyBootTimeInMs},
-			{semconv.AttrFeatureUpdateBootTimeMs, h.FeatureUpdateBootTimeInMs},
-			{semconv.AttrTotalBootTimeMs, h.TotalBootTimeInMs},
-			{semconv.AttrCoreLoginTimeMs, h.CoreLoginTimeInMs},
-			{semconv.AttrGroupPolicyLoginTimeMs, h.GroupPolicyLoginTimeInMs},
-			{semconv.AttrResponsiveDesktopTimeMs, h.ResponsiveDesktopTimeInMs},
-			{semconv.AttrTotalLoginTimeMs, h.TotalLoginTimeInMs},
-		} {
-			if f.value >= 0 {
-				twin[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
+	return collectors.WalkValues(ctx, c.g, c.baseURL+"/deviceManagement/userExperienceAnalyticsDeviceStartupHistory", nil, outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var h startupHistory
+			if err := json.Unmarshal(r, &h); err != nil {
+				c.logger.Warn("endpoint_analytics: skipping malformed startup history row", "collector", collectorName, "error", err)
+				outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
 			}
+			outcome.Emitted(outcomes, 1)
+			bucket := restartCategoryBucketFor(h.RestartCategory)
+			attrs := telemetry.Attrs{semconv.AttrRestartCategory: bucket}
+			// Per-FIELD sentinel guard, not per-row (#224): a live row routinely
+			// carries a real measurement in one timing field and -1 in the other,
+			// so dropping the whole row would discard genuine data. Omit rather
+			// than clamp — a 0ms boot is as wrong as -1 and harder to notice.
+			if h.TotalBootTimeInMs >= 0 {
+				e.Histogram(bootTimeMetric, "ms", "Intune Endpoint Analytics device boot time, by restart category; the -1 'not enough data' sentinel is excluded.", h.TotalBootTimeInMs, bootTimeBounds, attrs)
+			}
+			if h.TotalLoginTimeInMs >= 0 {
+				e.Histogram(loginTimeMetric, "ms", "Intune Endpoint Analytics device login time, by restart category; the -1 'not enough data' sentinel is excluded.", h.TotalLoginTimeInMs, bootTimeBounds, attrs)
+			}
+
+			// The per-boot twin (#225). Every timing field gets the same per-field
+			// sentinel guard as the two histogram fields above, so the twin never
+			// reports a -1 millisecond phase.
+			twin := telemetry.Attrs{semconv.AttrRestartCategory: bucket}
+			telemetry.SetStr(twin, semconv.AttrDeviceId, h.DeviceID)
+			telemetry.SetStr(twin, semconv.AttrOsVersion, h.OperatingSystemVersion)
+			telemetry.SetStr(twin, semconv.AttrRestartStopCode, h.RestartStopCode)
+			telemetry.SetStr(twin, semconv.AttrRestartFaultBucket, h.RestartFaultBucket)
+			telemetry.SetBool(twin, semconv.AttrIsFirstLogin, h.IsFirstLogin)
+			telemetry.SetBool(twin, semconv.AttrIsFeatureUpdate, h.IsFeatureUpdate)
+			for _, f := range []struct {
+				attr  string
+				value float64
+			}{
+				{semconv.AttrCoreBootTimeMs, h.CoreBootTimeInMs},
+				{semconv.AttrGroupPolicyBootTimeMs, h.GroupPolicyBootTimeInMs},
+				{semconv.AttrFeatureUpdateBootTimeMs, h.FeatureUpdateBootTimeInMs},
+				{semconv.AttrTotalBootTimeMs, h.TotalBootTimeInMs},
+				{semconv.AttrCoreLoginTimeMs, h.CoreLoginTimeInMs},
+				{semconv.AttrGroupPolicyLoginTimeMs, h.GroupPolicyLoginTimeInMs},
+				{semconv.AttrResponsiveDesktopTimeMs, h.ResponsiveDesktopTimeInMs},
+				{semconv.AttrTotalLoginTimeMs, h.TotalLoginTimeInMs},
+			} {
+				if f.value >= 0 {
+					twin[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
+				}
+			}
+			// Unlike the state twins in this file, a boot is an EVENT: it happened at
+			// startTime and stamping it with poll time would pile every historical
+			// restart onto one instant. An unparseable startTime leaves the timestamp
+			// zero, which the emitter treats as "no event time" (see AGENTS.md). A
+			// record must never be stamped on arrival, because that would silently
+			// claim the boot happened now.
+			ev := telemetry.Event{
+				Name:     eventDeviceStartup,
+				Body:     fmt.Sprintf("device startup: category=%s total_boot=%s", orUnknown(h.RestartCategory), msOrUnknown(h.TotalBootTimeInMs)),
+				Severity: startupSeverity(h),
+				Attrs:    twin,
+			}
+			if ts, err := time.Parse(time.RFC3339, h.StartTime); err == nil {
+				ev.Timestamp = ts
+			}
+			e.LogEvent(ev)
 		}
-		// Unlike the state twins in this file, a boot is an EVENT: it happened at
-		// startTime and stamping it with poll time would pile every historical
-		// restart onto one instant. An unparseable startTime leaves the timestamp
-		// zero, which the emitter treats as "no event time" (see AGENTS.md). A
-		// record must never be stamped on arrival, because that would silently
-		// claim the boot happened now.
-		ev := telemetry.Event{
-			Name:     eventDeviceStartup,
-			Body:     fmt.Sprintf("device startup: category=%s total_boot=%s", orUnknown(h.RestartCategory), msOrUnknown(h.TotalBootTimeInMs)),
-			Severity: startupSeverity(h),
-			Attrs:    twin,
-		}
-		if ts, err := time.Parse(time.RFC3339, h.StartTime); err == nil {
-			ev.Timestamp = ts
-		}
-		e.LogEvent(ev)
-	}
-	return nil
+		return nil
+	})
 }
 
 // startupSeverity raises a boot record that carries crash evidence. A stop code
@@ -1208,43 +1212,45 @@ func dedupe(ids []string) []string {
 // only live source of appHangCount and meanTimeToFailureInMinutes, which #194
 // parked because the application-level segment is empty there.
 func (c *Collector) collectAppHealthDevicePerformance(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsAppHealthDevicePerformance", nil, outcomes)
+	counts := map[string]int64{}
+	err := collectors.WalkValues(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsAppHealthDevicePerformance", nil, outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var a appHealthDevicePerformance
+			if err := json.Unmarshal(r, &a); err != nil {
+				c.logger.Warn("endpoint_analytics: skipping malformed app health device row", "collector", collectorName, "error", err)
+				outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
+			}
+			outcome.Emitted(outcomes, 1)
+			state := healthStateBucketFor(a.HealthStatus)
+			counts[state]++
+
+			attrs := telemetry.Attrs{semconv.AttrHealthState: state}
+			telemetry.SetStr(attrs, semconv.AttrDeviceId, a.DeviceID)
+			telemetry.SetStr(attrs, semconv.AttrDeviceName, a.DeviceDisplayName)
+			telemetry.SetStr(attrs, semconv.AttrModel, a.DeviceModel)
+			telemetry.SetStr(attrs, semconv.AttrManufacturer, a.DeviceManufacturer)
+			attrs[semconv.AttrAppCrashCount] = strconv.FormatInt(a.AppCrashCount, 10)
+			attrs[semconv.AttrCrashedAppCount] = strconv.FormatInt(a.CrashedAppCount, 10)
+			attrs[semconv.AttrAppHangCount] = strconv.FormatInt(a.AppHangCount, 10)
+			if a.DeviceAppHealthScore >= 0 {
+				attrs[semconv.AttrDeviceAppHealthScore] = strconv.FormatFloat(a.DeviceAppHealthScore, 'f', -1, 64)
+			}
+			// int32-max is "no failures observed", not a ~4085-year MTTF (#194).
+			if a.MeanTimeToFailureInMinutes != mttfNoFailuresSentinel {
+				attrs[semconv.AttrMeanTimeToFailureMinutes] = strconv.FormatInt(a.MeanTimeToFailureInMinutes, 10)
+			}
+			e.LogEvent(telemetry.Event{
+				Name:     eventDeviceAppHealth,
+				Body:     fmt.Sprintf("app health for %s: crashes=%d hangs=%d", orUnknown(a.DeviceDisplayName), a.AppCrashCount, a.AppHangCount),
+				Severity: severityIf(a.AppCrashCount > 0 || a.AppHangCount > 0),
+				Attrs:    attrs,
+			})
+		}
+		return nil
+	})
 	if err != nil {
 		return err
-	}
-	counts := map[string]int64{}
-	for _, r := range raw {
-		var a appHealthDevicePerformance
-		if err := json.Unmarshal(r, &a); err != nil {
-			c.logger.Warn("endpoint_analytics: skipping malformed app health device row", "collector", collectorName, "error", err)
-			outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
-		}
-		outcome.Emitted(outcomes, 1)
-		state := healthStateBucketFor(a.HealthStatus)
-		counts[state]++
-
-		attrs := telemetry.Attrs{semconv.AttrHealthState: state}
-		telemetry.SetStr(attrs, semconv.AttrDeviceId, a.DeviceID)
-		telemetry.SetStr(attrs, semconv.AttrDeviceName, a.DeviceDisplayName)
-		telemetry.SetStr(attrs, semconv.AttrModel, a.DeviceModel)
-		telemetry.SetStr(attrs, semconv.AttrManufacturer, a.DeviceManufacturer)
-		attrs[semconv.AttrAppCrashCount] = strconv.FormatInt(a.AppCrashCount, 10)
-		attrs[semconv.AttrCrashedAppCount] = strconv.FormatInt(a.CrashedAppCount, 10)
-		attrs[semconv.AttrAppHangCount] = strconv.FormatInt(a.AppHangCount, 10)
-		if a.DeviceAppHealthScore >= 0 {
-			attrs[semconv.AttrDeviceAppHealthScore] = strconv.FormatFloat(a.DeviceAppHealthScore, 'f', -1, 64)
-		}
-		// int32-max is "no failures observed", not a ~4085-year MTTF (#194).
-		if a.MeanTimeToFailureInMinutes != mttfNoFailuresSentinel {
-			attrs[semconv.AttrMeanTimeToFailureMinutes] = strconv.FormatInt(a.MeanTimeToFailureInMinutes, 10)
-		}
-		e.LogEvent(telemetry.Event{
-			Name:     eventDeviceAppHealth,
-			Body:     fmt.Sprintf("app health for %s: crashes=%d hangs=%d", orUnknown(a.DeviceDisplayName), a.AppCrashCount, a.AppHangCount),
-			Severity: severityIf(a.AppCrashCount > 0 || a.AppHangCount > 0),
-			Attrs:    attrs,
-		})
 	}
 	points := make([]telemetry.GaugePoint, 0, len(counts))
 	for state, n := range counts {
@@ -1338,65 +1344,67 @@ func (c *Collector) collectAppHealth(ctx context.Context, e telemetry.Emitter, o
 }
 
 func (c *Collector) collectBatteryHealth(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsBatteryHealthDevicePerformance", nil, outcomes)
+	counts := map[string]int64{}
+	err := collectors.WalkValues(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsBatteryHealthDevicePerformance", nil, outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var b batteryHealthPerformance
+			if err := json.Unmarshal(r, &b); err != nil {
+				c.logger.Warn("endpoint_analytics: skipping malformed battery health row", "collector", collectorName, "error", err)
+				outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
+			}
+			outcome.Emitted(outcomes, 1)
+			state := healthStateBucketFor(b.HealthStatus)
+			counts[state]++
+			// -1 = "not enough data yet" (#224). The device still counts under its
+			// health state; only the score observation is suppressed.
+			if b.DeviceBatteryHealthScore >= 0 {
+				e.Histogram(batteryScoreMetric, "{score}", "Intune Endpoint Analytics device battery health score (0-100), by health state; the -1 'not enough data' sentinel is excluded.",
+					b.DeviceBatteryHealthScore, scoreBounds, telemetry.Attrs{semconv.AttrHealthState: state})
+			}
+
+			// The per-device twin (#225) — the fields that explain the score.
+			attrs := telemetry.Attrs{semconv.AttrHealthState: state}
+			telemetry.SetStr(attrs, semconv.AttrDeviceId, b.DeviceID)
+			telemetry.SetStr(attrs, semconv.AttrDeviceName, b.DeviceName)
+			telemetry.SetStr(attrs, semconv.AttrModel, b.Model)
+			telemetry.SetStr(attrs, semconv.AttrManufacturer, b.Manufacturer)
+			if b.DeviceBatteryCount > 0 { // 0 = not reported, unlike a crash count where 0 is real
+				attrs[semconv.AttrBatteryCount] = strconv.FormatInt(b.DeviceBatteryCount, 10)
+			}
+			for _, f := range []struct {
+				attr  string
+				value float64
+			}{
+				{semconv.AttrBatteryHealthScore, b.DeviceBatteryHealthScore},
+				{semconv.AttrMaxCapacityPercentage, b.MaxCapacityPercentage},
+				{semconv.AttrEstimatedRuntimeMinutes, b.EstimatedRuntimeInMinutes},
+				{semconv.AttrBatteryAgeDays, b.BatteryAgeInDays},
+				// Live-observed as -1 on a real device (2026-07-21): the same
+				// "not enough data" sentinel, omitted rather than emitted as a
+				// drain count of minus one.
+				{semconv.AttrFullBatteryDrainCount, b.FullBatteryDrainCount},
+			} {
+				if f.value >= 0 {
+					attrs[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
+				}
+			}
+			if ids := batteryIDs(b); len(ids) > 0 {
+				telemetry.SetStrs(attrs, semconv.AttrBatteryIds, ids)
+			}
+			// State feed, re-emitted every cycle — timestamp left zero (poll time),
+			// same reasoning as the device-scores twin above.
+			e.LogEvent(telemetry.Event{
+				Name:     eventBatteryHealth,
+				Body:     fmt.Sprintf("battery health for %s: health=%s", orUnknown(b.DeviceName), orUnknown(b.HealthStatus)),
+				Severity: severityIf(state != healthStateMeetingGoals),
+				Attrs:    attrs,
+			})
+		}
+		return nil
+	})
 	if err != nil {
 		return err
-	}
-	counts := map[string]int64{}
-	for _, r := range raw {
-		var b batteryHealthPerformance
-		if err := json.Unmarshal(r, &b); err != nil {
-			c.logger.Warn("endpoint_analytics: skipping malformed battery health row", "collector", collectorName, "error", err)
-			outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
-		}
-		outcome.Emitted(outcomes, 1)
-		state := healthStateBucketFor(b.HealthStatus)
-		counts[state]++
-		// -1 = "not enough data yet" (#224). The device still counts under its
-		// health state; only the score observation is suppressed.
-		if b.DeviceBatteryHealthScore >= 0 {
-			e.Histogram(batteryScoreMetric, "{score}", "Intune Endpoint Analytics device battery health score (0-100), by health state; the -1 'not enough data' sentinel is excluded.",
-				b.DeviceBatteryHealthScore, scoreBounds, telemetry.Attrs{semconv.AttrHealthState: state})
-		}
-
-		// The per-device twin (#225) — the fields that explain the score.
-		attrs := telemetry.Attrs{semconv.AttrHealthState: state}
-		telemetry.SetStr(attrs, semconv.AttrDeviceId, b.DeviceID)
-		telemetry.SetStr(attrs, semconv.AttrDeviceName, b.DeviceName)
-		telemetry.SetStr(attrs, semconv.AttrModel, b.Model)
-		telemetry.SetStr(attrs, semconv.AttrManufacturer, b.Manufacturer)
-		if b.DeviceBatteryCount > 0 { // 0 = not reported, unlike a crash count where 0 is real
-			attrs[semconv.AttrBatteryCount] = strconv.FormatInt(b.DeviceBatteryCount, 10)
-		}
-		for _, f := range []struct {
-			attr  string
-			value float64
-		}{
-			{semconv.AttrBatteryHealthScore, b.DeviceBatteryHealthScore},
-			{semconv.AttrMaxCapacityPercentage, b.MaxCapacityPercentage},
-			{semconv.AttrEstimatedRuntimeMinutes, b.EstimatedRuntimeInMinutes},
-			{semconv.AttrBatteryAgeDays, b.BatteryAgeInDays},
-			// Live-observed as -1 on a real device (2026-07-21): the same
-			// "not enough data" sentinel, omitted rather than emitted as a
-			// drain count of minus one.
-			{semconv.AttrFullBatteryDrainCount, b.FullBatteryDrainCount},
-		} {
-			if f.value >= 0 {
-				attrs[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
-			}
-		}
-		if ids := batteryIDs(b); len(ids) > 0 {
-			telemetry.SetStrs(attrs, semconv.AttrBatteryIds, ids)
-		}
-		// State feed, re-emitted every cycle — timestamp left zero (poll time),
-		// same reasoning as the device-scores twin above.
-		e.LogEvent(telemetry.Event{
-			Name:     eventBatteryHealth,
-			Body:     fmt.Sprintf("battery health for %s: health=%s", orUnknown(b.DeviceName), orUnknown(b.HealthStatus)),
-			Severity: severityIf(state != healthStateMeetingGoals),
-			Attrs:    attrs,
-		})
 	}
 	points := make([]telemetry.GaugePoint, 0, len(counts))
 	for state, n := range counts {
@@ -1407,83 +1415,85 @@ func (c *Collector) collectBatteryHealth(ctx context.Context, e telemetry.Emitte
 }
 
 func (c *Collector) collectResourcePerformance(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsResourcePerformance", nil, outcomes)
+	counts := map[string]int64{}
+	err := collectors.WalkValues(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsResourcePerformance", nil, outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var rp resourcePerformance
+			if err := json.Unmarshal(r, &rp); err != nil {
+				c.logger.Warn("endpoint_analytics: skipping malformed resource performance row", "collector", collectorName, "error", err)
+				outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
+			}
+			outcome.Emitted(outcomes, 1)
+			state := healthStateBucketFor(rp.HealthStatus)
+			counts[state]++
+			// -1 = "not enough data yet" (#224); see collectBatteryHealth.
+			if rp.DeviceResourcePerformanceScore >= 0 {
+				e.Histogram(resourceScoreMetric, "{score}", "Intune Endpoint Analytics device resource performance score (0-100), by health state; the -1 'not enough data' sentinel is excluded.",
+					rp.DeviceResourcePerformanceScore, scoreBounds, telemetry.Attrs{semconv.AttrHealthState: state})
+			}
+
+			// The per-device twin (#225). NOTE: this segment is empty on the only
+			// tenant available, so these mappings are EDM-derived, not live-verified
+			// — see the resourcePerformance struct doc. Everything is emitted only
+			// when present, so a wrong field name yields an absent attribute.
+			attrs := telemetry.Attrs{semconv.AttrHealthState: state}
+			telemetry.SetStr(attrs, semconv.AttrDeviceId, rp.DeviceID)
+			telemetry.SetStr(attrs, semconv.AttrDeviceName, rp.DeviceName)
+			telemetry.SetStr(attrs, semconv.AttrModel, rp.Model)
+			telemetry.SetStr(attrs, semconv.AttrManufacturer, rp.Manufacturer)
+			telemetry.SetStr(attrs, semconv.AttrCpuDisplayName, rp.CPUDisplayName)
+			telemetry.SetStr(attrs, semconv.AttrDiskType, rp.DiskType)
+			telemetry.SetStr(attrs, semconv.AttrMachineType, rp.MachineType)
+			if rp.TotalProcessorCoreCount > 0 { // 0 = not reported
+				attrs[semconv.AttrProcessorCoreCount] = strconv.FormatInt(rp.TotalProcessorCoreCount, 10)
+			}
+			// Two different zeroes, and they must not share a guard (live-measured
+			// 2026-07-24, #194). A 0% spike time is a REAL measurement — the device
+			// never spiked — so the percentages and scores keep the >= 0 guard that
+			// only drops the -1 sentinel. But totalRamInMB and cpuClockSpeedInMHz read
+			// 0 on a VM that demonstrably has RAM and a clock: that is "not reported",
+			// and emitting it as a reading claims the machine has no memory. Same trap
+			// intune.hardware_inventory already handles for totalStorageSpace.
+			for _, f := range []struct {
+				attr  string
+				value float64
+			}{
+				{semconv.AttrResourcePerformanceScore, rp.DeviceResourcePerformanceScore},
+				{semconv.AttrCpuSpikeTimePercentage, rp.CPUSpikeTimePercentage},
+				{semconv.AttrRamSpikeTimePercentage, rp.RAMSpikeTimePercentage},
+				{semconv.AttrCpuSpikeTimeScore, rp.CPUSpikeTimeScore},
+				{semconv.AttrRamSpikeTimeScore, rp.RAMSpikeTimeScore},
+				{semconv.AttrAverageSpikeTimeScore, rp.AverageSpikeTimeScore},
+				{semconv.AttrCpuSpikeTimePercentageThreshold, rp.CPUSpikeTimePercentageThresh},
+				{semconv.AttrRamSpikeTimePercentageThreshold, rp.RAMSpikeTimePercentageThresh},
+			} {
+				if f.value >= 0 {
+					attrs[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
+				}
+			}
+			for _, f := range []struct {
+				attr  string
+				value float64
+			}{
+				{semconv.AttrTotalRamMb, rp.TotalRAMInMB},
+				{semconv.AttrCpuClockSpeedMhz, rp.CPUClockSpeedInMHz},
+			} {
+				if f.value > 0 { // 0 = not reported, never a real reading
+					attrs[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
+				}
+			}
+			e.LogEvent(telemetry.Event{
+				Name:     eventResourcePerformance,
+				Body:     fmt.Sprintf("resource performance for %s: health=%s", orUnknown(rp.DeviceName), orUnknown(rp.HealthStatus)),
+				Severity: severityIf(state != healthStateMeetingGoals),
+				Attrs:    attrs,
+			})
+		}
+		return nil
+	})
 	if err != nil {
 		return err
-	}
-	counts := map[string]int64{}
-	for _, r := range raw {
-		var rp resourcePerformance
-		if err := json.Unmarshal(r, &rp); err != nil {
-			c.logger.Warn("endpoint_analytics: skipping malformed resource performance row", "collector", collectorName, "error", err)
-			outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
-		}
-		outcome.Emitted(outcomes, 1)
-		state := healthStateBucketFor(rp.HealthStatus)
-		counts[state]++
-		// -1 = "not enough data yet" (#224); see collectBatteryHealth.
-		if rp.DeviceResourcePerformanceScore >= 0 {
-			e.Histogram(resourceScoreMetric, "{score}", "Intune Endpoint Analytics device resource performance score (0-100), by health state; the -1 'not enough data' sentinel is excluded.",
-				rp.DeviceResourcePerformanceScore, scoreBounds, telemetry.Attrs{semconv.AttrHealthState: state})
-		}
-
-		// The per-device twin (#225). NOTE: this segment is empty on the only
-		// tenant available, so these mappings are EDM-derived, not live-verified
-		// — see the resourcePerformance struct doc. Everything is emitted only
-		// when present, so a wrong field name yields an absent attribute.
-		attrs := telemetry.Attrs{semconv.AttrHealthState: state}
-		telemetry.SetStr(attrs, semconv.AttrDeviceId, rp.DeviceID)
-		telemetry.SetStr(attrs, semconv.AttrDeviceName, rp.DeviceName)
-		telemetry.SetStr(attrs, semconv.AttrModel, rp.Model)
-		telemetry.SetStr(attrs, semconv.AttrManufacturer, rp.Manufacturer)
-		telemetry.SetStr(attrs, semconv.AttrCpuDisplayName, rp.CPUDisplayName)
-		telemetry.SetStr(attrs, semconv.AttrDiskType, rp.DiskType)
-		telemetry.SetStr(attrs, semconv.AttrMachineType, rp.MachineType)
-		if rp.TotalProcessorCoreCount > 0 { // 0 = not reported
-			attrs[semconv.AttrProcessorCoreCount] = strconv.FormatInt(rp.TotalProcessorCoreCount, 10)
-		}
-		// Two different zeroes, and they must not share a guard (live-measured
-		// 2026-07-24, #194). A 0% spike time is a REAL measurement — the device
-		// never spiked — so the percentages and scores keep the >= 0 guard that
-		// only drops the -1 sentinel. But totalRamInMB and cpuClockSpeedInMHz read
-		// 0 on a VM that demonstrably has RAM and a clock: that is "not reported",
-		// and emitting it as a reading claims the machine has no memory. Same trap
-		// intune.hardware_inventory already handles for totalStorageSpace.
-		for _, f := range []struct {
-			attr  string
-			value float64
-		}{
-			{semconv.AttrResourcePerformanceScore, rp.DeviceResourcePerformanceScore},
-			{semconv.AttrCpuSpikeTimePercentage, rp.CPUSpikeTimePercentage},
-			{semconv.AttrRamSpikeTimePercentage, rp.RAMSpikeTimePercentage},
-			{semconv.AttrCpuSpikeTimeScore, rp.CPUSpikeTimeScore},
-			{semconv.AttrRamSpikeTimeScore, rp.RAMSpikeTimeScore},
-			{semconv.AttrAverageSpikeTimeScore, rp.AverageSpikeTimeScore},
-			{semconv.AttrCpuSpikeTimePercentageThreshold, rp.CPUSpikeTimePercentageThresh},
-			{semconv.AttrRamSpikeTimePercentageThreshold, rp.RAMSpikeTimePercentageThresh},
-		} {
-			if f.value >= 0 {
-				attrs[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
-			}
-		}
-		for _, f := range []struct {
-			attr  string
-			value float64
-		}{
-			{semconv.AttrTotalRamMb, rp.TotalRAMInMB},
-			{semconv.AttrCpuClockSpeedMhz, rp.CPUClockSpeedInMHz},
-		} {
-			if f.value > 0 { // 0 = not reported, never a real reading
-				attrs[f.attr] = strconv.FormatFloat(f.value, 'f', -1, 64)
-			}
-		}
-		e.LogEvent(telemetry.Event{
-			Name:     eventResourcePerformance,
-			Body:     fmt.Sprintf("resource performance for %s: health=%s", orUnknown(rp.DeviceName), orUnknown(rp.HealthStatus)),
-			Severity: severityIf(state != healthStateMeetingGoals),
-			Attrs:    attrs,
-		})
 	}
 	points := make([]telemetry.GaugePoint, 0, len(counts))
 	for state, n := range counts {
@@ -1553,84 +1563,86 @@ func (c *Collector) collectAnomalySeverityOverview(ctx context.Context, e teleme
 // lean; the score fields are omitted when the device has not been assessed
 // (null on the wire). Severity escalates to WARN for a notCapable device.
 func (c *Collector) collectWorkFromAnywhere(ctx context.Context, e telemetry.Emitter, outcomes *outcome.Recorder) error {
-	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsWorkFromAnywhereMetrics/allDevices/metricDevices", nil, outcomes)
-	if err != nil {
-		return err
-	}
 	type wfaKey struct {
 		eligibility string
 		state       string
 	}
 	counts := map[wfaKey]int64{}
-	for _, r := range raw {
-		var d wfaMetricDevice
-		if err := json.Unmarshal(r, &d); err != nil {
-			c.logger.Warn("endpoint_analytics: skipping malformed work-from-anywhere row", "collector", collectorName, "error", err)
-			outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			continue
-		}
-		outcome.Emitted(outcomes, 1)
-		eligibility := orUnknown(d.UpgradeEligibility)
-		state := healthStateBucketFor(d.HealthStatus)
-		counts[wfaKey{eligibility: eligibility, state: state}]++
-
-		attrs := telemetry.Attrs{semconv.AttrUpgradeEligibility: eligibility, semconv.AttrHealthState: state}
-		telemetry.SetStr(attrs, semconv.AttrId, d.ID)
-		telemetry.SetStr(attrs, semconv.AttrDeviceName, d.DeviceName)
-		telemetry.SetStr(attrs, semconv.AttrSerialNumber, d.SerialNumber)
-		telemetry.SetStr(attrs, semconv.AttrManufacturer, d.Manufacturer)
-		telemetry.SetStr(attrs, semconv.AttrModel, d.Model)
-		telemetry.SetStr(attrs, semconv.AttrOwnership, d.Ownership)
-		telemetry.SetStr(attrs, semconv.AttrOs, d.OSDescription)
-		telemetry.SetStr(attrs, semconv.AttrOsVersion, d.OSVersion)
-		// A readiness check rides the twin only when it FAILED (the actionable case).
-		for _, cf := range []struct {
-			failed bool
-			attr   string
-		}{
-			{d.RAMCheckFailed, semconv.AttrRamCheckFailed},
-			{d.StorageCheckFailed, semconv.AttrStorageCheckFailed},
-			{d.ProcessorCoreCountCheckFailed, semconv.AttrProcessorCoreCountCheckFailed},
-			{d.ProcessorSpeedCheckFailed, semconv.AttrProcessorSpeedCheckFailed},
-			{d.TPMCheckFailed, semconv.AttrTpmCheckFailed},
-			{d.SecureBootCheckFailed, semconv.AttrSecureBootCheckFailed},
-			{d.ProcessorFamilyCheckFailed, semconv.AttrProcessorFamilyCheckFailed},
-			{d.Processor64BitCheckFailed, semconv.AttrProcessor64BitCheckFailed},
-			{d.OSCheckFailed, semconv.AttrOsCheckFailed},
-		} {
-			if cf.failed {
-				attrs[cf.attr] = "true"
+	err := collectors.WalkValues(ctx, c.g, c.beta+"/deviceManagement/userExperienceAnalyticsWorkFromAnywhereMetrics/allDevices/metricDevices", nil, outcomes, func(page []json.RawMessage) error {
+		for _, r := range page {
+			var d wfaMetricDevice
+			if err := json.Unmarshal(r, &d); err != nil {
+				c.logger.Warn("endpoint_analytics: skipping malformed work-from-anywhere row", "collector", collectorName, "error", err)
+				outcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
+				continue
 			}
-		}
-		// Scores are omitted when unassessed (null on the wire) so nothing reads a
-		// missing score as 0.
-		for _, s := range []struct {
-			score *float64
-			attr  string
-		}{
-			{d.WorkFromAnywhereScore, semconv.AttrWorkFromAnywhereScore},
-			{d.WindowsScore, semconv.AttrWindowsScore},
-			{d.CloudManagementScore, semconv.AttrCloudManagementScore},
-			{d.CloudIdentityScore, semconv.AttrCloudIdentityScore},
-			{d.CloudProvisioningScore, semconv.AttrCloudProvisioningScore},
-		} {
-			if s.score != nil {
-				attrs[s.attr] = strconv.FormatFloat(*s.score, 'f', -1, 64)
-			}
-		}
+			outcome.Emitted(outcomes, 1)
+			eligibility := orUnknown(d.UpgradeEligibility)
+			state := healthStateBucketFor(d.HealthStatus)
+			counts[wfaKey{eligibility: eligibility, state: state}]++
 
-		severity := telemetry.SeverityInfo
-		if d.UpgradeEligibility == "notCapable" {
-			severity = telemetry.SeverityWarn
+			attrs := telemetry.Attrs{semconv.AttrUpgradeEligibility: eligibility, semconv.AttrHealthState: state}
+			telemetry.SetStr(attrs, semconv.AttrId, d.ID)
+			telemetry.SetStr(attrs, semconv.AttrDeviceName, d.DeviceName)
+			telemetry.SetStr(attrs, semconv.AttrSerialNumber, d.SerialNumber)
+			telemetry.SetStr(attrs, semconv.AttrManufacturer, d.Manufacturer)
+			telemetry.SetStr(attrs, semconv.AttrModel, d.Model)
+			telemetry.SetStr(attrs, semconv.AttrOwnership, d.Ownership)
+			telemetry.SetStr(attrs, semconv.AttrOs, d.OSDescription)
+			telemetry.SetStr(attrs, semconv.AttrOsVersion, d.OSVersion)
+			// A readiness check rides the twin only when it FAILED (the actionable case).
+			for _, cf := range []struct {
+				failed bool
+				attr   string
+			}{
+				{d.RAMCheckFailed, semconv.AttrRamCheckFailed},
+				{d.StorageCheckFailed, semconv.AttrStorageCheckFailed},
+				{d.ProcessorCoreCountCheckFailed, semconv.AttrProcessorCoreCountCheckFailed},
+				{d.ProcessorSpeedCheckFailed, semconv.AttrProcessorSpeedCheckFailed},
+				{d.TPMCheckFailed, semconv.AttrTpmCheckFailed},
+				{d.SecureBootCheckFailed, semconv.AttrSecureBootCheckFailed},
+				{d.ProcessorFamilyCheckFailed, semconv.AttrProcessorFamilyCheckFailed},
+				{d.Processor64BitCheckFailed, semconv.AttrProcessor64BitCheckFailed},
+				{d.OSCheckFailed, semconv.AttrOsCheckFailed},
+			} {
+				if cf.failed {
+					attrs[cf.attr] = "true"
+				}
+			}
+			// Scores are omitted when unassessed (null on the wire) so nothing reads a
+			// missing score as 0.
+			for _, s := range []struct {
+				score *float64
+				attr  string
+			}{
+				{d.WorkFromAnywhereScore, semconv.AttrWorkFromAnywhereScore},
+				{d.WindowsScore, semconv.AttrWindowsScore},
+				{d.CloudManagementScore, semconv.AttrCloudManagementScore},
+				{d.CloudIdentityScore, semconv.AttrCloudIdentityScore},
+				{d.CloudProvisioningScore, semconv.AttrCloudProvisioningScore},
+			} {
+				if s.score != nil {
+					attrs[s.attr] = strconv.FormatFloat(*s.score, 'f', -1, 64)
+				}
+			}
+
+			severity := telemetry.SeverityInfo
+			if d.UpgradeEligibility == "notCapable" {
+				severity = telemetry.SeverityWarn
+			}
+			// Timestamp left zero (poll time): a re-emitted STATE feed, like the
+			// device-score twin.
+			e.LogEvent(telemetry.Event{
+				Name:     eventWorkFromAnywhere,
+				Body:     fmt.Sprintf("windows 11 upgrade readiness for %s: %s", orUnknown(d.DeviceName), eligibility),
+				Severity: severity,
+				Attrs:    attrs,
+			})
 		}
-		// Timestamp left zero (poll time): a re-emitted STATE feed, like the
-		// device-score twin.
-		e.LogEvent(telemetry.Event{
-			Name:     eventWorkFromAnywhere,
-			Body:     fmt.Sprintf("windows 11 upgrade readiness for %s: %s", orUnknown(d.DeviceName), eligibility),
-			Severity: severity,
-			Attrs:    attrs,
-		})
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	points := make([]telemetry.GaugePoint, 0, len(counts))
 	for k, n := range counts {
