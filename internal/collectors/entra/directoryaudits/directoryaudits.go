@@ -62,6 +62,10 @@ func (*collectorImpl) Profiles() collector.ProfileSet { return collector.Profile
 // RequiredPermissions declares the least-privilege Graph application scope.
 func (c *collectorImpl) RequiredPermissions() []string { return []string{"AuditLog.Read.All"} }
 
+// OverlapConfigurable reports that the Graph directory-audits stream honours a
+// configured steady-state overlap override (#907).
+func (*collectorImpl) OverlapConfigurable() bool { return true }
+
 // newCollector builds the directory-audits WindowCollector.
 func newCollector(d collectors.WindowDeps) *collectorImpl {
 	cfg := logpipeline.EndpointConfig{
@@ -69,6 +73,7 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 		TimeField:       "activityDateTime",
 		Flavor:          logpipeline.FlavorGeLe,
 		OrderByReliable: true, // $orderby activityDateTime asc is reliable on directoryAudits
+		Overlap:         d.OverlapFor(name),
 		Map:             mapDirectoryAudit,
 	}
 	lc := logpipeline.NewLogCollector(name, interval, lag, d.TenantID, cfg, d.Fetcher, d.Store)
@@ -214,5 +219,6 @@ func init() {
 // Compile-time checks that the directory-audits collector satisfies every
 // interface the composition root type-asserts on.
 var (
-	_ collector.WindowCollector = (*collectorImpl)(nil)
+	_ collector.WindowCollector      = (*collectorImpl)(nil)
+	_ collectors.OverlapConfigurable = (*collectorImpl)(nil)
 )

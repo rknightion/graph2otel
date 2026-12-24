@@ -297,7 +297,7 @@ func TestCollectorOverrideValidationRejectsUnknownNames(t *testing.T) {
 		cfg.Collectors = map[string]config.CollectorConfig{
 			"entra.directory_audit": {},
 		}
-		err := cfg.ValidateCollectorOverrides(known, nil, nil)
+		err := cfg.ValidateCollectorOverrides(known, nil, nil, nil)
 		if err == nil {
 			t.Fatal("ValidateCollectorOverrides accepted an unknown global collector")
 		}
@@ -319,7 +319,7 @@ func TestCollectorOverrideValidationRejectsUnknownNames(t *testing.T) {
 				"sample.bat": {},
 			},
 		}}
-		err := cfg.ValidateCollectorOverrides(known, nil, nil)
+		err := cfg.ValidateCollectorOverrides(known, nil, nil, nil)
 		if err == nil {
 			t.Fatal("ValidateCollectorOverrides accepted an unknown tenant collector")
 		}
@@ -343,6 +343,7 @@ func TestCollectorOverrideValidationRejectsInvalidIntervals(t *testing.T) {
 	err := cfg.ValidateCollectorOverrides(
 		map[string]bool{"entra.directory_audits": true},
 		map[string]bool{"entra.directory_audits": true},
+		nil,
 		nil,
 	)
 	if err == nil {
@@ -393,7 +394,7 @@ func TestCollectorOverrideValidationRejectsInvalidSources(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := tt.cfg.ValidateCollectorOverrides(known, switchable, nil)
+			err := tt.cfg.ValidateCollectorOverrides(known, switchable, nil, nil)
 			if err == nil {
 				t.Fatalf("ValidateCollectorOverrides accepted %s", tt.name)
 			}
@@ -415,7 +416,7 @@ func TestCollectorOverrideValidationAllowsSwitchableSources(t *testing.T) {
 		cfg := &config.Config{Collectors: map[string]config.CollectorConfig{
 			"entra.directory_audits": {Source: source},
 		}}
-		if err := cfg.ValidateCollectorOverrides(known, switchable, nil); err != nil {
+		if err := cfg.ValidateCollectorOverrides(known, switchable, nil, nil); err != nil {
 			t.Errorf("source %q rejected for switchable collector: %v", source, err)
 		}
 	}
@@ -432,6 +433,7 @@ func TestCollectorOverrideValidationReportsEnvironmentOrigin(t *testing.T) {
 		err = cfg.ValidateCollectorOverrides(
 			map[string]bool{"entra.directory_audits": true},
 			map[string]bool{"entra.directory_audits": true},
+			nil,
 			nil,
 		)
 		if err == nil {
@@ -456,6 +458,7 @@ func TestCollectorOverrideValidationReportsEnvironmentOrigin(t *testing.T) {
 			map[string]bool{"entra.directory_audits": true},
 			map[string]bool{"entra.directory_audits": true},
 			nil,
+			nil,
 		)
 		if err == nil {
 			t.Fatal("ValidateCollectorOverrides accepted an invalid environment source")
@@ -477,4 +480,172 @@ func mustLoad(t *testing.T, y string) *config.Config {
 		t.Fatalf("Load: %v", err)
 	}
 	return cfg
+}
+
+func TestCollectorOverlapResolutionAndEnvPrecedence(t *testing.T) {
+	const y = `
+otlp:
+  protocol: stdout
+collectors:
+  entra.signins.interactive:
+    overlap: "5m"
+  entra.directory_audits:
+    overlap: "10m"
+tenants:
+  - tenant_id: "4b8c18bd-2f9f-4227-af55-9f1061cf9c32"
+    collectors:
+      entra.signins.interactive:
+        overlap: "15m"
+      entra.directory_audits:
+        interval: "10m"
+  - tenant_id: "c98e5057-edde-4666-b301-186a01b4dc58"
+`
+	t.Setenv("G2O_COLLECTORS__ENTRA.SIGNINS.NON_INTERACTIVE__OVERLAP", "7m")
+	t.Setenv("G2O_COLLECTORS__ENTRA.DIRECTORY_AUDITS__OVERLAP", "20m")
+
+	cfg := mustLoad(t, y)
+
+	// Unset collector returns 0 (logpipeline falls back to 2h).
+	if got := cfg.CollectorOverlap(collectorTenantA, "entra.signins.managed_identity"); got != 0 {
+		t.Errorf("unset overlap = %v, want 0", got)
+	}
+	// Tenant override beats global YAML.
+	if got := cfg.CollectorOverlap(collectorTenantA, "entra.signins.interactive"); got != 15*time.Minute {
+		t.Errorf("tenant A interactive overlap = %v, want 15m", got)
+	}
+	// Tenant without override inherits global YAML.
+	if got := cfg.CollectorOverlap(collectorTenantB, "entra.signins.interactive"); got != 5*time.Minute {
+		t.Errorf("tenant B interactive overlap = %v, want global 5m", got)
+	}
+	// Env sets global overlap directly.
+	if got := cfg.CollectorOverlap(collectorTenantB, "entra.signins.non_interactive"); got != 7*time.Minute {
+		t.Errorf("env non_interactive overlap = %v, want 7m", got)
+	}
+	// Env overrides YAML global; tenant setting only interval still inherits global env overlap.
+	if got := cfg.CollectorOverlap(collectorTenantA, "entra.directory_audits"); got != 20*time.Minute {
+		t.Errorf("tenant A directory_audits overlap = %v, want global env 20m", got)
+	}
+}
+
+func TestCollectorOverlapEnvInvalidDuration(t *testing.T) {
+	const variable = "G2O_COLLECTORS__ENTRA.SIGNINS.INTERACTIVE__OVERLAP"
+	t.Setenv(variable, "not-a-duration")
+	_, err := config.Load("")
+	if err == nil {
+		t.Fatal("Load accepted invalid overlap duration from env")
+	}
+	if !strings.Contains(err.Error(), variable) {
+		t.Errorf("error %q does not name %q", err, variable)
+	}
+}
+
+func TestCollectorOverlapValidation(t *testing.T) {
+	known := map[string]bool{
+		"entra.signins.interactive":     true,
+		"entra.signins.non_interactive": true,
+		"entra.directory_audits":        true,
+		"entra.users":                   true,
+		"entra.provisioning":            true,
+	}
+	overlapOK := map[string]bool{
+		"entra.signins.interactive":     true,
+		"entra.signins.non_interactive": true,
+		"entra.directory_audits":        true,
+	}
+
+	t.Run("accepts boundary durations 1m and 24h", func(t *testing.T) {
+		const y = `
+otlp:
+  protocol: stdout
+collectors:
+  entra.signins.interactive:
+    overlap: "1m"
+  entra.directory_audits:
+    overlap: "24h"
+tenants:
+  - tenant_id: "4b8c18bd-2f9f-4227-af55-9f1061cf9c32"
+    collectors:
+      entra.signins.non_interactive:
+        overlap: "5m"
+`
+		cfg := mustLoad(t, y)
+		if err := cfg.ValidateCollectorOverrides(known, nil, nil, overlapOK); err != nil {
+			t.Fatalf("ValidateCollectorOverrides rejected valid boundary overlaps: %v", err)
+		}
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("Validate rejected valid boundary overlaps: %v", err)
+		}
+	})
+
+	for _, bad := range []string{"0s", "59s", "-5m", "24h1s", "25h"} {
+		t.Run("rejects global out of range "+bad, func(t *testing.T) {
+			y := "otlp:\n  protocol: stdout\ncollectors:\n  entra.signins.interactive:\n    overlap: " + bad + "\n"
+			cfg := mustLoad(t, y)
+			if err := cfg.ValidateCollectorOverrides(known, nil, nil, overlapOK); err == nil {
+				t.Fatalf("ValidateCollectorOverrides accepted global overlap %s", bad)
+			}
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("Validate accepted global overlap %s", bad)
+			}
+		})
+
+		t.Run("rejects tenant out of range "+bad, func(t *testing.T) {
+			y := "otlp:\n  protocol: stdout\ntenants:\n  - tenant_id: \"4b8c18bd-2f9f-4227-af55-9f1061cf9c32\"\n    collectors:\n      entra.directory_audits:\n        overlap: " + bad + "\n"
+			cfg := mustLoad(t, y)
+			if err := cfg.ValidateCollectorOverrides(known, nil, nil, overlapOK); err == nil {
+				t.Fatalf("ValidateCollectorOverrides accepted tenant overlap %s", bad)
+			}
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("Validate accepted tenant overlap %s", bad)
+			}
+		})
+	}
+
+	t.Run("rejects unsupported collector global and tenant", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			yaml     string
+			wantPath string
+		}{
+			{
+				name:     "global unsupported",
+				yaml:     "otlp:\n  protocol: stdout\ncollectors:\n  entra.users:\n    overlap: 5m\n",
+				wantPath: `collectors["entra.users"].overlap`,
+			},
+			{
+				name:     "global unsupported zero duration",
+				yaml:     "otlp:\n  protocol: stdout\ncollectors:\n  entra.provisioning:\n    overlap: 0s\n",
+				wantPath: `collectors["entra.provisioning"].overlap`,
+			},
+			{
+				name:     "tenant unsupported",
+				yaml:     "otlp:\n  protocol: stdout\ntenants:\n  - tenant_id: \"4b8c18bd-2f9f-4227-af55-9f1061cf9c32\"\n    collectors:\n      entra.users:\n        overlap: 5m\n",
+				wantPath: `tenants[0].collectors["entra.users"].overlap`,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				cfg := mustLoad(t, tc.yaml)
+				err := cfg.ValidateCollectorOverrides(known, nil, nil, overlapOK)
+				if err == nil {
+					t.Fatalf("ValidateCollectorOverrides accepted %s", tc.name)
+				}
+				if !strings.Contains(err.Error(), tc.wantPath) {
+					t.Errorf("error %q does not name path %q", err, tc.wantPath)
+				}
+			})
+		}
+	})
+
+	t.Run("reports exact env variable on unsupported collector and out of range", func(t *testing.T) {
+		const unsupportedVar = "G2O_COLLECTORS__ENTRA.USERS__OVERLAP"
+		t.Setenv(unsupportedVar, "5m")
+		cfg, err := config.Load("")
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		err = cfg.ValidateCollectorOverrides(known, nil, nil, overlapOK)
+		if err == nil || !strings.Contains(err.Error(), unsupportedVar) {
+			t.Fatalf("error = %v, want exact env var %s", err, unsupportedVar)
+		}
+	})
 }

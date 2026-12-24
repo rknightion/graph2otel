@@ -11,7 +11,7 @@
 //	G2O_OTLP__GRAFANA_CLOUD__TOKEN -> otlp.grafana_cloud.token
 //
 // The global collectors map additionally supports
-// G2O_COLLECTORS__<NAME>__(ENABLED|INTERVAL|SOURCE). Structured tenants and
+// G2O_COLLECTORS__<NAME>__(ENABLED|INTERVAL|OVERLAP|SOURCE). Structured tenants and
 // free-form Pyroscope tags remain file-only. The env layer overrides the file,
 // so secrets live in environment variables and never need to appear in the
 // YAML. The file is optional: with no -config path the process runs from
@@ -109,6 +109,12 @@ type CollectorConfig struct {
 	// inherit the lower layer, ultimately the collector's DefaultInterval
 	// (resolved by the scheduler, not here).
 	Interval time.Duration `yaml:"interval"`
+	// Overlap overrides how far behind the checkpoint watermark a supported
+	// window collector re-queries on subsequent polls. A nil pointer inherits
+	// the lower layer, ultimately logpipeline.DefaultOverlap (2h). Accepted
+	// only on the four entra.signins.* Graph collectors and
+	// entra.directory_audits, within [1m, 24h].
+	Overlap *time.Duration `yaml:"overlap"`
 	// Source selects graph, blob or eventhub for eligible diagnostic collectors.
 	// An unset value retains the collector's existing default. The transports
 	// are exclusive; selecting eventhub requires a configured tenant hub.
@@ -563,6 +569,28 @@ func (c *Config) CollectorExplicitlyEnabled(tenantID, collectorName string) bool
 	return enabled != nil && *enabled
 }
 
+// CollectorOverlap resolves the effective steady-state overlap override for a
+// collector on a given tenant, applying the same precedence as
+// CollectorSettings (per-tenant override > global collectors config > built-in
+// default). Returns 0 when unset, leaving logpipeline.DefaultOverlap (2h) in
+// effect.
+func (c *Config) CollectorOverlap(tenantID, collectorName string) time.Duration {
+	var overlap time.Duration
+	if gc, ok := c.Collectors[collectorName]; ok && gc.Overlap != nil {
+		overlap = *gc.Overlap
+	}
+	for i := range c.Tenants {
+		if c.Tenants[i].TenantID != tenantID {
+			continue
+		}
+		if tc, ok := c.Tenants[i].Collectors[collectorName]; ok && tc.Overlap != nil {
+			overlap = *tc.Overlap
+		}
+		break
+	}
+	return overlap
+}
+
 // CollectorSource resolves the ingest transport for a collector, applying the
 // same precedence as CollectorSettings (per-tenant override > global collectors
 // config > built-in default). Returns "graph" (the default), "blob", or "eventhub";
@@ -817,6 +845,9 @@ func (c *Config) Validate() error {
 			if err := validateInterval(cc.Interval); err != nil {
 				return fmt.Errorf("tenants[%d].collectors[%q].interval: %w", i, name, err)
 			}
+			if err := validateOverlap(cc.Overlap); err != nil {
+				return fmt.Errorf("tenants[%d].collectors[%q].overlap: %w", i, name, err)
+			}
 		}
 
 		if err := t.EventHubIngest.validate(); err != nil {
@@ -867,6 +898,9 @@ func (c *Config) Validate() error {
 	for name, cc := range c.Collectors {
 		if err := validateInterval(cc.Interval); err != nil {
 			return fmt.Errorf("collectors[%q].interval: %w", name, err)
+		}
+		if err := validateOverlap(cc.Overlap); err != nil {
+			return fmt.Errorf("collectors[%q].overlap: %w", name, err)
 		}
 	}
 
@@ -1027,6 +1061,21 @@ const minInterval = time.Second
 func validateInterval(d time.Duration) error {
 	if d != 0 && d < minInterval {
 		return fmt.Errorf("%v is below the %v minimum (0 means use the collector default)", d, minInterval)
+	}
+	return nil
+}
+
+const (
+	minOverlap = time.Minute
+	maxOverlap = 24 * time.Hour
+)
+
+func validateOverlap(d *time.Duration) error {
+	if d == nil {
+		return nil
+	}
+	if *d < minOverlap || *d > maxOverlap {
+		return fmt.Errorf("%v is out of range [%v, %v]", *d, minOverlap, maxOverlap)
 	}
 	return nil
 }
