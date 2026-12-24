@@ -29,6 +29,9 @@ import (
 //     of firing 48 back to back. Half is a safety margin, not a measured
 //     ceiling; exportjob's concurrency cap (3 jobs) is the primary burst control,
 //     and graph2otel.throttle.count{workload="intune-export"} is the check.
+//   - teams: 15 requests / second, burst 15 — half Microsoft's documented
+//     30 req/s per app per tenant limit for GET /teams/{id} (documented
+//     figure, not measured live; #1036).
 //   - teams-phone: Microsoft documents 200/min per app per tenant and
 //     50/min per collection. A shared 50/min bucket with a burst of one
 //     keeps either collection below both limits, including page requests.
@@ -56,6 +59,7 @@ var workloadRates = map[Workload]struct {
 	WorkloadIntuneGeneral:    {every: rate.Every(20 * time.Second / 1000), burst: 1000},
 	WorkloadIntuneDevices:    {every: rate.Every(20 * time.Second / 2000), burst: 2000},
 	WorkloadIntuneExport:     {every: rate.Every(time.Minute / 24), burst: 4, adaptive: &intuneExportAdaptive},
+	WorkloadTeams:            {every: rate.Limit(15), burst: 15},
 	WorkloadTeamsPhone:       {every: rate.Every(time.Minute / 50), burst: 1},
 	WorkloadTeamsCallRecords: {every: rate.Every(20 * time.Second / 30), burst: 1},
 }

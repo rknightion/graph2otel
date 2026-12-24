@@ -30,8 +30,15 @@ func TestClassifyWorkload(t *testing.T) {
 		{"/applications", WorkloadDirectory},
 		{"/devices", WorkloadDirectory},
 		{"/directoryRoles", WorkloadDirectory},
-		{"/teams", WorkloadDirectory},
-		{"/teams/00000000-0000-0000-0000-000000000000", WorkloadDirectory},
+		{"/v1.0/admin/teams/userConfigurations", WorkloadDirectory},
+		{"/v1.0/admin/teams/telephoneNumberManagement/numberAssignments", WorkloadDirectory},
+		// #1036 triage moved /teams off WorkloadDirectory onto WorkloadTeams.
+		{"/teams", WorkloadTeams},
+		{"/v1.0/teams", WorkloadTeams},
+		{"/teams/00000000-0000-0000-0000-000000000000", WorkloadTeams},
+		{"/v1.0/teams/00000000-0000-0000-0000-000000000000", WorkloadTeams},
+		{"/beta/teams/00000000-0000-0000-0000-000000000000/installedApps", WorkloadTeams},
+		{"/beta/teams/00000000-0000-0000-0000-000000000000/channels", WorkloadTeams},
 		{"/v1.0/communications/callRecords/getPstnCalls(fromDateTime=2026-01-01T00:00:00Z,toDateTime=2026-01-02T00:00:00Z)", WorkloadTeamsPhone},
 		{"/v1.0/communications/callRecords/getDirectRoutingCalls(from=2026-01-01,to=2026-01-02)", WorkloadTeamsPhone},
 		{"/v1.0/communications/callRecords", WorkloadTeamsCallRecords},
@@ -54,5 +61,15 @@ func TestClassifyWorkloadExportBeforeGeneral(t *testing.T) {
 	got := ClassifyWorkload("/v1.0/deviceManagement/reports/exportJobs('abc')")
 	if got != WorkloadIntuneExport {
 		t.Errorf("ClassifyWorkload(export path) = %q, want %q", got, WorkloadIntuneExport)
+	}
+}
+
+// TestClassifyWorkloadAdminTeamsBeforeTeams guards rule ordering: /admin/teams/
+// must stay on WorkloadDirectory rather than being matched by the /teams
+// substring rule (#1036).
+func TestClassifyWorkloadAdminTeamsBeforeTeams(t *testing.T) {
+	got := ClassifyWorkload("/v1.0/admin/teams/userConfigurations")
+	if got != WorkloadDirectory {
+		t.Errorf("ClassifyWorkload(admin teams path) = %q, want %q", got, WorkloadDirectory)
 	}
 }
