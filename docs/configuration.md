@@ -37,6 +37,9 @@ collectors, or network clients:
 - `source` must be unset or one of the exact values `graph`, `blob` or `eventhub`.
   Only collectors with that transport in the [collector reference](collectors.md)
   accept it. Setting `graph` explicitly on a collector without a source switch is an error.
+- `graph2otel check` rejects unknown `o365_activity.content_types` values before
+  building credentials. It also prints configuration warnings, including a backfill
+  lookback above the fixed emit horizon.
 
 Collector-name, interval, and source faults from YAML use paths such as
 `collectors["entra.directory_audits"].source` or
@@ -330,6 +333,29 @@ otlp:
   YAML** — it's documented here only to name the key. When `protocol` is not `stdout`,
   `instance_id` and `token` (or `token_file`) must be set together or neither: setting
   only one fails validation at startup instead of sending unauthenticated exports.
+
+For OTLP over HTTP, the exporters also read standard OpenTelemetry environment variables.
+Set them in the graph2otel process environment; certificate paths must be readable there.
+
+| Setting | Meaning |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base endpoint when `otlp.endpoint` is empty; `/v1/metrics` and `/v1/logs` are appended. |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Per-signal endpoint URLs, used as written when `otlp.endpoint` is empty. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Comma-separated `key=value` request headers. |
+| `OTEL_EXPORTER_OTLP_METRICS_HEADERS`, `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | Per-signal headers, replacing the common headers for that signal. |
+| `OTEL_EXPORTER_OTLP_CERTIFICATE` | PEM certificate file for server verification. |
+| `OTEL_EXPORTER_OTLP_METRICS_CERTIFICATE`, `OTEL_EXPORTER_OTLP_LOGS_CERTIFICATE` | Per-signal server certificate files. |
+| `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_KEY` | PEM client certificate and key files for mutual TLS. |
+| `OTEL_EXPORTER_OTLP_METRICS_CLIENT_CERTIFICATE`, `OTEL_EXPORTER_OTLP_METRICS_CLIENT_KEY` | Per-signal client certificate and key files for metrics. |
+| `OTEL_EXPORTER_OTLP_LOGS_CLIENT_CERTIFICATE`, `OTEL_EXPORTER_OTLP_LOGS_CLIENT_KEY` | Per-signal client certificate and key files for logs. |
+| `OTEL_EXPORTER_OTLP_COMPRESSION`, `OTEL_EXPORTER_OTLP_METRICS_COMPRESSION`, `OTEL_EXPORTER_OTLP_LOGS_COMPRESSION` | Compression: `gzip` or `none` (default). |
+| `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_EXPORTER_OTLP_METRICS_TIMEOUT` | Metrics export timeout in milliseconds, default `10000`; the metrics-specific value takes precedence. |
+
+Per-signal settings take precedence over their common counterparts. A non-empty
+`otlp.endpoint` takes precedence over the OpenTelemetry endpoint variables. When Grafana
+Cloud credentials are configured, their authorisation header replaces the OpenTelemetry
+header settings. Log exports have a `5m` timeout and retry budget, so the
+OpenTelemetry log timeout variables do not change it.
 
 ### `profiles`
 
