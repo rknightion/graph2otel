@@ -1073,3 +1073,196 @@ func TestRender_ThrottleHeadroomEmptyState(t *testing.T) {
 		})
 	}
 }
+
+func TestRender_MissingCapabilitiesAcrossRowShapes(t *testing.T) {
+	body := renderString(t, Status{
+		Service: ServiceInfo{Version: "0.1.0"},
+		Health:  healthHealthy,
+		Tenants: []TenantStatus{{
+			TenantID: "tenant-a",
+			Collectors: []CollectorStatus{
+				{
+					Name:      "enabled-blocked",
+					Enabled:   true,
+					Transport: string(telemetry.TransportGraph),
+					Availability: &CollectorAvailability{
+						State:               availability.StateBlocked,
+						Reason:              availability.ReasonPermissionDenied,
+						Transport:           telemetry.TransportGraph,
+						Limitations:         []availability.Limitation{"partial_scope"},
+						MissingCapabilities: []availability.MissingCapability{"cap_enabled_a", "cap_enabled_b"},
+					},
+				},
+				{
+					Name:      "enabled-missing-only",
+					Enabled:   true,
+					Transport: string(telemetry.TransportGraph),
+					Availability: &CollectorAvailability{
+						State:               availability.StateBlocked,
+						Transport:           telemetry.TransportGraph,
+						MissingCapabilities: []availability.MissingCapability{"cap_only"},
+					},
+				},
+				{
+					Name:      "covered-missing",
+					Enabled:   false,
+					Transport: string(telemetry.TransportGraph),
+					CoveredBy: &Coverage{
+						Collector: "blob-twin",
+						Transport: string(telemetry.TransportBlob),
+					},
+					Availability: &CollectorAvailability{
+						State:               availability.StateCovered,
+						Reason:              availability.ReasonCoveredByAlternative,
+						Transport:           telemetry.TransportGraph,
+						MissingCapabilities: []availability.MissingCapability{"cap_covered_a", "cap_covered_b"},
+					},
+				},
+				{
+					Name:      "skipped-missing",
+					Enabled:   false,
+					Transport: string(telemetry.TransportGraph),
+					Availability: &CollectorAvailability{
+						State:               availability.StateBlocked,
+						Reason:              availability.ReasonLicenseUnavailable,
+						Transport:           telemetry.TransportGraph,
+						MissingCapabilities: []availability.MissingCapability{"cap_skipped_a", "cap_skipped_b"},
+					},
+				},
+			},
+		}},
+	})
+
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	rowsByName := map[string]*html.Node{}
+	var findRows func(*html.Node, bool)
+	findRows = func(n *html.Node, inTenants bool) {
+		if n.Type == html.ElementNode {
+			if id, ok := htmlAttr(n, "id"); ok && id == "tenants" {
+				inTenants = true
+			}
+			if inTenants && n.Data == "tr" {
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					if c.Type == html.ElementNode && c.Data == "td" {
+						for gc := c.FirstChild; gc != nil; gc = gc.NextSibling {
+							if gc.Type == html.ElementNode && gc.Data == "code" {
+								rowsByName[htmlText(gc)] = n
+							}
+						}
+						break
+					}
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			findRows(c, inTenants)
+		}
+	}
+	findRows(doc, false)
+
+	cellTextAt := func(tr *html.Node, idx int) string {
+		i := 0
+		for c := tr.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && c.Data == "td" {
+				if i == idx {
+					return htmlText(c)
+				}
+				i++
+			}
+		}
+		return ""
+	}
+
+	enabledRow := rowsByName["enabled-blocked"]
+	if enabledRow == nil {
+		t.Fatal("missing enabled-blocked row")
+	}
+	if got := cellTextAt(enabledRow, 1); !strings.Contains(got, "permission_denied \u00b7 partial_scope \u00b7 missing: cap_enabled_a, cap_enabled_b \u00b7 via graph") {
+		t.Errorf("enabled-blocked state cell = %q, want missing capabilities detail", got)
+	}
+
+	missingOnlyRow := rowsByName["enabled-missing-only"]
+	if missingOnlyRow == nil {
+		t.Fatal("missing enabled-missing-only row")
+	}
+	var subText string
+	var findSub func(*html.Node)
+	findSub = func(n *html.Node) {
+		if n.Type == html.ElementNode && htmlHasClass(n, "sub") {
+			subText = htmlText(n)
+			return
+		}
+		for c := n.FirstChild; c != nil && subText == ""; c = c.NextSibling {
+			findSub(c)
+		}
+	}
+	findSub(missingOnlyRow)
+	if subText != "missing: cap_only \u00b7 via graph" {
+		t.Errorf("enabled-missing-only .sub = %q, want %q", subText, "missing: cap_only \u00b7 via graph")
+	}
+
+	coveredRow := rowsByName["covered-missing"]
+	if coveredRow == nil {
+		t.Fatal("missing covered-missing row")
+	}
+	if got := cellTextAt(coveredRow, 2); !strings.Contains(got, "covered_by_alternative \u00b7 missing: cap_covered_a, cap_covered_b") {
+		t.Errorf("covered-missing detail cell = %q, want missing capabilities detail", got)
+	}
+
+	skippedRow := rowsByName["skipped-missing"]
+	if skippedRow == nil {
+		t.Fatal("missing skipped-missing row")
+	}
+	if got := cellTextAt(skippedRow, 2); got != "license_unavailable \u00b7 missing: cap_skipped_a, cap_skipped_b \u00b7 via graph" {
+		t.Errorf("skipped-missing detail cell = %q, want %q", got, "license_unavailable \u00b7 missing: cap_skipped_a, cap_skipped_b \u00b7 via graph")
+	}
+}
+
+func TestRender_EmptyTenantPlaceholderAttribute(t *testing.T) {
+	body := renderString(t, Status{
+		Service: ServiceInfo{Version: "0.1.0"},
+		Health:  healthHealthy,
+		Tenants: []TenantStatus{{
+			TenantID: "tenant-empty",
+		}},
+	})
+
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	var placeholder *html.Node
+	var walk func(*html.Node, bool)
+	walk = func(n *html.Node, inTenantsTbody bool) {
+		if n.Type == html.ElementNode {
+			if id, ok := htmlAttr(n, "id"); ok && id == "tenants" {
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					walk(c, true)
+				}
+				return
+			}
+			if inTenantsTbody && n.Data == "tr" {
+				if v, ok := htmlAttr(n, "data-placeholder"); ok && v == "true" {
+					placeholder = n
+					return
+				}
+			}
+		}
+		for c := n.FirstChild; c != nil && placeholder == nil; c = c.NextSibling {
+			walk(c, inTenantsTbody)
+		}
+	}
+	walk(doc, false)
+
+	if placeholder == nil {
+		t.Fatal("missing empty-tenant placeholder <tr data-placeholder=\"true\">")
+	}
+	if got := htmlText(placeholder); !strings.Contains(got, "No collectors registered or skipped for this tenant.") {
+		t.Errorf("placeholder text = %q, want empty-tenant notice", got)
+	}
+}

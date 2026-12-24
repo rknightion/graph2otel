@@ -665,7 +665,7 @@
           {{if .Enabled}}
           <tr{{if and .HasRun (not .LastSuccess)}} class="t2o-row--alert"{{end}}>
             <td><code>{{.Name}}</code>{{with .State}}<span class="cursor mono" title="durable checkpoint cursor">{{if eq .Kind "blob"}}cursor {{.ByteOffset}}B &middot; {{.BlobsTracked}} blobs{{if .NewestBlob}} &middot; newest <code>{{.NewestBlob}}</code>{{end}}{{else}}{{if .Watermark}}watermark {{.Watermark}} &middot; {{.Staleness}} behind{{else}}cold start{{end}}{{if .SeenIDs}} &middot; {{.SeenIDs}} seen{{end}}{{if .InFlightJob}} &middot; job <code>{{.InFlightJob}}</code>{{end}}{{end}}</span>{{end}}</td>
-            <td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span><span class="sub">{{.Availability.Reason}}{{range .Availability.Limitations}} &middot; {{.}}{{end}}{{if .Transport}} &middot; <span title="resolved collector transport">via {{.Transport}}</span>{{end}}</span>{{else}}{{if not .HasRun}}<span class="badge pending">{{shapeFor "pending"}}starting</span>{{else if .LastSuccess}}<span class="badge ok">{{shapeFor "ok"}}ok</span>{{else}}<span class="badge err">{{shapeFor "err"}}failing</span>{{end}}{{if .Transport}}<span class="sub"><span title="ingest transport">via {{.Transport}}</span></span>{{end}}{{end}}</td>
+            <td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{$detail := availabilityDetail .Availability}}<span class="sub">{{$detail}}{{if .Transport}}{{if $detail}} &middot; {{end}}<span title="resolved collector transport">via {{.Transport}}</span>{{end}}</span>{{else}}{{if not .HasRun}}<span class="badge pending">{{shapeFor "pending"}}starting</span>{{else if .LastSuccess}}<span class="badge ok">{{shapeFor "ok"}}ok</span>{{else}}<span class="badge err">{{shapeFor "err"}}failing</span>{{end}}{{if .Transport}}<span class="sub"><span title="ingest transport">via {{.Transport}}</span></span>{{end}}{{end}}</td>
             <td class="num">{{.IntervalSec}}s</td>
             <td class="num">{{if .HasRun}}{{printf "%.0f" .SuccessRatePct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td>
             <td class="num">{{.Runs}}</td>
@@ -677,12 +677,12 @@
             <td class="err">{{if .LastError}}{{.LastError}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
           </tr>
           {{else if .CoveredBy}}
-          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{if .Transport}}<span class="sub"><span title="resolved collector transport">via {{.Transport}}</span></span>{{end}}{{else}}<span class="badge info">{{stateGlyph "covered"}}covered</span>{{end}}</td><td class="mono muted" colspan="9">collected via <code>{{.CoveredBy.Collector}}</code> <span title="covering collector transport">({{.CoveredBy.Transport}})</span>{{if .Availability}} &middot; {{.Availability.Reason}}{{range .Availability.Limitations}} &middot; {{.}}{{end}}{{else}} &middot; polled form off by design{{end}}</td></tr>
+          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{if .Transport}}<span class="sub"><span title="resolved collector transport">via {{.Transport}}</span></span>{{end}}{{else}}<span class="badge info">{{stateGlyph "covered"}}covered</span>{{end}}</td><td class="mono muted" colspan="9">collected via <code>{{.CoveredBy.Collector}}</code> <span title="covering collector transport">({{.CoveredBy.Transport}})</span>{{if .Availability}}{{$detail := availabilityDetail .Availability}}{{if $detail}} &middot; {{$detail}}{{end}}{{else}} &middot; polled form off by design{{end}}</td></tr>
           {{else}}
-          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{else}}<span class="badge {{skipBadgeClass .SkipCategory}}">{{skipGlyph .SkipCategory}}{{if .SkipCategory}}{{.SkipCategory}}{{else}}skipped{{end}}</span>{{end}}</td><td class="mono muted" colspan="9">{{if .Availability}}{{.Availability.Reason}}{{range .Availability.Limitations}} &middot; {{.}}{{end}}{{else}}skipped &mdash; {{.SkipReason}}{{end}}{{if .Transport}} &middot; <span title="{{if .Availability}}resolved collector transport{{else}}ingest transport{{end}}">via {{.Transport}}</span>{{end}}</td></tr>
+          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{else}}<span class="badge {{skipBadgeClass .SkipCategory}}">{{skipGlyph .SkipCategory}}{{if .SkipCategory}}{{.SkipCategory}}{{else}}skipped{{end}}</span>{{end}}</td><td class="mono muted" colspan="9">{{if .Availability}}{{availabilityDetail .Availability}}{{else}}skipped &mdash; {{.SkipReason}}{{end}}{{if .Transport}}{{if or (not .Availability) (availabilityDetail .Availability)}} &middot; {{end}}<span title="{{if .Availability}}resolved collector transport{{else}}ingest transport{{end}}">via {{.Transport}}</span>{{end}}</td></tr>
           {{end}}
         {{else}}
-          <tr><td colspan="11" class="muted">No collectors registered or skipped for this tenant.</td></tr>
+          <tr data-placeholder="true"><td colspan="11" class="muted">No collectors registered or skipped for this tenant.</td></tr>
         {{end}}
         </tbody>
       </table>
@@ -891,11 +891,34 @@ function morphChildren(host,next){
   for(var i=0;i<curKids.length;i++){ if(!morphNode(curKids[i],nextKids[i])) host.replaceChild(nextKids[i],curKids[i]); }
 }
 function relMs(ms){ var s=Math.round((Date.now()-ms)/1000); if(s<0)s=0; if(s<60)return s+'s ago'; if(s<3600)return Math.floor(s/60)+'m ago'; if(s<86400)return Math.floor(s/3600)+'h ago'; return Math.floor(s/86400)+'d ago'; }
+function rowText(node){
+  if(!node) return '';
+  if(node.nodeType===3) return node.nodeValue||'';
+  if(node.nodeType===8) return '';
+  if(node.nodeType===1){
+    var cls=(node.getAttribute&&node.getAttribute('class'))||(typeof node.className==='string'?node.className:'');
+    if(cls && (' '+cls+' ').indexOf(' ocount ')>-1) return '';
+  }
+  if(!node.childNodes || !node.childNodes.length) return node.textContent||'';
+  var out='';
+  for(var i=0;i<node.childNodes.length;i++) out+=rowText(node.childNodes[i]);
+  return out;
+}
 function applyFilter(){
   var input=document.getElementById('collectorFilter'); if(!input) return '';
-  var q=input.value.toLowerCase(), rows=document.querySelectorAll('#tenants table tbody tr'), shown=0;
-  for(var i=0;i<rows.length;i++){ var m=rows[i].textContent.toLowerCase().indexOf(q)>-1; rows[i].style.display=m?'':'none'; if(m) shown++; }
-  var summary=shown+' of '+rows.length;
+  var q=input.value.toLowerCase(), rows=document.querySelectorAll('#tenants table tbody tr'), shown=0, total=0;
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    if(r.getAttribute && r.getAttribute('data-placeholder')==='true'){
+      r.style.display=q===''?'':'none';
+      continue;
+    }
+    total++;
+    var m=rowText(r).toLowerCase().indexOf(q)>-1;
+    r.style.display=m?'':'none';
+    if(m) shown++;
+  }
+  var summary=shown+' of '+total;
   var c=document.getElementById('filterCount'); if(c) c.textContent=summary;
   return summary;
 }
@@ -1116,11 +1139,25 @@ function availabilityClass(state){
   if(state==='disabled')return 'muted';
   return 'pending';
 }
+function availabilityDetail(a){
+  if(!a) return '';
+  var parts=[];
+  if(a.reason) parts.push(a.reason);
+  if(a.limitations && a.limitations.length){
+    var lims=a.limitations.filter(Boolean);
+    if(lims.length) parts.push(lims.join(' · '));
+  }
+  if(a.missing_capabilities && a.missing_capabilities.length){
+    var caps=a.missing_capabilities.filter(Boolean);
+    if(caps.length) parts.push('missing: '+caps.join(', '));
+  }
+  return parts.join(' · ');
+}
 function appendAvailability(td,c){
   var a=c.availability; if(!a)return false;
   var st=a.state||'unknown';
   td.appendChild(badge(availabilityClass(st),st,stateGlyphId(st),st));
-  var detail=a.reason||''; if(a.limitations&&a.limitations.length)detail+=(detail?' · ':'')+a.limitations.join(' · ');
+  var detail=availabilityDetail(a);
   var sub=el('span',{'class':'sub'},detail);
   if(c.transport){ if(detail) sub.appendChild(document.createTextNode(' · ')); sub.appendChild(el('span',{'title':'resolved collector transport'},'via '+c.transport)); }
   td.appendChild(sub);
@@ -1155,7 +1192,7 @@ function collectorRow(c){
     if(!appendAvailability(cTd,c)) cTd.appendChild(badge('info','covered','i-arrows-split'));
     else { /* appendAvailability put the reason on the state line; the detail cell repeats it, so keep only the badge here */ while(cTd.childNodes.length>1) cTd.removeChild(cTd.lastChild); if(c.transport){ var cs=el('span',{'class':'sub'}); cs.appendChild(el('span',{'title':'resolved collector transport'},'via '+c.transport)); cTd.appendChild(cs); } }
     tr2.appendChild(cTd); var coveredTd=el('td',{'class':'mono muted','colspan':'9'}); coveredTd.appendChild(document.createTextNode('collected via ')); coveredTd.appendChild(el('code',null,c.covered_by.collector)); coveredTd.appendChild(document.createTextNode(' ')); coveredTd.appendChild(el('span',{'title':'covering collector transport'},'('+c.covered_by.transport+')'));
-    if(c.availability){ var cd=c.availability.reason||''; if(c.availability.limitations&&c.availability.limitations.length) cd+=(cd?' · ':'')+c.availability.limitations.join(' · '); if(cd) coveredTd.appendChild(document.createTextNode(' · '+cd)); } else coveredTd.appendChild(document.createTextNode(' · polled form off by design'));
+    if(c.availability){ var cd=availabilityDetail(c.availability); if(cd) coveredTd.appendChild(document.createTextNode(' · '+cd)); } else coveredTd.appendChild(document.createTextNode(' · polled form off by design'));
     tr2.appendChild(coveredTd); return tr2;
   }
   var tr3=el('tr'); tr3.appendChild(el('td')).appendChild(el('code',null,c.name)); var sTd=el('td',{'class':'sans'});
@@ -1163,7 +1200,7 @@ function collectorRow(c){
   else { var sc=skipClass(c.skip_category); sTd.appendChild(badge(sc,c.skip_category||'skipped',skipGlyphId(c.skip_category))); }
   tr3.appendChild(sTd);
   var skipTd=el('td',{'class':'mono muted','colspan':'9'});
-  if(c.availability){ var sd=c.availability.reason||''; if(c.availability.limitations&&c.availability.limitations.length) sd+=(sd?' · ':'')+c.availability.limitations.join(' · '); skipTd.textContent=sd; } else skipTd.textContent='skipped — '+(c.skip_reason||'');
+  if(c.availability){ skipTd.textContent=availabilityDetail(c.availability); } else skipTd.textContent='skipped — '+(c.skip_reason||'');
   if(c.transport){ if(skipTd.textContent)skipTd.appendChild(document.createTextNode(' · ')); skipTd.appendChild(el('span',{'title':c.availability?'resolved collector transport':'ingest transport'},'via '+c.transport)); }
   tr3.appendChild(skipTd); return tr3;
 }
@@ -1188,7 +1225,7 @@ function rebuildTenants(tenants){
     var table=el('table',{'class':'ctable'}); var thead=el('thead'); thead.innerHTML='<tr><th>Collector</th><th>State</th><th class="num">Interval</th><th class="num">Success</th><th class="num">Runs</th><th class="num">Failures</th><th class="num">Next run</th><th class="num">Duration</th><th>Recent</th><th>Staleness</th><th>Last error</th></tr>'; table.appendChild(thead);
     var tb=el('tbody');
     var cols=(t.collectors||[]);
-    if(!cols.length){ var tr0=el('tr'); tr0.appendChild(el('td',{'colspan':'11','class':'muted'},'No collectors registered or skipped for this tenant.')); tb.appendChild(tr0); }
+    if(!cols.length){ var tr0=el('tr',{'data-placeholder':'true'}); tr0.appendChild(el('td',{'colspan':'11','class':'muted'},'No collectors registered or skipped for this tenant.')); tb.appendChild(tr0); }
     else cols.forEach(function(c){ tb.appendChild(collectorRow(c)); });
     table.appendChild(tb); next.appendChild(table);
   });
