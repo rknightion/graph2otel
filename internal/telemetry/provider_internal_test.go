@@ -3,10 +3,19 @@ package telemetry
 import (
 	"context"
 	"encoding/base64"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/metric"
+	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -129,6 +138,91 @@ func TestGrafanaCloudHeaders(t *testing.T) {
 	}
 	if got := grafanaCloudHeaders(Options{}); got != nil {
 		t.Errorf("grafanaCloudHeaders with no credentials = %+v, want nil", got)
+	}
+}
+
+// TestOTLPEnvHeadersAndCAForHTTPExporters pins the documented direct-export
+// contract: when otlp.grafana_cloud is unset, the HTTP metric and log
+// exporters read OTEL_EXPORTER_OTLP_HEADERS (including URL-encoded spaces) and
+// OTEL_EXPORTER_OTLP_CERTIFICATE from the environment and deliver signals to a
+// TLS server whose certificate is trusted only via that CA file.
+func TestOTLPEnvHeadersAndCAForHTTPExporters(t *testing.T) {
+	var (
+		mu         sync.Mutex
+		gotHeaders = map[string]http.Header{}
+	)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotHeaders[r.URL.Path] = r.Header.Clone()
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	caPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: srv.Certificate().Raw,
+	})
+	caPath := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(caPath, caPEM, 0o600); err != nil {
+		t.Fatalf("WriteFile CA cert: %v", err)
+	}
+
+	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=Bearer%20env-token,X-Org-ID=tenant-alpha")
+	t.Setenv("OTEL_EXPORTER_OTLP_CERTIFICATE", caPath)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	metricExp, err := newMetricExporter(ctx, Options{
+		Protocol: "http",
+		Endpoint: srv.URL,
+	})
+	if err != nil {
+		t.Fatalf("newMetricExporter: %v", err)
+	}
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExp)))
+	t.Cleanup(func() { _ = mp.Shutdown(context.Background()) })
+
+	ctr, err := mp.Meter("test").Int64Counter("entra.test.counter")
+	if err != nil {
+		t.Fatalf("Int64Counter: %v", err)
+	}
+	ctr.Add(ctx, 1)
+	if err := mp.ForceFlush(ctx); err != nil {
+		t.Fatalf("metric ForceFlush: %v", err)
+	}
+
+	logExp, err := newLogExporter(ctx, Options{
+		Protocol: "http",
+		Endpoint: srv.URL,
+	})
+	if err != nil {
+		t.Fatalf("newLogExporter: %v", err)
+	}
+	lp := sdklog.NewLoggerProvider(sdklog.WithProcessor(sdklog.NewSimpleProcessor(logExp)))
+	t.Cleanup(func() { _ = lp.Shutdown(context.Background()) })
+
+	var rec log.Record
+	rec.SetBody(attribute.StringValue("hello"))
+	lp.Logger("test").Emit(ctx, rec)
+	if err := lp.ForceFlush(ctx); err != nil {
+		t.Fatalf("log ForceFlush: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	for _, path := range []string{"/v1/metrics", "/v1/logs"} {
+		hdrs, ok := gotHeaders[path]
+		if !ok {
+			t.Fatalf("server received no request on %s", path)
+		}
+		if got := hdrs.Get("Authorization"); got != "Bearer env-token" {
+			t.Errorf("%s Authorization = %q, want %q", path, got, "Bearer env-token")
+		}
+		if got := hdrs.Get("X-Org-Id"); got != "tenant-alpha" {
+			t.Errorf("%s X-Org-Id = %q, want %q", path, got, "tenant-alpha")
+		}
 	}
 }
 
