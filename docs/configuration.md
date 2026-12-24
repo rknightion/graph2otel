@@ -321,10 +321,15 @@ otlp:
   to the console instead of exporting over the network — the local-debugging path, and
   the only mode that's allowed to run with zero configured tenants.
 - `endpoint` — the OTLP receiver URL. Defaults to Grafana Cloud's US-central OTLP
-  gateway; override for another region or backend.
+  gateway; override for another region or backend. When set (non-empty), `http` requires
+  an `http://` or `https://` URL with a host, and `grpc` rejects `http://` and `https://`
+  URLs (so override the default HTTPS endpoint when using `grpc`; gRPC targets such as
+  `host:port` remain valid). Leave empty to fall back to `OTEL_EXPORTER_OTLP_ENDPOINT`.
 - `grafana_cloud.instance_id` / `.token` — Grafana Cloud OTLP auth. **`token` is a
   credential and must be set via `G2O_OTLP__GRAFANA_CLOUD__TOKEN`, never written into
-  YAML** — it's documented here only to name the key.
+  YAML** — it's documented here only to name the key. When `protocol` is not `stdout`,
+  `instance_id` and `token` (or `token_file`) must be set together or neither: setting
+  only one fails validation at startup instead of sending unauthenticated exports.
 
 ### `profiles`
 
