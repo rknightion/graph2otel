@@ -579,3 +579,165 @@ func TestValidateRejectsInvalidLogLevel(t *testing.T) {
 		t.Fatal("expected error for invalid log_level, got nil")
 	}
 }
+
+func TestValidateOTLP(t *testing.T) {
+	const tenantID = "4b8c18bd-2f9f-4227-af55-9f1061cf9c32"
+
+	tests := []struct {
+		name    string
+		mutate  func(*config.Config)
+		wantErr string
+	}{
+		{
+			name:   "default config with tenant is valid",
+			mutate: func(*config.Config) {},
+		},
+		{
+			name: "http with paired grafana_cloud credentials is valid",
+			mutate: func(c *config.Config) {
+				c.OTLP.GrafanaCloud.InstanceID = "12345"
+				c.OTLP.GrafanaCloud.Token = config.Secret("glc_test_token")
+			},
+		},
+		{
+			name: "grpc with host:port is valid",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "grpc"
+				c.OTLP.Endpoint = "example.test:4317"
+			},
+		},
+		{
+			name: "grpc with dns target and paired credentials is valid",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "grpc"
+				c.OTLP.Endpoint = "dns:///example.test:4317"
+				c.OTLP.GrafanaCloud.InstanceID = "12345"
+				c.OTLP.GrafanaCloud.Token = config.Secret("glc_test_token")
+			},
+		},
+		{
+			name: "http with empty endpoint is valid",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "http"
+				c.OTLP.Endpoint = ""
+			},
+		},
+		{
+			name: "grpc with empty endpoint is valid",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "grpc"
+				c.OTLP.Endpoint = ""
+			},
+		},
+		{
+			name: "stdout ignores default endpoint and unpaired credentials",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "stdout"
+				c.OTLP.GrafanaCloud.InstanceID = "12345"
+			},
+		},
+		{
+			name: "http rejects instance_id without token",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "http"
+				c.OTLP.GrafanaCloud.InstanceID = "12345"
+			},
+			wantErr: "otlp.grafana_cloud.token",
+		},
+		{
+			name: "http rejects token without instance_id",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "http"
+				c.OTLP.GrafanaCloud.Token = config.Secret("glc_test_token")
+			},
+			wantErr: "otlp.grafana_cloud.instance_id",
+		},
+		{
+			name: "grpc rejects instance_id without token",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "grpc"
+				c.OTLP.Endpoint = "example.test:4317"
+				c.OTLP.GrafanaCloud.InstanceID = "12345"
+			},
+			wantErr: "otlp.grafana_cloud.token",
+		},
+		{
+			name: "grpc rejects token without instance_id",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "grpc"
+				c.OTLP.Endpoint = "example.test:4317"
+				c.OTLP.GrafanaCloud.Token = config.Secret("glc_test_token")
+			},
+			wantErr: "otlp.grafana_cloud.instance_id",
+		},
+		{
+			name: "grpc rejects default HTTPS endpoint",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "grpc"
+			},
+			wantErr: "otlp.endpoint",
+		},
+		{
+			name: "grpc rejects http:// endpoint",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "grpc"
+				c.OTLP.Endpoint = "http://example.test:4317"
+			},
+			wantErr: "otlp.endpoint",
+		},
+		{
+			name: "http rejects host:port without scheme",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "http"
+				c.OTLP.Endpoint = "example.test:4318"
+			},
+			wantErr: "otlp.endpoint",
+		},
+		{
+			name: "http rejects URL without host",
+			mutate: func(c *config.Config) {
+				c.OTLP.Protocol = "http"
+				c.OTLP.Endpoint = "https:///otlp"
+			},
+			wantErr: "otlp.endpoint",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.Tenants = []config.TenantConfig{{TenantID: tenantID}}
+			tc.mutate(cfg)
+
+			err := cfg.Validate()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("Validate() = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("Validate() = nil, want error naming %q", tc.wantErr)
+			}
+			if !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("Validate() error = %q, want substring %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateOTLP_LoadedTokenFileWithoutInstanceIDRejected(t *testing.T) {
+	tokenPath := writeSecretFile(t, "glc_from_file\n")
+	cfgPath := writeTemp(t, "otlp:\n  protocol: http\n  grafana_cloud:\n    token_file: "+tokenPath+"\ntenants:\n  - tenant_id: 4b8c18bd-2f9f-4227-af55-9f1061cf9c32\n")
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		t.Fatalf("Load() = %v", err)
+	}
+	err = cfg.Validate()
+	if err == nil {
+		t.Fatal("Validate() = nil, want error for token_file without instance_id")
+	}
+	if !strings.Contains(err.Error(), "otlp.grafana_cloud.instance_id") {
+		t.Fatalf("Validate() error = %q, want otlp.grafana_cloud.instance_id", err)
+	}
+}

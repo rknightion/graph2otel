@@ -336,3 +336,51 @@ func TestDispatch_FallsThroughToRun(t *testing.T) {
 		t.Errorf("stdout = %q, want %q", got, want)
 	}
 }
+
+func TestDispatch_Check_PrintsBackfillWarning(t *testing.T) {
+	path := writeTempConfig(t, `
+otlp:
+  protocol: stdout
+backfill:
+  initial_lookback: 200h
+`)
+	var stdout, stderr bytes.Buffer
+	code := dispatch(context.Background(), []string{"check", "-config", path}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("dispatch(check) = %d, want 0; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "backfill.initial_lookback") {
+		t.Errorf("stderr = %q, want backfill.initial_lookback warning", stderr.String())
+	}
+}
+
+func TestDispatch_Check_RejectsUnknownO365ContentType(t *testing.T) {
+	origBuild := buildTenantAuths
+	buildTenantAuths = func([]config.TenantConfig) ([]*auth.TenantAuth, error) {
+		return nil, errors.New("buildTenantAuths must not be called before O365 content_types validation")
+	}
+	t.Cleanup(func() { buildTenantAuths = origBuild })
+
+	path := writeTempConfig(t, `
+otlp:
+  protocol: stdout
+backfill:
+  initial_lookback: 200h
+tenants:
+  - tenant_id: 00000000-0000-0000-0000-000000000001
+    o365_activity:
+      content_types: ["Audit.Bogus"]
+`)
+	var stdout, stderr bytes.Buffer
+	code := dispatch(context.Background(), []string{"check", "-config", path}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("dispatch(check) = %d, want 1; stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	got := stderr.String()
+	if !strings.Contains(got, "backfill.initial_lookback") {
+		t.Errorf("stderr = %q, want backfill.initial_lookback warning", got)
+	}
+	if !strings.Contains(got, "tenants[0]") || !strings.Contains(got, "unknown content type") {
+		t.Errorf("stderr = %q, want tenants[0] and unknown content type error", got)
+	}
+}
