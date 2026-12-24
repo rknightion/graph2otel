@@ -126,6 +126,13 @@ jobs:
         if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
         run: just tools-check
 
+      # third_party/ holds the two pinned OTLP/HTTP exporter forks. Prove they
+      # match upstream except for the declared patch files, and vet + test -race
+      # both nested modules.
+      - name: verify + test the OTLP HTTP forks
+        if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
+        run: just forks-check
+
       - name: Verify tree proof and fallback behavior
         run: uv run --locked python -B -m unittest discover -s .github -p test_ci_tree_reuse.py
 
@@ -151,6 +158,9 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
           just-version: '1.60.0'
+
+      - name: justfile format check
+        run: just --fmt --check
 
       # gofmt/goimports are enforced here via the `formatters` block in
       # .golangci.yml, so there is no separate gofmt step.

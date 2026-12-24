@@ -622,9 +622,15 @@ func newLogExporterWithTransport(
 		}
 		return stdoutlog.New(stdoutlog.WithWriter(w))
 	case "", "http":
-		o := []otlploghttp.Option{otlploghttp.WithRetry(otlploghttp.RetryConfig{
-			Enabled: true, InitialInterval: 5 * time.Second, MaxInterval: 30 * time.Second, MaxElapsedTime: logExportTimeout,
-		})}
+		o := []otlploghttp.Option{
+			// Upstream otlploghttp applies WithTimeout across the entire retry
+			// loop (default 10s), so match logExportTimeout here to keep the
+			// five-minute retry budget supplied by logQueue.send.
+			otlploghttp.WithTimeout(logExportTimeout),
+			otlploghttp.WithRetry(otlploghttp.RetryConfig{
+				Enabled: true, InitialInterval: 5 * time.Second, MaxInterval: 30 * time.Second, MaxElapsedTime: logExportTimeout,
+			}),
+		}
 		if transport != nil {
 			o = append(o, otlploghttp.WithRequestObserver(otlpHTTPRequestObserver{}))
 		}
@@ -636,9 +642,14 @@ func newLogExporterWithTransport(
 		}
 		return otlploghttp.New(ctx, o...)
 	case "grpc":
-		o := []otlploggrpc.Option{otlploggrpc.WithRetry(otlploggrpc.RetryConfig{
-			Enabled: true, InitialInterval: 5 * time.Second, MaxInterval: 30 * time.Second, MaxElapsedTime: logExportTimeout,
-		})}
+		o := []otlploggrpc.Option{
+			// Upstream otlploggrpc applies WithTimeout across the entire retry
+			// loop (default 10s), so match logExportTimeout here as well.
+			otlploggrpc.WithTimeout(logExportTimeout),
+			otlploggrpc.WithRetry(otlploggrpc.RetryConfig{
+				Enabled: true, InitialInterval: 5 * time.Second, MaxInterval: 30 * time.Second, MaxElapsedTime: logExportTimeout,
+			}),
+		}
 		if transport != nil {
 			o = append(o, otlploggrpc.WithDialOption(otlpGRPCDialOptions(otlpSignalLogs)...))
 		}
