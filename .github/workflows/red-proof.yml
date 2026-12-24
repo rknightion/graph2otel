@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   proof:
-    uses: rknightion/.github/.github/workflows/red-proof.yml@848b7e8bd695d80eee75a85dab9ed7deb7db140f # v1.64.3
+    uses: rknightion/.github/.github/workflows/red-proof.yml@296391240ac63a6a9b2d9a1682ff0fe0d96e04f6 # v1.65.0
     with:
       runtime: go
       ref: ${{ inputs.ref }}
