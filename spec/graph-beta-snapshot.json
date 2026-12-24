@@ -22,6 +22,11 @@
       "resolution": "model"
     },
     {
+      "path": "/deviceManagement/androidManagedStoreAccountEnterpriseSettings",
+      "type": "microsoft.graph.androidManagedStoreAccountEnterpriseSettings",
+      "resolution": "model"
+    },
+    {
       "path": "/deviceManagement/autopilotEvents",
       "type": "microsoft.graph.deviceManagementAutopilotEvent",
       "resolution": "model"
@@ -245,6 +250,11 @@
       "path": "/deviceManagement/userExperienceAnalyticsAnomalySeverityOverview",
       "type": "microsoft.graph.userExperienceAnalyticsAnomalySeverityOverview",
       "resolution": "unmodeled"
+    },
+    {
+      "path": "/deviceManagement/userExperienceAnalyticsAppHealthDevicePerformance",
+      "type": "microsoft.graph.userExperienceAnalyticsAppHealthDevicePerformance",
+      "resolution": "model"
     },
     {
       "path": "/deviceManagement/userExperienceAnalyticsBaselines",
@@ -479,6 +489,7 @@
         "agentIdentity",
         "agentIdentityBlueprintPrincipal",
         "agentUser",
+        "discoveredAgentIdentity",
         "unknownFutureValue",
         "user"
       ]
@@ -529,6 +540,63 @@
         "unknown",
         "unknownFutureValue"
       ]
+    },
+    "microsoft.graph.androidEnrollmentCompanyCode": {
+      "kind": "ComplexType",
+      "properties": {
+        "enrollmentToken": "Edm.String",
+        "qrCodeContent": "Edm.String",
+        "qrCodeImage": "microsoft.graph.mimeContent"
+      }
+    },
+    "microsoft.graph.androidManagedStoreAccountAppSyncStatus": {
+      "kind": "EnumType",
+      "members": [
+        "androidForWorkApiError",
+        "credentialsNotValid",
+        "managementServiceError",
+        "none",
+        "success",
+        "unknownError"
+      ]
+    },
+    "microsoft.graph.androidManagedStoreAccountBindStatus": {
+      "kind": "EnumType",
+      "members": [
+        "bound",
+        "boundAndValidated",
+        "notBound",
+        "unbinding"
+      ]
+    },
+    "microsoft.graph.androidManagedStoreAccountEnrollmentTarget": {
+      "kind": "EnumType",
+      "members": [
+        "all",
+        "none",
+        "targeted",
+        "targetedAsEnrollmentRestrictions"
+      ]
+    },
+    "microsoft.graph.androidManagedStoreAccountEnterpriseSettings": {
+      "kind": "EntityType",
+      "base_type": "microsoft.graph.entity",
+      "properties": {
+        "androidDeviceOwnerFullyManagedEnrollmentEnabled": "Edm.Boolean",
+        "bindStatus": "microsoft.graph.androidManagedStoreAccountBindStatus",
+        "companyCodes": "Collection(microsoft.graph.androidEnrollmentCompanyCode)",
+        "deviceOwnerManagementEnabled": "Edm.Boolean",
+        "enrollmentTarget": "microsoft.graph.androidManagedStoreAccountEnrollmentTarget",
+        "googleEnterpriseId": "Edm.String",
+        "lastAppSyncDateTime": "Edm.DateTimeOffset",
+        "lastAppSyncStatus": "microsoft.graph.androidManagedStoreAccountAppSyncStatus",
+        "lastModifiedDateTime": "Edm.DateTimeOffset",
+        "managedGooglePlayEnterpriseType": "microsoft.graph.managedGooglePlayEnterpriseType",
+        "managedGooglePlayInitialScopeTagIds": "Collection(Edm.String)",
+        "ownerOrganizationName": "Edm.String",
+        "ownerUserPrincipalName": "Edm.String",
+        "targetGroupIds": "Collection(Edm.String)"
+      }
     },
     "microsoft.graph.apiApplication": {
       "kind": "ComplexType",
@@ -585,11 +653,15 @@
         "disabledByMicrosoftStatus": "Edm.String",
         "displayName": "Edm.String",
         "groupMembershipClaims": "Edm.String",
+        "idJag": "microsoft.graph.idJagApplicationConfiguration",
+        "identifierUriConfiguration": "microsoft.graph.applicationIdentifierUriConfiguration",
         "identifierUris": "Collection(Edm.String)",
         "info": "microsoft.graph.informationalUrl",
         "isDeviceOnlyAuthSupported": "Edm.Boolean",
         "isDisabled": "Edm.Boolean",
         "isFallbackPublicClient": "Edm.Boolean",
+        "isHardDeleteProtectionEnabled": "Edm.Boolean",
+        "isSingleInstance": "Edm.Boolean",
         "keyCredentials": "Collection(microsoft.graph.keyCredential)",
         "logo": "Edm.Stream",
         "managerApplications": "Collection(Edm.Guid)",
@@ -627,6 +699,13 @@
         "synchronization": "microsoft.graph.synchronization",
         "tokenIssuancePolicies": "Collection(microsoft.graph.tokenIssuancePolicy)",
         "tokenLifetimePolicies": "Collection(microsoft.graph.tokenLifetimePolicy)"
+      }
+    },
+    "microsoft.graph.applicationIdentifierUriConfiguration": {
+      "kind": "ComplexType",
+      "properties": {
+        "idJag": "microsoft.graph.idJagIdentifierUriConfiguration",
+        "saml": "microsoft.graph.samlIdentifierUriConfiguration"
       }
     },
     "microsoft.graph.applicationKeyOrigin": {
@@ -699,6 +778,8 @@
       "kind": "ComplexType",
       "properties": {
         "blockAzureADGraphAccess": "Edm.Boolean",
+        "coopEnforcement": "Edm.Boolean",
+        "extendRefreshTokenLifetime": "Edm.Boolean",
         "removeUnverifiedEmailClaim": "Edm.Boolean",
         "requireClientServicePrincipal": "Edm.Boolean"
       }
@@ -726,6 +807,15 @@
       "properties": {
         "detail": "Edm.String",
         "requirementProvider": "microsoft.graph.requirementProvider"
+      }
+    },
+    "microsoft.graph.blastRadiusRisk": {
+      "kind": "ComplexType",
+      "properties": {
+        "riskIndicators": "Collection(Edm.String)",
+        "riskLevel": "microsoft.graph.riskLevel",
+        "riskRecommendations": "Collection(microsoft.graph.riskRecommendation)",
+        "riskUrl": "Edm.String"
       }
     },
     "microsoft.graph.certificateIssuanceStates": {
@@ -789,6 +879,7 @@
       "base_type": "microsoft.graph.entity",
       "properties": {
         "createdDateTime": "Edm.DateTimeOffset",
+        "deletedDateTime": "Edm.DateTimeOffset",
         "description": "Edm.String",
         "displayName": "Edm.String",
         "email": "Edm.String",
@@ -807,12 +898,14 @@
         "allMembers": "Collection(microsoft.graph.conversationMember)",
         "enabledApps": "Collection(microsoft.graph.teamsApp)",
         "filesFolder": "microsoft.graph.driveItem",
+        "joinRequests": "Collection(microsoft.graph.channelJoinRequest)",
         "joinedUsers": "Collection(microsoft.graph.conversationMember)",
         "members": "Collection(microsoft.graph.conversationMember)",
         "messages": "Collection(microsoft.graph.chatMessage)",
         "planner": "microsoft.graph.teamsChannelPlanner",
         "sharedWithTeams": "Collection(microsoft.graph.sharedWithChannelTeamInfo)",
-        "tabs": "Collection(microsoft.graph.teamsTab)"
+        "tabs": "Collection(microsoft.graph.teamsTab)",
+        "tags": "Collection(microsoft.graph.teamworkChannelTag)"
       }
     },
     "microsoft.graph.channelLayoutType": {
@@ -829,6 +922,7 @@
         "private",
         "shared",
         "standard",
+        "unTyped",
         "unknownFutureValue"
       ]
     },
@@ -931,6 +1025,15 @@
         "versions": "Collection(microsoft.graph.cloudCertificationAuthorityVersion)"
       }
     },
+    "microsoft.graph.cloudCertificationAuthorityCertificateAlgorithm": {
+      "kind": "EnumType",
+      "members": [
+        "ecc",
+        "rsa",
+        "unknown",
+        "unknownFutureValue"
+      ]
+    },
     "microsoft.graph.cloudCertificationAuthorityCertificateKeySize": {
       "kind": "EnumType",
       "members": [
@@ -968,6 +1071,8 @@
       "kind": "EntityType",
       "base_type": "microsoft.graph.entity",
       "properties": {
+        "certificateAlgorithm": "microsoft.graph.cloudCertificationAuthorityCertificateAlgorithm",
+        "certificateKeySize": "microsoft.graph.cloudCertificationAuthorityCertificateKeySize",
         "certificateStatus": "microsoft.graph.cloudCertificationAuthorityLeafCertificateStatus",
         "certificationAuthorityIssuerUri": "Edm.String",
         "certificationAuthorityVersionNumber": "Edm.Int32",
@@ -976,6 +1081,7 @@
         "deviceName": "Edm.String",
         "devicePlatform": "Edm.String",
         "extendedKeyUsages": "Collection(Edm.String)",
+        "hashingAlgorithm": "microsoft.graph.cloudCertificationAuthorityHashingAlgorithm",
         "issuerId": "Edm.String",
         "issuerName": "Edm.String",
         "keyUsages": "Collection(Edm.String)",
@@ -1830,6 +1936,15 @@
         "qualityUpdateRelease": "Edm.String"
       }
     },
+    "microsoft.graph.exposureRisk": {
+      "kind": "ComplexType",
+      "properties": {
+        "riskIndicators": "Collection(Edm.String)",
+        "riskLevel": "microsoft.graph.riskLevel",
+        "riskRecommendations": "Collection(microsoft.graph.riskRecommendation)",
+        "riskUrl": "Edm.String"
+      }
+    },
     "microsoft.graph.extendedKeyUsage": {
       "kind": "ComplexType",
       "properties": {
@@ -1948,6 +2063,13 @@
         "tpmVersion": "Edm.String",
         "wifiMac": "Edm.String",
         "wiredIPv4Addresses": "Collection(Edm.String)"
+      }
+    },
+    "microsoft.graph.idJagApplicationConfiguration": {
+      "kind": "ComplexType",
+      "properties": {
+        "client": "microsoft.graph.idJagClientConfiguration",
+        "resourceAuthorizationServer": "microsoft.graph.idJagResourceAuthorizationServerConfiguration"
       }
     },
     "microsoft.graph.identity": {
@@ -2234,6 +2356,15 @@
         "secured",
         "unknown",
         "unresponsive"
+      ]
+    },
+    "microsoft.graph.managedGooglePlayEnterpriseType": {
+      "kind": "EnumType",
+      "members": [
+        "enterpriseTypeUnspecified",
+        "managedGoogleDomain",
+        "managedGooglePlayAccountsEnterprise",
+        "unknownFutureValue"
       ]
     },
     "microsoft.graph.managedIdentity": {
@@ -2684,6 +2815,7 @@
     "microsoft.graph.networkaccess.trafficForwardingType": {
       "kind": "EnumType",
       "members": [
+        "entra",
         "internet",
         "m365",
         "private",
@@ -2709,6 +2841,15 @@
         "name": "Edm.String"
       }
     },
+    "microsoft.graph.nistClassification": {
+      "kind": "ComplexType",
+      "properties": {
+        "category": "Edm.String",
+        "description": "Edm.String",
+        "function": "Edm.String",
+        "name": "Edm.String"
+      }
+    },
     "microsoft.graph.onPremisesPublishing": {
       "kind": "ComplexType",
       "properties": {
@@ -2721,6 +2862,7 @@
         "isAccessibleViaZTNAClient": "Edm.Boolean",
         "isBackendCertificateValidationEnabled": "Edm.Boolean",
         "isContinuousAccessEvaluationEnabled": "Edm.Boolean",
+        "isDeviceAccessEnabled": "Edm.Boolean",
         "isDnsResolutionEnabled": "Edm.Boolean",
         "isHttpOnlyCookieEnabled": "Edm.Boolean",
         "isOnPremPublishingEnabled": "Edm.Boolean",
@@ -2921,9 +3063,13 @@
         "actionSteps": "Collection(microsoft.graph.actionStep)",
         "benefits": "Edm.String",
         "category": "microsoft.graph.recommendationCategory",
+        "categoryGroup": "microsoft.graph.recommendationCategoryGroup",
+        "completedBySystemDateTime": "Edm.DateTimeOffset",
+        "completedByUserDateTime": "Edm.DateTimeOffset",
         "createdDateTime": "Edm.DateTimeOffset",
         "currentScore": "Edm.Double",
         "displayName": "Edm.String",
+        "failedReviewDateTime": "Edm.DateTimeOffset",
         "featureAreas": "Collection(microsoft.graph.recommendationFeatureAreas)",
         "impactStartDateTime": "Edm.DateTimeOffset",
         "impactType": "Edm.String",
@@ -2932,16 +3078,21 @@
         "lastModifiedBy": "Edm.String",
         "lastModifiedDateTime": "Edm.DateTimeOffset",
         "maxScore": "Edm.Double",
+        "needsMoreActionResourceCount": "Edm.Int32",
+        "nistClassifications": "Collection(microsoft.graph.nistClassification)",
         "postponeUntilDateTime": "Edm.DateTimeOffset",
         "priority": "microsoft.graph.recommendationPriority",
         "recommendationType": "microsoft.graph.recommendationType",
         "releaseType": "Edm.String",
+        "remediatedDateTime": "Edm.DateTimeOffset",
         "remediationImpact": "Edm.String",
         "requiredLicenses": "microsoft.graph.requiredLicenses",
-        "status": "microsoft.graph.recommendationStatus"
+        "status": "microsoft.graph.recommendationStatus",
+        "statusModifiedDateTime": "Edm.DateTimeOffset"
       },
       "navigation_properties": {
-        "impactedResources": "Collection(microsoft.graph.impactedResource)"
+        "impactedResources": "Collection(microsoft.graph.impactedResource)",
+        "tags": "Collection(microsoft.graph.recommendationTag)"
       }
     },
     "microsoft.graph.recommendationCategory": {
@@ -2950,6 +3101,18 @@
         "identityBestPractice",
         "identitySecureScore",
         "mdiSecureScore",
+        "unknownFutureValue"
+      ]
+    },
+    "microsoft.graph.recommendationCategoryGroup": {
+      "kind": "EnumType",
+      "members": [
+        "defenderForIdentity",
+        "detectAndRespondToThreats",
+        "enforceLeastPrivilege",
+        "governAppsCredentialsAndAgents",
+        "hardenInfrastructure",
+        "strengthenAuthentication",
         "unknownFutureValue"
       ]
     },
@@ -2969,9 +3132,11 @@
     "microsoft.graph.recommendationPriority": {
       "kind": "EnumType",
       "members": [
+        "critical",
         "high",
         "low",
-        "medium"
+        "medium",
+        "unknownFutureValue"
       ]
     },
     "microsoft.graph.recommendationStatus": {
@@ -2982,6 +3147,7 @@
         "completedBySystem",
         "completedByUser",
         "dismissed",
+        "needsMoreAction",
         "planned",
         "postponed",
         "riskAccepted",
@@ -3075,6 +3241,7 @@
         "microsoftEntraIdGovernance",
         "microsoftEntraIdP1",
         "microsoftEntraIdP2",
+        "microsoftEntraSuite",
         "microsoftEntraWorkloadId",
         "notApplicable",
         "unknownFutureValue"
@@ -3103,6 +3270,7 @@
         "adminDismissedRiskForSignIn",
         "adminGeneratedTemporaryPassword",
         "aiConfirmedSigninSafe",
+        "aiElevatedAccountRisk",
         "hidden",
         "m365DAdminDismissedDetection",
         "microsoftRevokedSessions",
@@ -3110,6 +3278,7 @@
         "unknownFutureValue",
         "userChangedPasswordOnPremises",
         "userPassedMFADrivenByRiskBasedPolicy",
+        "userPassedVerifiedIdDrivenByRiskBasedPolicy",
         "userPerformedSecuredPasswordChange",
         "userPerformedSecuredPasswordReset"
       ]
@@ -3132,6 +3301,7 @@
         "low",
         "medium",
         "none",
+        "notEvaluated",
         "unknownFutureValue"
       ]
     },
@@ -3151,16 +3321,26 @@
       "kind": "EntityType",
       "base_type": "microsoft.graph.entity",
       "properties": {
+        "additionalInfo": "Edm.String",
         "agentDisplayName": "Edm.String",
+        "agentPlatform": "Edm.String",
+        "agentTypeId": "Edm.String",
+        "associatedUserId": "Edm.String",
+        "blastRadiusRisk": "microsoft.graph.blastRadiusRisk",
         "blueprintId": "Edm.String",
+        "deviceId": "Edm.String",
+        "exposureRisk": "microsoft.graph.exposureRisk",
         "identityType": "microsoft.graph.agentIdentityType",
         "isDeleted": "Edm.Boolean",
         "isEnabled": "Edm.Boolean",
         "isProcessing": "Edm.Boolean",
+        "machineId": "Edm.String",
         "riskDetail": "microsoft.graph.riskDetail",
         "riskLastModifiedDateTime": "Edm.DateTimeOffset",
         "riskLevel": "microsoft.graph.riskLevel",
-        "riskState": "microsoft.graph.riskState"
+        "riskState": "microsoft.graph.riskState",
+        "runtimeRisk": "microsoft.graph.runtimeRisk",
+        "sources": "Collection(Edm.String)"
       }
     },
     "microsoft.graph.runAsAccountType": {
@@ -3180,6 +3360,14 @@
         "success",
         "unknown"
       ]
+    },
+    "microsoft.graph.runtimeRisk": {
+      "kind": "ComplexType",
+      "properties": {
+        "alerts": "Collection(microsoft.graph.riskAlert)",
+        "riskLevel": "microsoft.graph.riskLevel",
+        "riskUrl": "Edm.String"
+      }
     },
     "microsoft.graph.security.appCategory": {
       "kind": "EnumType",
@@ -3244,13 +3432,16 @@
       "base_type": "microsoft.graph.entity",
       "properties": {
         "administrativeUnitIdFilters": "Collection(Edm.String)",
+        "approximateReturnedRecordCount": "Edm.Int64",
         "displayName": "Edm.String",
         "filterEndDateTime": "Edm.DateTimeOffset",
         "filterStartDateTime": "Edm.DateTimeOffset",
         "ipAddressFilters": "Collection(Edm.String)",
+        "isRecordCountLimitExceeded": "Edm.Boolean",
         "keywordFilter": "Edm.String",
         "objectIdFilters": "Collection(Edm.String)",
         "operationFilters": "Collection(Edm.String)",
+        "recordCountLimit": "Edm.Int64",
         "recordTypeFilters": "Collection(microsoft.graph.security.auditLogRecordType)",
         "serviceFilters": "Collection(Edm.String)",
         "status": "microsoft.graph.security.auditLogQueryStatus",
@@ -3293,12 +3484,14 @@
       "kind": "EnumType",
       "members": [
         "A365AIExecuteTool",
+        "A365AIGuardrail",
         "A365AIInferenceCall",
         "A365AIInvokeAgent",
         "A365AIRunSummary",
         "A365SpanOutputs",
         "AIAppInteraction",
         "AIExecuteTool",
+        "AIGuardrail",
         "AIInferenceCall",
         "AIInteractionsChangeNotification",
         "AIInteractionsExport",
@@ -3358,6 +3551,7 @@
         "CMImprovementActionChange",
         "CPSOperation",
         "CRM",
+        "CSCContentMetadata",
         "CallActivityEvent",
         "Campaign",
         "Case",
@@ -3372,6 +3566,9 @@
         "CdpOcrBillingRecord",
         "CdpOcrCostEstimatorRecord",
         "CdpResourceScopeChangeEvent",
+        "CloudSecurityConnector",
+        "CloudSecurityEnablement",
+        "CloudSecurityManagement",
         "CloudUpdateDeviceConfig",
         "CloudUpdateProfileConfig",
         "CloudUpdateTenantConfig",
@@ -3390,6 +3587,8 @@
         "ComplianceDLPSharePoint",
         "ComplianceDLPSharePointClassification",
         "ComplianceDLPSharePointClassificationExtended",
+        "ComplianceEndpointEvaluationIncomplete",
+        "ComplianceEvaluationIncomplete",
         "CompliancePolicyGradingSharePoint",
         "ComplianceSettingsChange",
         "ComplianceSitGradingSharePoint",
@@ -3412,14 +3611,18 @@
         "CrossTenantAccessPolicy",
         "CustomerKeyServiceEncryption",
         "DLPEndpoint",
+        "DSPMAdminActivity",
         "DataCatalogAccessRequests",
         "DataCenterSecurityCmdlet",
         "DataGovernance",
         "DataInsightsRestApiAudit",
         "DataSecurityInvestigation",
         "DataShareOperation",
+        "DefenderAutomationRule",
         "DefenderCaseManagement",
         "DefenderExpertsforXDRAdmin",
+        "DefenderGeneratedPlaybook",
+        "DefenderIntegration",
         "DefenderPreviewFeatures",
         "DefenderSecurityForAIConfiguration",
         "DeleteCopilotPlugin",
@@ -3440,6 +3643,7 @@
         "DragonCopilotClinicalData",
         "DragonCopilotSession",
         "Dynamics365BusinessCentral",
+        "ECSContentMetadata",
         "EHRConnector",
         "EduDataLakeDownloadOperation",
         "EnableCopilotPlugin",
@@ -3471,6 +3675,7 @@
         "FilteringPostMailDeliveryAction",
         "FilteringRuleHits",
         "FilteringRuntimeInfo",
+        "FilteringTeamsMessageFileInfo",
         "FilteringTeamsMetadata",
         "FilteringTeamsPostDeliveryAction",
         "FilteringTeamsUrlInfo",
@@ -3504,6 +3709,7 @@
         "MAPGPolicy",
         "MAPGRemediation",
         "MCASAlerts",
+        "MCSRawEmailContentMetadata",
         "MDAAudit",
         "MDADataSecuritySignal",
         "MDASH",
@@ -3515,6 +3721,7 @@
         "MDCRegulatoryComplianceStandards",
         "MDCSecurityConnectors",
         "MDCUsageEvent",
+        "MESRawEmailContentMetadata",
         "MIPLabel",
         "MS365DCustomDetection",
         "MS365DIncident",
@@ -3526,6 +3733,7 @@
         "MSDERolesSettings",
         "MSPVectorSearchContentMetadata",
         "MSTIC",
+        "MTPContentMetadata",
         "MailSubmission",
         "ManagedTenants",
         "MeshWorlds",
@@ -3543,11 +3751,14 @@
         "MicrosoftGraphDataConnectOperation",
         "MicrosoftManagedServicePlatform",
         "MicrosoftPurview",
+        "MicrosoftSecurityForAIConfiguration",
+        "MicrosoftSecurityForAIRealTimeProtection",
         "MicrosoftStream",
         "MicrosoftTeams",
         "MicrosoftTeamsAdmin",
         "MicrosoftTeamsAnalytics",
         "MicrosoftTeamsDevice",
+        "MicrosoftTeamsMoveMessages",
         "MicrosoftTeamsRetentionLabelAction",
         "MicrosoftTeamsSensitivityLabelAction",
         "MicrosoftTeamsShifts",
@@ -3573,6 +3784,7 @@
         "OfficeNative",
         "OfficeRestrictedModeAction",
         "OfficeScriptsRunAction",
+        "OnDemandExchangeClassification",
         "OnDemandSharePointClassification",
         "OnPremisesFileShareScannerDlp",
         "OnPremisesSharePointScannerDlp",
@@ -3584,13 +3796,20 @@
         "P4AIAssessmentFabricScannerRecord",
         "P4AIAssessmentLocationResultRecord",
         "P4AIAssessmentRecord",
+        "P4AIDagSitePermissionsRecord",
         "P4AIRiskScoreRecord",
         "PeopleAdminSettings",
+        "PeopleSkillsAdmin",
+        "PeopleSkillsUser",
         "PhysicalBadgingSignal",
         "PlacesDirectory",
         "PlannerChatMessage",
         "PlannerChatMessageList",
         "PlannerCopyPlan",
+        "PlannerCustomFieldDefinition",
+        "PlannerCustomFieldDefinitionList",
+        "PlannerDependency",
+        "PlannerDependencyList",
         "PlannerGoal",
         "PlannerGoalList",
         "PlannerPlan",
@@ -3676,6 +3895,7 @@
         "SharePointContentTypeOperation",
         "SharePointESignature",
         "SharePointFieldOperation",
+        "SharePointFileArchivePolicy",
         "SharePointFileOperation",
         "SharePointListItemOperation",
         "SharePointListOperation",
@@ -3694,6 +3914,7 @@
         "SubmissionEntity",
         "SupervisoryReviewDayXInsight",
         "Sway",
+        "SyntheticMediaDetectionEvent",
         "SyntheticProbe",
         "TeamCopilotInteraction",
         "TeamsEasyApprovals",
@@ -3723,6 +3944,7 @@
         "UnifiedSimulationSummary",
         "UniversalPrintManagement",
         "UniversalPrintPrintJob",
+        "UniversalPrintSecureScan",
         "UpdateCopilotPlugin",
         "UpdateCopilotPromptBook",
         "UpdateCopilotSettings",
@@ -3738,6 +3960,8 @@
         "VivaEngageSegment",
         "VivaGlintAdvancedConfiguration",
         "VivaGlintAgenticCampaign",
+        "VivaGlintClientConfiguration",
+        "VivaGlintDataRetention",
         "VivaGlintFeedbackProgram",
         "VivaGlintOrganizationalData",
         "VivaGlintPulseProgram",
@@ -3749,6 +3973,7 @@
         "VivaGlintSystem",
         "VivaGlintUser",
         "VivaGlintUserGroup",
+        "VivaGlintVivaInsightsIntegration",
         "VivaGoals",
         "VivaLearning",
         "VivaLearningAdmin",
@@ -3760,6 +3985,7 @@
         "WebContentFiltering",
         "WebpageActivityEndpoint",
         "Windows365CustomerLockbox",
+        "WorkIQAdminActivity",
         "WorkplaceAnalytics",
         "Yammer",
         "YammerUserHiding",
@@ -4028,6 +4254,7 @@
         "riskLevelAggregated": "microsoft.graph.riskLevel",
         "riskLevelDuringSignIn": "microsoft.graph.riskLevel",
         "riskState": "microsoft.graph.riskState",
+        "rootActorId": "Edm.String",
         "servicePrincipalCredentialKeyId": "Edm.String",
         "servicePrincipalCredentialThumbprint": "Edm.String",
         "servicePrincipalId": "Edm.String",
@@ -4398,6 +4625,23 @@
         "mediumSeverityAnomalyCount": "Edm.Int32"
       }
     },
+    "microsoft.graph.userExperienceAnalyticsAppHealthDevicePerformance": {
+      "kind": "EntityType",
+      "base_type": "microsoft.graph.entity",
+      "properties": {
+        "appCrashCount": "Edm.Int32",
+        "appHangCount": "Edm.Int32",
+        "crashedAppCount": "Edm.Int32",
+        "deviceAppHealthScore": "Edm.Double",
+        "deviceDisplayName": "Edm.String",
+        "deviceId": "Edm.String",
+        "deviceManufacturer": "Edm.String",
+        "deviceModel": "Edm.String",
+        "healthStatus": "microsoft.graph.userExperienceAnalyticsHealthState",
+        "meanTimeToFailureInMinutes": "Edm.Int32",
+        "processedDateTime": "Edm.DateTimeOffset"
+      }
+    },
     "microsoft.graph.userExperienceAnalyticsBaseline": {
       "kind": "EntityType",
       "base_type": "microsoft.graph.entity",
@@ -4539,6 +4783,7 @@
         "encryptedPfxPassword": "Edm.String",
         "expirationDateTime": "Edm.DateTimeOffset",
         "intendedPurpose": "microsoft.graph.userPfxIntendedPurpose",
+        "keyAlgorithm": "microsoft.graph.userPfxCertificateKeyAlgorithm",
         "keyName": "Edm.String",
         "lastModifiedDateTime": "Edm.DateTimeOffset",
         "paddingScheme": "microsoft.graph.userPfxPaddingScheme",
@@ -4547,6 +4792,15 @@
         "thumbprint": "Edm.String",
         "userPrincipalName": "Edm.String"
       }
+    },
+    "microsoft.graph.userPfxCertificateKeyAlgorithm": {
+      "kind": "EnumType",
+      "members": [
+        "ecc",
+        "rsa",
+        "unknown",
+        "unknownFutureValue"
+      ]
     },
     "microsoft.graph.userPfxIntendedPurpose": {
       "kind": "EnumType",

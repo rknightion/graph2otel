@@ -269,6 +269,9 @@
         {
           "path": "/deviceManagement/ndesConnectors",
           "note": "the exchange and mobile-threat-defense connectors on this collector are v1.0; only NDES is beta-only"
+        },
+        {
+          "path": "/deviceManagement/androidManagedStoreAccountEnterpriseSettings"
         }
       ]
     },
@@ -339,6 +342,9 @@
           "path": "/deviceManagement/userExperienceAnalyticsWorkFromAnywhereMetrics/allDevices/metricDevices",
           "resolve_as": "/deviceManagement/userExperienceAnalyticsWorkFromAnywhereMetrics/{id}/metricDevices",
           "note": "\"allDevices\" is a literal key, not a navigation segment \u2014 the only metric id this resource exposes"
+        },
+        {
+          "path": "/deviceManagement/userExperienceAnalyticsAppHealthDevicePerformance"
         }
       ]
     },
