@@ -2,10 +2,12 @@ package admin
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
 	"github.com/rknightion/graph2otel/internal/availability"
+	"github.com/rknightion/graph2otel/internal/config"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 	"golang.org/x/net/html"
 )
@@ -100,7 +102,7 @@ func TestRender_ReadinessAndStartupFailureAreServerRenderedAndRefreshable(t *tes
 	for _, want := range []string{
 		`id="readinessBadge"`,
 		`id="ruReadiness"`,
-		readinessNoWorkingTenants,
+		"no working tenants",
 		"no configured tenant has working collectors",
 		"graph client initialization failed",
 		`d.readiness`,
@@ -254,15 +256,15 @@ func TestRender_AvailabilityBadgesCoverEveryBoundedStateAndGenericReason(t *test
 	})
 
 	for _, tc := range cases {
-		want := fmt.Sprintf(`class="badge %s" data-state="%s"><svg class="gl" aria-hidden="true"><use href="#%s"/></svg>%s</span>`, tc.class, tc.state, tc.glyph, tc.state)
+		want := fmt.Sprintf(`class="badge %s" data-state="%s"><svg class="gl" aria-hidden="true"><use href="#%s"/></svg>%s</span>`, tc.class, tc.state, tc.glyph, formatToken(tc.state))
 		if !strings.Contains(body, want) {
 			t.Errorf("page missing bounded %q state badge %q", tc.state, want)
 		}
 	}
-	if got := strings.Count(body, "future_bounded_reason"); got < len(cases) {
+	if got := strings.Count(body, "future bounded reason"); got < len(cases) {
 		t.Errorf("generic bounded reason rendered %d times, want at least %d", got, len(cases))
 	}
-	if !strings.Contains(body, "bounded_capability") {
+	if !strings.Contains(body, "bounded capability") {
 		t.Errorf("page missing typed availability limitation")
 	}
 	if !strings.Contains(body, `title="resolved collector transport"`) {
@@ -644,7 +646,7 @@ func TestRender_DeliveryDistinguishesSDKHandoffFromExporterAcceptance(t *testing
 		"Logs",
 		string(telemetry.DeliveryStateDegraded),
 		string(telemetry.DeliveryStateHealthy),
-		string(telemetry.DeliveryFailureShutdownFailed),
+		"shutdown failed",
 		"2026-07-26T10:00:00.123456789Z",
 		"2026-07-26T10:01:00.123456789Z",
 		"d.delivery",
@@ -730,17 +732,23 @@ func TestRender_CapacityDistinguishesExactCountersFromEstimatedCost(t *testing.T
 		"Capacity",
 		"Exact cumulative counters",
 		"entra.signins",
-		"1234",
-		"5678",
+		"1K (1,234 B)",
+		"5K (5,678 B)",
 		"Estimate, not invoice",
 		"all observed traffic",
-		"recurring steady_state only",
+		"recurring steady state only",
 		"Observed interval cost",
 		"Recurring projected",
 		"estimated",
 		"cold-backfill",
-		"900000",
-		"100000",
+		"cold start backfill",
+		"6K (6,812 B)",
+		"100 B",
+		"GBP 0.900000",
+		"GBP 0.500000",
+		"GBP 0.100000",
+		"GBP 0.000000",
+		"GBP 0.500000 / GBP 1.000000",
 		"ops-2026-07",
 		"internal-finops",
 		"50%",
@@ -751,6 +759,10 @@ func TestRender_CapacityDistinguishesExactCountersFromEstimatedCost(t *testing.T
 		if !strings.Contains(body, want) {
 			t.Errorf("capacity status page missing %q", want)
 		}
+	}
+	markupOnly, _, _ := strings.Cut(body, "<script>")
+	if strings.Contains(markupOnly, "microunits") {
+		t.Errorf("capacity cost HTML still exposes raw word %q", "microunits")
 	}
 }
 
@@ -1181,7 +1193,7 @@ func TestRender_MissingCapabilitiesAcrossRowShapes(t *testing.T) {
 	if enabledRow == nil {
 		t.Fatal("missing enabled-blocked row")
 	}
-	if got := cellTextAt(enabledRow, 1); !strings.Contains(got, "permission_denied \u00b7 partial_scope \u00b7 missing: cap_enabled_a, cap_enabled_b \u00b7 via graph") {
+	if got := cellTextAt(enabledRow, 1); !strings.Contains(got, "permission denied \u00b7 partial scope \u00b7 missing: cap_enabled_a, cap_enabled_b \u00b7 via graph") {
 		t.Errorf("enabled-blocked state cell = %q, want missing capabilities detail", got)
 	}
 
@@ -1209,7 +1221,7 @@ func TestRender_MissingCapabilitiesAcrossRowShapes(t *testing.T) {
 	if coveredRow == nil {
 		t.Fatal("missing covered-missing row")
 	}
-	if got := cellTextAt(coveredRow, 2); !strings.Contains(got, "covered_by_alternative \u00b7 missing: cap_covered_a, cap_covered_b") {
+	if got := cellTextAt(coveredRow, 2); !strings.Contains(got, "covered by alternative \u00b7 missing: cap_covered_a, cap_covered_b") {
 		t.Errorf("covered-missing detail cell = %q, want missing capabilities detail", got)
 	}
 
@@ -1217,8 +1229,8 @@ func TestRender_MissingCapabilitiesAcrossRowShapes(t *testing.T) {
 	if skippedRow == nil {
 		t.Fatal("missing skipped-missing row")
 	}
-	if got := cellTextAt(skippedRow, 2); got != "license_unavailable \u00b7 missing: cap_skipped_a, cap_skipped_b \u00b7 via graph" {
-		t.Errorf("skipped-missing detail cell = %q, want %q", got, "license_unavailable \u00b7 missing: cap_skipped_a, cap_skipped_b \u00b7 via graph")
+	if got := cellTextAt(skippedRow, 2); got != "license unavailable \u00b7 missing: cap_skipped_a, cap_skipped_b \u00b7 via graph" {
+		t.Errorf("skipped-missing detail cell = %q, want %q", got, "license unavailable \u00b7 missing: cap_skipped_a, cap_skipped_b \u00b7 via graph")
 	}
 }
 
@@ -1265,4 +1277,288 @@ func TestRender_EmptyTenantPlaceholderAttribute(t *testing.T) {
 	if got := htmlText(placeholder); !strings.Contains(got, "No collectors registered or skipped for this tenant.") {
 		t.Errorf("placeholder text = %q, want empty-tenant notice", got)
 	}
+}
+
+func TestFormatters_UnitEdgeCases(t *testing.T) {
+	t.Run("formatCost", func(t *testing.T) {
+		cases := []struct {
+			name     string
+			value    any
+			currency string
+			want     string
+		}{
+			{name: "standard positive", value: uint64(1234567), currency: "USD", want: "USD 1.234567"},
+			{name: "zero", value: uint64(0), currency: "USD", want: "USD 0.000000"},
+			{name: "negative sub-unit", value: int64(-500000), currency: "USD", want: "USD -0.500000"},
+			{name: "negative multi-unit", value: int64(-1234567), currency: "GBP", want: "GBP -1.234567"},
+			{name: "negative zero float", value: math.Copysign(0, -1), currency: "USD", want: "USD 0.000000"},
+			{name: "large grouped", value: uint64(1234567890123), currency: "USD", want: "USD 1,234,567.890123"},
+			{name: "empty currency", value: uint64(1234567), currency: "", want: "1.234567"},
+			{name: "whitespace currency", value: int64(-42), currency: "  ", want: "-0.000042"},
+			{name: "nan float", value: math.NaN(), currency: "USD", want: "USD 0.000000"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				if got := formatCost(tc.value, tc.currency); got != tc.want {
+					t.Errorf("formatCost(%v, %q) = %q, want %q", tc.value, tc.currency, got, tc.want)
+				}
+			})
+		}
+	})
+
+	t.Run("formatBytes", func(t *testing.T) {
+		cases := []struct {
+			value any
+			want  string
+		}{
+			{uint64(0), "0 B"},
+			{uint64(512), "512 B"},
+			{uint64(1023), "1023 B"},
+			{uint64(1024), "1K (1,024 B)"},
+			{uint64(1572864), "1M (1,572,864 B)"},
+			{uint64(1073741824), "1G (1,073,741,824 B)"},
+			{uint64(1125899906842624), "1P (1,125,899,906,842,624 B)"},
+			{-10, "0 B"},
+		}
+		for _, tc := range cases {
+			if got := formatBytes(tc.value); got != tc.want {
+				t.Errorf("formatBytes(%v) = %q, want %q", tc.value, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("formatCount", func(t *testing.T) {
+		cases := []struct {
+			value any
+			want  string
+		}{
+			{uint64(0), "0"},
+			{uint64(999), "999"},
+			{uint64(1000), "1,000"},
+			{uint64(1572864), "1,572,864"},
+			{int64(-12345), "-12,345"},
+			{int64(math.MinInt64), "-9,223,372,036,854,775,808"},
+			{uint64(math.MaxUint64), "18,446,744,073,709,551,615"},
+		}
+		for _, tc := range cases {
+			if got := formatCount(tc.value); got != tc.want {
+				t.Errorf("formatCount(%v) = %q, want %q", tc.value, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("formatToken", func(t *testing.T) {
+		cases := []struct {
+			value any
+			want  string
+		}{
+			{"", ""},
+			{nil, ""},
+			{readinessWaitingForFirstSuccess, "waiting for first success"},
+			{readinessNoWorkingTenants, "no working tenants"},
+			{availability.StateHealthyEmpty, "healthy empty"},
+			{availability.StateStartupFailed, "startup failed"},
+			{telemetry.TrafficClassSteadyState, "steady state"},
+			{telemetry.TrafficClassColdStartBackfill, "cold start backfill"},
+			{telemetry.DeliveryFailureShutdownFailed, "shutdown failed"},
+		}
+		for _, tc := range cases {
+			if got := formatToken(tc.value); got != tc.want {
+				t.Errorf("formatToken(%v) = %q, want %q", tc.value, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("formatInterval", func(t *testing.T) {
+		cases := []struct {
+			sec  any
+			want string
+		}{
+			{int64(0), "0s"},
+			{int64(-30), "-30s"},
+			{int64(-300), "-5m"},
+			{int64(30), "30s"},
+			{int64(60), "1m"},
+			{int64(90), "1m30s"},
+			{int64(300), "5m"},
+			{int64(3600), "1h"},
+			{int64(5400), "1h30m"},
+			{int64(3605), "1h5s"},
+			{int64(90000), "25h"},
+		}
+		for _, tc := range cases {
+			if got := formatInterval(tc.sec); got != tc.want {
+				t.Errorf("formatInterval(%v) = %q, want %q", tc.sec, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("formatDurationMs", func(t *testing.T) {
+		cases := []struct {
+			ms   any
+			want string
+		}{
+			{int64(-5), "0ms"},
+			{int64(0), "0ms"},
+			{int64(250), "250ms"},
+			{int64(999), "999ms"},
+			{int64(1000), "1.0s"},
+			{int64(1500), "1.5s"},
+			{int64(14523), "14.5s"},
+			{int64(14550), "14.6s"},
+		}
+		for _, tc := range cases {
+			if got := formatDurationMs(tc.ms); got != tc.want {
+				t.Errorf("formatDurationMs(%v) = %q, want %q", tc.ms, got, tc.want)
+			}
+		}
+	})
+}
+
+func TestRender_FormattedUnitsStatesAndLabels(t *testing.T) {
+	ratio := 0.5
+	var b strings.Builder
+	m := pageModel{
+		Status: Status{
+			Service: ServiceInfo{Version: "0.1.0", GoVersion: "go1.24"},
+			Health:  healthHealthy,
+			Readiness: ReadinessStatus{
+				Ready:  false,
+				State:  readinessWaitingForFirstSuccess,
+				Reason: "waiting for the first successful collector run",
+			},
+			Tenants: []TenantStatus{{
+				TenantID: "tenant-a",
+				Collectors: []CollectorStatus{
+					{
+						Name:           "entra.signins",
+						Enabled:        true,
+						HasRun:         true,
+						LastSuccess:    true,
+						IntervalSec:    300,
+						Runs:           1234,
+						LastDurationMs: 250,
+						Availability: &CollectorAvailability{
+							State:       availability.StateHealthyEmpty,
+							Reason:      availability.ReasonEmpty,
+							Limitations: []availability.Limitation{availability.LimitationRiskyUsers},
+						},
+					},
+					{
+						Name:           "entra.devices",
+						Enabled:        true,
+						HasRun:         true,
+						LastSuccess:    true,
+						IntervalSec:    5400,
+						Runs:           42,
+						LastDurationMs: 14523,
+						Availability: &CollectorAvailability{
+							State:  availability.StateHealthy,
+							Reason: availability.ReasonSuccess,
+						},
+					},
+				},
+			}},
+			Capacity: &CapacityStatus{
+				Volume: []CapacityVolumeRow{{
+					TenantID:        "tenant-a",
+					Collector:       "entra.signins",
+					IngestTransport: telemetry.TransportGraph,
+					TrafficClass:    telemetry.TrafficClassSteadyState,
+					SourceRecords:   12345,
+					MetricPoints:    23456,
+					LogPoints:       34567,
+				}},
+				Transport: CapacityTransportStatus{
+					Metrics: CapacityTransportSignalStatus{TransmittedPayloadBytes: 1572864, RetryAttempts: 1200},
+					Logs:    CapacityTransportSignalStatus{TransmittedPayloadBytes: 2048, RetryAttempts: 0},
+				},
+				Cost: &CostStatus{
+					Currency:                  "USD",
+					Version:                   "v1",
+					Source:                    "finops",
+					EffectiveAt:               "2026-07-26T00:00:00Z",
+					Period:                    "24h0m0s",
+					IntervalMicrounits:        1234567,
+					ProjectedPeriodMicrounits: 2500000,
+					BudgetMicrounits:          5000000,
+					BudgetRatio:               &ratio,
+					BudgetPercent:             50,
+					Rows: []CostRowStatus{{
+						TenantID:                  "tenant-a",
+						Collector:                 "entra.signins",
+						IngestTransport:           "graph",
+						TrafficClass:              "steady_state",
+						Attribution:               "estimated",
+						AllocatedPayloadBytes:     1572864,
+						IntervalMicrounits:        1234567,
+						ProjectedPeriodMicrounits: 2500000,
+					}},
+				},
+			},
+		},
+		Config: ConfigView{
+			Cardinality: ConfigCardinalityView{PerMetricLimit: 2000},
+		},
+		Cardinality: CardinalityView{
+			TotalActiveSeries: 3500,
+			MetricCount:       12,
+			PerMetricLimit:    2000,
+			Metrics: []CardinalityMetric{
+				{Metric: "graph2otel.users.total", Count: 1500, HeadroomPct: 25},
+			},
+		},
+	}
+	if err := render(&b, m); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body := b.String()
+
+	for _, want := range []string{
+		"USD 2.500000",
+		"USD 1.234567",
+		"USD 2.500000 / USD 5.000000",
+		"1M (1,572,864 B)",
+		"2K (2,048 B)",
+		"1,200",
+		"12,345",
+		"23,456",
+		"34,567",
+		"waiting for first success",
+		`data-state="healthy_empty"`,
+		">healthy empty<",
+		"risky users",
+		"<b>healthy empty</b>",
+		"<b>startup failed</b>",
+		"steady state",
+		"Per-metric series limit (per_metric_limit)",
+		"series limit per metric",
+		"3,500",
+		"2,000",
+		"1,500",
+		">5m<",
+		">1h30m<",
+		">250ms<",
+		">14.5s<",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("rendered HTML missing %q", want)
+		}
+	}
+	markupOnly, _, _ := strings.Cut(body, "<script>")
+	for _, unwanted := range []string{
+		"microunits",
+		">waiting_for_first_success<",
+		">healthy_empty<",
+		">startup_failed<",
+		">steady_state<",
+		"Cardinality per_metric_limit",
+		">per_metric_limit<",
+	} {
+		if strings.Contains(markupOnly, unwanted) {
+			t.Errorf("rendered HTML unexpectedly contains raw token %q", unwanted)
+		}
+	}
+
+	_ = config.Config{}
 }

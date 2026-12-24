@@ -509,7 +509,7 @@
   <span class="spacer"></span>
   <button class="ctl" id="themeToggle" type="button" title="Switch to dark theme" aria-label="Switch to dark theme"><svg aria-hidden="true"><use href="#i-circle-half"/></svg></button>
   <span class="badge chip {{healthClass .Health}}" id="healthBadge" title="{{range .HealthReasons}}{{.}}&#10;{{end}}">{{shapeFor (healthClass .Health)}}{{.Health}}</span>
-  <span class="badge chip {{if .Readiness.Ready}}ok{{else}}err{{end}}" id="readinessBadge" title="{{.Readiness.Reason}}">{{if .Readiness.Ready}}{{shapeFor "ok"}}{{else}}{{shapeFor "err"}}{{end}}{{.Readiness.State}}</span>
+  <span class="badge chip {{if .Readiness.Ready}}ok{{else}}err{{end}}" id="readinessBadge" title="{{.Readiness.Reason}}">{{if .Readiness.Ready}}{{shapeFor "ok"}}{{else}}{{shapeFor "err"}}{{end}}{{formatToken .Readiness.State}}</span>
   <span class="controls"><button class="ctl" id="pauseBtn">Pause</button> <button class="ctl" id="refreshNow" type="button">refresh now</button></span>
 </header>
 <div class="reasons" id="healthReasons"{{if not .HealthReasons}} hidden{{end}}><svg aria-hidden="true"><use href="#i-warning-circle"/></svg><span id="healthReasonsText">{{range $i, $r := .HealthReasons}}{{if $i}} &middot; {{end}}{{$r}}{{end}}</span></div>
@@ -522,7 +522,7 @@
     {{$ru := rollupCounts .Tenants}}
     <div class="rollup" id="rollup">
       <div class="rc"><span class="rv {{healthClass .Health}}" id="ruHealth">{{.Health}}</span><span class="rk">health</span></div>
-      <div class="rc"><span class="rv {{if .Readiness.Ready}}ok{{else}}err{{end}}" id="ruReadiness">{{.Readiness.State}}</span><span class="rk">readiness</span><span class="rs" id="ruReadinessReason"{{if or .Readiness.Ready (not .Readiness.Reason)}} hidden{{end}}>{{if not .Readiness.Ready}}{{.Readiness.Reason}}{{end}}</span></div>
+      <div class="rc"><span class="rv {{if .Readiness.Ready}}ok{{else}}err{{end}}" id="ruReadiness">{{formatToken .Readiness.State}}</span><span class="rk">readiness</span><span class="rs" id="ruReadinessReason"{{if or .Readiness.Ready (not .Readiness.Reason)}} hidden{{end}}>{{if not .Readiness.Ready}}{{.Readiness.Reason}}{{end}}</span></div>
       <div class="rc"><span class="rv" id="ruTenants">{{len .Tenants}}</span><span class="rk">tenants</span></div>
       <div class="rc"><span class="rv" id="ruEnabled">{{$ru.Enabled}}</span><span class="rk">collectors</span></div>
       <div class="rc"><span class="rv{{if gt $ru.Failing 0}} err{{end}}" id="ruFailing">{{$ru.Failing}}</span><span class="rk">failing</span></div>
@@ -573,7 +573,7 @@
     <div class="cards c2">
       <div class="card"><div class="k" id="lblEmit">Emitted to SDK</div><div class="v" id="metricRate">{{printf "%.1f" .Throughput.MetricPointsPerSec}}</div><div class="sub">metric points/sec &middot; <span id="logRate">{{printf "%.1f" .Throughput.LogRecordsPerSec}}</span> log records/sec</div>
         <div class="legend" id="lgEmit"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblEmit"><svg class="chart" id="chEmit" role="img" aria-label="Emitted to SDK trend"></svg><div class="chart-tip"></div></div></div>
-      <div class="card"><div class="k" id="lblCard">Active series</div><div class="v" id="activeSeries">{{.SeriesTrend.TotalSeries}}</div><div class="sub">distinct series last export</div>
+      <div class="card"><div class="k" id="lblCard">Active series</div><div class="v" id="activeSeries">{{formatCount .SeriesTrend.TotalSeries}}</div><div class="sub">distinct series last export</div>
         <div class="legend" id="lgCard"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblCard"><svg class="chart" id="chCard" role="img" aria-label="Active series trend"></svg><div class="chart-tip"></div></div></div>
       <div class="card"><div class="k" id="lblFailing">Collectors failing</div><div class="v" id="fleetFailing">{{.Fleet.Failing}}</div><div class="sub"><span id="fleetEnabled">{{.Fleet.Enabled}}</span> active &middot; <span id="fleetPending">{{.Fleet.Pending}}</span> starting</div>
         <div class="legend" id="lgFailing"></div><div class="chart-wrap" tabindex="0" role="group" aria-labelledby="lblFailing"><svg class="chart" id="chFailing" role="img" aria-label="Collectors failing trend"></svg><div class="chart-tip"></div></div></div>
@@ -586,19 +586,19 @@
     <div class="cards c2" id="deliveryStatus">
       <div class="card">
         <div class="k">Metrics</div>
-        <div class="v"><span class="badge {{healthClass (printf "%s" .Metrics.State)}}" id="metricDeliveryState">{{shapeFor (healthClass (printf "%s" .Metrics.State))}}{{.Metrics.State}}</span></div>
-        <div class="sub"><span id="metricDeliveryAttempts">{{.Metrics.ExportAttempts}}</span> attempts &middot; <span id="metricDeliverySuccesses">{{.Metrics.ExportSuccesses}}</span> accepted &middot; <span id="metricDeliveryFailures">{{.Metrics.ExportFailures}}</span> failed</div>
-        <div class="sub" id="metricDeliveryFlushLine"{{if and (eq .Metrics.ForceFlushFailures 0) (eq .Metrics.ShutdownFailures 0)}} hidden{{end}}>flush failures <span id="metricDeliveryFlushFailures">{{.Metrics.ForceFlushFailures}}</span> &middot; shutdown failures <span id="metricDeliveryShutdownFailures">{{.Metrics.ShutdownFailures}}</span></div>
+        <div class="v"><span class="badge {{healthClass (printf "%s" .Metrics.State)}}" id="metricDeliveryState">{{shapeFor (healthClass (printf "%s" .Metrics.State))}}{{formatToken .Metrics.State}}</span></div>
+        <div class="sub"><span id="metricDeliveryAttempts">{{formatCount .Metrics.ExportAttempts}}</span> attempts &middot; <span id="metricDeliverySuccesses">{{formatCount .Metrics.ExportSuccesses}}</span> accepted &middot; <span id="metricDeliveryFailures">{{formatCount .Metrics.ExportFailures}}</span> failed</div>
+        <div class="sub" id="metricDeliveryFlushLine"{{if and (eq .Metrics.ForceFlushFailures 0) (eq .Metrics.ShutdownFailures 0)}} hidden{{end}}>flush failures <span id="metricDeliveryFlushFailures">{{formatCount .Metrics.ForceFlushFailures}}</span> &middot; shutdown failures <span id="metricDeliveryShutdownFailures">{{formatCount .Metrics.ShutdownFailures}}</span></div>
         <div class="sub" id="metricDeliveryLastSuccess">last success {{if .Metrics.LastSuccessAt}}{{.Metrics.LastSuccessAt}}{{else}}&mdash;{{end}}</div>
-        <div class="sub" id="metricDeliveryLastFailure">last failure {{if .Metrics.LastFailureAt}}{{.Metrics.LastFailureAt}}{{if .Metrics.LastFailureCode}} &middot; {{.Metrics.LastFailureCode}}{{end}}{{else}}&mdash;{{end}}</div>
+        <div class="sub" id="metricDeliveryLastFailure">last failure {{if .Metrics.LastFailureAt}}{{.Metrics.LastFailureAt}}{{if .Metrics.LastFailureCode}} &middot; {{formatToken .Metrics.LastFailureCode}}{{end}}{{else}}&mdash;{{end}}</div>
       </div>
       <div class="card">
         <div class="k">Logs</div>
-        <div class="v"><span class="badge {{healthClass (printf "%s" .Logs.State)}}" id="logDeliveryState">{{shapeFor (healthClass (printf "%s" .Logs.State))}}{{.Logs.State}}</span></div>
-        <div class="sub"><span id="logDeliveryAttempts">{{.Logs.ExportAttempts}}</span> attempts &middot; <span id="logDeliverySuccesses">{{.Logs.ExportSuccesses}}</span> accepted &middot; <span id="logDeliveryFailures">{{.Logs.ExportFailures}}</span> failed</div>
-        <div class="sub" id="logDeliveryFlushLine"{{if and (eq .Logs.ForceFlushFailures 0) (eq .Logs.ShutdownFailures 0)}} hidden{{end}}>flush failures <span id="logDeliveryFlushFailures">{{.Logs.ForceFlushFailures}}</span> &middot; shutdown failures <span id="logDeliveryShutdownFailures">{{.Logs.ShutdownFailures}}</span></div>
+        <div class="v"><span class="badge {{healthClass (printf "%s" .Logs.State)}}" id="logDeliveryState">{{shapeFor (healthClass (printf "%s" .Logs.State))}}{{formatToken .Logs.State}}</span></div>
+        <div class="sub"><span id="logDeliveryAttempts">{{formatCount .Logs.ExportAttempts}}</span> attempts &middot; <span id="logDeliverySuccesses">{{formatCount .Logs.ExportSuccesses}}</span> accepted &middot; <span id="logDeliveryFailures">{{formatCount .Logs.ExportFailures}}</span> failed</div>
+        <div class="sub" id="logDeliveryFlushLine"{{if and (eq .Logs.ForceFlushFailures 0) (eq .Logs.ShutdownFailures 0)}} hidden{{end}}>flush failures <span id="logDeliveryFlushFailures">{{formatCount .Logs.ForceFlushFailures}}</span> &middot; shutdown failures <span id="logDeliveryShutdownFailures">{{formatCount .Logs.ShutdownFailures}}</span></div>
         <div class="sub" id="logDeliveryLastSuccess">last success {{if .Logs.LastSuccessAt}}{{.Logs.LastSuccessAt}}{{else}}&mdash;{{end}}</div>
-        <div class="sub" id="logDeliveryLastFailure">last failure {{if .Logs.LastFailureAt}}{{.Logs.LastFailureAt}}{{if .Logs.LastFailureCode}} &middot; {{.Logs.LastFailureCode}}{{end}}{{else}}&mdash;{{end}}</div>
+        <div class="sub" id="logDeliveryLastFailure">last failure {{if .Logs.LastFailureAt}}{{.Logs.LastFailureAt}}{{if .Logs.LastFailureCode}} &middot; {{formatToken .Logs.LastFailureCode}}{{end}}{{else}}&mdash;{{end}}</div>
       </div>
     </div>
     {{end}}
@@ -606,14 +606,14 @@
     {{with .Capacity}}
     <h2 class="sub-h">Capacity <span class="tsum">Exact cumulative counters</span></h2>
     <div class="cards c2" id="capacityStatus">
-      <div class="card"><div class="k">Metrics transmitted payload</div><div class="v" id="capacityMetricBytes">{{.Transport.Metrics.TransmittedPayloadBytes}}</div><div class="sub">post-compression bytes &middot; <span id="capacityMetricRetries">{{.Transport.Metrics.RetryAttempts}}</span> exporter retries</div></div>
-      <div class="card"><div class="k">Logs transmitted payload</div><div class="v" id="capacityLogBytes">{{.Transport.Logs.TransmittedPayloadBytes}}</div><div class="sub">post-compression bytes &middot; <span id="capacityLogRetries">{{.Transport.Logs.RetryAttempts}}</span> exporter retries</div></div>
+      <div class="card"><div class="k">Metrics transmitted payload</div><div class="v" id="capacityMetricBytes">{{formatBytes .Transport.Metrics.TransmittedPayloadBytes}}</div><div class="sub">post-compression bytes &middot; <span id="capacityMetricRetries">{{formatCount .Transport.Metrics.RetryAttempts}}</span> exporter retries</div></div>
+      <div class="card"><div class="k">Logs transmitted payload</div><div class="v" id="capacityLogBytes">{{formatBytes .Transport.Logs.TransmittedPayloadBytes}}</div><div class="sub">post-compression bytes &middot; <span id="capacityLogRetries">{{formatCount .Transport.Logs.RetryAttempts}}</span> exporter retries</div></div>
     </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Capacity volume"><table id="capacityVolume">
       <thead><tr><th>Tenant</th><th>Collector</th><th>Transport</th><th>Traffic class</th><th class="num">Source records</th><th class="num">Metric points</th><th class="num">Log points</th></tr></thead>
       <tbody id="capacityVolumeBody">
       {{range .Volume}}
-        <tr><td><code>{{.TenantID}}</code></td><td><code>{{.Collector}}</code></td><td>{{.IngestTransport}}</td><td>{{.TrafficClass}}</td><td class="num">{{.SourceRecords}}</td><td class="num">{{.MetricPoints}}</td><td class="num">{{.LogPoints}}</td></tr>
+        <tr><td><code>{{.TenantID}}</code></td><td><code>{{.Collector}}</code></td><td>{{.IngestTransport}}</td><td>{{formatToken .TrafficClass}}</td><td class="num">{{formatCount .SourceRecords}}</td><td class="num">{{formatCount .MetricPoints}}</td><td class="num">{{formatCount .LogPoints}}</td></tr>
       {{else}}
         <tr><td colspan="7" class="muted">No attributed volume recorded yet.</td></tr>
       {{end}}
@@ -621,18 +621,19 @@
     </table></div>
 
     {{with .Cost}}
+    {{$currency := .Currency}}
     <h2 class="sub-h">Estimate, not invoice <span class="tsum">operator-supplied pricing; observational only</span></h2>
-    <p class="muted">Observed interval cost includes all observed traffic. Period projection and budget ratio include recurring steady_state only.</p>
+    <p class="muted">Observed interval cost includes all observed traffic. Period projection and budget ratio include recurring steady state only.</p>
     <div class="cards" id="costStatus">
-      <div class="card"><div class="k">Recurring projected {{.Period}}</div><div class="v" id="costProjected">{{.ProjectedPeriodMicrounits}}</div><div class="sub">{{.Currency}} microunits &middot; <span id="costInterval">{{.IntervalMicrounits}}</span> observed interval cost across all traffic</div></div>
-      <div class="card"><div class="k">Budget ratio</div><div class="v" id="costBudget">{{if .BudgetRatio}}{{printf "%.0f" .BudgetPercent}}%{{else}}&mdash;{{end}}</div><div class="sub" id="costBudgetDetail">recurring steady_state only &middot; {{if .BudgetRatio}}{{.ProjectedPeriodMicrounits}} / {{.BudgetMicrounits}} microunits{{else if .BudgetMicrounits}}collecting the first estimate{{else}}no budget comparison configured{{end}}</div></div>
+      <div class="card"><div class="k">Recurring projected {{.Period}}</div><div class="v" id="costProjected">{{formatCost .ProjectedPeriodMicrounits $currency}}</div><div class="sub"><span id="costInterval">{{formatCost .IntervalMicrounits $currency}}</span> observed interval cost across all traffic</div></div>
+      <div class="card"><div class="k">Budget ratio</div><div class="v" id="costBudget">{{if .BudgetRatio}}{{printf "%.0f" .BudgetPercent}}%{{else}}&mdash;{{end}}</div><div class="sub" id="costBudgetDetail">recurring steady state only &middot; {{if .BudgetRatio}}{{formatCost .ProjectedPeriodMicrounits $currency}} / {{formatCost .BudgetMicrounits $currency}}{{else if .BudgetMicrounits}}collecting the first estimate{{else}}no budget comparison configured{{end}}</div></div>
       <div class="card"><div class="k">Price metadata</div><div class="v">{{.Version}}</div><div class="sub">{{.Source}} &middot; effective {{.EffectiveAt}}</div></div>
     </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Cost estimate"><table id="capacityCost">
       <thead><tr><th>Tenant</th><th>Collector</th><th>Transport</th><th>Traffic class</th><th>Attribution</th><th class="num">Allocated payload bytes</th><th class="num">Observed interval cost</th><th class="num">Recurring projected {{.Period}}</th></tr></thead>
       <tbody id="capacityCostBody">
       {{range .Rows}}
-        <tr><td><code>{{.TenantID}}</code></td><td><code>{{.Collector}}</code></td><td>{{.IngestTransport}}</td><td>{{.TrafficClass}}</td><td><span class="chip">{{.Attribution}}</span></td><td class="num">{{.AllocatedPayloadBytes}}</td><td class="num">{{.IntervalMicrounits}}</td><td class="num">{{.ProjectedPeriodMicrounits}}</td></tr>
+        <tr><td><code>{{.TenantID}}</code></td><td><code>{{.Collector}}</code></td><td>{{.IngestTransport}}</td><td>{{formatToken .TrafficClass}}</td><td><span class="chip">{{formatToken .Attribution}}</span></td><td class="num">{{formatBytes .AllocatedPayloadBytes}}</td><td class="num">{{formatCost .IntervalMicrounits $currency}}</td><td class="num">{{formatCost .ProjectedPeriodMicrounits $currency}}</td></tr>
       {{else}}
         <tr><td colspan="8" class="muted">Collecting two complete metric intervals for the first estimate.</td></tr>
       {{end}}
@@ -665,21 +666,21 @@
           {{if .Enabled}}
           <tr{{if and .HasRun (not .LastSuccess)}} class="t2o-row--alert"{{end}}>
             <td><code>{{.Name}}</code>{{with .State}}<span class="cursor mono" title="durable checkpoint cursor">{{if eq .Kind "blob"}}cursor {{.ByteOffset}}B &middot; {{.BlobsTracked}} blobs{{if .NewestBlob}} &middot; newest <code>{{.NewestBlob}}</code>{{end}}{{else}}{{if .Watermark}}watermark {{.Watermark}} &middot; {{.Staleness}} behind{{else}}cold start{{end}}{{if .SeenIDs}} &middot; {{.SeenIDs}} seen{{end}}{{if .InFlightJob}} &middot; job <code>{{.InFlightJob}}</code>{{end}}{{end}}</span>{{end}}</td>
-            <td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{$detail := availabilityDetail .Availability}}<span class="sub">{{$detail}}{{if .Transport}}{{if $detail}} &middot; {{end}}<span title="resolved collector transport">via {{.Transport}}</span>{{end}}</span>{{else}}{{if not .HasRun}}<span class="badge pending">{{shapeFor "pending"}}starting</span>{{else if .LastSuccess}}<span class="badge ok">{{shapeFor "ok"}}ok</span>{{else}}<span class="badge err">{{shapeFor "err"}}failing</span>{{end}}{{if .Transport}}<span class="sub"><span title="ingest transport">via {{.Transport}}</span></span>{{end}}{{end}}</td>
-            <td class="num">{{.IntervalSec}}s</td>
+            <td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{formatToken .Availability.State}}</span>{{$detail := availabilityDetail .Availability}}<span class="sub">{{$detail}}{{if .Transport}}{{if $detail}} &middot; {{end}}<span title="resolved collector transport">via {{.Transport}}</span>{{end}}</span>{{else}}{{if not .HasRun}}<span class="badge pending">{{shapeFor "pending"}}starting</span>{{else if .LastSuccess}}<span class="badge ok">{{shapeFor "ok"}}ok</span>{{else}}<span class="badge err">{{shapeFor "err"}}failing</span>{{end}}{{if .Transport}}<span class="sub"><span title="ingest transport">via {{.Transport}}</span></span>{{end}}{{end}}</td>
+            <td class="num">{{formatInterval .IntervalSec}}</td>
             <td class="num">{{if .HasRun}}{{printf "%.0f" .SuccessRatePct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td>
-            <td class="num">{{.Runs}}</td>
-            <td class="num">{{.Failures}}{{if gt .ConsecutiveFailures 0}} <span class="muted">({{.ConsecutiveFailures}}&times;)</span>{{end}}</td>
+            <td class="num">{{formatCount .Runs}}</td>
+            <td class="num">{{formatCount .Failures}}{{if gt .ConsecutiveFailures 0}} <span class="muted">({{formatCount .ConsecutiveFailures}}&times;)</span>{{end}}</td>
             <td class="num">{{if not .HasRun}}<span class="muted">&mdash;</span>{{else if .Overdue}}<span class="overdue">overdue</span>{{else if le .NextRunInSec 0}}due{{else}}{{.NextRunIn}}{{end}}</td>
-            <td class="num">{{if .HasRun}}{{.LastDurationMs}}ms{{else}}<span class="muted">&mdash;</span>{{end}}</td>
+            <td class="num">{{if .HasRun}}{{formatDurationMs .LastDurationMs}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
             <td class="recent">{{sparkline .DurationMsSeries}}{{outcomeStrip .OutcomeSeries}}</td>
             <td class="num">{{if .HasRun}}{{.Staleness}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
             <td class="err">{{if .LastError}}{{.LastError}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
           </tr>
           {{else if .CoveredBy}}
-          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{if .Transport}}<span class="sub"><span title="resolved collector transport">via {{.Transport}}</span></span>{{end}}{{else}}<span class="badge info">{{stateGlyph "covered"}}covered</span>{{end}}</td><td class="mono muted" colspan="9">collected via <code>{{.CoveredBy.Collector}}</code> <span title="covering collector transport">({{.CoveredBy.Transport}})</span>{{if .Availability}}{{$detail := availabilityDetail .Availability}}{{if $detail}} &middot; {{$detail}}{{end}}{{else}} &middot; polled form off by design{{end}}</td></tr>
+          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{formatToken .Availability.State}}</span>{{if .Transport}}<span class="sub"><span title="resolved collector transport">via {{.Transport}}</span></span>{{end}}{{else}}<span class="badge info">{{stateGlyph "covered"}}covered</span>{{end}}</td><td class="mono muted" colspan="9">collected via <code>{{.CoveredBy.Collector}}</code> <span title="covering collector transport">({{.CoveredBy.Transport}})</span>{{if .Availability}}{{$detail := availabilityDetail .Availability}}{{if $detail}} &middot; {{$detail}}{{end}}{{else}} &middot; polled form off by design{{end}}</td></tr>
           {{else}}
-          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{.Availability.State}}</span>{{else}}<span class="badge {{skipBadgeClass .SkipCategory}}">{{skipGlyph .SkipCategory}}{{if .SkipCategory}}{{.SkipCategory}}{{else}}skipped{{end}}</span>{{end}}</td><td class="mono muted" colspan="9">{{if .Availability}}{{availabilityDetail .Availability}}{{else}}skipped &mdash; {{.SkipReason}}{{end}}{{if .Transport}}{{if or (not .Availability) (availabilityDetail .Availability)}} &middot; {{end}}<span title="{{if .Availability}}resolved collector transport{{else}}ingest transport{{end}}">via {{.Transport}}</span>{{end}}</td></tr>
+          <tr><td><code>{{.Name}}</code></td><td class="sans">{{if .Availability}}<span class="badge {{.Availability.BadgeClass}}" data-state="{{.Availability.State}}">{{stateGlyph (printf "%s" .Availability.State)}}{{formatToken .Availability.State}}</span>{{else}}<span class="badge {{skipBadgeClass .SkipCategory}}">{{skipGlyph .SkipCategory}}{{if .SkipCategory}}{{.SkipCategory}}{{else}}skipped{{end}}</span>{{end}}</td><td class="mono muted" colspan="9">{{if .Availability}}{{availabilityDetail .Availability}}{{else}}skipped &mdash; {{.SkipReason}}{{end}}{{if .Transport}}{{if or (not .Availability) (availabilityDetail .Availability)}} &middot; {{end}}<span title="{{if .Availability}}resolved collector transport{{else}}ingest transport{{end}}">via {{.Transport}}</span>{{end}}</td></tr>
           {{end}}
         {{else}}
           <tr data-placeholder="true"><td colspan="11" class="muted">No collectors registered or skipped for this tenant.</td></tr>
@@ -692,12 +693,12 @@
     </div>
     <div class="legendtab" id="stateLegend" role="group" aria-label="Collector state legend">
       <span>{{stateGlyph "healthy"}}<b>healthy</b> running, data returned</span>
-      <span>{{stateGlyph "healthy_empty"}}<b>healthy_empty</b> running, tenant has none</span>
+      <span>{{stateGlyph "healthy_empty"}}<b>healthy empty</b> running, tenant has none</span>
       <span>{{stateGlyph "limited"}}<b>limited</b> partial by source design</span>
       <span>{{stateGlyph "degraded"}}<b>degraded</b> emitting, quality reduced</span>
       <span>{{stateGlyph "blocked"}}<b>blocked</b> permission or licence</span>
       <span>{{stateGlyph "failed"}}<b>failed</b> the call returned an error</span>
-      <span>{{stateGlyph "startup_failed"}}<b>startup_failed</b> never started</span>
+      <span>{{stateGlyph "startup_failed"}}<b>startup failed</b> never started</span>
       <span>{{stateGlyph "covered"}}<b>covered</b> another collector owns it, not a fault</span>
       <span>{{stateGlyph "disabled"}}<b>disabled</b> switched off</span>
       <span>{{stateGlyph "starting"}}<b>starting</b> no run yet</span>
@@ -713,7 +714,7 @@
       <div class="kvr"><dt class="kk">Checkpoint dir</dt><dd class="kvv">{{if .Config.CheckpointDir}}{{.Config.CheckpointDir}}{{else}}<span class="muted">&mdash;</span>{{end}}</dd></div>
       {{if .Config.RefreshInterval}}<div class="kvr"><dt class="kk">Admin refresh interval</dt><dd class="kvv">{{.Config.RefreshInterval}}</dd></div>{{end}}
       {{if .Config.BackfillInitialLookback}}<div class="kvr"><dt class="kk">Backfill lookback</dt><dd class="kvv">{{.Config.BackfillInitialLookback}}</dd></div>{{end}}
-      <div class="kvr"><dt class="kk">Cardinality per_metric_limit</dt><dd class="kvv">{{if .Config.Cardinality.PerMetricLimit}}{{.Config.Cardinality.PerMetricLimit}}{{else}}unlimited{{end}}</dd></div>
+      <div class="kvr"><dt class="kk">Per-metric series limit (per_metric_limit)</dt><dd class="kvv">{{if .Config.Cardinality.PerMetricLimit}}{{formatCount .Config.Cardinality.PerMetricLimit}}{{else}}unlimited{{end}}</dd></div>
     </dl>
 
     <h2 class="sub-h">OTLP</h2>
@@ -768,10 +769,10 @@
   <!-- ═══ CARDINALITY ═══ -->
   <section data-tab="cardinality" id="panel-cardinality" role="tabpanel" aria-labelledby="tab-cardinality">
     <div class="rollup">
-      <div class="rc"><span class="rv" id="cardTotalSeries">{{.Cardinality.TotalActiveSeries}}</span><span class="rk">active series</span></div>
-      <div class="rc"><span class="rv" id="cardMetricCount">{{.Cardinality.MetricCount}}</span><span class="rk">metrics</span></div>
-      <div class="rc"><span class="rv" id="cardPerMetricLimit">{{if .Cardinality.PerMetricLimit}}{{.Cardinality.PerMetricLimit}}{{else}}&infin;{{end}}</span><span class="rk">per_metric_limit</span></div>
-      <div class="rc"><span class="rv{{if .Cardinality.Offenders}} err{{end}}" id="cardOffenderCount">{{len .Cardinality.Offenders}}</span><span class="rk">offenders</span></div>
+      <div class="rc"><span class="rv" id="cardTotalSeries">{{formatCount .Cardinality.TotalActiveSeries}}</span><span class="rk">active series</span></div>
+      <div class="rc"><span class="rv" id="cardMetricCount">{{formatCount .Cardinality.MetricCount}}</span><span class="rk">metrics</span></div>
+      <div class="rc"><span class="rv" id="cardPerMetricLimit">{{if .Cardinality.PerMetricLimit}}{{formatCount .Cardinality.PerMetricLimit}}{{else}}&infin;{{end}}</span><span class="rk">series limit per metric</span></div>
+      <div class="rc"><span class="rv{{if .Cardinality.Offenders}} err{{end}}" id="cardOffenderCount">{{formatCount (len .Cardinality.Offenders)}}</span><span class="rk">offenders</span></div>
     </div>
     <p class="muted" style="margin:0 0 8px">Output-side active series (the series graph2otel is about to ship this export interval), after cardinality limiting — what actually gets billed. Push-based, so this is not a <code>/metrics</code> collection.</p>
 
@@ -780,7 +781,7 @@
       <thead><tr><th>Metric</th><th>Level</th><th class="num">Series</th><th class="num">Headroom</th></tr></thead>
       <tbody id="cardOffendersBody">
       {{range .Cardinality.Offenders}}
-        <tr class="t2o-row--alert"><td><code>{{.Metric}}</code></td><td class="sans">{{if .Capped}}<span class="badge err">{{stateGlyph "failed"}}uncounted</span>{{else}}<span class="badge warn">{{stateGlyph "limited"}}near limit</span>{{end}}</td><td class="num">{{.Count}}</td><td class="num">{{if $.Cardinality.PerMetricLimit}}{{printf "%.0f" .HeadroomPct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
+        <tr class="t2o-row--alert"><td><code>{{.Metric}}</code></td><td class="sans">{{if .Capped}}<span class="badge err">{{stateGlyph "failed"}}uncounted</span>{{else}}<span class="badge warn">{{stateGlyph "limited"}}near limit</span>{{end}}</td><td class="num">{{formatCount .Count}}</td><td class="num">{{if $.Cardinality.PerMetricLimit}}{{printf "%.0f" .HeadroomPct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
       {{end}}
       </tbody>
     </table></div>
@@ -790,7 +791,7 @@
       <thead><tr><th>Metric</th><th>Level</th><th class="num">Series</th><th class="num">Headroom</th></tr></thead>
       <tbody id="cardMetricsBody">
       {{range .Cardinality.Metrics}}
-        <tr><td><code>{{.Metric}}</code></td><td class="sans">{{if .Capped}}<span class="badge err">{{stateGlyph "failed"}}uncounted</span>{{else}}<span class="badge muted">{{shapeFor "ok"}}ok</span>{{end}}</td><td class="num">{{.Count}}</td><td class="num">{{if $.Cardinality.PerMetricLimit}}{{printf "%.0f" .HeadroomPct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
+        <tr><td><code>{{.Metric}}</code></td><td class="sans">{{if .Capped}}<span class="badge err">{{stateGlyph "failed"}}uncounted</span>{{else}}<span class="badge muted">{{shapeFor "ok"}}ok</span>{{end}}</td><td class="num">{{formatCount .Count}}</td><td class="num">{{if $.Cardinality.PerMetricLimit}}{{printf "%.0f" .HeadroomPct}}%{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
       {{end}}
       </tbody>
     </table></div>
@@ -824,6 +825,61 @@ function badge(cls,word,glyph,state){ var b=el('span',{'class':'badge '+cls}); i
 function setBadge(node,cls,word,extra){ if(!node) return; node.className='badge '+(extra?extra+' ':'')+cls; node.textContent=''; node.appendChild(ic(shapeId(cls))); node.appendChild(document.createTextNode(word)); }
 function headroomClass(p){ return p>60?'ok':(p>=20?'warn':'err'); }
 function headroomGlyphId(p){ var c=headroomClass(p); return c==='warn'?'i-warning':(c==='err'?'i-warning-circle':''); }
+function formatToken(s){ return s==null?'':String(s).replace(/_/g,' '); }
+function formatCount(v){
+  var n=Math.trunc(Number(v));
+  if(!Number.isFinite(n)) n=0;
+  var neg=n<0;
+  var s=String(Math.abs(n));
+  return (neg?'-':'')+s.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+}
+function humanBytes(b){
+  var n=Math.max(0,Math.floor(Number(b)||0));
+  if(n<1024) return n+'B';
+  var div=1024, exp=0;
+  for(var x=Math.floor(n/1024); x>=1024&&exp<4; x=Math.floor(x/1024)){
+    div*=1024;
+    exp++;
+  }
+  return Math.floor(n/div)+'KMGTP'[exp];
+}
+function formatBytes(b){
+  var n=Math.max(0,Math.floor(Number(b)||0));
+  if(n<1024) return n+' B';
+  return humanBytes(n)+' ('+formatCount(n)+' B)';
+}
+function formatCost(microunits,currency){
+  var n=Number(microunits);
+  if(!Number.isFinite(n)) n=0;
+  var neg=n<0;
+  var abs=Math.round(Math.abs(n));
+  if(abs===0) neg=false;
+  var whole=Math.floor(abs/1000000);
+  var frac=String(abs%1000000);
+  while(frac.length<6) frac='0'+frac;
+  var amount=(neg?'-':'')+formatCount(whole)+'.'+frac;
+  var code=currency==null?'':String(currency).trim();
+  return code?(code+' '+amount):amount;
+}
+function formatInterval(sec){
+  var n=Math.trunc(Number(sec)||0);
+  if(n===0) return '0s';
+  var sign=n<0?'-':'';
+  n=Math.abs(n);
+  var h=Math.floor(n/3600), m=Math.floor((n%3600)/60), s=n%60;
+  var out=sign;
+  if(h>0) out+=h+'h';
+  if(m>0) out+=m+'m';
+  if(s>0) out+=s+'s';
+  return out;
+}
+function formatDurationMs(ms){
+  var n=Math.trunc(Number(ms)||0);
+  if(n<0) n=0;
+  if(n<1000) return n+'ms';
+  var tenths=Math.floor((n+50)/100);
+  return Math.floor(tenths/10)+'.'+(tenths%10)+'s';
+}
 
 function showTab(id){
   var secs=document.querySelectorAll('section[data-tab]'), found=false;
@@ -1142,9 +1198,9 @@ function availabilityClass(state){
 function availabilityDetail(a){
   if(!a) return '';
   var parts=[];
-  if(a.reason) parts.push(a.reason);
+  if(a.reason) parts.push(formatToken(a.reason));
   if(a.limitations && a.limitations.length){
-    var lims=a.limitations.filter(Boolean);
+    var lims=a.limitations.filter(Boolean).map(formatToken);
     if(lims.length) parts.push(lims.join(' · '));
   }
   if(a.missing_capabilities && a.missing_capabilities.length){
@@ -1156,7 +1212,7 @@ function availabilityDetail(a){
 function appendAvailability(td,c){
   var a=c.availability; if(!a)return false;
   var st=a.state||'unknown';
-  td.appendChild(badge(availabilityClass(st),st,stateGlyphId(st),st));
+  td.appendChild(badge(availabilityClass(st),formatToken(st),stateGlyphId(st),st));
   var detail=availabilityDetail(a);
   var sub=el('span',{'class':'sub'},detail);
   if(c.transport){ if(detail) sub.appendChild(document.createTextNode(' · ')); sub.appendChild(el('span',{'title':'resolved collector transport'},'via '+c.transport)); }
@@ -1176,12 +1232,12 @@ function collectorRow(c){
       if(c.transport){ var vs=el('span',{'class':'sub'}); vs.appendChild(el('span',{'title':'ingest transport'},'via '+c.transport)); stTd.appendChild(vs); }
     }
     tr.appendChild(stTd);
-    tr.appendChild(el('td',{'class':'num'}, (c.interval_seconds||0)+'s'));
+    tr.appendChild(el('td',{'class':'num'}, formatInterval(c.interval_seconds)));
     tr.appendChild(el('td',{'class':'num'}, c.has_run?Math.round(c.success_rate_pct)+'%':'—'));
-    tr.appendChild(el('td',{'class':'num'}, String(c.runs||0)));
-    tr.appendChild(el('td',{'class':'num'}, String(c.failures||0)+(c.consecutive_failures>0?' ('+c.consecutive_failures+'×)':'')));
+    tr.appendChild(el('td',{'class':'num'}, formatCount(c.runs||0)));
+    tr.appendChild(el('td',{'class':'num'}, formatCount(c.failures||0)+(c.consecutive_failures>0?' ('+formatCount(c.consecutive_failures)+'×)':'')));
     var nrTd=el('td',{'class':'num'}); if(!c.has_run) nrTd.appendChild(el('span',{'class':'muted'},'—')); else if(c.overdue) nrTd.appendChild(el('span',{'class':'overdue'},'overdue')); else nrTd.textContent=(c.next_run_in_seconds<=0?'due':(c.next_run_in||'due')); tr.appendChild(nrTd);
-    tr.appendChild(el('td',{'class':'num'}, c.has_run?(c.last_duration_ms+'ms'):'—'));
+    tr.appendChild(el('td',{'class':'num'}, c.has_run?formatDurationMs(c.last_duration_ms):'—'));
     var recTd=el('td',{'class':'recent'}); if(c.duration_ms_series && c.duration_ms_series.length>1){ var sp=newSpark(); recTd.appendChild(sp); drawSpark(sp,c.duration_ms_series,'ms'); } recTd.appendChild(outcomeStripEl(c.outcome_series)); tr.appendChild(recTd);
     tr.appendChild(el('td',{'class':'num'}, c.has_run?(c.staleness||''):'—'));
     var erTd=el('td',{'class':'err'}); if(c.last_error) erTd.textContent=c.last_error; else erTd.appendChild(el('span',{'class':'muted'},'—')); tr.appendChild(erTd);
@@ -1196,7 +1252,7 @@ function collectorRow(c){
     tr2.appendChild(coveredTd); return tr2;
   }
   var tr3=el('tr'); tr3.appendChild(el('td')).appendChild(el('code',null,c.name)); var sTd=el('td',{'class':'sans'});
-  if(c.availability){ var as=c.availability.state||'unknown'; sTd.appendChild(badge(availabilityClass(as),as,stateGlyphId(as),as)); }
+  if(c.availability){ var as=c.availability.state||'unknown'; sTd.appendChild(badge(availabilityClass(as),formatToken(as),stateGlyphId(as),as)); }
   else { var sc=skipClass(c.skip_category); sTd.appendChild(badge(sc,c.skip_category||'skipped',skipGlyphId(c.skip_category))); }
   tr3.appendChild(sTd);
   var skipTd=el('td',{'class':'mono muted','colspan':'9'});
@@ -1264,7 +1320,7 @@ function updateTrends(d){
     setText('metricRate', (d.throughput.metric_points_per_sec||0).toFixed(1));
     setText('logRate', (d.throughput.log_records_per_sec||0).toFixed(1));
   }
-  if(d.cardinality) setText('activeSeries', d.cardinality.total_series);
+  if(d.cardinality) setText('activeSeries', formatCount(d.cardinality.total_series));
   if(d.fleet){
     setText('fleetFailing',d.fleet.failing); setText('fleetEnabled',d.fleet.enabled);
     setText('fleetPending',d.fleet.pending);
@@ -1276,7 +1332,7 @@ function updateRollup(d){
   var ready=d.readiness&&d.readiness.ready;
   var hc=d.health==='healthy'?'ok':(d.health==='degraded'?'err':'pending');
   var rh=document.getElementById('ruHealth'); if(rh){ rh.textContent=d.health; rh.className='rv '+hc; }
-  var rr=document.getElementById('ruReadiness'); if(rr){ rr.textContent=d.readiness ? d.readiness.state : ''; rr.className='rv '+(ready?'ok':'err'); }
+  var rr=document.getElementById('ruReadiness'); if(rr){ rr.textContent=d.readiness ? formatToken(d.readiness.state) : ''; rr.className='rv '+(ready?'ok':'err'); }
   setText('ruTenants', (d.tenants||[]).length);
   var enabled=0,failing=0,pending=0;
   (d.tenants||[]).forEach(function(t){ enabled+=t.enabled_count||0; failing+=t.failing_count||0; pending+=t.pending_count||0; });
@@ -1288,31 +1344,31 @@ function updateDelivery(d){
   if(!d.delivery || !document.getElementById('deliveryStatus')) return;
   [['metric',d.delivery.metrics],['log',d.delivery.logs]].forEach(function(row){
     var prefix=row[0], signal=row[1]||{}, state=document.getElementById(prefix+'DeliveryState');
-    if(state) setBadge(state, signal.state==='healthy'?'ok':signal.state==='degraded'?'err':'pending', signal.state||'');
-    setText(prefix+'DeliveryAttempts',signal.export_attempts);
-    setText(prefix+'DeliverySuccesses',signal.export_successes);
-    setText(prefix+'DeliveryFailures',signal.export_failures);
-    setText(prefix+'DeliveryFlushFailures',signal.force_flush_failures);
-    setText(prefix+'DeliveryShutdownFailures',signal.shutdown_failures);
+    if(state) setBadge(state, signal.state==='healthy'?'ok':signal.state==='degraded'?'err':'pending', formatToken(signal.state||''));
+    setText(prefix+'DeliveryAttempts',formatCount(signal.export_attempts));
+    setText(prefix+'DeliverySuccesses',formatCount(signal.export_successes));
+    setText(prefix+'DeliveryFailures',formatCount(signal.export_failures));
+    setText(prefix+'DeliveryFlushFailures',formatCount(signal.force_flush_failures));
+    setText(prefix+'DeliveryShutdownFailures',formatCount(signal.shutdown_failures));
     var fl=document.getElementById(prefix+'DeliveryFlushLine'); if(fl) fl.hidden=!(signal.force_flush_failures>0||signal.shutdown_failures>0);
     var success=document.getElementById(prefix+'DeliveryLastSuccess');
     if(success) success.textContent='last success '+(signal.last_success_at||'—');
     var failure=document.getElementById(prefix+'DeliveryLastFailure');
-    if(failure) failure.textContent='last failure '+(signal.last_failure_at||'—')+(signal.last_failure_code?' · '+signal.last_failure_code:'');
+    if(failure) failure.textContent='last failure '+(signal.last_failure_at||'—')+(signal.last_failure_code?' · '+formatToken(signal.last_failure_code):'');
   });
 }
 function rebuildCapacity(c){
   if(!c || !document.getElementById('capacityStatus')) return;
-  setText('capacityMetricBytes',c.transport.metrics.transmitted_payload_bytes);
-  setText('capacityMetricRetries',c.transport.metrics.retry_attempts);
-  setText('capacityLogBytes',c.transport.logs.transmitted_payload_bytes);
-  setText('capacityLogRetries',c.transport.logs.retry_attempts);
+  setText('capacityMetricBytes',formatBytes(c.transport.metrics.transmitted_payload_bytes));
+  setText('capacityMetricRetries',formatCount(c.transport.metrics.retry_attempts));
+  setText('capacityLogBytes',formatBytes(c.transport.logs.transmitted_payload_bytes));
+  setText('capacityLogRetries',formatCount(c.transport.logs.retry_attempts));
   var volume=document.getElementById('capacityVolumeBody');
   if(volume){
     var nextVolume=volume.cloneNode(false);
     (c.volume||[]).forEach(function(r){
       var tr=el('tr');
-      [r.tenant_id,r.collector,r.ingest_transport,r.traffic_class,r.source_records,r.metric_points,r.log_points].forEach(function(v,i){
+      [r.tenant_id,r.collector,r.ingest_transport,formatToken(r.traffic_class),formatCount(r.source_records),formatCount(r.metric_points),formatCount(r.log_points)].forEach(function(v,i){
         var td=el('td',i>=4?{'class':'num'}:null);
         if(i<2) td.appendChild(el('code',null,String(v))); else td.textContent=String(v);
         tr.appendChild(td);
@@ -1323,12 +1379,12 @@ function rebuildCapacity(c){
     morphChildren(volume,nextVolume);
   }
   if(!c.cost || !document.getElementById('costStatus')) return;
-  setText('costProjected',c.cost.projected_period_microunits);
-  setText('costInterval',c.cost.interval_microunits);
+  setText('costProjected',formatCost(c.cost.projected_period_microunits,c.cost.currency));
+  setText('costInterval',formatCost(c.cost.interval_microunits,c.cost.currency));
   setText('costBudget',c.cost.budget_ratio==null?'—':Math.round(c.cost.budget_ratio*100)+'%');
-  setText('costBudgetDetail','recurring steady_state only · '+(
+  setText('costBudgetDetail','recurring steady state only · '+(
     c.cost.budget_ratio!=null
-      ? c.cost.projected_period_microunits+' / '+c.cost.budget_microunits+' microunits'
+      ? formatCost(c.cost.projected_period_microunits,c.cost.currency)+' / '+formatCost(c.cost.budget_microunits,c.cost.currency)
       : c.cost.budget_microunits
         ? 'collecting the first estimate'
         : 'no budget comparison configured'
@@ -1338,7 +1394,7 @@ function rebuildCapacity(c){
     var nextCosts=costs.cloneNode(false);
     (c.cost.rows||[]).forEach(function(r){
       var tr=el('tr');
-      [r.tenant_id,r.collector,r.ingest_transport,r.traffic_class,r.attribution,r.allocated_payload_bytes,r.interval_microunits,r.projected_period_microunits].forEach(function(v,i){
+      [r.tenant_id,r.collector,r.ingest_transport,formatToken(r.traffic_class),formatToken(r.attribution),formatBytes(r.allocated_payload_bytes),formatCost(r.interval_microunits,c.cost.currency),formatCost(r.projected_period_microunits,c.cost.currency)].forEach(function(v,i){
         var td=el('td',i>=5?{'class':'num'}:null);
         if(i<2) td.appendChild(el('code',null,String(v)));
         else if(i===4) td.appendChild(el('span',{'class':'chip'},String(v)));
@@ -1359,7 +1415,7 @@ function cardinalityRow(m,limit,isOffender){
   else if(isOffender) lvlTd.appendChild(badge('warn','near limit',stateGlyphId('limited')));
   else lvlTd.appendChild(badge('muted','ok',shapeId('ok')));
   tr.appendChild(lvlTd);
-  tr.appendChild(el('td',{'class':'num'},String(m.count||0)));
+  tr.appendChild(el('td',{'class':'num'},formatCount(m.count||0)));
   var hrTd=el('td',{'class':'num'});
   if(limit>0) hrTd.textContent=Math.round(m.headroom_pct||0)+'%';
   else hrTd.appendChild(el('span',{'class':'muted'},'—'));
@@ -1371,10 +1427,10 @@ function updateCardinality(card){
   var limit=card.per_metric_limit||0;
   var offenders=card.offenders||[];
   var metrics=card.metrics||[];
-  setText('cardTotalSeries',card.total_active_series||0);
-  setText('cardMetricCount',card.metric_count||0);
-  setText('cardPerMetricLimit',limit>0?String(limit):'∞');
-  setText('cardOffenderCount',offenders.length);
+  setText('cardTotalSeries',formatCount(card.total_active_series||0));
+  setText('cardMetricCount',formatCount(card.metric_count||0));
+  setText('cardPerMetricLimit',limit>0?formatCount(limit):'∞');
+  setText('cardOffenderCount',formatCount(offenders.length));
   var oc=document.getElementById('cardOffenderCount'); if(oc) oc.className='rv'+(offenders.length?' err':'');
   setTabCount('tabOffenders',offenders.length);
   var oh=document.getElementById('cardOffendersHeading'); if(oh) oh.hidden=!offenders.length;
@@ -1414,7 +1470,7 @@ function setHealth(d,quiet){
 }
 function setReadiness(d){
   var r=d.readiness||{};
-  var b=document.getElementById('readinessBadge'); if(b){ setBadge(b,r.ready?'ok':'err',r.state||'','chip'); b.title=r.reason||''; }
+  var b=document.getElementById('readinessBadge'); if(b){ setBadge(b,r.ready?'ok':'err',formatToken(r.state||''),'chip'); b.title=r.reason||''; }
   var reason=document.getElementById('ruReadinessReason');
   if(reason){
     if(!r.ready && r.reason){ reason.textContent=r.reason; reason.hidden=false; }
