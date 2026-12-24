@@ -158,12 +158,13 @@ rejection reason verbatim — a size limit, a timestamp-horizon rejection, or a
 credential problem read very differently and need different fixes. See
 [runbooks: g2o-otlp-delivery-failing](runbooks.md#g2o-otlp-delivery-failing).
 
-### Records are being dropped as too old for the backend
+### Records are being dropped past the emit horizon
 
 Grafana Cloud's OTLP gateway rejects entries older than 7 days per-entry; graph2otel
-clamps its own poll to 165h and drops records older than that horizon to stay inside
-the window. A blob-derived stream can push records past the horizon through ordinary
-ageing. This is expected there, and the alert ships paused for that reason. See
+clamps the cold-start poll to 165h and drops records older than that fixed horizon,
+even if the backend would accept them. A blob-derived stream can push records past the
+horizon through ordinary ageing. This is expected there, and the alert ships paused
+for that reason. See
 [Configuration](configuration.md#backfill) and
 [runbooks: g2o-record-over-horizon](runbooks.md#g2o-record-over-horizon).
 

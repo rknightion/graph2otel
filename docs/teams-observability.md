@@ -97,6 +97,13 @@ metrics and Loki for logs, then select a tenant and time range. Start from calls
 site network measurements or service health and drill into the call or site
 when you need the evidence behind a chart. An empty panel is not a health verdict.
 
+On the Users tab, the top caller, callee and organiser charts count the most recent
+5,000 matching log records in the selected range, so their counts are samples rather
+than full-range totals. On the Usage tab, the latest Teams app observations table
+includes non-store apps and apps with resource-specific consent (RSC) permissions.
+Use **Installed apps by distribution** for totals across all apps. An empty
+observations table does not mean no apps are installed.
+
 The generated Teams alerts ship paused. Before enabling one, check the
 [Teams runbooks](runbooks.md#teams-operations-paused-examples) for traffic and
 working-hours assumptions and route service incidents separately from pages.
@@ -121,7 +128,7 @@ Add a `tenant_id` metadata filter when investigating a single tenant. Query the
 source event time, not the time the collector ran. Previously completed calls
 can arrive late, and Loki can take longer to index accepted backdated records.
 If the query is empty, check the time range and export errors and query again
-later. [Backend acceptance limits and indexing delay](signals.md#backdated-log-records-accepted-to-7-days-but-not-queryable-immediately)
+later. [Backend acceptance limits and indexing delay](signals.md#backdated-log-records-horizon-and-indexing-delay)
 are separate from Graph retention.
 
 ## Migrate existing Teams queries

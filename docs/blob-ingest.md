@@ -263,9 +263,10 @@ collector fails the build instead of quietly gating its new metrics away.
 ## Setup
 
 1. **Create a storage account** (StorageV2, Hot, LRS is fine; disable public blob access)
-   with a **lifecycle rule** deleting blobs after N days. Retention past your log backend's
-   own reject-old-samples age is pointless — Loki would refuse the records anyway — so 7
-   days is a reasonable default.
+   with a **lifecycle rule** deleting blobs after N days. graph2otel drops records past
+   its fixed [emit horizon](configuration.md#backfill), even if your backend would accept
+   them. Retain blobs long enough for expected outages and catch-up, while allowing for
+   records to age past the emit horizon before they are read.
 2. **Create the diagnostic settings** pointing at it. Entra categories live under the
    tenant-level `microsoft.aadiam` provider, Intune categories under `microsoft.intune`.
    These are **two separate settings**, not one.
