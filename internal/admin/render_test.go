@@ -3,6 +3,8 @@ package admin
 import (
 	"fmt"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -1561,4 +1563,106 @@ func TestRender_FormattedUnitsStatesAndLabels(t *testing.T) {
 	}
 
 	_ = config.Config{}
+}
+
+func TestRender_CollectorFilterLabel(t *testing.T) {
+	s := New(config.AdminConfig{Enabled: true, Addr: "127.0.0.1:0"}, nil, nil, nil, nil, nil, nil)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET / = %d, want 200", w.Code)
+	}
+
+	doc, err := html.Parse(strings.NewReader(w.Body.String()))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	var filterbar *html.Node
+	var findFilterbar func(*html.Node)
+	findFilterbar = func(n *html.Node) {
+		if filterbar != nil {
+			return
+		}
+		if n.Type == html.ElementNode && htmlHasClass(n, "filterbar") {
+			filterbar = n
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			findFilterbar(c)
+		}
+	}
+	findFilterbar(doc)
+	if filterbar == nil {
+		t.Fatal("served page missing .filterbar")
+	}
+
+	var (
+		filterwrap  *html.Node
+		input       *html.Node
+		label       *html.Node
+		icon        *html.Node
+		labelInWrap bool
+		inputInWrap bool
+		iconInWrap  bool
+	)
+	var walk func(*html.Node, bool)
+	walk = func(n *html.Node, inWrap bool) {
+		nextInWrap := inWrap
+		if n.Type == html.ElementNode {
+			if htmlHasClass(n, "filterwrap") {
+				filterwrap = n
+				nextInWrap = true
+			}
+			if n.Data == "label" {
+				if forAttr, ok := htmlAttr(n, "for"); ok && forAttr == "collectorFilter" {
+					label = n
+					labelInWrap = inWrap
+				}
+			}
+			if id, ok := htmlAttr(n, "id"); ok && id == "collectorFilter" {
+				input = n
+				inputInWrap = inWrap
+			}
+			if n.Data == "svg" && inWrap {
+				icon = n
+				iconInWrap = true
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c, nextInWrap)
+		}
+	}
+	walk(filterbar, false)
+
+	if label == nil {
+		t.Fatal(`missing <label for="collectorFilter"> inside .filterbar`)
+	}
+	if labelInWrap {
+		t.Error(`<label for="collectorFilter"> must sit outside .filterwrap so the icon stays centered`)
+	}
+	if got := htmlText(label); got != "Filter collectors" {
+		t.Errorf("filter label text = %q, want %q", got, "Filter collectors")
+	}
+
+	if filterwrap == nil {
+		t.Fatal("missing .filterwrap inside .filterbar")
+	}
+	if input == nil || input.Data != "input" {
+		t.Fatal("missing <input id=\"collectorFilter\"> inside .filterbar")
+	}
+	if !inputInWrap {
+		t.Error("#collectorFilter must remain inside .filterwrap")
+	}
+	if icon == nil || !iconInWrap {
+		t.Error("missing magnifying-glass <svg> icon inside .filterwrap")
+	} else if hidden, _ := htmlAttr(icon, "aria-hidden"); hidden != "true" {
+		t.Errorf("filter icon aria-hidden = %q, want %q", hidden, "true")
+	}
+	if _, hasAriaLabel := htmlAttr(input, "aria-label"); hasAriaLabel {
+		t.Error("#collectorFilter must not carry aria-label once bound to <label for=\"collectorFilter\">")
+	}
+	if oninput, _ := htmlAttr(input, "oninput"); oninput != "filterAll(this)" {
+		t.Errorf("#collectorFilter oninput = %q, want %q", oninput, "filterAll(this)")
+	}
 }
