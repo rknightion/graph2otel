@@ -280,26 +280,6 @@ func Manifest() []Endpoint {
 			Fields: workloadSignInFields,
 		},
 		{
-			ID:      "managedDeviceEncryptionStates",
-			Beta:    true,
-			Path:    "/deviceManagement/managedDeviceEncryptionStates",
-			Headers: maxPageSize,
-			UsedBy:  "intune.device_encryption",
-			Fields: []Field{
-				{"id", String, false},
-				{"deviceName", String, true},
-				{"userPrincipalName", String, true},
-				{"deviceType", String, false},
-				{"osVersion", String, true},
-				{"tpmSpecificationVersion", String, true},
-				{"encryptionState", String, false},
-				{"encryptionReadinessState", String, false},
-				{"encryptionPolicySettingState", String, false},
-				{"advancedBitLockerStates", String, true},
-				{"fileVaultStates", String, true},
-			},
-		},
-		{
 			ID:      "managedDevicesBeta",
 			Beta:    true,
 			Path:    "/deviceManagement/managedDevices?$select=id,deviceName",
@@ -528,6 +508,8 @@ func BetaExclusions() []ExcludedOperation {
 		// intune.cloud_pki
 		{Path: "/deviceManagement/cloudCertificationAuthority", Reason: "role not held: DeviceManagementCloudCA.Read.All"},
 		{Path: "/deviceManagement/cloudCertificationAuthority/{id}/cloudCertificationAuthorityLeafCertificate", Reason: "{id} template (also role not held: DeviceManagementCloudCA.Read.All)"},
+		// intune.device_encryption
+		{Path: "/deviceManagement/managedDeviceEncryptionStates", Reason: "live-measured 403 on graph2otel-live-contract (run 51658608798): /beta/deviceManagement/managedDeviceEncryptionStates requires a scope beyond DeviceManagementManagedDevices.Read.All (likely DeviceManagementConfiguration.Read.All)"},
 		// intune.hardware_inventory
 		{Path: "/deviceManagement/managedDevices/{id}", Reason: "{id} template (also issued as sub-request inside POST /$batch)"},
 		// intune.gpo_analytics
