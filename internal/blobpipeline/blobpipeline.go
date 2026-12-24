@@ -255,10 +255,14 @@ func (c ContainerConfig) maxBytes() int64 {
 // the 7-day lifecycle rule bounds the set to ~168 blobs per category, and an
 // unchanged blob costs a size comparison rather than a read.
 //
-// Ordering: blobs are read oldest-first, which the zero-padded y=/m=/d=/h=
-// layout makes a plain name sort. That is a nicety for readability of the
-// emitted stream, not a correctness property — each blob's offset is
-// independent, so a mis-sorted listing would still be consumed completely.
+// Ordering: log-only containers (cfg.Derive == nil) are read oldest-first,
+// which the zero-padded y=/m=/d=/h= layout makes a plain name sort. That is a
+// nicety for readability of the emitted stream, not a correctness property:
+// each blob's offset is independent, so any order consumes the container
+// completely. Metric-deriving containers (cfg.Derive != nil) are read
+// newest-first and stop starting new growing blobs once the tick has run for
+// MetricDerivingInterval, deferring older backlog to later ticks so fresh
+// records reach the recency gate before aging out (#1072).
 //
 // Failure semantics mirror the logpipeline engine: records are emitted BEFORE
 // the cursor advances, so a crash re-reads rather than skips (at-least-once,
@@ -277,6 +281,7 @@ func Poll(
 	save SaveFunc,
 	outcomes *recordoutcome.Recorder,
 ) error {
+	started := time.Now()
 	// Name the transport once per cycle rather than per record (#141). This is
 	// the stamp that makes a blob-ingested record distinguishable from its
 	// Graph-polled twin — they are byte-identical otherwise, deliberately, via
@@ -288,16 +293,29 @@ func Poll(
 		outcomes.Cause(recordoutcome.CauseForError(err))
 		return fmt.Errorf("blobpipeline: list %s/%s: %w", cfg.Container, cfg.Prefix, err)
 	}
-	sort.Slice(blobs, func(i, j int) bool { return blobs[i].Name < blobs[j].Name })
+	if cfg.Derive != nil {
+		sort.Slice(blobs, func(i, j int) bool { return blobs[i].Name > blobs[j].Name })
+	} else {
+		sort.Slice(blobs, func(i, j int) bool { return blobs[i].Name < blobs[j].Name })
+	}
 
 	pruned := pruneDeleted(cur, blobs)
 
 	var stats gateStats
 	var failures []error
 	advancedAny := false
-	for _, b := range blobs {
+	for i, b := range blobs {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if cfg.Derive != nil && blobNeedsRead(cur, b) {
+			if elapsed := time.Since(started); elapsed >= MetricDerivingInterval {
+				log.Info("blob deriving tick budget reached; deferring remaining blobs to next tick",
+					"container", cfg.Container, "collector", cfg.CollectorName,
+					"elapsed", elapsed.String(), "budget", MetricDerivingInterval.String(),
+					"deferred", countPendingBlobs(cur, blobs[i:]))
+				break
+			}
 		}
 		advanced, err := consumeBlob(ctx, cfg, cur, src, e, &stats, log, b, outcomes)
 		if err != nil {
@@ -392,6 +410,22 @@ func pruneDeleted(cur *checkpoint.BlobCursor, blobs []BlobInfo) bool {
 		}
 	}
 	return pruned
+}
+
+// blobNeedsRead reports whether b has unread bytes to fetch from src.
+// Unchanged blobs (offset == size) and empty blobs require no ReadRange.
+func blobNeedsRead(cur *checkpoint.BlobCursor, b BlobInfo) bool {
+	return b.Size > 0 && cur.Offsets[b.Name] != b.Size
+}
+
+func countPendingBlobs(cur *checkpoint.BlobCursor, blobs []BlobInfo) int {
+	n := 0
+	for _, b := range blobs {
+		if blobNeedsRead(cur, b) {
+			n++
+		}
+	}
+	return n
 }
 
 // consumeBlob reads and emits whatever is new in one blob, returning whether
