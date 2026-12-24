@@ -157,8 +157,8 @@ func TestAFutureDatedRecordIsSent(t *testing.T) {
 }
 
 func TestAZeroHorizonDisablesTheGuard(t *testing.T) {
-	// The escape hatch for a self-hosted Loki or non-Loki sink with a wider accept
-	// window. It must be a real no-op, not a smaller number.
+	// A zero horizon disables the guard (production passes the fixed
+	// EventHorizon). It must be a real no-op, not a smaller number.
 	now := time.Date(2026, 7, 27, 12, 0, 0, 0, time.UTC)
 	rec, e := horizonAt(t, now, 0)
 

@@ -920,9 +920,9 @@ def extra(b):
         "Unexpected values do not drop records.",
     )
 
-    b.row("Backend accept window (#401)")
+    b.row("Emit horizon (#401)")
     b.raw(
-        "Records dropped as older than the backend accept window",
+        "Records dropped as older than the fixed 165h emit horizon",
         [
             (
                 f"sum by (tenant_id, io_m7kni_exporter_collector_name, ingest_transport) "
@@ -932,10 +932,8 @@ def extra(b):
         legends=["{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}}"],
         desc="Any nonzero value is data loss, and it is EXPECTED on a blob-derived "
         "stream: those replay historical records, so a record can age past the "
-        "backend's 7-day accept window before it is ever read (#401). graph2otel "
-        "drops it rather than sending a record the gateway rejects per-entry, "
-        "because the loss is identical either way and only this way is it "
-        "countable. Pair with 'Source-event lag at emission' above: a rising p95 "
+        "fixed 165h emit horizon before it is ever read (#401). graph2otel "
+        "drops it, although the backend may still have accepted some. Pair with 'Source-event lag at emission' above: a rising p95 "
         "there is the leading indicator of this counter starting to move. Note "
         "that record_outcomes counts these as emitted, so this counter — not "
         "that one — is the authoritative statement that they did not land.",

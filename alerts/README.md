@@ -485,9 +485,9 @@ values were shortened. The record carries `attrs_truncated="true"`,
 `attrs_truncated_bytes`, and `attrs_truncated_keys` naming the affected fields.
 
 `graph2otel_event_over_horizon_total` counts records dropped because their event
-time was older than the backend's 7-day accept window. That is **record** loss.
-graph2otel drops them rather than sending records the gateway rejects per-entry,
-because the loss is identical either way and only this way is it countable.
+time was older than the fixed 165h emit horizon; some may still have been
+accepted by the backend. That is **record** loss, and graph2otel counts every
+one it drops.
 
 **Threshold rationale:** the truncation primary fires on the first clipped
 record in a 15-minute window (`gt 0`, `for: 0m`) and is enabled by default. The
@@ -497,7 +497,7 @@ record shape.
 
 The over-horizon companion uses the same threshold and is **paused**. A nonzero
 value is expected on a blob-derived stream: those replay historical records, so
-a record can cross the 7-day window by ordinary aging with nothing
+a record can cross the 165h horizon by ordinary aging with nothing
 misconfigured. Enabling it as written would page on normal behaviour. Measure
 your own steady-state rate first, raise the threshold above it, then enable — on
 a Graph-only deployment with no blob ingest the steady state is genuinely zero

@@ -140,7 +140,7 @@ func (c capacityWiringCollector) Collect(
 	e.Gauge("entra.capacity.wiring", "{record}", "", 1, nil)
 	// The timestamp must stay RECENT, not a fixed epoch. The scheduler wraps every
 	// collector emitter in the #401 horizon guard, which drops a log record older
-	// than the backend's accept window — so a fixture dated 2023 is dropped, and
+	// than the fixed 165h emit horizon — so a fixture dated 2023 is dropped, and
 	// this test then measures the guard rather than capacity accounting. Using a
 	// fixed old constant here previously made exactly that mistake.
 	e.LogEvent(telemetry.Event{

@@ -43608,8 +43608,8 @@
         "kind": "Panel",
         "spec": {
           "id": 531,
-          "title": "Records dropped as older than the backend accept window",
-          "description": "Any nonzero value is data loss, and it is EXPECTED on a blob-derived stream: those replay historical records, so a record can age past the backend's 7-day accept window before it is ever read (#401). graph2otel drops it rather than sending a record the gateway rejects per-entry, because the loss is identical either way and only this way is it countable. Pair with 'Source-event lag at emission' above: a rising p95 there is the leading indicator of this counter starting to move. Note that record_outcomes counts these as emitted, so this counter \u2014 not that one \u2014 is the authoritative statement that they did not land.",
+          "title": "Records dropped as older than the fixed 165h emit horizon",
+          "description": "Any nonzero value is data loss, and it is EXPECTED on a blob-derived stream: those replay historical records, so a record can age past the fixed 165h emit horizon before it is ever read (#401). graph2otel drops it, although the backend may still have accepted some. Pair with 'Source-event lag at emission' above: a rising p95 there is the leading indicator of this counter starting to move. Note that record_outcomes counts these as emitted, so this counter \u2014 not that one \u2014 is the authoritative statement that they did not land.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -55164,7 +55164,7 @@
                     {
                       "kind": "TabsLayoutTab",
                       "spec": {
-                        "title": "Backend accept window (#401)",
+                        "title": "Emit horizon (#401)",
                         "layout": {
                           "kind": "RowsLayout",
                           "spec": {
