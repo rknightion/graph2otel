@@ -365,8 +365,7 @@ func formatCount(v any) string {
 		return groupDigits(strconv.FormatUint(uint64(n), 10))
 	case int64:
 		if n < 0 {
-			u := uint64(-(n + 1)) + 1
-			return "-" + groupDigits(strconv.FormatUint(u, 10))
+			return "-" + groupDigits(strconv.FormatUint(absInt64(n), 10))
 		}
 		return groupDigits(strconv.FormatUint(uint64(n), 10))
 	case int:
@@ -396,7 +395,7 @@ func formatCost(v any, currency string) string {
 	case int64:
 		if n < 0 {
 			neg = true
-			abs = uint64(-(n + 1)) + 1
+			abs = absInt64(n)
 		} else {
 			abs = uint64(n)
 		}
@@ -494,7 +493,7 @@ func formatInterval(v any) string {
 	var u uint64
 	if sec < 0 {
 		sign = "-"
-		u = uint64(-(sec + 1)) + 1
+		u = absInt64(sec)
 	} else {
 		u = uint64(sec)
 	}
@@ -525,6 +524,16 @@ func formatDurationMs(v any) string {
 	}
 	tenths := (uint64(ms) + 50) / 100
 	return fmt.Sprintf("%d.%ds", tenths/10, tenths%10)
+}
+
+func absInt64(n int64) uint64 {
+	if n >= 0 {
+		return uint64(n)
+	}
+	if pos := -(n + 1); pos >= 0 {
+		return uint64(pos) + 1
+	}
+	return 0
 }
 
 // render writes the HTML status page for p to w.

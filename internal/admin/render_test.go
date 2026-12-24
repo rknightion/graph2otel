@@ -1291,7 +1291,7 @@ func TestFormatters_UnitEdgeCases(t *testing.T) {
 			{name: "zero", value: uint64(0), currency: "USD", want: "USD 0.000000"},
 			{name: "negative sub-unit", value: int64(-500000), currency: "USD", want: "USD -0.500000"},
 			{name: "negative multi-unit", value: int64(-1234567), currency: "GBP", want: "GBP -1.234567"},
-			{name: "negative zero float", value: -0.0, currency: "USD", want: "USD 0.000000"},
+			{name: "negative zero float", value: math.Copysign(0, -1), currency: "USD", want: "USD 0.000000"},
 			{name: "large grouped", value: uint64(1234567890123), currency: "USD", want: "USD 1,234,567.890123"},
 			{name: "empty currency", value: uint64(1234567), currency: "", want: "1.234567"},
 			{name: "whitespace currency", value: int64(-42), currency: "  ", want: "-0.000042"},
