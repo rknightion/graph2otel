@@ -3,10 +3,20 @@ package enrollment
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"testing"
+	"time"
 
+	sdklog "go.opentelemetry.io/otel/sdk/log"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+
+	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
+	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
@@ -275,10 +285,13 @@ func TestCollectSkipsUnparseableEntryButEmitsTheRest(t *testing.T) {
 	}
 	g := &fakeGraph{bodies: bodies}
 	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
 
-	err := New(g, nil).Collect(context.Background(), rec.Emitter(), nil)
-	if err == nil {
-		t.Error("expected Collect to surface the decode failure as an error")
+	// Contract at selfobs.go:274-279 (#1075): runs degraded only by bad records
+	// must not return a decode error or count toward collector errors.
+	err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes)
+	if err != nil {
+		t.Fatalf("Collect = %v, want nil (contract at selfobs.go:274-279, #1075)", err)
 	}
 
 	pts := rec.MetricPoints(countMetricName)
@@ -288,6 +301,104 @@ func TestCollectSkipsUnparseableEntryButEmitsTheRest(t *testing.T) {
 	}
 	if total != 1 {
 		t.Errorf("total config count = %v, want 1 (unparseable entry excluded)", total)
+	}
+
+	snapshot := outcomes.Snapshot()
+	want := recordoutcome.Counts{Fetched: 2, Mapped: 1, Emitted: 1, Errored: 1}
+	if snapshot.Counts != want {
+		t.Fatalf("counts = %+v, want %+v", snapshot.Counts, want)
+	}
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Validate = %v", err)
+	}
+	summary := snapshot.Summarize(err, false)
+	if summary.Result != recordoutcome.ResultPartial || summary.Cause != recordoutcome.CauseDecodeError {
+		t.Fatalf("summary = %+v, want partial/decode_error", summary)
+	}
+}
+
+// TestSchedulerMalformedEnrollmentRowsDoNotIncrementCollectorErrors drives the
+// real enrollment collector through collector.Scheduler with only malformed rows
+// and verifies that io.m7kni.exporter.collector.errors has no data points while
+// graph2otel.collection.success is 0 (contract at selfobs.go:274-279, #1075).
+func TestSchedulerMalformedEnrollmentRowsDoNotIncrementCollectorErrors(t *testing.T) {
+	bodies := map[string]string{
+		enrollmentsURL: page(`
+			{"priority": "not-a-number"},
+			{"version": "also-bad"}
+		`),
+	}
+	g := &fakeGraph{bodies: bodies}
+
+	// Build a local SDK reader/emitter instead of telemetrytest.New so scheduler
+	// self-observability metrics are not merged into enrollment's signals.json.
+	reader := sdkmetric.NewManualReader()
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithCardinalityLimit(0))
+	t.Cleanup(func() { _ = mp.Shutdown(context.Background()) })
+	lp := sdklog.NewLoggerProvider()
+	t.Cleanup(func() { _ = lp.Shutdown(context.Background()) })
+	emitter := telemetry.NewEmitter(mp.Meter("test"), lp.Logger("test"))
+
+	discardLogger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	reg := collector.NewRegistry()
+	reg.Register(New(g, discardLogger), time.Hour)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	sched := collector.NewScheduler(
+		emitter,
+		collector.NewMemoryStore(),
+		collector.WithStaggerWindow(0),
+		collector.WithLogger(discardLogger),
+		collector.WithSourceRecordRecorder(func(telemetry.Attribution, uint64) { cancel() }),
+	)
+	if err := sched.Run(ctx, reg); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Scheduler.Run = %v, want context.Canceled after one tick", err)
+	}
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatalf("reader.Collect = %v", err)
+	}
+
+	var errPoints int
+	var successFound bool
+	var successVal float64
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			switch m.Name {
+			case collector.MetricCollectorErrors:
+				switch d := m.Data.(type) {
+				case metricdata.Sum[float64]:
+					errPoints += len(d.DataPoints)
+				case metricdata.Sum[int64]:
+					errPoints += len(d.DataPoints)
+				}
+			case collector.MetricCollectionSuccess:
+				switch d := m.Data.(type) {
+				case metricdata.Gauge[float64]:
+					for _, dp := range d.DataPoints {
+						successFound = true
+						successVal = dp.Value
+					}
+				case metricdata.Gauge[int64]:
+					for _, dp := range d.DataPoints {
+						successFound = true
+						successVal = float64(dp.Value)
+					}
+				}
+			}
+		}
+	}
+	if errPoints != 0 {
+		t.Fatalf("%s data points = %d, want 0 for run degraded only by malformed records", collector.MetricCollectorErrors, errPoints)
+	}
+	if !successFound {
+		t.Fatalf("missing %s gauge point", collector.MetricCollectionSuccess)
+	}
+	if successVal != 0 {
+		t.Fatalf("%s = %v, want 0 when all enrollment records are malformed", collector.MetricCollectionSuccess, successVal)
 	}
 }
 

@@ -347,7 +347,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		var s uploadedStream
 		if err := json.Unmarshal(raw, &s); err != nil {
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			errs = append(errs, fmt.Errorf("decode uploadedStream: %w", err))
+			c.logger.Warn("clouddiscovery: skipping unparseable stream", "collector", collectorName, "error", err)
 			continue
 		}
 		if s.ID == "" {

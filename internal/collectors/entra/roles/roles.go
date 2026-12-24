@@ -322,7 +322,6 @@ func (c *Collector) collectStandingMembers(ctx context.Context, e telemetry.Emit
 		if err := json.Unmarshal(r, &role); err != nil {
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
 			c.logger.Warn("skipping unparseable directoryRole", "collector", collectorName, "error", err)
-			errs = append(errs, fmt.Errorf("decode directoryRole: %w", err))
 			continue
 		}
 		if role.ID == "" || role.DisplayName == "" {

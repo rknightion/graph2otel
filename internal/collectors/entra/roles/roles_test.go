@@ -13,6 +13,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/license"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
 
@@ -1049,5 +1050,52 @@ func TestLiveGuestMemberEmitsExtUpnNotMail(t *testing.T) {
 		if v == "peter.hewitt@grafana.com" {
 			t.Errorf("attr %q = %q; the friendly mail is deliberately unmapped, only the UPN is emitted", k, v)
 		}
+	}
+}
+
+func TestCollectSkipsUnparseableDirectoryRoleAndEmitsTheRest(t *testing.T) {
+	g := &fakeGraph{bodies: map[string]string{
+		directoryRolesURL: `{
+			"value": [
+				"not-an-object",
+				{"id": "role-ga", "displayName": "Global Administrator", "roleTemplateId": "62e90394-69f5-4237-9190-012177145e10"}
+			]
+		}`,
+		gaMembersURL: `{"value": [
+			{"@odata.type": "#microsoft.graph.user", "id": "u1", "displayName": "Alice Example", "userPrincipalName": "alice@example.com"}
+		]}`,
+	}}
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+
+	err := New(g, license.Capabilities{}, logger).Collect(context.Background(), rec.Emitter(), outcomes)
+	if err != nil {
+		t.Fatalf("Collect = %v, want nil when only a directoryRole fails to decode", err)
+	}
+
+	pts := rec.MetricPoints(membersMetricName)
+	if len(pts) != 1 || pts[0].Attrs["role_name"] != "Global Administrator" || pts[0].Value != 1 {
+		t.Fatalf("members points = %+v, want 1 point for Global Administrator=1", pts)
+	}
+	if twins := logsNamed(rec.LogRecords(), eventRoleMember); len(twins) != 1 {
+		t.Fatalf("member twins = %d, want 1", len(twins))
+	}
+	if !strings.Contains(logBuf.String(), "level=WARN") {
+		t.Errorf("expected WARN log for unparseable directoryRole, got: %s", logBuf.String())
+	}
+
+	snapshot := outcomes.Snapshot()
+	want := recordoutcome.Counts{Fetched: 3, Mapped: 2, Emitted: 2, Errored: 1}
+	if snapshot.Counts != want {
+		t.Fatalf("counts = %+v, want %+v", snapshot.Counts, want)
+	}
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Validate = %v", err)
+	}
+	summary := snapshot.Summarize(err, false)
+	if summary.Result != recordoutcome.ResultPartial || summary.Cause != recordoutcome.CauseDecodeError {
+		t.Fatalf("summary = %+v, want partial/decode_error", summary)
 	}
 }

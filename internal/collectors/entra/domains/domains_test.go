@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
@@ -319,15 +320,67 @@ func TestCollectIsResilientToMalformedDomainEntry(t *testing.T) {
 }`
 	g := &fakeGraph{bodies: map[string]string{domainsURL: body}}
 	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
 
-	err := New(g, nil).Collect(context.Background(), rec.Emitter(), nil)
-	if err == nil {
-		t.Error("expected Collect to surface the malformed-entry failure as an error")
+	// Contract at selfobs.go:274-279 (#1075): runs degraded only by bad records
+	// must not return a decode error or increment collector errors.
+	err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes)
+	if err != nil {
+		t.Fatalf("Collect = %v, want nil (contract at selfobs.go:274-279, #1075)", err)
 	}
 
 	pts := rec.MetricPoints(metricTotal)
 	if len(pts) != 2 {
 		t.Fatalf("got %d points, want 2 (malformed entry skipped, other two survive)", len(pts))
+	}
+
+	snapshot := outcomes.Snapshot()
+	want := recordoutcome.Counts{Fetched: 3, Mapped: 2, Emitted: 2, Errored: 1}
+	if snapshot.Counts != want {
+		t.Fatalf("counts = %+v, want %+v", snapshot.Counts, want)
+	}
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Validate = %v", err)
+	}
+	summary := snapshot.Summarize(err, false)
+	if summary.Result != recordoutcome.ResultPartial || summary.Cause != recordoutcome.CauseDecodeError {
+		t.Fatalf("summary = %+v, want partial/decode_error", summary)
+	}
+}
+
+func TestCollectOneGoodAndOneMalformedDomain(t *testing.T) {
+	body := `{
+  "value": [
+    {"id": "example.com", "authenticationType": "Managed", "isVerified": true},
+    "not-an-object"
+  ]
+}`
+	g := &fakeGraph{bodies: map[string]string{domainsURL: body}}
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+
+	err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes)
+	if err != nil {
+		t.Fatalf("Collect = %v, want nil", err)
+	}
+	if pts := rec.MetricPoints(metricTotal); len(pts) != 1 || pts[0].Value != 1 {
+		t.Fatalf("metricTotal points = %+v, want 1 point with value 1", pts)
+	}
+	if logs := rec.LogRecords(); len(logs) != 1 || logs[0].Attrs["id"] != "example.com" {
+		t.Fatalf("log records = %+v, want 1 twin for example.com", logs)
+	}
+
+	snapshot := outcomes.Snapshot()
+	want := recordoutcome.Counts{Fetched: 2, Mapped: 1, Emitted: 1, Errored: 1}
+	if snapshot.Counts != want {
+		t.Fatalf("counts = %+v, want %+v", snapshot.Counts, want)
+	}
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Validate = %v", err)
+	}
+	summary := snapshot.Summarize(err, false)
+	if summary.Result != recordoutcome.ResultPartial || summary.Cause != recordoutcome.CauseDecodeError {
+		t.Fatalf("summary = %+v, want partial/decode_error", summary)
 	}
 }
 

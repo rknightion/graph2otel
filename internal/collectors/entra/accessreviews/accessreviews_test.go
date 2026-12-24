@@ -521,7 +521,8 @@ func TestOtherErrorsFail(t *testing.T) {
 }
 
 // TestUnparseableDefinitionIsSkippedNotFatal — one bad row must not take the
-// whole poll with it, and the error must still be visible.
+// whole poll with it, and must not return a decode error or increment collector
+// errors (contract at selfobs.go:274-279, #1075).
 func TestUnparseableDefinitionIsSkippedNotFatal(t *testing.T) {
 	body := `{"value":[
       "not-an-object",
@@ -529,12 +530,21 @@ func TestUnparseableDefinitionIsSkippedNotFatal(t *testing.T) {
     ]}`
 	rec := telemetrytest.New()
 	outcomes := recordoutcome.NewRecorder()
-	err := New(graphWith(body), nil).Collect(context.Background(), rec.Emitter(), outcomes)
-	if err == nil {
-		t.Error("Collect = nil, want the decode failure aggregated")
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+
+	collectErr := New(graphWith(body), logger).Collect(context.Background(), rec.Emitter(), outcomes)
+	if collectErr != nil {
+		t.Fatalf("Collect = %v, want nil (contract at selfobs.go:274-279, #1075)", collectErr)
 	}
 	if n := len(rec.LogRecords()); n != 1 {
 		t.Errorf("twins = %d, want the good row still emitted", n)
+	}
+	if pts := rec.MetricPoints(metricReviews); len(pts) != 1 || pts[0].Value != 1 {
+		t.Errorf("review points = %+v, want 1 point with value 1", pts)
+	}
+	if !strings.Contains(logBuf.String(), "level=WARN") {
+		t.Errorf("expected WARN log for unparseable definition, got: %s", logBuf.String())
 	}
 	snapshot := outcomes.Snapshot()
 	want := recordoutcome.Counts{Fetched: 2, Mapped: 1, Emitted: 1, Errored: 1}
@@ -544,7 +554,7 @@ func TestUnparseableDefinitionIsSkippedNotFatal(t *testing.T) {
 	if err := snapshot.Validate(); err != nil {
 		t.Fatalf("Validate = %v", err)
 	}
-	summary := snapshot.Summarize(err, false)
+	summary := snapshot.Summarize(collectErr, false)
 	if summary.Result != recordoutcome.ResultPartial || summary.Cause != recordoutcome.CauseDecodeError {
 		t.Fatalf("summary = %+v, want partial/decode_error", summary)
 	}

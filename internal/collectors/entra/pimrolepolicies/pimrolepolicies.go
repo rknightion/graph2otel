@@ -24,7 +24,6 @@ package pimrolepolicies
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -150,12 +149,11 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	// counts[[3]string{requirement, enabled, caller}] = number of policies.
 	counts := map[[3]string]int64{}
-	var errs []error
 	for _, raw := range raws {
 		var p roleManagementPolicy
 		if err := json.Unmarshal(raw, &p); err != nil {
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			errs = append(errs, fmt.Errorf("decode policy: %w", err))
+			c.logger.Warn("pimrolepolicies: skipping unparseable policy", "collector", collectorName, "error", err)
 			continue
 		}
 		c.tally(p, counts)
@@ -176,7 +174,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 	e.GaugeSnapshot(metricRequirement, "{policy}", "PIM role-activation policies, by activation requirement, whether it is enabled, and caller.", points)
 
-	return errors.Join(errs...)
+	return nil
 }
 
 // fetchRoleAssignments builds the policyId -> roleDefinitionId map, or nil when

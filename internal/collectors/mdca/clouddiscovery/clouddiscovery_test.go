@@ -1,15 +1,18 @@
 package clouddiscovery
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
@@ -544,5 +547,52 @@ func TestNameIntervalPermissionsExperimental(t *testing.T) {
 	}
 	if !c.Experimental() {
 		t.Error("Experimental() = false, want true (genuine Graph beta surface)")
+	}
+}
+
+func TestCollectSkipsUnparseableStreamAndEmitsTheRest(t *testing.T) {
+	g := &fakeGraph{bodies: map[string]string{
+		streamsURL: `{"value":[
+			"not-an-object",
+			{"id":"stream-1","displayName":"Main","isSnapshotReport":false,"logFileCount":2}
+		]}`,
+	}}
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+
+	err := New(g, logger).Collect(context.Background(), rec.Emitter(), outcomes)
+	if err != nil {
+		t.Fatalf("Collect = %v, want nil when an uploadedStream fails to decode", err)
+	}
+
+	if pts := rec.MetricPoints(metricStreams); len(pts) != 1 || pts[0].Value != 1 {
+		t.Fatalf("metricStreams points = %+v, want 1 point with value 1", pts)
+	}
+	var twins int
+	for _, r := range rec.LogRecords() {
+		if r.EventName == eventStream && r.Attrs["id"] == "stream-1" {
+			twins++
+		}
+	}
+	if twins != 1 {
+		t.Fatalf("stream-1 twins = %d, want 1", twins)
+	}
+	if !strings.Contains(logBuf.String(), "level=WARN") {
+		t.Errorf("expected WARN log for unparseable stream, got: %s", logBuf.String())
+	}
+
+	snapshot := outcomes.Snapshot()
+	want := recordoutcome.Counts{Fetched: 2, Mapped: 1, Emitted: 1, Errored: 1}
+	if snapshot.Counts != want {
+		t.Fatalf("counts = %+v, want %+v", snapshot.Counts, want)
+	}
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Validate = %v", err)
+	}
+	summary := snapshot.Summarize(err, false)
+	if summary.Result != recordoutcome.ResultPartial || summary.Cause != recordoutcome.CauseDecodeError {
+		t.Fatalf("summary = %+v, want partial/decode_error", summary)
 	}
 }

@@ -18,7 +18,6 @@ package domains
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -115,10 +114,10 @@ type postureKey struct {
 
 // Collect fetches the tenant's domains and emits two gauges: a bounded
 // posture-count snapshot and a federated-domain convenience total. A domain
-// entry that fails to decode is logged and skipped (aggregated into the
-// returned error) without discarding the rest of the snapshot; a failure to
-// list the collection at all aborts before emitting anything, since there is
-// no partial data to report in that case.
+// entry that fails to decode is logged, recorded in outcomes, and skipped
+// without discarding the rest of the snapshot; a failure to list the
+// collection at all aborts before emitting anything, since there is no partial
+// data to report in that case.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+domainsPath, nil, outcomes)
 	if err != nil {
@@ -128,14 +127,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	counts := map[postureKey]int64{}
 	var federated int64
-	var errs []error
 
 	for _, r := range raw {
 		var d domain
 		if err := json.Unmarshal(r, &d); err != nil {
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
 			c.logger.Warn("domain decode failed", "collector", collectorName, "error", err)
-			errs = append(errs, fmt.Errorf("decode domain: %w", err))
 			continue
 		}
 		authType := normalizeAuthType(d.AuthenticationType)
@@ -160,7 +157,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.GaugeSnapshot(metricTotal, "{domain}", "Entra domains by authentication type and verification status.", points)
 	e.Gauge(metricFederatedTotal, "{domain}", "Entra domains configured with federated authentication.", float64(federated), nil)
 
-	return errors.Join(errs...)
+	return nil
 }
 
 // normalizeAuthType lowercases Graph's authenticationType value ("Managed" /

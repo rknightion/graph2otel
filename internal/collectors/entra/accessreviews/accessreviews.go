@@ -443,7 +443,8 @@ func (c *Collector) RequiredPermissions() []string {
 // Collect fetches every access-review definition and emits both halves from that
 // one fetch: the bounded per-status gauge and one twin per definition. A 403 is a
 // graceful info-skip (no governance feature, or the scope not consented); a bad
-// row is skipped with its error aggregated rather than taking the poll down.
+// row is logged, recorded in outcomes, and skipped rather than taking the poll
+// down.
 //
 // It then fans out into each definition's instances, and each instance's
 // decisions (#319), bounded by maxDefinitions/maxInstancesPerDefinition/
@@ -470,7 +471,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		var d accessReviewScheduleDefinition
 		if err := json.Unmarshal(raw, &d); err != nil {
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			errs = append(errs, fmt.Errorf("decode access review definition: %w", err))
+			c.logger.Warn("access reviews: skipping unparseable definition", "collector", collectorName, "error", err)
 			continue
 		}
 		if d.ID == "" {

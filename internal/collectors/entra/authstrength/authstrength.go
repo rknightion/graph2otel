@@ -74,7 +74,6 @@ package authstrength
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -176,8 +175,9 @@ func (c *Collector) RequiredPermissions() []string {
 // bounded (policy_type, requirements_satisfied) count gauge and one log twin
 // per policy. GetAllValuesRecorded follows @odata.nextLink itself, though the
 // live tenant returns all three policies on one page. A per-policy decode
-// failure is skipped with its error aggregated rather than taking the whole
-// poll down; an empty collection is a legitimate steady state, not an error.
+// failure is logged, recorded in outcomes, and skipped rather than taking the
+// whole poll down; an empty collection is a legitimate steady state, not an
+// error.
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+policyPath, nil, outcomes)
 	if err != nil {
@@ -186,12 +186,11 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 
 	buckets := map[gaugeBucket]int64{}
-	var errs []error
 	for _, raw := range raws {
 		var p authStrengthPolicy
 		if err := json.Unmarshal(raw, &p); err != nil {
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
-			errs = append(errs, fmt.Errorf("authstrength: decode authenticationStrengthPolicy: %w", err))
+			c.logger.Warn("authstrength: skipping unparseable policy", "collector", collectorName, "error", err)
 			continue
 		}
 		buckets[gaugeBucket{policyType: p.PolicyType, requirementsSatisfied: p.RequirementsSatisfied}]++
@@ -213,7 +212,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		"Entra authentication-strength policies configured for the tenant, by policy type and requirements satisfied.",
 		points)
 
-	return errors.Join(errs...)
+	return nil
 }
 
 // policyTwin renders one authenticationStrengthPolicy as one
