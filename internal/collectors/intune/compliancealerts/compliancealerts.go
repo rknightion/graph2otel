@@ -36,16 +36,6 @@ const (
 	eventName = "intune.compliance_alert"
 )
 
-// blobPrefix returns the listing prefix for a tenant's records.
-//
-// This is "tenantId=<guid>/" — verified live: every insights-logs- container on
-// this tenant uses the tenantId= form, NOT the documented
-// "resourceId=/tenants/<guid>/providers/..." (subscription-scoped) form, which
-// lists zero blobs and reports success forever.
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
-}
-
 // blobCollector wraps the generic BlobCollector so collectordoc recovers THIS
 // package by reflection: a bare *blobpipeline.BlobCollector resolves to the
 // blobpipeline package that DEFINES the type, not the one whose factory built
@@ -63,7 +53,7 @@ func (blobCollector) Profiles() collector.ProfileSet { return collector.ProfileG
 func newCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     container,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapRecord,
 		CollectorName: collectorName,
 	}

@@ -316,7 +316,7 @@ func (c *Collector) collectPolicies(e telemetry.Emitter, raws []json.RawMessage)
 			counts[noneValue]++
 		}
 		for _, cat := range p.AutoEnrollmentUpdateCategories {
-			counts[orUnknown(cat)]++
+			counts[collectors.OrUnknown(cat)]++
 		}
 		e.LogEvent(policyTwin(p))
 	}
@@ -395,7 +395,7 @@ func policyTwin(p updatePolicy) telemetry.Event {
 	return telemetry.Event{
 		Name: policyEventName,
 		Body: fmt.Sprintf("windows update policy %s: auto_enrollment=%s rules=%d",
-			orUnknown(p.ID), strings.Join(p.AutoEnrollmentUpdateCategories, ","), len(p.ComplianceChangeRules)),
+			collectors.OrUnknown(p.ID), strings.Join(p.AutoEnrollmentUpdateCategories, ","), len(p.ComplianceChangeRules)),
 		Severity: telemetry.SeverityInfo,
 		Attrs:    attrs,
 	}
@@ -451,12 +451,12 @@ func (c *Collector) collectDeployments(e telemetry.Emitter, raws []json.RawMessa
 		outcome.Emitted(c.outcomes, 1)
 		effective, requested := unknownValue, unknownValue
 		if d.State != nil {
-			effective = orUnknown(d.State.EffectiveValue)
-			requested = orUnknown(d.State.RequestedValue)
+			effective = collectors.OrUnknown(d.State.EffectiveValue)
+			requested = collectors.OrUnknown(d.State.RequestedValue)
 		}
 		entryType := unknownValue
 		if d.Content != nil && d.Content.CatalogEntry != nil {
-			entryType = orUnknown(odataShortType(d.Content.CatalogEntry.ODataType))
+			entryType = collectors.OrUnknown(odataShortType(d.Content.CatalogEntry.ODataType))
 		}
 		counts[[3]string{effective, requested, entryType}]++
 		e.LogEvent(deploymentTwin(d))
@@ -537,7 +537,7 @@ func deploymentTwin(d deployment) telemetry.Event {
 	return telemetry.Event{
 		Name: deploymentEventName,
 		Body: fmt.Sprintf("windows update deployment %s: effective=%s requested=%s",
-			orUnknown(d.ID), orUnknown(effective), orUnknown(requested)),
+			collectors.OrUnknown(d.ID), collectors.OrUnknown(effective), collectors.OrUnknown(requested)),
 		Severity: severity,
 		Attrs:    attrs,
 	}
@@ -642,14 +642,6 @@ func realTime(s string) string {
 		return ""
 	}
 	return s
-}
-
-// orUnknown keeps a bounded gauge dimension from ever carrying an empty label.
-func orUnknown(v string) string {
-	if v == "" {
-		return unknownValue
-	}
-	return v
 }
 
 var (

@@ -311,7 +311,7 @@ func (c *Collector) exchangeSnapshot(ctx context.Context, now time.Time) ([]tele
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		byState[orUnknown(conn.Status)]++
+		byState[collectors.OrUnknown(conn.Status)]++
 		if !conn.LastSyncDateTime.IsZero() {
 			if age := now.Sub(conn.LastSyncDateTime).Seconds(); !haveAge || age > maxAge {
 				maxAge, haveAge = age, true
@@ -363,7 +363,7 @@ func (c *Collector) mtdSnapshot(ctx context.Context, now time.Time) ([]telemetry
 		}
 		outcome.Emitted(c.outcomes, 1)
 		instances++
-		byState[orUnknown(conn.PartnerState)]++
+		byState[collectors.OrUnknown(conn.PartnerState)]++
 		if !conn.LastHeartbeatDateTime.IsZero() {
 			if age := now.Sub(conn.LastHeartbeatDateTime).Seconds(); !haveAge || age > maxAge {
 				maxAge, haveAge = age, true
@@ -424,7 +424,7 @@ func (c *Collector) ndesSnapshot(ctx context.Context, now time.Time) ([]telemetr
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		byState[orUnknown(conn.State)]++
+		byState[collectors.OrUnknown(conn.State)]++
 		if !conn.LastConnectionDateTime.IsZero() {
 			if age := now.Sub(conn.LastConnectionDateTime).Seconds(); !haveAge || age > maxAge {
 				maxAge, haveAge = age, true
@@ -480,7 +480,7 @@ func (c *Collector) androidManagedStoreSnapshot(ctx context.Context, now time.Ti
 
 	points := []telemetry.GaugePoint{{
 		Value: 1,
-		Attrs: telemetry.Attrs{semconv.AttrConnectorType: connectorTypeAndroidManagedStore, semconv.AttrState: orUnknown(s.BindStatus)},
+		Attrs: telemetry.Attrs{semconv.AttrConnectorType: connectorTypeAndroidManagedStore, semconv.AttrState: collectors.OrUnknown(s.BindStatus)},
 	}}
 
 	agePoint := agePointOrNil(connectorTypeAndroidManagedStore, now.Sub(s.LastAppSyncDateTime).Seconds(), !s.LastAppSyncDateTime.IsZero())
@@ -509,7 +509,7 @@ func androidManagedStoreTwin(s androidManagedStoreSettings) telemetry.Event {
 	}
 	return telemetry.Event{
 		Name:     eventConnector,
-		Body:     fmt.Sprintf("managed google play connector: bind_status=%s last_app_sync_status=%s", orUnknown(s.BindStatus), orUnknown(s.LastAppSyncStatus)),
+		Body:     fmt.Sprintf("managed google play connector: bind_status=%s last_app_sync_status=%s", collectors.OrUnknown(s.BindStatus), collectors.OrUnknown(s.LastAppSyncStatus)),
 		Severity: sev,
 		Attrs:    attrs,
 	}
@@ -548,16 +548,6 @@ func classifyCollectionError(err error) recordoutcome.Cause {
 		return recordoutcome.CauseNone
 	}
 	return recordoutcome.CauseForError(err)
-}
-
-// orUnknown maps an empty enum string to "unknown" so a missing/nullable
-// state field still yields a bounded, present bucket rather than a silently
-// dropped connector instance.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 func init() {

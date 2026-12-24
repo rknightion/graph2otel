@@ -251,12 +251,12 @@ func (c *Collector) collectConfigurationPolicies(ctx context.Context, e telemetr
 		outcome.Emitted(c.outcomes, 1)
 		family := "none"
 		if p.TemplateReference != nil {
-			family = orUnknown(p.TemplateReference.TemplateFamily)
+			family = collectors.OrUnknown(p.TemplateReference.TemplateFamily)
 			if p.TemplateReference.TemplateID != "" {
 				templateIDs[p.TemplateReference.TemplateID] = struct{}{}
 			}
 		}
-		counts[bucketKey{orUnknown(p.Platforms), orUnknown(p.Technologies), family}]++
+		counts[bucketKey{collectors.OrUnknown(p.Platforms), collectors.OrUnknown(p.Technologies), family}]++
 	}
 
 	points := make([]telemetry.GaugePoint, 0, len(counts))
@@ -346,7 +346,7 @@ func (c *Collector) emitIntentCountsAndDeviceStates(ctx context.Context, e telem
 	devicePoints := make([]telemetry.GaugePoint, 0, len(intents)*7)
 
 	for _, it := range intents {
-		name := orUnknown(it.DisplayName)
+		name := collectors.OrUnknown(it.DisplayName)
 
 		// Reconciliation: an intent flagged as migrating whose templateId
 		// already has a twin in the configurationPolicies inventory is the
@@ -497,7 +497,7 @@ func (c *Collector) emitSecurityBaselineDeviceStates(ctx context.Context, e tele
 	points := make([]telemetry.GaugePoint, 0, len(baselines)*6)
 
 	for _, b := range baselines {
-		name := orUnknown(b.DisplayName)
+		name := collectors.OrUnknown(b.DisplayName)
 		summary, err := c.fetchBaselineDeviceStateSummary(ctx, b.ID)
 		switch {
 		case err == nil:
@@ -568,13 +568,6 @@ func isSummaryUnavailable(err error) bool {
 	return strings.Contains(lower, "not found for the segment") ||
 		strings.Contains(lower, "not found for segment") ||
 		strings.Contains(lower, "resourcenotfound")
-}
-
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 // Compile-time interface assertions.

@@ -291,7 +291,7 @@ func (c *Collector) collectProfiles(ctx context.Context, outcomes *recordoutcome
 			continue
 		}
 		outcome.Filtered(outcomes, 1)
-		refs = append(refs, profileRef{id: p.ID, name: orUnknown(p.DisplayName), version: p.FeatureUpdateVersion})
+		refs = append(refs, profileRef{id: p.ID, name: collectors.OrUnknown(p.DisplayName), version: p.FeatureUpdateVersion})
 	}
 	return refs, nil
 }
@@ -479,15 +479,6 @@ func logExportFailure(logger *slog.Logger, policyName string, err error) {
 	default:
 		logger.Warn("featureupdatedevices: export failed", "collector", collectorName, "report_name", reportName, "policy_name", policyName, "error", err)
 	}
-}
-
-// orUnknown substitutes "unknown" for an empty label value, so a gauge point
-// or log attribute never carries an empty policy name.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var (

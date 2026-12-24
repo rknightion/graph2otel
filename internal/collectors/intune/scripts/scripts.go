@@ -333,7 +333,7 @@ func (c *Collector) collectScriptRunSummaries(ctx context.Context, listPath, os 
 		}
 		outcome.Emitted(c.outcomes, 1)
 
-		name := orUnknown(item.DisplayName)
+		name := collectors.OrUnknown(item.DisplayName)
 		pts = append(pts,
 			telemetry.GaugePoint{Value: float64(rs.SuccessDeviceCount), Attrs: telemetry.Attrs{semconv.AttrScriptName: name, semconv.AttrOs: os, semconv.AttrTarget: targetDevice, semconv.AttrRunState: runStateSuccess}},
 			telemetry.GaugePoint{Value: float64(rs.ErrorDeviceCount), Attrs: telemetry.Attrs{semconv.AttrScriptName: name, semconv.AttrOs: os, semconv.AttrTarget: targetDevice, semconv.AttrRunState: runStateError}},
@@ -389,7 +389,7 @@ func (c *Collector) collectHealthScriptRunSummaries(ctx context.Context) ([]tele
 		}
 		outcome.Emitted(c.outcomes, 1)
 
-		name := orUnknown(item.DisplayName)
+		name := collectors.OrUnknown(item.DisplayName)
 		pts = append(pts,
 			telemetry.GaugePoint{Value: float64(rs.NoIssueDetectedDeviceCount), Attrs: telemetry.Attrs{semconv.AttrScriptName: name, semconv.AttrPhase: phaseDetection, semconv.AttrState: detectionStateNoIssue}},
 			telemetry.GaugePoint{Value: float64(rs.IssueDetectedDeviceCount), Attrs: telemetry.Attrs{semconv.AttrScriptName: name, semconv.AttrPhase: phaseDetection, semconv.AttrState: detectionStateIssueDetected}},
@@ -429,13 +429,6 @@ func (c *Collector) collectRemediationOverview(ctx context.Context, e telemetry.
 		"Tenant-wide count of devices remediated by health scripts (getRemediationSummary() cross-check).",
 		float64(ov.RemediatedDeviceCount), nil)
 	return nil
-}
-
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var _ collector.SnapshotCollector = (*Collector)(nil)

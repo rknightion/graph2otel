@@ -152,7 +152,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 				// counts toward catalog_size.
 				continue
 			}
-			key := bucketKey{appNameLower: strings.ToLower(name), platform: orUnknown(app.Platform)}
+			key := bucketKey{appNameLower: strings.ToLower(name), platform: collectors.OrUnknown(app.Platform)}
 			b, ok := buckets[key]
 			if !ok {
 				b = &bucket{display: name}
@@ -195,15 +195,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	outcome.Emitted(c.outcomes, decoded)
 
 	return nil
-}
-
-// orUnknown substitutes "unknown" for an empty platform value so the
-// device_count attribute is never blank.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var (

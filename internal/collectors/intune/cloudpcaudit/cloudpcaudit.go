@@ -221,7 +221,7 @@ func (*blobCollector) Profiles() collector.ProfileSet { return collector.Profile
 func newBlobCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     blobContainer,
-		Prefix:        "tenantId=" + d.TenantID + "/",
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapRecord,
 		CollectorName: name,
 	}

@@ -146,9 +146,6 @@ const (
 	expirySourceCertificate = "certificate"
 	expirySourceDeclared    = "declared"
 
-	// unknownValue keeps a bounded gauge dimension stable when a row omits one
-	// of the wire enums.
-	unknownValue = "unknown"
 	// statusActive is the CA status and the leaf status meaning "in service".
 	statusActive = "active"
 )
@@ -319,13 +316,13 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		outcome.Emitted(outcomes, 1)
 
 		v := resolveValidity(&ca)
-		caCounts[[2]string{orUnknown(ca.Type), orUnknown(ca.Status)}]++
+		caCounts[[2]string{collectors.OrUnknown(ca.Type), collectors.OrUnknown(ca.Status)}]++
 		if !v.end.IsZero() {
 			expiryPoints = append(expiryPoints, telemetry.GaugePoint{
 				Value: v.end.Sub(now).Hours() / 24,
 				Attrs: telemetry.Attrs{
 					semconv.AttrDisplayName:                caLabel(&ca),
-					semconv.AttrCertificationAuthorityType: orUnknown(ca.Type),
+					semconv.AttrCertificationAuthorityType: collectors.OrUnknown(ca.Type),
 				},
 			})
 		} else {
@@ -344,7 +341,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}
 		for i := range leaves {
 			leaf := &leaves[i]
-			leafCounts[[2]string{caLabel(&ca), orUnknown(leaf.CertificateStatus)}]++
+			leafCounts[[2]string{caLabel(&ca), collectors.OrUnknown(leaf.CertificateStatus)}]++
 			e.LogEvent(leafTwin(leaf, now))
 		}
 	}
@@ -545,7 +542,7 @@ func authorityTwin(ca *authority, v validity, now time.Time) telemetry.Event {
 	return telemetry.Event{
 		Name: eventAuthority,
 		Body: fmt.Sprintf("cloud pki authority %s: type=%s status=%s expiry_bucket=%s valid_to=%s",
-			caLabel(ca), orUnknown(ca.Type), orUnknown(ca.Status), orUnknown(bucket), orUnknown(v.to)),
+			caLabel(ca), collectors.OrUnknown(ca.Type), collectors.OrUnknown(ca.Status), collectors.OrUnknown(bucket), collectors.OrUnknown(v.to)),
 		Severity: severity,
 		Attrs:    attrs,
 	}
@@ -597,7 +594,7 @@ func leafTwin(leaf *leafCertificate, now time.Time) telemetry.Event {
 	return telemetry.Event{
 		Name: eventLeafCertificate,
 		Body: fmt.Sprintf("cloud pki leaf certificate %s: status=%s device=%s valid_to=%s",
-			orUnknown(leaf.SubjectName), orUnknown(leaf.CertificateStatus), orUnknown(leaf.DeviceName), orUnknown(leaf.ValidityEndDateTime)),
+			collectors.OrUnknown(leaf.SubjectName), collectors.OrUnknown(leaf.CertificateStatus), collectors.OrUnknown(leaf.DeviceName), collectors.OrUnknown(leaf.ValidityEndDateTime)),
 		Severity: severity,
 		Attrs:    attrs,
 	}
@@ -684,16 +681,7 @@ func caLabel(ca *authority) string {
 	if ca.DisplayName != "" {
 		return ca.DisplayName
 	}
-	return orUnknown(ca.ID)
-}
-
-// orUnknown keeps a bounded gauge dimension (and a log body) from ever carrying
-// an empty value.
-func orUnknown(v string) string {
-	if v == "" {
-		return unknownValue
-	}
-	return v
+	return collectors.OrUnknown(ca.ID)
 }
 
 var (

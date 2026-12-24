@@ -45,24 +45,11 @@ const (
 	eventName = "entra.graph_activity"
 )
 
-// blobPrefix returns the listing prefix for a tenant's records.
-//
-// This is "tenantId=<guid>/" and NOT the documented
-// "resourceId=/tenants/<guid>/providers/microsoft.aadiam/..." form — verified
-// live 2026-07-16 (#89). Every published Microsoft example is for a
-// subscription-scoped resource; a TENANT-level (microsoft.aadiam) diagnostic
-// setting uses the tenantId= form instead. Coding to the docs produces a
-// collector that lists zero blobs and reports success forever, which is the
-// single most likely way this silently breaks.
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
-}
-
 // newCollector builds the MicrosoftGraphActivityLogs blob collector for a tenant.
 func newCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     container,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapActivity,
 		CollectorName: collectorName,
 		// exclude_self (#154): drop this tenant's own polling exhaust. MGAL carries

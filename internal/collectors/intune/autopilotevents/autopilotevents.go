@@ -158,17 +158,8 @@ func autopilotEventBody(deviceID, serial, deploymentState, deviceSetupStatus, ac
 	if who == "" {
 		who = "unknown device"
 	}
-	return "autopilot event for " + who + ": deployment=" + orUnknown(deploymentState) +
-		" device_setup=" + orUnknown(deviceSetupStatus) + " account_setup=" + orUnknown(accountSetupStatus)
-}
-
-// orUnknown returns s, or "unknown" when s is empty, so the body never reads
-// with a blank field.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
+	return "autopilot event for " + who + ": deployment=" + collectors.OrUnknown(deploymentState) +
+		" device_setup=" + collectors.OrUnknown(deviceSetupStatus) + " account_setup=" + collectors.OrUnknown(accountSetupStatus)
 }
 
 // severityFor reports Error when the record carries explicit enrollment

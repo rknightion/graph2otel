@@ -65,6 +65,7 @@ package exchangeaccepteddomains
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -177,7 +178,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	for _, r := range recs {
 		key := bucketKey{
 			domainType: collectors.Str(r, fieldDomainType),
-			isDefault:  boolStr(collectors.Bool(r, fieldDefault)),
+			isDefault:  strconv.FormatBool(collectors.Bool(r, fieldDefault)),
 		}
 		counts[key]++
 		e.LogEvent(domainTwin(r))
@@ -235,15 +236,6 @@ func domainTwin(r map[string]any) telemetry.Event {
 
 	body := fmt.Sprintf("accepted domain %q: type=%s default=%t initial=%t", domain, domainType, collectors.Bool(r, fieldDefault), collectors.Bool(r, fieldInitialDomain))
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// boolStr renders a bool as the "true"/"false" string used for metric label
-// values, matching telemetry.SetBool's convention.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 func init() {

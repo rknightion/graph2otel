@@ -107,7 +107,7 @@ import (
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
 
-// The two Device Guard states are METRIC LABELS passed raw (orUnknown only
+// The two Device Guard states are METRIC LABELS passed raw (collectors.OrUnknown only
 // guards the empty case), so a value Microsoft adds silently moves series
 // membership (#234). No in-repo bucket map exists — the row carries the wire
 // value verbatim — so each is declared from the Graph BETA CSDL EnumType the
@@ -432,11 +432,11 @@ func emitSnapshot(e telemetry.Emitter, rows []deviceRow) {
 	for _, row := range rows {
 		osBucket := osBucketFor(row.OperatingSystem)
 		hw := row.Hardware
-		deviceCounts[[2]string{osBucket, orUnknown(hw.Manufacturer)}]++
-		tpmCounts[orUnknown(hw.TPMSpecificationVersion)]++
+		deviceCounts[[2]string{osBucket, collectors.OrUnknown(hw.Manufacturer)}]++
+		tpmCounts[collectors.OrUnknown(hw.TPMSpecificationVersion)]++
 		guardCounts[[2]string{
-			orUnknown(hw.DeviceGuardVBSState),
-			orUnknown(hw.DeviceGuardCredentialGuardState),
+			collectors.OrUnknown(hw.DeviceGuardVBSState),
+			collectors.OrUnknown(hw.DeviceGuardCredentialGuardState),
 		}]++
 		// totalStorageSpace==0 means "not reported" (a running Linux host reports
 		// it), so such a device contributes no storage series at all rather than
@@ -564,7 +564,7 @@ func twin(row deviceRow) telemetry.Event {
 	return telemetry.Event{
 		Name: eventName,
 		Body: fmt.Sprintf("device hardware %s: operating_system=%s manufacturer=%s tpm_specification_version=%s",
-			deviceLabel(row), row.OperatingSystem, orUnknown(hw.Manufacturer), orUnknown(hw.TPMSpecificationVersion)),
+			deviceLabel(row), row.OperatingSystem, collectors.OrUnknown(hw.Manufacturer), collectors.OrUnknown(hw.TPMSpecificationVersion)),
 		Severity: telemetry.SeverityInfo,
 		Attrs:    attrs,
 	}
@@ -628,14 +628,6 @@ func deviceLabel(row deviceRow) string {
 		return row.ID
 	}
 	return unknownValue
-}
-
-// orUnknown keeps a bounded gauge dimension from ever carrying an empty label.
-func orUnknown(v string) string {
-	if v == "" {
-		return unknownValue
-	}
-	return v
 }
 
 var (

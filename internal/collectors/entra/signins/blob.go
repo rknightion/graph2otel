@@ -164,7 +164,7 @@ func (c *blobCollectorImpl) ConflictsWith() []string { return c.conflicts }
 func newBlobCollector(s blobSpec, d collectors.BlobDeps) *blobCollectorImpl {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     s.container,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapBlobSignIn,
 		CollectorName: s.name,
 		// exclude_self (#154): a sign-in record carries the signing-in app's appId,
@@ -189,16 +189,6 @@ func newBlobCollector(s blobSpec, d collectors.BlobDeps) *blobCollectorImpl {
 			s.name, blobpipeline.MetricDerivingInterval, d.TenantID, cfg, d.Source, d.Store, d.Logger),
 		conflicts: s.conflictsWith,
 	}
-}
-
-// blobPrefix returns the listing prefix for a tenant's records: "tenantId=<guid>/".
-//
-// NOT the documented "resourceId=/tenants/<guid>/providers/microsoft.aadiam/…"
-// form — every published Microsoft example is subscription-scoped, while these
-// are tenant-level (microsoft.aadiam) settings. Coding to the docs produces a
-// collector that lists zero blobs and reports success forever (#89).
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
 }
 
 // mapBlobSignIn turns one raw diagnostic-settings record into its OTLP log

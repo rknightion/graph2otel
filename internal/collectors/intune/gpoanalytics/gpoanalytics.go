@@ -234,7 +234,7 @@ func (c *Collector) collectMigrationReports(ctx context.Context, e telemetry.Emi
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		name := orUnknown(rep.DisplayName)
+		name := collectors.OrUnknown(rep.DisplayName)
 		c.watch.Value(e, semconv.AttrReadiness, rep.MigrationReadiness, knownReadinessValues)
 		readiness = append(readiness, telemetry.GaugePoint{
 			Value: 1,
@@ -289,13 +289,6 @@ func percentOf(supported, total int64) float64 {
 		return 0
 	}
 	return float64(supported) / float64(total) * 100
-}
-
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var (

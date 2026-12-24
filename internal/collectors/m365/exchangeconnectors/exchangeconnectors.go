@@ -86,6 +86,7 @@ package exchangeconnectors
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -245,7 +246,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}
 		outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(recs)))
 		for _, r := range recs {
-			counts[[2]string{side.direction, boolStr(collectors.Bool(r, fieldEnabled))}]++
+			counts[[2]string{side.direction, strconv.FormatBool(collectors.Bool(r, fieldEnabled))}]++
 			if !hasTLS(r, side.direction) {
 				noTLS[side.direction]++
 			}
@@ -420,14 +421,6 @@ func hasTLS(r map[string]any, direction string) bool {
 		return strings.TrimSpace(collectors.Str(r, fieldTLSSettings)) != ""
 	}
 	return collectors.Bool(r, fieldRequireTLS)
-}
-
-// boolStr renders a bool as the metric label value.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 // setStrList stamps a JSON array of strings as one comma-joined attribute, and

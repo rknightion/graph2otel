@@ -193,7 +193,7 @@ func (c *Collector) apnsPoint(ctx context.Context, now time.Time) (telemetry.Gau
 	outcome.Emitted(c.outcomes, 1)
 	return telemetry.GaugePoint{
 		Value: days,
-		Attrs: telemetry.Attrs{semconv.AttrType: "apns", semconv.AttrState: orUnknown(cert.CertificateUploadStatus), semconv.AttrTokenName: ""},
+		Attrs: telemetry.Attrs{semconv.AttrType: "apns", semconv.AttrState: collectors.OrUnknown(cert.CertificateUploadStatus), semconv.AttrTokenName: ""},
 	}, true, nil
 }
 
@@ -223,7 +223,7 @@ func (c *Collector) vppPoints(ctx context.Context, now time.Time) ([]telemetry.G
 		outcome.Emitted(c.outcomes, 1)
 		points = append(points, telemetry.GaugePoint{
 			Value: days,
-			Attrs: telemetry.Attrs{semconv.AttrType: "vpp", semconv.AttrState: orUnknown(tok.State), semconv.AttrTokenName: tok.OrganizationName},
+			Attrs: telemetry.Attrs{semconv.AttrType: "vpp", semconv.AttrState: collectors.OrUnknown(tok.State), semconv.AttrTokenName: tok.OrganizationName},
 		})
 	}
 	return points, nil
@@ -303,13 +303,6 @@ func daysUntil(raw string, now time.Time) (days float64, ok bool) {
 		}
 	}
 	return end.Sub(now).Hours() / 24, true
-}
-
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var _ collector.SnapshotCollector = (*Collector)(nil)
