@@ -354,14 +354,15 @@ func TestCollectDetectedAppsPageTwoFailureEmitsNoGauges(t *testing.T) {
 	gone := errors.New("page 2 unavailable")
 	g := &fakeGraph{
 		bodies: map[string]string{
-			listURL: `{"value":[{"id":"row-1","displayName":"Example App","deviceCount":5,"platform":"windows"}],"@odata.nextLink":"` + second + `"}`,
+			listURL: `{"value":[{"id":"row-1","displayName":"Example App","deviceCount":5,"platform":"windows"},{"id":"row-2","displayName":"Second App","deviceCount":2,"platform":"macOS"},"not an object"],"@odata.nextLink":"` + second + `"}`,
 		},
 		errs: map[string]error{second: gone},
 	}
 
 	rec := telemetrytest.New()
 	outcomes := recordoutcome.NewRecorder()
-	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes); !errors.Is(err, gone) {
+	err := New(g, nil).Collect(context.Background(), rec.Emitter(), outcomes)
+	if !errors.Is(err, gone) {
 		t.Fatalf("Collect error = %v, want %v", err, gone)
 	}
 	if pts := rec.MetricPoints(deviceCountMetric); len(pts) != 0 {
@@ -370,7 +371,15 @@ func TestCollectDetectedAppsPageTwoFailureEmitsNoGauges(t *testing.T) {
 	if pts := rec.MetricPoints(catalogSizeMetric); len(pts) != 0 {
 		t.Errorf("published partial catalog_size gauge: %+v", pts)
 	}
-	if err := outcomes.Snapshot().Validate(); err != nil {
+	snap := outcomes.Snapshot()
+	if err := snap.Validate(); err != nil {
 		t.Fatalf("outcomes.Validate() = %v", err)
+	}
+	wantCounts := recordoutcome.Counts{Fetched: 3, Errored: 3}
+	if snap.Counts != wantCounts {
+		t.Errorf("outcomes = %+v, want %+v", snap.Counts, wantCounts)
+	}
+	if summary := snap.Summarize(err, false); summary.Result != recordoutcome.ResultFailure || summary.Cause != recordoutcome.CauseSourceError {
+		t.Errorf("summary = %+v, want failure/source_error", summary)
 	}
 }

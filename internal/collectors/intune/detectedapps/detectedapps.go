@@ -133,6 +133,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	buckets := map[bucketKey]*bucket{}
 	var order []bucketKey
 	var catalogSize int64
+	var decoded uint64
 
 	err = collectors.WalkValues(ctx, c.g, c.baseURL+"/deviceManagement/detectedApps", nil, c.outcomes, func(page []json.RawMessage) error {
 		catalogSize += int64(len(page))
@@ -143,7 +144,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 				outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
 				continue
 			}
-			outcome.Emitted(c.outcomes, 1)
+			decoded++
 			name := strings.TrimSpace(app.DisplayName)
 			if name == "" {
 				// An unnamed catalog row cannot be attributed to anything; it still
@@ -162,6 +163,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		return nil
 	})
 	if err != nil {
+		if decoded > 0 {
+			outcome.Errored(c.outcomes, decoded, recordoutcome.CauseNone)
+		}
 		if isForbidden(err) {
 			outcome.RecordError(c.outcomes, err)
 			c.logger.Info("detectedApps endpoint unavailable on this tenant; skipping",
@@ -187,6 +191,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.Gauge(catalogSizeMetric, "{app}",
 		"Total distinct app/version/platform rows in the Intune detectedApps catalog.",
 		float64(catalogSize), telemetry.Attrs{})
+	outcome.Emitted(c.outcomes, decoded)
 
 	return nil
 }
