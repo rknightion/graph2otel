@@ -3,7 +3,11 @@ package teams
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
@@ -14,6 +18,7 @@ import (
 // fakeGraph maps request URLs to canned bodies (or errors), satisfying
 // collectors.GraphClient so Collect runs with no live Graph call.
 type fakeGraph struct {
+	mu     sync.RWMutex
 	bodies map[string]string
 	errs   map[string]error
 }
@@ -23,6 +28,8 @@ func (f *fakeGraph) RawGet(ctx context.Context, url string) ([]byte, error) {
 }
 
 func (f *fakeGraph) RawGetWithHeaders(_ context.Context, url string, _ map[string]string) ([]byte, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
 	if err, ok := f.errs[url]; ok {
 		return nil, err
 	}
@@ -429,6 +436,141 @@ func TestNoPerEntityMetricLabels(t *testing.T) {
 					t.Errorf("%s carries per-entity label %s=%s — must never be a metric label (#112)", c.name, k, v)
 				}
 			}
+		}
+	}
+}
+
+// teamIDFromURL extracts the team id segment from a /teams/<id>... URL.
+func teamIDFromURL(rawURL string) (string, bool) {
+	const marker = "/teams/"
+	idx := strings.Index(rawURL, marker)
+	if idx < 0 {
+		return "", false
+	}
+	rest := rawURL[idx+len(marker):]
+	if end := strings.IndexAny(rest, "/?"); end >= 0 {
+		rest = rest[:end]
+	}
+	return rest, rest != ""
+}
+
+// blockingFakeGraph tracks concurrent in-flight teams and per-team requests,
+// holding detail calls briefly so concurrent chunk fetches overlap.
+type blockingFakeGraph struct {
+	bodies map[string]string
+
+	mu                 sync.Mutex
+	inFlightTeams      int
+	maxInFlightTeams   int
+	perTeamInFlight    map[string]int
+	maxPerTeamInFlight int
+	barrierOnce        sync.Once
+	barrierCh          chan struct{}
+	timerOnce          sync.Once
+}
+
+func newBlockingFakeGraph(bodies map[string]string) *blockingFakeGraph {
+	return &blockingFakeGraph{
+		bodies:          bodies,
+		perTeamInFlight: make(map[string]int),
+		barrierCh:       make(chan struct{}),
+	}
+}
+
+func (f *blockingFakeGraph) RawGet(ctx context.Context, url string) ([]byte, error) {
+	return f.RawGetWithHeaders(ctx, url, nil)
+}
+
+func (f *blockingFakeGraph) RawGetWithHeaders(_ context.Context, url string, _ map[string]string) ([]byte, error) {
+	if teamID, ok := teamIDFromURL(url); ok {
+		f.mu.Lock()
+		f.perTeamInFlight[teamID]++
+		if f.perTeamInFlight[teamID] > f.maxPerTeamInFlight {
+			f.maxPerTeamInFlight = f.perTeamInFlight[teamID]
+		}
+		if f.perTeamInFlight[teamID] == 1 {
+			f.inFlightTeams++
+			if f.inFlightTeams > f.maxInFlightTeams {
+				f.maxInFlightTeams = f.inFlightTeams
+			}
+		}
+		if f.inFlightTeams >= 4 {
+			f.barrierOnce.Do(func() { close(f.barrierCh) })
+		}
+		f.mu.Unlock()
+
+		defer func() {
+			f.mu.Lock()
+			f.perTeamInFlight[teamID]--
+			if f.perTeamInFlight[teamID] == 0 {
+				f.inFlightTeams--
+			}
+			f.mu.Unlock()
+		}()
+
+		isDetail := strings.Contains(url, "$select=isArchived,summary")
+		if isDetail {
+			f.timerOnce.Do(func() {
+				time.AfterFunc(150*time.Millisecond, func() {
+					f.barrierOnce.Do(func() { close(f.barrierCh) })
+				})
+			})
+			<-f.barrierCh
+			// Brief hold once the barrier opens so an unbounded fan-out (>4)
+			// overlaps into the same window instead of slipping past sequentially.
+			time.Sleep(10 * time.Millisecond)
+		} else if strings.Contains(url, "/installedApps") {
+			// Brief hold so concurrent apps+channels for the same team would collide.
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	return []byte(f.bodies[url]), nil
+}
+
+func TestCollectConcurrentChunksBoundInFlightAndKeepPerTeamSerial(t *testing.T) {
+	const teamCount = 6
+	var listItems []string
+	bodies := map[string]string{}
+	for i := 0; i < teamCount; i++ {
+		id := fmt.Sprintf("t-%d", i)
+		listItems = append(listItems, fmt.Sprintf(
+			`{"id":%q,"displayName":"team-%d","description":"x","visibility":"private"}`, id, i,
+		))
+		bodies[detailURL(id)] = `{"isArchived":false,"summary":{"ownersCount":1,"membersCount":2,"guestsCount":0}}`
+		bodies[installedAppsURL(id)] = `{"value":[]}`
+		bodies[channelsURL(id)] = `{"value":[]}`
+	}
+	bodies[listURL] = `{"value":[` + strings.Join(listItems, ",") + `]}`
+
+	fg := newBlockingFakeGraph(bodies)
+	rec := telemetrytest.New()
+	if err := New(fg, nil).Collect(context.Background(), rec.Emitter(), nil); err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+
+	fg.mu.Lock()
+	maxTeams := fg.maxInFlightTeams
+	maxPerTeam := fg.maxPerTeamInFlight
+	fg.mu.Unlock()
+
+	if maxTeams <= 1 {
+		t.Errorf("max concurrent teams in flight = %d, want > 1", maxTeams)
+	}
+	if maxTeams > 4 {
+		t.Errorf("max concurrent teams in flight = %d, want <= 4", maxTeams)
+	}
+	if maxPerTeam != 1 {
+		t.Errorf("max concurrent requests for a single team = %d, want 1", maxPerTeam)
+	}
+
+	logs := rec.LogRecords()
+	if len(logs) != teamCount {
+		t.Fatalf("emitted %d log twins, want %d", len(logs), teamCount)
+	}
+	for i, l := range logs {
+		wantID := fmt.Sprintf("t-%d", i)
+		if got := l.Attrs[semconv.AttrId]; got != wantID {
+			t.Errorf("log[%d] team id = %q, want %q (list order)", i, got, wantID)
 		}
 	}
 }
