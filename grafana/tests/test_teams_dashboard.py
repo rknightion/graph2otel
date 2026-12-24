@@ -293,6 +293,8 @@ class TeamsDashboardTests(unittest.TestCase):
     def test_users_index_requires_dated_tenant_scoped_upns(self):
         indexed = set()
         for panel in self.panels_by_tab()["Users"]:
+            if panel["vizConfig"]["group"] != "table":
+                continue
             transforms = {
                 t["group"]: t["spec"]["options"] for t in panel["data"]["spec"]["transformations"]
             }
@@ -333,6 +335,82 @@ class TeamsDashboardTests(unittest.TestCase):
                 "organizer_user_principal_name",
             },
         )
+
+    def test_top_upn_charts_use_bounded_log_samples_not_unbounded_loki_metrics(self):
+        by_id = {panel["id"]: panel for panel in self.panels_by_tab()["Users"]}
+        for panel_id, event, upn in (
+            (4001, "teams.call_stream", "caller_user_principal_name"),
+            (4002, "teams.call_stream", "callee_user_principal_name"),
+            (4003, "teams.call", "organizer_user_principal_name"),
+        ):
+            with self.subTest(panel_id=panel_id, upn=upn):
+                panel = by_id[panel_id]
+                self.assertEqual(panel["vizConfig"]["group"], "barchart")
+                [target] = panel["data"]["spec"]["queries"]
+                query = target["spec"]["query"]
+                self.assertEqual(query["group"], "loki")
+                spec = query["spec"]
+                self.assertEqual(spec["queryType"], "range")
+                self.assertEqual(spec["maxLines"], 5000)
+                self.assertNotIn("format", spec)
+                self.assertEqual(
+                    spec["expr"],
+                    f'{{service_name="graph2otel"}} | event_name=`{event}` | tenant_id=~"$tenant" '
+                    f"| tenant_id!=`` | {upn}!=`` | keep tenant_id, {upn}",
+                )
+                transforms = panel["data"]["spec"]["transformations"]
+                self.assertEqual(
+                    [t["group"] for t in transforms],
+                    ["extractFields", "groupBy", "sortBy", "limit"],
+                )
+                self.assertEqual(
+                    transforms[0]["spec"]["options"],
+                    {"source": "labels", "format": "json", "replace": True, "keepTime": True},
+                )
+                grouping = transforms[1]["spec"]["options"]["fields"]
+                self.assertEqual(
+                    {k for k, v in grouping.items() if v["operation"] == "groupby"},
+                    {"tenant_id", upn},
+                )
+                self.assertEqual(grouping["Time"]["operation"], "aggregate")
+                self.assertEqual(grouping["Time"]["aggregations"], ["count"])
+                self.assertEqual(
+                    transforms[2]["spec"]["options"]["sort"],
+                    [{"field": "Time (count)", "desc": True}],
+                )
+                self.assertEqual(transforms[3]["spec"]["options"], {"limitField": 10})
+                self.assertEqual(panel["vizConfig"]["spec"]["options"]["xField"], upn)
+                overrides = panel["vizConfig"]["spec"]["fieldConfig"]["overrides"]
+                override_fields = {o["matcher"]["options"] for o in overrides}
+                self.assertIn("Time (count)", override_fields)
+                self.assertNotIn("Value", override_fields)
+                [link] = panel["vizConfig"]["spec"]["fieldConfig"]["defaults"]["links"]
+                self.assertIn("var-tenant=${__data.fields.tenant_id:percentencode}", link["url"])
+                self.assertIn(f"var-user=${{__data.fields.{upn}:percentencode}}", link["url"])
+                self.assertIn("recent sample", panel["title"].lower())
+                self.assertIn("sample", panel["description"].lower())
+                self.assertIn("5,000", panel["description"])
+
+    def test_teams_app_observations_narrow_to_non_store_or_rsc_apps(self):
+        by_id = {panel["id"]: panel for panel in self.panels_by_tab()["Usage"]}
+        panel = by_id[1040]
+        [target] = panel["data"]["spec"]["queries"]
+        spec = target["spec"]["query"]["spec"]
+        self.assertEqual(spec["queryType"], "instant")
+        expr = spec["expr"]
+        self.assertIn("Conflicting observations", expr)
+        self.assertIn("label_replace", expr)
+        pipelines = re.findall(r'\{service_name="graph2otel"\}[^[]+?\| keep ', expr)
+        self.assertEqual(len(pipelines), 7)
+        for pipeline in pipelines:
+            self.assertIn(
+                "| distribution_method!=`store` or has_rsc_permissions=`true` | keep ",
+                pipeline,
+            )
+        self.assertIn("non-store", panel["title"].lower())
+        self.assertIn("rsc", panel["title"].lower())
+        self.assertIn("non-store", panel["description"].lower())
+        self.assertIn("rsc", panel["description"].lower())
 
     def test_users_stream_search_displays_unknown_scope_without_guessing(self):
         # The record table; the summary panels beside it aggregate the same stream.
