@@ -1,11 +1,15 @@
 package pimrolepolicies
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
 
@@ -175,5 +179,53 @@ func TestNameAndPermissions(t *testing.T) {
 	perms := c.RequiredPermissions()
 	if len(perms) != 2 {
 		t.Errorf("RequiredPermissions = %v", perms)
+	}
+}
+
+func TestCollectSkipsUnparseablePolicyAndEmitsTheRest(t *testing.T) {
+	g := &fakeGraph{bodies: map[string]string{
+		base + policiesPath: `{"value":[
+			"not-an-object",
+			{"id":"policy-good","isOrganizationDefault":false,"rules":[{"id":"Enablement_EndUser_Assignment","enabledRules":["MultiFactorAuthentication"]}]}
+		]}`,
+		base + assignmentsPath: `{"value":[]}`,
+	}}
+	rec := telemetrytest.New()
+	outcomes := recordoutcome.NewRecorder()
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+
+	err := New(g, logger).Collect(context.Background(), rec.Emitter(), outcomes)
+	if err != nil {
+		t.Fatalf("Collect = %v, want nil when a policy fails to decode", err)
+	}
+
+	if pts := rec.MetricPoints(metricRequirement); len(pts) == 0 {
+		t.Fatal("expected requirement gauge points for the good policy")
+	}
+	var twins int
+	for _, r := range rec.LogRecords() {
+		if r.EventName == eventPolicy && r.Attrs["policy_id"] == "policy-good" {
+			twins++
+		}
+	}
+	if twins != 1 {
+		t.Fatalf("policy-good twins = %d, want 1", twins)
+	}
+	if !strings.Contains(logBuf.String(), "level=WARN") {
+		t.Errorf("expected WARN log for unparseable policy, got: %s", logBuf.String())
+	}
+
+	snapshot := outcomes.Snapshot()
+	want := recordoutcome.Counts{Fetched: 2, Mapped: 1, Emitted: 1, Errored: 1}
+	if snapshot.Counts != want {
+		t.Fatalf("counts = %+v, want %+v", snapshot.Counts, want)
+	}
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("Validate = %v", err)
+	}
+	summary := snapshot.Summarize(err, false)
+	if summary.Result != recordoutcome.ResultPartial || summary.Cause != recordoutcome.CauseDecodeError {
+		t.Fatalf("summary = %+v, want partial/decode_error", summary)
 	}
 }
