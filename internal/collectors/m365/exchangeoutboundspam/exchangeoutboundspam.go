@@ -308,8 +308,8 @@ func policyTwin(r map[string]any) telemetry.Event {
 	telemetry.SetBool(attrs, semconv.AttrBccSuspiciousOutboundMail, collectors.Bool(r, fieldBccSuspiciousOutboundMail))
 	telemetry.SetBool(attrs, semconv.AttrNotifyOutboundSpam, collectors.Bool(r, fieldNotifyOutboundSpam))
 
-	truncated := setCappedStrs(attrs, semconv.AttrBccSuspiciousOutboundAdditionalRecipients, strs(r, fieldBccSuspiciousOutboundAdditionalRecipients))
-	truncated = setCappedStrs(attrs, semconv.AttrNotifyOutboundSpamRecipients, strs(r, fieldNotifyOutboundSpamRecipients)) || truncated
+	truncated := telemetry.SetCappedStrs(attrs, semconv.AttrBccSuspiciousOutboundAdditionalRecipients, strs(r, fieldBccSuspiciousOutboundAdditionalRecipients), maxRecipientList)
+	truncated = telemetry.SetCappedStrs(attrs, semconv.AttrNotifyOutboundSpamRecipients, strs(r, fieldNotifyOutboundSpamRecipients), maxRecipientList) || truncated
 	if truncated {
 		attrs[semconv.AttrArraysTruncated] = true
 	}
@@ -333,28 +333,6 @@ func strs(m map[string]any, key string) []string {
 		}
 	}
 	return out
-}
-
-// capStrings returns at most max entries from items (the first max, in
-// order) plus whether truncation happened, same helper and rationale as
-// entra/conditionalaccess's capStrings.
-func capStrings(items []string, max int) (capped []string, truncated bool) {
-	if len(items) <= max {
-		return items, false
-	}
-	return items[:max], true
-}
-
-// setCappedStrs sets attrs[key] to a maxRecipientList-bounded copy of items
-// when non-empty (an empty slice omits the attribute, same convention as
-// telemetry.SetStrs), and reports whether it had to truncate.
-func setCappedStrs(attrs telemetry.Attrs, key string, items []string) (truncated bool) {
-	if len(items) == 0 {
-		return false
-	}
-	capped, truncated := capStrings(items, maxRecipientList)
-	attrs[key] = capped
-	return truncated
 }
 
 func init() {

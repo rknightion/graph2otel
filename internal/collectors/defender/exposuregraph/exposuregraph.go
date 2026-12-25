@@ -594,14 +594,6 @@ func toStringSlice(v any) []string {
 	return out
 }
 
-// capList caps list at maxListItems, reporting whether it truncated.
-func capList(list []string) ([]string, bool) {
-	if len(list) > maxListItems {
-		return list[:maxListItems], true
-	}
-	return list, false
-}
-
 // rawDataOf reads row[col].rawData as a map, the actual payload one level
 // under the dynamicColumnValue envelope. Returns nil when either level is
 // absent or not an object (e.g. a label whose properties carry nothing but

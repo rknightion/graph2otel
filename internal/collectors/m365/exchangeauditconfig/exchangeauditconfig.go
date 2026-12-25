@@ -122,8 +122,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.GaugeSnapshot(metricEnabled, unitSetting,
 		"Exchange Online audit posture as a 0/1 flag per setting: unified_audit_log_ingestion (when off, m365.activity and m365.unified_audit silently return nothing) and admin_audit_log.",
 		[]telemetry.GaugePoint{
-			{Value: b2f(unifiedOn), Attrs: telemetry.Attrs{semconv.AttrSetting: settingUnifiedAudit}},
-			{Value: b2f(adminOn), Attrs: telemetry.Attrs{semconv.AttrSetting: settingAdminAudit}},
+			{Value: collectors.BoolFloat64(unifiedOn), Attrs: telemetry.Attrs{semconv.AttrSetting: settingUnifiedAudit}},
+			{Value: collectors.BoolFloat64(adminOn), Attrs: telemetry.Attrs{semconv.AttrSetting: settingAdminAudit}},
 		})
 
 	e.LogEvent(configTwin(r, unifiedOn, adminOn))
@@ -152,14 +152,6 @@ func configTwin(r map[string]any, unifiedOn, adminOn bool) telemetry.Event {
 		Severity: sev,
 		Attrs:    attrs,
 	}
-}
-
-// b2f is 1 for true, 0 for false — the 0/1 posture gauge value.
-func b2f(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func init() {

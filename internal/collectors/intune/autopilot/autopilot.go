@@ -194,13 +194,6 @@ func boolAttr(b bool) string {
 	return "false"
 }
 
-func boolValue(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 // normGroupTag maps an empty groupTag to the bounded "unassigned" bucket
 // rather than an empty-string label.
 func normGroupTag(raw string) string {
@@ -522,7 +515,7 @@ func (c *Collector) collectProfiles(ctx context.Context, e telemetry.Emitter) er
 		name := p.profileName()
 		for _, sb := range settingBuckets {
 			settingPoints = append(settingPoints, telemetry.GaugePoint{
-				Value: boolValue(sb.get(p)),
+				Value: collectors.BoolFloat64(sb.get(p)),
 				Attrs: telemetry.Attrs{semconv.AttrProfileName: name, semconv.AttrSetting: sb.attr},
 			})
 		}

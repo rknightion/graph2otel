@@ -201,7 +201,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			// "Local"). Skipping is the point — see the package doc.
 			continue
 		}
-		pts = append(pts, telemetry.GaugePoint{Value: b2f(b), Attrs: telemetry.Attrs{
+		pts = append(pts, telemetry.GaugePoint{Value: collectors.BoolFloat64(b), Attrs: telemetry.Attrs{
 			semconv.AttrSetting: s.setting,
 		}})
 	}
@@ -254,14 +254,6 @@ func configTwin(r map[string]any) telemetry.Event {
 		body = fmt.Sprintf("exchange org config %s: org-wide mailbox auditing is disabled — mailbox activity is not recorded", collectors.Str(r, fieldName))
 	}
 	return telemetry.Event{Name: eventName, Body: body, Severity: sev, Attrs: attrs}
-}
-
-// b2f is 1 for true, 0 for false — the 0/1 posture gauge value.
-func b2f(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // optBool stamps a boolean ONLY when the wire carried a real bool, so a

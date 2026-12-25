@@ -155,7 +155,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
-	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	"github.com/rknightion/graph2otel/internal/graphclient"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
@@ -495,7 +494,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.GaugeSnapshot(metricReviews, "{review}",
 		"Entra access-review definitions configured for the tenant, by review status.", points)
 
-	fanoutIDs, defsTruncated := boundedslice.Truncate(definitionIDs, maxDefinitions)
+	fanoutIDs, defsTruncated := collectors.TruncateSlice(definitionIDs, maxDefinitions)
 	if defsTruncated {
 		c.logger.Warn("access reviews: instances fan-out capped",
 			"collector", collectorName, "limit", maxDefinitions, "definitions", len(definitionIDs))
@@ -568,7 +567,7 @@ func (c *Collector) collectInstances(
 		instances = append(instances, inst)
 	}
 
-	capped, truncated := boundedslice.Truncate(instances, maxInstancesPerDefinition)
+	capped, truncated := collectors.TruncateSlice(instances, maxInstancesPerDefinition)
 	if truncated {
 		c.logger.Warn("access reviews: instances truncated for definition",
 			"collector", collectorName, "definition_id", definitionID,
@@ -609,7 +608,7 @@ func (c *Collector) collectDecisions(
 		return false, fmt.Errorf("fetch decisions for instance %s: %w", inst.ID, err)
 	}
 
-	capped, truncated := boundedslice.Truncate(raws, maxDecisionsPerInstance)
+	capped, truncated := collectors.TruncateSlice(raws, maxDecisionsPerInstance)
 	if truncated {
 		c.logger.Warn("access reviews: decisions truncated for instance",
 			"collector", collectorName, "instance_id", inst.ID,

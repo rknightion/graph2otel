@@ -275,12 +275,12 @@ func (c *Collector) collectRings(ctx context.Context, e telemetry.Emitter) error
 		name := ring.DisplayName
 
 		pauseState = append(pauseState,
-			telemetry.GaugePoint{Value: bool2float(ring.QualityUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
-			telemetry.GaugePoint{Value: bool2float(ring.FeatureUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.QualityUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.FeatureUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
 		)
 		rollback = append(rollback,
-			telemetry.GaugePoint{Value: bool2float(ring.QualityUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
-			telemetry.GaugePoint{Value: bool2float(ring.FeatureUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.QualityUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.FeatureUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
 		)
 		if ring.QualityUpdatesPauseExpiryDateTime != nil {
 			pauseExpiry = append(pauseExpiry, telemetry.GaugePoint{
@@ -452,14 +452,6 @@ func (c *Collector) collectDriverProfiles(ctx context.Context, e telemetry.Emitt
 	e.GaugeSnapshot(driverPendingMetric, "{update}", "Pending-approval driver updates awaiting admin action, by driver update profile.", pending)
 	e.GaugeSnapshot(driverStalenessMetric, "s", "Seconds since a driver update profile's last successful inventory sync.", staleness)
 	return nil
-}
-
-// bool2float converts a boolean state gauge value to its OTEL 1/0 form.
-func bool2float(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 var (

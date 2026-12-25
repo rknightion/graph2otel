@@ -153,7 +153,7 @@ func setListTable(attrs telemetry.Attrs, m map[string]any, table []fieldMap, tru
 		if len(list) == 0 {
 			continue
 		}
-		capped, wasTrunc := capList(list)
+		capped, wasTrunc := collectors.TruncateSlice(list, maxListItems)
 		telemetry.SetStrs(attrs, f.attr, capped)
 		if wasTrunc {
 			*truncated = true
@@ -178,7 +178,7 @@ func nodeTwin(row map[string]any) telemetry.Event {
 
 	truncated := false
 	if cats := toStringSlice(row["Categories"]); len(cats) > 0 {
-		capped, wasTrunc := capList(cats)
+		capped, wasTrunc := collectors.TruncateSlice(cats, maxListItems)
 		telemetry.SetStrs(attrs, semconv.AttrCategories, capped)
 		if wasTrunc {
 			truncated = true
@@ -298,14 +298,14 @@ func edgeTwin(row map[string]any) telemetry.Event {
 	if rawData := rawDataOf(row, "EdgeProperties"); rawData != nil {
 		if urod, ok := rawData["userRightsOnDevice"].(map[string]any); ok {
 			if rights := toStringSlice(urod["userRights"]); len(rights) > 0 {
-				capped, wasTrunc := capList(rights)
+				capped, wasTrunc := collectors.TruncateSlice(rights, maxListItems)
 				telemetry.SetStrs(attrs, semconv.AttrUserRights, capped)
 				if wasTrunc {
 					truncated = true
 				}
 			}
 			if methods := toStringSlice(urod["logonMethods"]); len(methods) > 0 {
-				capped, wasTrunc := capList(methods)
+				capped, wasTrunc := collectors.TruncateSlice(methods, maxListItems)
 				telemetry.SetStrs(attrs, semconv.AttrLogonMethods, capped)
 				if wasTrunc {
 					truncated = true
