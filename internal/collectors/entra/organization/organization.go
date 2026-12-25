@@ -134,7 +134,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	syncEnabled := org.OnPremisesSyncEnabled != nil && *org.OnPremisesSyncEnabled
 	e.Gauge(syncEnabledMetricName, semconv.UnitDimensionless,
 		"1 if the tenant is currently synced from an on-premises directory (hybrid AD Connect/Cloud Sync), else 0.",
-		boolToFloat(syncEnabled), nil)
+		collectors.BoolFloat64(syncEnabled), nil)
 
 	if syncEnabled && org.OnPremisesLastSyncDateTime != nil {
 		age := c.now().Sub(*org.OnPremisesLastSyncDateTime).Seconds()
@@ -168,13 +168,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	entraoutcome.Emitted(outcomes, 1)
 
 	return nil
-}
-
-func boolToFloat(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func init() {

@@ -80,7 +80,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
-	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -229,7 +228,7 @@ func policyTwin(p authStrengthPolicy) telemetry.Event {
 	telemetry.SetStr(attrs, semconv.AttrCreatedDateTime, p.CreatedDateTime)
 	telemetry.SetStr(attrs, semconv.AttrModifiedDateTime, p.ModifiedDateTime)
 
-	capped, truncated := boundedslice.Truncate(p.AllowedCombinations, maxAllowedCombinations)
+	capped, truncated := collectors.TruncateSlice(p.AllowedCombinations, maxAllowedCombinations)
 	telemetry.SetStrs(attrs, semconv.AttrAllowedCombinations, capped)
 	attrs[semconv.AttrAllowedCombinationCount] = float64(len(p.AllowedCombinations))
 	telemetry.SetBool(attrs, semconv.AttrAllowedCombinationsTruncated, truncated)

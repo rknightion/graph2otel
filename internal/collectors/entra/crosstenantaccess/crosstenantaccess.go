@@ -98,7 +98,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
-	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -431,7 +430,7 @@ func appendInboundTrust(points []telemetry.GaugePoint, twin telemetry.Attrs, t *
 		}
 		telemetry.SetBool(twin, attrKey, *present)
 		points = append(points, telemetry.GaugePoint{
-			Value: b2f(*present),
+			Value: collectors.BoolFloat64(*present),
 			Attrs: telemetry.Attrs{semconv.AttrSetting: setting},
 		})
 	}
@@ -450,7 +449,7 @@ func appendAutomaticConsent(points []telemetry.GaugePoint, twin telemetry.Attrs,
 		}
 		telemetry.SetBool(twin, attrKey, *present)
 		points = append(points, telemetry.GaugePoint{
-			Value: b2f(*present),
+			Value: collectors.BoolFloat64(*present),
 			Attrs: telemetry.Attrs{semconv.AttrDirection: direction},
 		})
 	}
@@ -519,18 +518,10 @@ func setTargetIDs(attrs telemetry.Attrs, idsKey, countKey, truncatedKey string, 
 			ids = append(ids, t.Target)
 		}
 	}
-	capped, truncated := boundedslice.Truncate(ids, maxTargetIdentifiers)
+	capped, truncated := collectors.TruncateSlice(ids, maxTargetIdentifiers)
 	telemetry.SetStrs(attrs, idsKey, capped)
 	attrs[countKey] = float64(len(targets))
 	telemetry.SetBool(attrs, truncatedKey, truncated)
-}
-
-// b2f maps a bool to a 0/1 gauge value.
-func b2f(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // collectPartners pages the partners collection via @odata.nextLink and

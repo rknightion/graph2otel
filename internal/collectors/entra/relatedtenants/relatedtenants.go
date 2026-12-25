@@ -283,10 +283,10 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	e.GaugeSnapshot(discoveryEnabledMetric, "{setting}",
 		"Whether Entra related-tenant discovery is enabled for the tenant (1) or not (0).",
-		[]telemetry.GaugePoint{{Value: boolTo01(settings.IsRelatedTenantsEnabled)}})
+		[]telemetry.GaugePoint{{Value: collectors.BoolFloat64(settings.IsRelatedTenantsEnabled)}})
 	e.GaugeSnapshot(invitationsEnabledMetric, "{setting}",
 		"Whether the tenant can receive tenant-governance invitations from another tenant (1) or not (0).",
-		[]telemetry.GaugePoint{{Value: boolTo01(settings.CanReceiveInvitations)}})
+		[]telemetry.GaugePoint{{Value: collectors.BoolFloat64(settings.CanReceiveInvitations)}})
 	entraoutcome.Emitted(outcomes, 1)
 
 	if !settings.IsRelatedTenantsEnabled {
@@ -580,14 +580,6 @@ func setInt(attrs telemetry.Attrs, key string, v *int64) {
 	if v != nil {
 		attrs[key] = float64(*v)
 	}
-}
-
-// boolTo01 maps a posture flag to the 0/1 its gauge carries.
-func boolTo01(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func init() {

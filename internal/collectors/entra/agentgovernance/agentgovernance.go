@@ -108,7 +108,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
-	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -455,7 +454,7 @@ func setPrincipalRefs(attrs telemetry.Attrs, idsKey, countKey, truncatedKey stri
 			ids = append(ids, r.ID)
 		}
 	}
-	capped, truncated := boundedslice.Truncate(ids, maxPrincipalIdentifiers)
+	capped, truncated := collectors.TruncateSlice(ids, maxPrincipalIdentifiers)
 	if len(capped) > 0 {
 		telemetry.SetStrs(attrs, idsKey, capped)
 	}
@@ -470,7 +469,7 @@ func setTags(attrs telemetry.Attrs, tags []string) {
 	if len(tags) == 0 {
 		return
 	}
-	capped, truncated := boundedslice.Truncate(tags, maxPrincipalIdentifiers)
+	capped, truncated := collectors.TruncateSlice(tags, maxPrincipalIdentifiers)
 	telemetry.SetStrs(attrs, semconv.AttrTags, capped)
 	if truncated {
 		telemetry.SetBool(attrs, semconv.AttrTagsTruncated, truncated)

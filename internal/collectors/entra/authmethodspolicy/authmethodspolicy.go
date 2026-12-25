@@ -61,7 +61,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
-	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -389,7 +388,7 @@ func setTargetIDs(attrs telemetry.Attrs, idsKey, countKey, truncatedKey string, 
 			ids = append(ids, t.ID)
 		}
 	}
-	capped, truncated := boundedslice.Truncate(ids, maxTargetIdentifiers)
+	capped, truncated := collectors.TruncateSlice(ids, maxTargetIdentifiers)
 	telemetry.SetStrs(attrs, idsKey, capped)
 	attrs[countKey] = float64(len(targets))
 	telemetry.SetBool(attrs, truncatedKey, truncated)
@@ -471,7 +470,7 @@ func configTwin(mc methodConfig) telemetry.Event {
 		}
 		telemetry.SetStr(attrs, semconv.AttrKeyRestrictionEnforcementType, mc.KeyRestrictions.EnforcementType)
 		if len(mc.KeyRestrictions.AaGuids) > 0 {
-			capped, truncated := boundedslice.Truncate(mc.KeyRestrictions.AaGuids, maxTargetIdentifiers)
+			capped, truncated := collectors.TruncateSlice(mc.KeyRestrictions.AaGuids, maxTargetIdentifiers)
 			telemetry.SetStrs(attrs, semconv.AttrKeyRestrictionAaguids, capped)
 			telemetry.SetBool(attrs, semconv.AttrKeyRestrictionAaguidsTruncated, truncated)
 		}
@@ -483,7 +482,7 @@ func configTwin(mc methodConfig) telemetry.Event {
 				ids = append(ids, p.ID)
 			}
 		}
-		capped, truncated := boundedslice.Truncate(ids, maxTargetIdentifiers)
+		capped, truncated := collectors.TruncateSlice(ids, maxTargetIdentifiers)
 		telemetry.SetStrs(attrs, semconv.AttrPasskeyProfileIds, capped)
 		telemetry.SetBool(attrs, semconv.AttrPasskeyProfileIdsTruncated, truncated)
 	}

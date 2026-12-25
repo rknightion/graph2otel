@@ -51,6 +51,26 @@ func SetStrs(attrs Attrs, key string, vals []string) {
 	}
 }
 
+// SetCappedStrs sets attrs[key] to vals capped at max elements and reports
+// whether truncation occurred. Empty slices omit attrs[key] and return false;
+// non-empty slices with max <= 0 omit attrs[key] and return true. When
+// len(vals) > max, attrs[key] is set to vals[:max:max] so appending cannot
+// overwrite omitted elements.
+func SetCappedStrs(attrs Attrs, key string, vals []string, max int) bool {
+	if len(vals) == 0 {
+		return false
+	}
+	if max <= 0 {
+		return true
+	}
+	if len(vals) > max {
+		attrs[key] = vals[:max:max]
+		return true
+	}
+	attrs[key] = vals
+	return false
+}
+
 // SetDurationSeconds parses an ISO-8601 duration in val into total seconds and
 // sets attrs[key] to that float64, when the string parses. An empty or
 // unparseable duration omits the attribute.

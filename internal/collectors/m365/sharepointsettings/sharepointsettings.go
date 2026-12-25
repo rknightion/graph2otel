@@ -112,13 +112,6 @@ func (c *Collector) RequiredPermissions() []string {
 	return []string{"SharePointTenantSettings.Read.All"}
 }
 
-func boolToFloat(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
-}
-
 // Collect fetches the single settings object and emits the bounded posture
 // gauges plus the full-config log twin. /admin/sharepoint/settings is a single
 // resource (not a collection), so it is read with RawGet directly.
@@ -153,16 +146,16 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		})
 	e.Gauge(metricLegacyAuth, semconv.UnitDimensionless,
 		"1 if legacy authentication protocols are enabled tenant-wide (a security risk), else 0.",
-		boolToFloat(s.IsLegacyAuthProtocolsEnabled), nil)
+		collectors.BoolFloat64(s.IsLegacyAuthProtocolsEnabled), nil)
 	e.Gauge(metricExternalResharing, semconv.UnitDimensionless,
 		"1 if external users may re-share content that was shared with them, else 0.",
-		boolToFloat(s.IsResharingByExternalUsersEnabled), nil)
+		collectors.BoolFloat64(s.IsResharingByExternalUsersEnabled), nil)
 	e.Gauge(metricUnmanagedSyncRestricted, semconv.UnitDimensionless,
 		"1 if the OneDrive sync app is restricted to managed/domain-joined devices, else 0.",
-		boolToFloat(s.IsUnmanagedSyncAppForTenantRestricted), nil)
+		collectors.BoolFloat64(s.IsUnmanagedSyncAppForTenantRestricted), nil)
 	e.Gauge(metricIdleSignout, semconv.UnitDimensionless,
 		"1 if idle-session sign-out is enabled for SharePoint/OneDrive, else 0.",
-		boolToFloat(s.IdleSessionSignOut.IsEnabled), nil)
+		collectors.BoolFloat64(s.IdleSessionSignOut.IsEnabled), nil)
 	e.Gauge(metricAllowedDomains, "{domain}",
 		"Count of domains on the external-sharing allow list.",
 		float64(len(s.SharingAllowedDomainList)), nil)

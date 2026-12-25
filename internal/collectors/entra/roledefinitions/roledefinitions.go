@@ -54,7 +54,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
-	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -294,7 +293,7 @@ func definitionTwin(d roleDefinition) telemetry.Event {
 	telemetry.SetStr(attrs, semconv.AttrVersion, d.Version)
 
 	if len(d.ResourceScopes) > 0 {
-		capped, truncated := boundedslice.Truncate(d.ResourceScopes, maxResourceScopes)
+		capped, truncated := collectors.TruncateSlice(d.ResourceScopes, maxResourceScopes)
 		telemetry.SetStrs(attrs, semconv.AttrResourceScopes, capped)
 		telemetry.SetBool(attrs, semconv.AttrResourceScopesTruncated, truncated)
 	}
@@ -307,7 +306,7 @@ func definitionTwin(d roleDefinition) telemetry.Event {
 			}
 		}
 		if len(ids) > 0 {
-			capped, truncated := boundedslice.Truncate(ids, maxResourceScopes)
+			capped, truncated := collectors.TruncateSlice(ids, maxResourceScopes)
 			telemetry.SetStrs(attrs, semconv.AttrInheritsPermissionsFromIds, capped)
 			telemetry.SetBool(attrs, semconv.AttrInheritsPermissionsFromTruncated, truncated)
 		}
@@ -323,7 +322,7 @@ func definitionTwin(d roleDefinition) telemetry.Event {
 	}
 	attrs[semconv.AttrAllowedActionCount] = float64(trueCount)
 	if len(allActions) > 0 {
-		capped, truncated := boundedslice.Truncate(allActions, maxAllowedActions)
+		capped, truncated := collectors.TruncateSlice(allActions, maxAllowedActions)
 		telemetry.SetStrs(attrs, semconv.AttrAllowedActions, capped)
 		telemetry.SetBool(attrs, semconv.AttrAllowedActionsTruncated, truncated)
 	}
