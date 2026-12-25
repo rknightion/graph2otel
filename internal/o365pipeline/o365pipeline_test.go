@@ -435,8 +435,9 @@ func TestCollectSurfacesThrottling(t *testing.T) {
 	if err == nil {
 		t.Fatal("Collect swallowed a throttle; it must surface")
 	}
-	if !o365activityclient.IsThrottled(err) {
-		t.Errorf("error %v does not satisfy IsThrottled — the typed AF code must survive wrapping", err)
+	if !o365activityclient.HasCode(err, o365activityclient.CodeTooManyRequests) {
+		t.Errorf("error %v does not satisfy HasCode(%s) — the typed AF code must survive wrapping",
+			err, o365activityclient.CodeTooManyRequests)
 	}
 }
 

@@ -18,13 +18,6 @@ import (
 // operatingSystem to target its per-device windowsProtectionState sweep).
 const ManagedDevicesUnionSelect = "?$select=id,complianceState,operatingSystem,isEncrypted,lastSyncDateTime"
 
-// FleetFetcher returns the full /deviceManagement/managedDevices list as raw
-// JSON elements. Production inventory collectors use FleetPageFetcher instead
-// so they do not have to hold the full fleet in memory.
-type FleetFetcher interface {
-	ManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder) ([]json.RawMessage, error)
-}
-
 // FleetPageFetcher visits managed-device rows in page order; empty pages
 // may be omitted. The visitor must treat rows as read-only and must not
 // call back into the fetcher.
@@ -40,11 +33,6 @@ type FleetPageFetcher interface {
 type DirectFleetFetcher struct {
 	G   GraphClient
 	URL string // absolute managedDevices list URL including the caller's own $select
-}
-
-// ManagedDevices implements FleetFetcher.
-func (f *DirectFleetFetcher) ManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder) ([]json.RawMessage, error) {
-	return GetAllValuesRecorded(ctx, f.G, f.URL, nil, outcomes)
 }
 
 // WalkManagedDevices implements FleetPageFetcher.
@@ -84,20 +72,6 @@ func NewCachingFleetFetcher(g GraphClient, baseURL string, ttl time.Duration) *C
 		ttl: ttl,
 		now: time.Now,
 	}
-}
-
-// ManagedDevices implements FleetFetcher.
-func (f *CachingFleetFetcher) ManagedDevices(ctx context.Context, outcomes *recordoutcome.Recorder) ([]json.RawMessage, error) {
-	var rows []json.RawMessage
-	err := f.WalkManagedDevices(ctx, outcomes, func(page []json.RawMessage) error {
-		rows = append(rows, page...)
-		return nil
-	})
-	if err != nil {
-		recordPartialPageFailure(outcomes, uint64(len(rows)), recordoutcome.CauseNone)
-		return nil, err
-	}
-	return rows, nil
 }
 
 // WalkManagedDevices implements FleetPageFetcher.

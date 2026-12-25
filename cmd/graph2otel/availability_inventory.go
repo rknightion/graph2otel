@@ -149,10 +149,6 @@ func compareAvailabilityCandidates(a, b availabilityCandidate) int {
 	return cmp.Compare(a.Transport, b.Transport)
 }
 
-func compareStrings(a, b string) int {
-	return cmp.Compare(a, b)
-}
-
 // resolveAvailabilityInventory turns the registration-path census into exactly
 // one deterministic static row per logical collector for a configured tenant.
 // The only same-name alternatives are the three Graph/blob source switches.
