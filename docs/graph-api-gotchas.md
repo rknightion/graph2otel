@@ -216,7 +216,7 @@ Independent ceilings, none of which reliably send `Retry-After` — client-side 
 
 | workload | ceiling |
 | --- | --- |
-| reporting | 5 req / 10 s per app per tenant |
+| reporting | 5 req / 10 s per app per tenant documented; client paces at 5 req / 10.5 s with burst 1 to avoid sliding-window burst and arrival-jitter 429s (#1152) |
 | Identity Protection | **1 req/s per tenant, across ALL apps** |
 | Intune general | own tier; Devices endpoints elevated |
 | Intune reports-export | 48 req/min per app documented; **429s in practice** under a burst of ~22 jobs `[live-measured 2026-10-09]`, so the limiter runs 24/min burst 4 and `exportjob` caps 3 concurrent jobs and retries a 429 in-tick |
