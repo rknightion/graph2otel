@@ -36,16 +36,18 @@ const (
 
 // rateLimitTransport is the base RoundTripper that proactively gates outbound
 // requests through a WorkloadLimiter and observes 429 throttle responses. It
-// is deliberately NOT a second retry loop: Kiota's own retry handler (in the
-// middleware pipeline above this transport) still owns retrying the request;
-// this transport only (a) blocks before forwarding, so most 429s are avoided
-// in the first place, and (b) on a 429 with no Retry-After, sleeps its own
-// workload-aware backoff before returning the response — so Kiota's next
-// retry is spaced by a delay tuned to the workload that got throttled, rather
-// than Kiota's single fixed default.
+// is deliberately NOT a second retry or backoff loop: Kiota's RetryHandler (in
+// the middleware pipeline above this transport) already owns retrying 429s —
+// honoring Retry-After verbatim when present and applying exponential backoff
+// with jitter when absent — so this transport does not sleep on 429s (#1152).
+// Sleeping here would stack a second backoff on top of Kiota's delay, inflate
+// instrumented request durations, and stall after exhausted or non-retried
+// attempts.
+//
 // AttemptTiming records the per-attempt breakdown inside rateLimitTransport:
 // time spent waiting on the client-side rate limiter, time in the underlying
-// HTTP round trip, and time sleeping in client-side 429 backoff.
+// HTTP round trip, and any inner throttle backoff (always 0 now that Kiota's
+// RetryHandler owns 429 backoff).
 type AttemptTiming struct {
 	StartedAt       time.Time
 	FinishedAt      time.Time
@@ -62,7 +64,6 @@ type AttemptTiming struct {
 type rateLimitTransport struct {
 	next      http.RoundTripper
 	limiter   *WorkloadLimiter
-	backoff   *Backoff
 	tenantID  string
 	emitter   telemetry.Emitter
 	onAttempt func(AttemptTiming)
@@ -136,27 +137,6 @@ func (t *rateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error
 	if t.limiter != nil {
 		t.limiter.ObserveThrottle(t.tenantID, wl, issuedAt)
 		t.emitEffectiveRate(wl)
-	}
-
-	if ParseRetryAfter(resp.Header.Get(headerRetryAfter)) <= 0 {
-		b := t.backoff
-		if b == nil {
-			b = NewBackoff()
-		}
-		delay := b.Delay(retryAttempt(req), 0)
-		var backoffStart time.Time
-		if observe {
-			backoffStart = time.Now()
-		}
-		timer := time.NewTimer(delay)
-		select {
-		case <-req.Context().Done():
-			timer.Stop()
-		case <-timer.C:
-		}
-		if observe {
-			obs.ThrottleBackoff = time.Since(backoffStart)
-		}
 	}
 
 	return resp, err

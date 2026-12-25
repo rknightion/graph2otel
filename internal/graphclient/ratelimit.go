@@ -13,7 +13,10 @@ import (
 // throttling limits (none of these workloads reliably send Retry-After, so a
 // proactive client-side gate is the only backstop):
 //
-//   - reporting:      5 requests / 10s per app per tenant.
+//   - reporting:      5 requests / 10s per app per tenant documented; paced at
+//     5 / 10.5s (one per 2.1s) with burst 1 (#1152). A token bucket with burst
+//     5 admits 9 requests in 8s after idle and exact 2.0s spacing leaves zero
+//     margin for arrival jitter against a 5-in-10s sliding window.
 //   - identity-protection: 1 request / second per TENANT, across ALL apps —
 //     see the keying note on WorkloadLimiter below.
 //   - directory:      coarse defensive backstop only (~50 / 10s per tenant);
@@ -53,7 +56,7 @@ var workloadRates = map[Workload]struct {
 	burst    int
 	adaptive *adaptiveSpec
 }{
-	WorkloadReporting:        {every: rate.Every(10 * time.Second / 5), burst: 5},
+	WorkloadReporting:        {every: rate.Every(10500 * time.Millisecond / 5), burst: 1},
 	WorkloadIPC:              {every: rate.Every(time.Second), burst: 1},
 	WorkloadDirectory:        {every: rate.Every(10 * time.Second / 50), burst: 50},
 	WorkloadIntuneGeneral:    {every: rate.Every(20 * time.Second / 1000), burst: 1000},

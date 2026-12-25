@@ -72,10 +72,11 @@ func TestRateLimitTransportObservesThrottleHeaders(t *testing.T) {
 	}
 }
 
-// TestRateLimitTransportSleepsOwnBackoffWithoutRetryAfter asserts the
-// workload-aware backoff sleep actually happens when a 429 carries no
-// Retry-After header at all.
-func TestRateLimitTransportSleepsOwnBackoffWithoutRetryAfter(t *testing.T) {
+// TestRateLimitTransportDoesNotSleepOn429WithoutRetryAfter asserts the inner
+// transport returns a 429 immediately rather than stacking its own sleep on
+// top of Kiota's RetryHandler (which already backs off exponentially with
+// jitter when Retry-After is absent; #1152).
+func TestRateLimitTransportDoesNotSleepOn429WithoutRetryAfter(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
@@ -84,7 +85,6 @@ func TestRateLimitTransportSleepsOwnBackoffWithoutRetryAfter(t *testing.T) {
 	rt := &rateLimitTransport{
 		next:     http.DefaultTransport,
 		tenantID: "tenant-a",
-		backoff:  &Backoff{Base: 20 * time.Millisecond, Max: 100 * time.Millisecond, jitter: noJitter},
 	}
 
 	req, err := http.NewRequest(http.MethodGet, srv.URL+"/users", nil)
@@ -98,8 +98,13 @@ func TestRateLimitTransportSleepsOwnBackoffWithoutRetryAfter(t *testing.T) {
 	}
 	defer resp.Body.Close()
 
-	if elapsed := time.Since(start); elapsed < 20*time.Millisecond {
-		t.Errorf("RoundTrip returned after %s, want >= backoff base %s (no Retry-After present)", elapsed, 20*time.Millisecond)
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want 429", resp.StatusCode)
+	}
+	// Without an inner sleep, a loopback 429 returns in milliseconds rather
+	// than sleeping the old 0.5-1s NewBackoff() delay.
+	if elapsed := time.Since(start); elapsed >= 250*time.Millisecond {
+		t.Errorf("RoundTrip took %s, want < 250ms (no inner 429 sleep; Kiota RetryHandler owns backoff)", elapsed)
 	}
 }
 
@@ -159,7 +164,6 @@ func TestRateLimitTransportOnAttemptRecordsTimings(t *testing.T) {
 	rt := &rateLimitTransport{
 		next:      http.DefaultTransport,
 		limiter:   limiter,
-		backoff:   &Backoff{Base: 25 * time.Millisecond, Max: 100 * time.Millisecond, jitter: noJitter},
 		tenantID:  "tenant-obs",
 		onAttempt: func(a AttemptTiming) { recorded = append(recorded, a) },
 	}
@@ -174,7 +178,7 @@ func TestRateLimitTransportOnAttemptRecordsTimings(t *testing.T) {
 	}
 	resp1.Body.Close()
 
-	req2, err := http.NewRequest(http.MethodGet, srv.URL+"/auditLogs/signIns", nil)
+	req2, err := http.NewRequest(http.MethodGet, srv.URL+"/users", nil)
 	if err != nil {
 		t.Fatalf("build req2: %v", err)
 	}
@@ -203,8 +207,8 @@ func TestRateLimitTransportOnAttemptRecordsTimings(t *testing.T) {
 		t.Fatalf("recorded attempts = %d, want 3", len(recorded))
 	}
 	if recorded[0].StatusCode != http.StatusTooManyRequests || recorded[0].Workload != WorkloadReporting ||
-		recorded[0].NetworkRTT < 10*time.Millisecond || recorded[0].ThrottleBackoff < 20*time.Millisecond {
-		t.Errorf("attempt 0 = %+v, want 429 reporting with >=10ms RTT and >=20ms backoff", recorded[0])
+		recorded[0].NetworkRTT < 10*time.Millisecond || recorded[0].ThrottleBackoff != 0 {
+		t.Errorf("attempt 0 = %+v, want 429 reporting with >=10ms RTT and 0 inner backoff", recorded[0])
 	}
 	if recorded[1].StatusCode != http.StatusOK || recorded[1].RetryAttempt != 1 ||
 		recorded[1].NetworkRTT < 10*time.Millisecond || recorded[1].ThrottleBackoff != 0 {

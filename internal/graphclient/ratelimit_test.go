@@ -24,13 +24,12 @@ func TestWorkloadLimiterReportingBurst(t *testing.T) {
 	l := NewWorkloadLimiter()
 	ctx := context.Background()
 
-	// Burst capacity is 5 — all five must be admitted immediately.
-	for i := 0; i < 5; i++ {
-		if err := l.Wait(ctx, "tenant-a", WorkloadReporting); err != nil {
-			t.Fatalf("Wait #%d within burst: %v", i+1, err)
-		}
+	// Burst capacity is 1 (#1152): a larger burst allows >5 requests inside a
+	// 10s sliding window when multiple reporting collectors tick together.
+	if err := l.Wait(ctx, "tenant-a", WorkloadReporting); err != nil {
+		t.Fatalf("first Wait within burst: %v", err)
 	}
-	// The 6th request exceeds the burst; refill is one token per 2s, so it
+	// The 2nd request exceeds the burst; refill is one token per 2.1s, so it
 	// must still be blocked a few milliseconds later.
 	blockedQuickly(t, l, "tenant-a", WorkloadReporting, 20*time.Millisecond)
 }
