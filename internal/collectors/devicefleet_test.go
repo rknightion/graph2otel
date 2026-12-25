@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +56,15 @@ func onePage() []byte {
 	return []byte(`{"value":[{"id":"d1","complianceState":"compliant","operatingSystem":"Windows"}]}`)
 }
 
+func walkFleetRows(ctx context.Context, f collectors.FleetPageFetcher, outcomes *recordoutcome.Recorder) ([]json.RawMessage, error) {
+	var rows []json.RawMessage
+	err := f.WalkManagedDevices(ctx, outcomes, func(page []json.RawMessage) error {
+		rows = append(rows, page...)
+		return nil
+	})
+	return rows, err
+}
+
 // TestCachingFleetFetcher_SharesOneFetchWithinTTL asserts two callers within the
 // TTL page the fleet once, and a caller after the TTL re-fetches.
 func TestCachingFleetFetcher_SharesOneFetchWithinTTL(t *testing.T) {
@@ -65,13 +75,13 @@ func TestCachingFleetFetcher_SharesOneFetchWithinTTL(t *testing.T) {
 	collectors.SetFleetClock(f, func() time.Time { return now })
 
 	// Two callers within the TTL: intune.devices then intune.malware.
-	r1, err := f.ManagedDevices(context.Background(), nil)
+	r1, err := walkFleetRows(context.Background(), f, nil)
 	if err != nil {
-		t.Fatalf("first ManagedDevices: %v", err)
+		t.Fatalf("first WalkManagedDevices: %v", err)
 	}
-	r2, err := f.ManagedDevices(context.Background(), nil)
+	r2, err := walkFleetRows(context.Background(), f, nil)
 	if err != nil {
-		t.Fatalf("second ManagedDevices: %v", err)
+		t.Fatalf("second WalkManagedDevices: %v", err)
 	}
 	if len(r1) != 1 || len(r2) != 1 {
 		t.Fatalf("expected 1 device from each call, got %d and %d", len(r1), len(r2))
@@ -86,8 +96,8 @@ func TestCachingFleetFetcher_SharesOneFetchWithinTTL(t *testing.T) {
 
 	// After the TTL, the next caller re-fetches.
 	now = now.Add(31 * time.Minute)
-	if _, err := f.ManagedDevices(context.Background(), nil); err != nil {
-		t.Fatalf("post-TTL ManagedDevices: %v", err)
+	if _, err := walkFleetRows(context.Background(), f, nil); err != nil {
+		t.Fatalf("post-TTL WalkManagedDevices: %v", err)
 	}
 	if got := g.managedDevicesCalls(); got != 2 {
 		t.Fatalf("fleet paged %d times across TTL boundary, want 2", got)
@@ -100,14 +110,16 @@ func TestCachingFleetFetcher_DoesNotCacheErrors(t *testing.T) {
 	g := &countingGraph{err: errors.New("boom")}
 	f := collectors.NewCachingFleetFetcher(g, "https://graph.microsoft.com/v1.0", time.Hour)
 
-	if _, err := f.ManagedDevices(context.Background(), nil); err == nil {
+	if _, err := walkFleetRows(context.Background(), f, nil); err == nil {
 		t.Fatal("want error on first fetch")
 	}
 	// Recover: subsequent call succeeds (error was not cached).
 	g.err = nil
 	g.body = onePage()
-	if _, err := f.ManagedDevices(context.Background(), nil); err != nil {
+	if got, err := walkFleetRows(context.Background(), f, nil); err != nil {
 		t.Fatalf("retry after error: %v", err)
+	} else if len(got) != 1 {
+		t.Fatalf("retry returned %d devices, want 1", len(got))
 	}
 	if got := g.managedDevicesCalls(); got != 2 {
 		t.Fatalf("fleet paged %d times, want 2 (error not cached → retry)", got)
@@ -129,16 +141,18 @@ func TestCachingFleetFetcher_AccountsAndDoesNotCachePartialPageFailure(t *testin
 	f := collectors.NewCachingFleetFetcher(g, baseURL, time.Hour)
 	outcomes := recordoutcome.NewRecorder()
 
-	if got, err := f.ManagedDevices(context.Background(), outcomes); err == nil || got != nil {
-		t.Fatalf("first ManagedDevices = (%v, %v), want nil rows and later-page error", got, err)
+	if delivered, err := walkFleetRows(context.Background(), f, outcomes); err == nil {
+		t.Fatal("first WalkManagedDevices error = nil, want later-page error")
+	} else if len(delivered) != 2 {
+		t.Fatalf("first WalkManagedDevices delivered %d completed-page rows, want 2", len(delivered))
 	}
-	if got := outcomes.Snapshot().Counts; got != (recordoutcome.Counts{Fetched: 2, Errored: 2}) {
-		t.Fatalf("outcomes = %+v, want fetched=2 errored=2", got)
+	if got := outcomes.Snapshot().Causes; !reflect.DeepEqual(got, []recordoutcome.Cause{recordoutcome.CauseSourceError}) {
+		t.Fatalf("outcomes causes = %v, want [%s]", got, recordoutcome.CauseSourceError)
 	}
 
 	delete(g.errs, page2)
 	g.bodies[page2] = []byte(`{"value":[{"id":"d3"}]}`)
-	got, err := f.ManagedDevices(context.Background(), recordoutcome.NewRecorder())
+	got, err := walkFleetRows(context.Background(), f, recordoutcome.NewRecorder())
 	if err != nil {
 		t.Fatalf("retry after partial-page failure: %v", err)
 	}
@@ -193,9 +207,9 @@ func TestDirectFleetFetcher_PagesGivenURL(t *testing.T) {
 	g := &countingGraph{body: onePage()}
 	url := "https://graph.microsoft.com/v1.0/deviceManagement/managedDevices?$select=id,operatingSystem"
 	f := &collectors.DirectFleetFetcher{G: g, URL: url}
-	got, err := f.ManagedDevices(context.Background(), nil)
+	got, err := walkFleetRows(context.Background(), f, nil)
 	if err != nil {
-		t.Fatalf("ManagedDevices: %v", err)
+		t.Fatalf("WalkManagedDevices: %v", err)
 	}
 	if len(got) != 1 {
 		t.Fatalf("got %d devices, want 1", len(got))

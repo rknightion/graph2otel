@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"reflect"
 	"slices"
 	"testing"
@@ -148,7 +149,7 @@ func TestResolveAvailabilityInventoryIsCompleteBoundedAndDeterministic(t *testin
 		t.Fatalf("inventory count = %d, want 183 logical collectors", len(first))
 	}
 	if !slices.IsSortedFunc(first, func(a, b availability.Static) int {
-		return compareStrings(a.Collector, b.Collector)
+		return cmp.Compare(a.Collector, b.Collector)
 	}) {
 		t.Fatal("inventory is not sorted by logical collector name")
 	}

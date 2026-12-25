@@ -37,13 +37,18 @@ func TestErrorPredicatesMatchTheirOwnCodeOnly(t *testing.T) {
 		code string
 		fn   func(error) bool
 	}{
-		"IsMissingPermission":    {CodeMissingPermission, IsMissingPermission},
-		"IsNoSubscription":       {CodeNoSubscription, IsNoSubscription},
-		"IsSubscriptionDisabled": {CodeSubscriptionDisabled, IsSubscriptionDisabled},
-		"IsContentNotFound":      {CodeContentNotFound, IsContentNotFound},
-		"IsContentExpired":       {CodeContentExpired, IsContentExpired},
-		"IsInvalidTimeRange":     {CodeInvalidTimeRange, IsInvalidTimeRange},
-		"IsThrottled":            {CodeTooManyRequests, IsThrottled},
+		"HasCode/MissingPermission": {CodeMissingPermission, func(err error) bool { return HasCode(err, CodeMissingPermission) }},
+		"IsNoSubscription":          {CodeNoSubscription, IsNoSubscription},
+		"IsSubscriptionDisabled":    {CodeSubscriptionDisabled, IsSubscriptionDisabled},
+		"IsAlreadyEnabled":          {CodeAlreadyEnabled, IsAlreadyEnabled},
+		"HasCode/ContentNotFound":   {CodeContentNotFound, func(err error) bool { return HasCode(err, CodeContentNotFound) }},
+		"IsContentExpired":          {CodeContentExpired, IsContentExpired},
+		"HasCode/InvalidTimeRange":  {CodeInvalidTimeRange, func(err error) bool { return HasCode(err, CodeInvalidTimeRange) }},
+		"HasCode/InvalidTimeRangeAlt": {
+			CodeInvalidTimeRangeAlt,
+			func(err error) bool { return HasCode(err, CodeInvalidTimeRangeAlt) },
+		},
+		"HasCode/TooManyRequests": {CodeTooManyRequests, func(err error) bool { return HasCode(err, CodeTooManyRequests) }},
 	}
 
 	for name, p := range predicates {
@@ -66,13 +71,13 @@ func TestErrorPredicatesMatchTheirOwnCodeOnly(t *testing.T) {
 	}
 }
 
-// TestInvalidTimeRangeMatchesBothDocumentedCodes pins that the time-range
-// predicate covers AF20030 AND AF20055 — the reference documents two distinct
-// codes for the same "start/end must be <=24h apart, start <=7d back" rule.
-func TestInvalidTimeRangeMatchesBothDocumentedCodes(t *testing.T) {
+// TestHasCodeMatchesDocumentedTimeRangeCodes pins that AF20030 and AF20055
+// both match cleanly via HasCode without conflating them.
+func TestHasCodeMatchesDocumentedTimeRangeCodes(t *testing.T) {
 	for _, code := range []string{CodeInvalidTimeRange, CodeInvalidTimeRangeAlt} {
-		if !IsInvalidTimeRange(&APIError{StatusCode: http.StatusBadRequest, Code: code}) {
-			t.Errorf("IsInvalidTimeRange(%s) = false, want true", code)
+		err := &APIError{StatusCode: http.StatusBadRequest, Code: code}
+		if !HasCode(err, code) {
+			t.Errorf("HasCode(%s) = false, want true", code)
 		}
 	}
 }
@@ -92,13 +97,15 @@ func TestGenericErrorIsNotClassified(t *testing.T) {
 	}
 
 	predicates := map[string]func(error) bool{
-		"IsMissingPermission":    IsMissingPermission,
-		"IsNoSubscription":       IsNoSubscription,
-		"IsSubscriptionDisabled": IsSubscriptionDisabled,
-		"IsContentNotFound":      IsContentNotFound,
-		"IsContentExpired":       IsContentExpired,
-		"IsInvalidTimeRange":     IsInvalidTimeRange,
-		"IsThrottled":            IsThrottled,
+		"HasCode/MissingPermission":   func(err error) bool { return HasCode(err, CodeMissingPermission) },
+		"IsNoSubscription":            IsNoSubscription,
+		"IsSubscriptionDisabled":      IsSubscriptionDisabled,
+		"IsAlreadyEnabled":            IsAlreadyEnabled,
+		"HasCode/ContentNotFound":     func(err error) bool { return HasCode(err, CodeContentNotFound) },
+		"IsContentExpired":            IsContentExpired,
+		"HasCode/InvalidTimeRange":    func(err error) bool { return HasCode(err, CodeInvalidTimeRange) },
+		"HasCode/InvalidTimeRangeAlt": func(err error) bool { return HasCode(err, CodeInvalidTimeRangeAlt) },
+		"HasCode/TooManyRequests":     func(err error) bool { return HasCode(err, CodeTooManyRequests) },
 	}
 
 	for caseName, err := range cases {
