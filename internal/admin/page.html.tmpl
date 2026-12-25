@@ -716,6 +716,7 @@
       {{if .Config.RefreshInterval}}<div class="kvr"><dt class="kk">Admin refresh interval</dt><dd class="kvv">{{.Config.RefreshInterval}}</dd></div>{{end}}
       {{if .Config.BackfillInitialLookback}}<div class="kvr"><dt class="kk">Backfill lookback</dt><dd class="kvv">{{.Config.BackfillInitialLookback}}</dd></div>{{end}}
       <div class="kvr"><dt class="kk">Per-metric series limit (per_metric_limit)</dt><dd class="kvv">{{if .Config.Cardinality.PerMetricLimit}}{{formatCount .Config.Cardinality.PerMetricLimit}}{{else}}unlimited{{end}}</dd></div>
+      <div class="kvr"><dt class="kk">Global series limit (global_limit)</dt><dd class="kvv">{{if .Config.Cardinality.GlobalLimit}}{{formatCount .Config.Cardinality.GlobalLimit}}{{else}}unlimited{{end}}</dd></div>
     </dl>
 
     <h2 class="sub-h">OTLP</h2>
@@ -739,10 +740,10 @@
     {{if .Config.Collectors}}
     <h2 class="sub-h" id="configOverridesHeading">Collector overrides <span class="tsum">global</span></h2>
     <div class="table-scroll" tabindex="0" role="region" aria-labelledby="configOverridesHeading"><table>
-      <thead><tr><th>Collector</th><th>Enabled</th><th>Interval</th><th>Source</th></tr></thead>
+      <thead><tr><th>Collector</th><th>Enabled</th><th>Interval</th><th>Overlap</th><th>Source</th></tr></thead>
       <tbody>
       {{range .Config.Collectors}}
-        <tr><td><code>{{.Name}}</code></td><td>{{.EnabledLabel}}</td><td>{{if .Interval}}{{.Interval}}{{else}}<span class="muted">&mdash;</span>{{end}}</td><td>{{if .Source}}{{.Source}}{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
+        <tr><td><code>{{.Name}}</code></td><td>{{.EnabledLabel}}</td><td>{{if .Interval}}{{.Interval}}{{else}}<span class="muted">&mdash;</span>{{end}}</td><td>{{if .Overlap}}{{.Overlap}}{{else}}<span class="muted">&mdash;</span>{{end}}</td><td>{{if .Source}}{{.Source}}{{else}}<span class="muted">&mdash;</span>{{end}}</td></tr>
       {{end}}
       </tbody>
     </table></div>
@@ -751,7 +752,7 @@
     {{if .Config.Tenants}}
     <h2 class="sub-h" id="configTenantsHeading">Tenants</h2>
     <div class="table-scroll" tabindex="0" role="region" aria-labelledby="configTenantsHeading"><table>
-      <thead><tr><th>Tenant</th><th>Client ID</th><th>Exclude self</th><th>Blob ingest</th><th>Collector overrides</th></tr></thead>
+      <thead><tr><th>Tenant</th><th>Client ID</th><th>Exclude self</th><th>Blob ingest</th><th>Event Hub ingest</th><th>Collector overrides</th></tr></thead>
       <tbody>
       {{range .Config.Tenants}}
         <tr>
@@ -759,7 +760,8 @@
           <td>{{if .ClientID}}{{.ClientID}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
           <td>{{if .ExcludeSelf}}yes{{else}}<span class="muted">no</span>{{end}}</td>
           <td class="sans">{{if .BlobIngest}}<span class="badge ok">{{shapeFor "ok"}}on</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}off</span>{{end}}</td>
-          <td>{{range .Overrides}}<code>{{.Name}}</code>{{if .Interval}}={{.Interval}}{{end}} {{else}}<span class="muted">&mdash;</span>{{end}}</td>
+          <td class="sans">{{if .EventHubIngest}}<span class="badge ok">{{shapeFor "ok"}}on</span>{{else}}<span class="badge muted">{{shapeFor "pending"}}off</span>{{end}}</td>
+          <td>{{range $i, $o := .Overrides}}{{if $i}}<br>{{end}}<code>{{$o.Name}}</code>{{with $o.OverrideSummary}} ({{.}}){{end}}{{else}}<span class="muted">&mdash;</span>{{end}}</td>
         </tr>
       {{end}}
       </tbody>
