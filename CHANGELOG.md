@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.2.0](https://github.com/rknightion/graph2otel/compare/v3.1.0...v3.2.0) (2026-12-25)
+
+
+### Features
+
+* **admin:** show full collector overrides, global series limit, and Event Hub presence on Config tab ([#1163](https://github.com/rknightion/graph2otel/issues/1163)) ([a612b31](https://github.com/rknightion/graph2otel/commit/a612b31a47863a3525e7de90fc89835c8a83e730))
+
+
+### Bug Fixes
+
+* **graphclient:** pace reporting limiter at burst 1 and remove double 429 backoff ([#1167](https://github.com/rknightion/graph2otel/issues/1167)) ([656d2d4](https://github.com/rknightion/graph2otel/commit/656d2d4228875ae5f9826ff5881b12c8f6cf91af))
+
+
+### Refactoring
+
+* **collectors:** share BoolFloat64, TruncateSlice, and SetCappedStrs helpers ([#1164](https://github.com/rknightion/graph2otel/issues/1164)) ([2383344](https://github.com/rknightion/graph2otel/commit/2383344c8680386e074e2a36bf6ce965a4c48c7d))
+* remove unused production helpers and migrate tests ([#1165](https://github.com/rknightion/graph2otel/issues/1165)) ([09adfbe](https://github.com/rknightion/graph2otel/commit/09adfbe1631f422c24bdafd9dc86a3aa7fdbae6e))
+
 ## [3.1.0](https://github.com/rknightion/graph2otel/compare/v3.0.4...v3.1.0) (2026-12-24)
 
 
