@@ -146,10 +146,9 @@ func Manifest() []Endpoint {
 	// The same Prefer header collectors.GetAllValues / WalkValues sends.
 	maxPageSize := map[string]string{"Prefer": "odata.maxpagesize=999"}
 
-	signInCommonFields := []Field{
+	signInBaseFields := []Field{
 		{"id", String, false},
 		{"createdDateTime", String, false},
-		{"signInEventTypes", Array, false},
 		{"correlationId", String, true},
 		{"appId", String, true},
 		{"appDisplayName", String, true},
@@ -163,11 +162,17 @@ func Manifest() []Endpoint {
 		{"location", Object, true},
 		{"status", Object, false},
 	}
-	userSignInFields := append(append([]Field{}, signInCommonFields...),
+	interactiveSignInFields := append(append([]Field{}, signInBaseFields...),
 		Field{"userPrincipalName", String, true},
 		Field{"userId", String, true},
 	)
-	workloadSignInFields := append(append([]Field{}, signInCommonFields...),
+	// Beta filtered streams also return signInEventTypes; the v1.0 default
+	// interactive collection omits it entirely.
+	userSignInFields := append(append([]Field{}, interactiveSignInFields...),
+		Field{"signInEventTypes", Array, false},
+	)
+	workloadSignInFields := append(append([]Field{}, signInBaseFields...),
+		Field{"signInEventTypes", Array, false},
 		Field{"servicePrincipalId", String, true},
 		Field{"servicePrincipalName", String, true},
 	)
@@ -213,8 +218,8 @@ func Manifest() []Endpoint {
 		},
 		{
 			ID:     "managedDevices",
-			Path:   "/deviceManagement/managedDevices?$top=5&$select=id,deviceName,complianceState,operatingSystem,isEncrypted,lastSyncDateTime",
-			UsedBy: "intune.managed_devices, intune.hardware_inventory",
+			Path:   "/deviceManagement/managedDevices?$top=5&$select=id,complianceState,operatingSystem,isEncrypted,lastSyncDateTime,deviceName,serialNumber,userPrincipalName,osVersion,model,manufacturer,wiFiMacAddress,partnerReportedThreatState,complianceGracePeriodExpirationDateTime",
+			UsedBy: "intune.devices",
 			Fields: []Field{
 				{"id", String, false},
 				{"deviceName", String, true},
@@ -222,6 +227,14 @@ func Manifest() []Endpoint {
 				{"operatingSystem", String, false},
 				{"isEncrypted", Bool, false},
 				{"lastSyncDateTime", String, true},
+				{"serialNumber", String, true},
+				{"userPrincipalName", String, true},
+				{"osVersion", String, true},
+				{"model", String, true},
+				{"manufacturer", String, true},
+				{"wiFiMacAddress", String, true},
+				{"partnerReportedThreatState", String, false},
+				{"complianceGracePeriodExpirationDateTime", String, true},
 			},
 		},
 		{
@@ -235,14 +248,8 @@ func Manifest() []Endpoint {
 			},
 		},
 		{
-			ID: "signIns", Path: "/auditLogs/signIns?$top=3", UsedBy: "entra.signins",
-			Fields: []Field{
-				{"id", String, false},
-				{"createdDateTime", String, false},
-				{"userPrincipalName", String, true},
-				{"appDisplayName", String, true},
-				{"correlationId", String, true},
-			},
+			ID: "signIns", Path: "/auditLogs/signIns?$top=3", UsedBy: "entra.signins.interactive",
+			Fields: interactiveSignInFields,
 		},
 		{
 			ID: "securityAlerts", Path: "/security/alerts_v2?$top=3", UsedBy: "entra.security_alerts",

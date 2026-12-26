@@ -86,9 +86,23 @@ func TestCheckShapeNullAndMissingValueAreNotEmpty(t *testing.T) {
 }
 
 func TestCheckShapeNullableMayBeNull(t *testing.T) {
-	body := `{"value":[{"id":"a","deviceName":null,"complianceState":"compliant","operatingSystem":"Windows","isEncrypted":true,"lastSyncDateTime":null}]}`
+	body := `{"value":[{"id":"a","deviceName":null,"complianceState":"compliant","operatingSystem":"Windows","isEncrypted":true,"lastSyncDateTime":null,"serialNumber":null,"userPrincipalName":null,"osVersion":null,"model":null,"manufacturer":null,"wiFiMacAddress":null,"partnerReportedThreatState":"unknown","complianceGracePeriodExpirationDateTime":null}]}`
 	if _, err := CheckShape(endpoint(t, "managedDevices"), []byte(body)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCheckShapeInteractiveSignIn(t *testing.T) {
+	ep := endpoint(t, "signIns")
+	// Synthetic v1.0 interactive sign-in shape: omits signInEventTypes, which
+	// the default v1.0 /auditLogs/signIns collection does not return.
+	const okBody = `{"value":[{"id":"s1","createdDateTime":"2026-07-17T14:10:02Z","correlationId":"c1","appId":"a1","appDisplayName":"App","resourceDisplayName":"Resource","resourceId":"r1","ipAddress":"2001:db8::1","clientAppUsed":"Browser","conditionalAccessStatus":"success","riskLevelDuringSignIn":"none","riskState":"none","location":{"countryOrRegion":"GB"},"status":{"errorCode":0},"userPrincipalName":"user@example.com","userId":"u1"}]}`
+	if oc, err := CheckShape(ep, []byte(okBody)); err != nil || oc != OutcomeChecked {
+		t.Fatalf("valid interactive sign-in: got (%v, %v), want checked", oc, err)
+	}
+	missing := strings.Replace(okBody, `"clientAppUsed":"Browser",`, "", 1)
+	if _, err := CheckShape(ep, []byte(missing)); err == nil || !strings.Contains(err.Error(), `"clientAppUsed" missing`) || !strings.Contains(err.Error(), "entra.signins.interactive") {
+		t.Fatalf("missing field error = %v, want clientAppUsed missing and entra.signins.interactive", err)
 	}
 }
 
@@ -260,6 +274,23 @@ func TestManifestIsWellFormedAndUnique(t *testing.T) {
 		}
 		if !strings.HasPrefix(ep.RequestURL(), wantPrefix) {
 			t.Errorf("%s: RequestURL() = %q, want prefix %q", ep.ID, ep.RequestURL(), wantPrefix)
+		}
+		if u, err := url.Parse(ep.RequestURL()); err != nil {
+			t.Errorf("%s: RequestURL() invalid: %v", ep.ID, err)
+		} else if sel := u.Query().Get("$select"); sel != "" {
+			var wantSelect []string
+			for _, f := range strings.Split(sel, ",") {
+				wantSelect = append(wantSelect, strings.TrimSpace(f))
+			}
+			var gotFields []string
+			for _, f := range ep.Fields {
+				gotFields = append(gotFields, f.Name)
+			}
+			sort.Strings(wantSelect)
+			sort.Strings(gotFields)
+			if strings.Join(wantSelect, ",") != strings.Join(gotFields, ",") {
+				t.Errorf("%s: $select=%v does not match Fields=%v", ep.ID, wantSelect, gotFields)
+			}
 		}
 	}
 	if betaCount == 0 {
