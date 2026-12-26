@@ -1,4 +1,4 @@
-package activity
+package auditmap
 
 // recordtypes.go holds the two enum tables that make m365.activity and
 // m365.unified_audit emit the SAME attribute values for the same event.
@@ -9,7 +9,7 @@ package activity
 // record IS the query API's auditData sub-object), so they must be drop-in
 // equivalents. But they disagree on TYPE for two fields:
 //
-//	emitted attr | query API (m365.unified_audit) | Management API (here)
+//	emitted attr | query API (m365.unified_audit) | Management API (m365.activity)
 //	record_type  | auditLogRecordType  STRING     | RecordType  INT
 //	user_type    | userType            STRING     | UserType    INT
 //
@@ -51,7 +51,7 @@ package activity
 //     cannot be an enum member) the row is OMITTED rather than guessed; see
 //     recordTypeNames' trailing note.
 //
-// An unknown or omitted value is SAFE by construction: recordTypeName reports
+// An unknown or omitted value is SAFE by construction: RecordTypeName reports
 // !ok, the mapper omits record_type and emits only record_type_id, and no wrong
 // value is ever invented. Getting a row wrong is far worse than not having it.
 
@@ -370,17 +370,17 @@ var userTypeNames = map[int64]string{
 	10: "Guest",
 }
 
-// recordTypeName resolves a RecordType int to its query-API name. !ok means
+// RecordTypeName resolves a RecordType int to its query-API name. !ok means
 // "this build cannot name it" — the caller must then emit the int alone rather
 // than invent a name.
-func recordTypeName(v int64) (string, bool) {
+func RecordTypeName(v int64) (string, bool) {
 	n, ok := recordTypeNames[v]
 	return n, ok
 }
 
-// userTypeName resolves a UserType int to its query-API name. !ok has the same
-// meaning as in recordTypeName.
-func userTypeName(v int64) (string, bool) {
+// UserTypeName resolves a UserType int to its query-API name. !ok has the same
+// meaning as in RecordTypeName.
+func UserTypeName(v int64) (string, bool) {
 	n, ok := userTypeNames[v]
 	return n, ok
 }

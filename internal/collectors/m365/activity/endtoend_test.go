@@ -314,3 +314,47 @@ func TestSubscriptionIsStartedLazily(t *testing.T) {
 		}
 	}
 }
+
+// TestQuarantineFieldsReachEmitterEndToEnd drives a classic quarantine record
+// through the real o365pipeline engine into telemetrytest so network_message_id,
+// release_to, and request_type are emitted and captured in testdata/signals.json.
+func TestQuarantineFieldsReachEmitterEndToEnd(t *testing.T) {
+	rec := telemetrytest.New()
+	api := &fakeAPI{records: []map[string]any{{
+		"CreationTime":     "2026-07-22T10:43:06",
+		"Id":               "rec-quarantine-1",
+		"Operation":        "QuarantineReleaseMessage",
+		"OrganizationId":   "org-guid-1",
+		"RecordType":       float64(65),
+		"ResultStatus":     "Successful",
+		"UserKey":          "Quarantine",
+		"UserType":         float64(4),
+		"Version":          float64(1),
+		"Workload":         "Quarantine",
+		"UserId":           "System release",
+		"NetworkMessageId": "msg-quarantine-1",
+		"ReleaseTo":        "recipient@example.com",
+		"RequestType":      float64(2),
+	}}}
+	c := newTestCollector(t, api, o365activityclient.ContentExchange)
+	from, to := window()
+	if _, err := c.CollectWindow(context.Background(), from, to, rec.Emitter(), nil); err != nil {
+		t.Fatalf("CollectWindow: %v", err)
+	}
+	logs := rec.LogRecords()
+	if len(logs) != 1 {
+		t.Fatalf("emitted %d logs, want 1", len(logs))
+	}
+	got := logs[0]
+	for k, want := range map[string]string{
+		"record_type":        "Quarantine",
+		"record_type_id":     "65",
+		"network_message_id": "msg-quarantine-1",
+		"release_to":         "recipient@example.com",
+		"request_type":       "2",
+	} {
+		if got.Attrs[k] != want {
+			t.Errorf("attr %q = %q, want %q", k, got.Attrs[k], want)
+		}
+	}
+}
