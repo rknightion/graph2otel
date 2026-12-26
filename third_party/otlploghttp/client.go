@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Modified by the graph2otel project in 2026 to observe retry attempts and the
-// request bytes actually read by the HTTP transport, including redirects.
+// request bytes read by the transport, and to use the configured URL directly.
 // See the repository root LICENSE for the combined work.
 
 package otlploghttp
@@ -72,8 +72,9 @@ func newHTTPClient(ctx context.Context, cfg config) (*client, error) {
 		// timeout is applied only for the client constructed here.
 		exportTimeout = cfg.timeout.Value
 		hc = &http.Client{
-			Transport: ourTransport,
-			Timeout:   exportTimeout,
+			Transport:     ourTransport,
+			Timeout:       exportTimeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 
 		if cfg.tlsCfg.Value != nil || cfg.proxy.Value != nil {

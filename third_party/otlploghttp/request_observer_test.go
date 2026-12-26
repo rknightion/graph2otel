@@ -74,6 +74,7 @@ func TestRequestObserverCountsRedirectBodiesAndExporterAttempts(t *testing.T) {
 	observer := &recordingRequestObserver{}
 	exporter, err := New(
 		context.Background(),
+		WithHTTPClient(server.Client()),
 		WithEndpointURL(server.URL+"/v1/logs"),
 		WithCompression(GzipCompression),
 		WithRetry(RetryConfig{
