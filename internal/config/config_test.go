@@ -779,6 +779,47 @@ func TestValidateExportEndpoints(t *testing.T) {
 	}
 }
 
+func TestValidateSignalHeaders(t *testing.T) {
+	const auth = "Authorization=Bearer%20test"
+	const routing = "X-Org-ID=test"
+	for _, tc := range []struct {
+		name, signal, shared, override string
+		wantAuth                       bool
+	}{
+		{"metrics routing", "METRICS", auth, routing, false},
+		{"logs routing", "LOGS", auth, routing, false},
+		{"metrics auth", "METRICS", routing, auth, true},
+		{"logs auth", "LOGS", routing, auth, true},
+		{"metrics keep valid entries", "METRICS", auth, routing + ",bad=%zz", false},
+		{"logs fall back", "LOGS", auth, routing + ",bad=%zz", true},
+		{"logs discard invalid list", "LOGS", routing, auth + ",invalid name=test", false},
+		{"metrics inherit", "METRICS", auth, " ", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.Tenants = []config.TenantConfig{{TenantID: "00000000-0000-4000-8000-000000000001"}}
+			cfg.OTLP.Endpoint = ""
+			t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://collector.example.test")
+			t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", tc.shared)
+			for _, signal := range []string{"METRICS", "LOGS"} {
+				t.Setenv("OTEL_EXPORTER_OTLP_"+signal+"_ENDPOINT", "")
+				t.Setenv("OTEL_EXPORTER_OTLP_"+signal+"_HEADERS", "")
+			}
+			key := "OTEL_EXPORTER_OTLP_" + tc.signal + "_ENDPOINT"
+			t.Setenv(key, "http://collector.example.test")
+			t.Setenv("OTEL_EXPORTER_OTLP_"+tc.signal+"_HEADERS", tc.override)
+			err := cfg.Validate()
+			if tc.wantAuth {
+				if err == nil || !strings.Contains(err.Error(), key) {
+					t.Fatalf("Validate() = %v, want error naming %s", err, key)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestValidateOTLP_LoadedTokenFileWithoutInstanceIDRejected(t *testing.T) {
 	tokenPath := writeSecretFile(t, "glc_from_file\n")
 	cfgPath := writeTemp(t, "otlp:\n  protocol: http\n  grafana_cloud:\n    token_file: "+tokenPath+"\ntenants:\n  - tenant_id: 4b8c18bd-2f9f-4227-af55-9f1061cf9c32\n")
