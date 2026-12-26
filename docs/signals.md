@@ -808,12 +808,10 @@ out of 4,035 records over 23 hours on the measured six-device tenant, so enablin
 a real SIEM feed and a real volume decision.
 
 This audit feed is separate from the shipped `purview.dlp_policies` posture collector.
-The common `m365.activity` mapper emits a strict audit-envelope allowlist and does not
-read `PolicyDetails`, `SensitiveInformation`, or `DetectedValues`. A dedicated
-`DLP.All` classification mapper is not shipped. Three live DLP.All records established
-the classification shape, but their raw `DetectedValues` included credit-card and message
-content in cleartext. Any future mapper may emit classification metadata, never those
-values; the current allowlist excludes both.
+When you opt into `DLP.All`, the shared audit mapper emits classification metadata
+(`PolicyDetails`, rule actions, sensitive information types, match counts and item
+metadata) and never reads or emits `DetectedValues`, because live `DLP.All` records
+carried matched secrets and surrounding document windows in cleartext.
 
 ## Risk signals: the two transports are NOT interchangeable
 

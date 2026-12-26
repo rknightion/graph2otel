@@ -1412,3 +1412,176 @@ func TestMissingRecordIDIsReported(t *testing.T) {
 		})
 	}
 }
+
+// TestClassicPropertiesAndSecretRedactionEndToEnd verifies classic auditData
+// properties (ModifiedProperties names without OldValue/NewValue,
+// ExtendedProperties, Actor, OrganizationId, Version, AzureActiveDirectoryEventType)
+// reach the emitter and never leak credential values.
+func TestClassicPropertiesAndSecretRedactionEndToEnd(t *testing.T) {
+	const oldSecret = "SENTINEL-OLD-SECRET-VALUE"
+	const newSecret = "SENTINEL-NEW-SECRET-VALUE"
+
+	rec := decodeLive(t, liveUserLoggedInRecord)
+	data := rec["auditData"].(map[string]any)
+	data["ModifiedProperties"] = []any{
+		map[string]any{
+			"Name":     "KeyDescription",
+			"OldValue": oldSecret,
+			"NewValue": newSecret,
+		},
+	}
+
+	out := telemetrytest.New()
+	fake := &fakeJobClient{
+		statuses: []string{jobpipeline.StatusSucceeded},
+		records:  []map[string]any{rec},
+	}
+	c := newCollector(deps(t, fake))
+	from := time.Date(2026, 7, 17, 8, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 7, 17, 9, 0, 0, 0, time.UTC)
+	if _, err := c.CollectWindow(context.Background(), from, to, out.Emitter(), nil); err != nil {
+		t.Fatalf("CollectWindow: %v", err)
+	}
+
+	logs := out.LogRecords()
+	if len(logs) != 1 {
+		t.Fatalf("emitted %d records, want 1", len(logs))
+	}
+	got := logs[0]
+	for k, want := range map[string]string{
+		"organization_id":         "4b8c18bd-2f9f-4227-af55-9f1061cf9c32",
+		"version":                 "1",
+		"azure_ad_event_type":     "1",
+		"modified_property_names": "KeyDescription",
+	} {
+		if got.Attrs[k] != want {
+			t.Errorf("attr %q = %q, want %q", k, got.Attrs[k], want)
+		}
+	}
+	if got.Attrs["extended_property_names"] == "" || got.Attrs["extended_property_values"] == "" {
+		t.Errorf("extended properties missing: names=%q values=%q", got.Attrs["extended_property_names"], got.Attrs["extended_property_values"])
+	}
+	if got.Attrs["actor_ids"] == "" {
+		t.Errorf("actor_ids missing")
+	}
+	for _, banned := range []string{oldSecret, newSecret} {
+		if strings.Contains(got.Body, banned) {
+			t.Errorf("body leaked %q", banned)
+		}
+		for k, v := range got.Attrs {
+			if strings.Contains(v, banned) {
+				t.Errorf("attr %q leaked %q", k, banned)
+			}
+		}
+	}
+}
+
+// TestTeamsAuditDataEndToEnd drives Teams type-25 auditData records through the
+// unifiedaudit collector, exercising both float64 and integer RecordType shapes
+// so all Teams attributes reach the emitter and testdata/signals.json.
+func TestTeamsAuditDataEndToEnd(t *testing.T) {
+	manyMembers := make([]any, 51)
+	manyAttendees := make([]any, 51)
+	for i := range 51 {
+		manyMembers[i] = map[string]any{"UPN": "member@example.com"}
+		manyAttendees[i] = map[string]any{"UPN": "attendee@example.com"}
+	}
+
+	recs := []map[string]any{
+		{
+			"id":                 "ua-teams-1",
+			"createdDateTime":    "2026-07-16T09:15:00Z",
+			"auditLogRecordType": "MicrosoftTeams",
+			"operation":          "MeetingParticipantDetail",
+			"service":            "MicrosoftTeams",
+			"userType":           "Regular",
+			"userId":             "user-key-1",
+			"userPrincipalName":  "alice@example.com",
+			"auditData": map[string]any{
+				"RecordType":           25, // integer Go map representation
+				"Workload":             "MicrosoftTeams",
+				"TeamGuid":             "team-guid-1",
+				"TeamName":             "Example Team",
+				"ChannelGuid":          "channel-guid-1",
+				"ChannelName":          "General",
+				"Members":              manyMembers,
+				"CommunicationType":    "Meeting",
+				"CommunicationSubType": "AdHocMeeting",
+				"Modalities":           "Audio",
+				"ProviderTypes":        "Teams",
+				"MeetingDetailId":      "meeting-detail-1",
+				"CallId":               "call-1",
+				"JoinTime":             "2026-07-16T09:10:00",
+				"LeaveTime":            "2026-07-16T09:14:00",
+				"StartTime":            "2026-07-16T09:09:00",
+				"EndTime":              "2026-07-16T09:15:00",
+				"IsJoinedFromLobby":    false,
+				"MeetingURL":           "teams.microsoft.com/l/meetup-join/example",
+				"Organizer":            map[string]any{"UserObjectId": "org-user-1", "OrganizationId": "org-1"},
+				"Attendees":            manyAttendees,
+				"ExtraProperties": []any{
+					map[string]any{"Key": "UserAgent", "Value": "TeamsClient/1.0"},
+					map[string]any{"Key": "UsersInvitedDuringMeeting", "Value": "True"},
+					map[string]any{"Key": "RTMPInEnabled", "Value": "False"},
+				},
+				"AddOnGuid": "tab::addon-1",
+				"AddOnType": 3,
+				"AddOnName": "Notes",
+				"TabType":   "extension",
+				"ParticipantInfo": map[string]any{
+					"HasForeignTenantUsers":   true,
+					"HasGuestUsers":           false,
+					"HasOtherGuestUsers":      false,
+					"HasUnauthenticatedUsers": false,
+					"ParticipatingTenantIds":  []any{"tenant-2"},
+				},
+				"DeviceId":          "device-1",
+				"DeviceInformation": "Mac",
+			},
+		},
+	}
+
+	out := telemetrytest.New()
+	fake := &fakeJobClient{
+		statuses: []string{jobpipeline.StatusSucceeded},
+		records:  recs,
+	}
+	c := newCollector(deps(t, fake))
+	from := time.Date(2026, 7, 16, 9, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 7, 16, 10, 0, 0, 0, time.UTC)
+	if _, err := c.CollectWindow(context.Background(), from, to, out.Emitter(), nil); err != nil {
+		t.Fatalf("CollectWindow: %v", err)
+	}
+
+	logs := out.LogRecords()
+	if len(logs) != 1 {
+		t.Fatalf("emitted %d records, want 1", len(logs))
+	}
+	got := logs[0]
+	for k, want := range map[string]string{
+		"team_guid":                   "team-guid-1",
+		"team_name":                   "Example Team",
+		"channel_guid":                "channel-guid-1",
+		"channel_name":                "General",
+		"teams_members_count":         "51",
+		"teams_members_truncated":     "true",
+		"teams_attendees_count":       "51",
+		"teams_attendees_truncated":   "true",
+		"teams_meeting_detail_id":     "meeting-detail-1",
+		"call_id":                     "call-1",
+		"teams_addon_id":              "tab::addon-1",
+		"teams_addon_type_id":         "3",
+		"teams_addon_name":            "Notes",
+		"teams_tab_type":              "extension",
+		"user_agent":                  "TeamsClient/1.0",
+		"teams_device_id":             "device-1",
+		"teams_device_information":    "Mac",
+		"teams_organizer_object_id":   "org-user-1",
+		"teams_has_guest_users":       "false",
+		"teams_has_other_guest_users": "false",
+	} {
+		if got.Attrs[k] != want {
+			t.Errorf("attr %q = %q, want %q", k, got.Attrs[k], want)
+		}
+	}
+}

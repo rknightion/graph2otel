@@ -1,4 +1,4 @@
-package activity
+package auditmap
 
 import (
 	"encoding/json"
@@ -32,9 +32,11 @@ const (
 // "tab::<guid>" on TabAdded; it is not validated against Graph's Teams app
 // catalog, so it is named for the field rather than as a Graph app id.
 func addTeamsAttrs(attrs telemetry.Attrs, rec map[string]any) {
-	// FetchContent decodes wire numbers as float64. Only the measured Teams
-	// schema (type 25) has these fields; type 57 stays on the generic envelope.
-	if collectors.Str(rec, "Workload") != "MicrosoftTeams" || rec["RecordType"] != float64(25) {
+	// Only the measured Teams schema (type 25) has these fields; type 57 stays
+	// on the generic envelope. WholeNum handles both JSON-decoded float64 and
+	// integer Go map representations.
+	rt, ok := WholeNum(rec, "RecordType")
+	if !ok || rt != 25 || collectors.Str(rec, "Workload") != "MicrosoftTeams" {
 		return
 	}
 	telemetry.SetStr(attrs, semconv.AttrTeamGuid, collectors.Str(rec, "TeamGuid"))
@@ -42,7 +44,7 @@ func addTeamsAttrs(attrs telemetry.Attrs, rec map[string]any) {
 	telemetry.SetStr(attrs, semconv.AttrChannelGuid, collectors.Str(rec, "ChannelGuid"))
 	telemetry.SetStr(attrs, semconv.AttrChannelName, collectors.Str(rec, "ChannelName"))
 	if members, ok := rec["Members"].([]any); ok {
-		attrs[semconv.AttrTeamsMembersCount] = itoa(int64(len(members)))
+		attrs[semconv.AttrTeamsMembersCount] = Itoa(int64(len(members)))
 		setBoundedRows(attrs, semconv.AttrTeamsMembersJSON, semconv.AttrTeamsMembersTruncated, members, teamsMemberRow)
 	}
 
@@ -78,7 +80,7 @@ func addTeamsMeetingAttrs(attrs telemetry.Attrs, rec map[string]any) {
 		telemetry.SetStr(attrs, semconv.AttrTeamsOrganizerOrganizationId, collectors.Str(org, "OrganizationId"))
 	}
 	if attendees, ok := rec["Attendees"].([]any); ok {
-		attrs[semconv.AttrTeamsAttendeesCount] = itoa(int64(len(attendees)))
+		attrs[semconv.AttrTeamsAttendeesCount] = Itoa(int64(len(attendees)))
 		setBoundedRows(attrs, semconv.AttrTeamsAttendeesJSON, semconv.AttrTeamsAttendeesTruncated, attendees, teamsAttendeeRow)
 	}
 
@@ -106,8 +108,8 @@ func addTeamsMeetingAttrs(attrs telemetry.Attrs, rec map[string]any) {
 // unnamed wire number: no live sample pins its names.
 func addTeamsAppAttrs(attrs telemetry.Attrs, rec map[string]any) {
 	telemetry.SetStr(attrs, semconv.AttrTeamsAddonId, collectors.Str(rec, "AddOnGuid"))
-	if n, ok := rec["AddOnType"].(float64); ok && math.Trunc(n) == n {
-		attrs[semconv.AttrTeamsAddonTypeId] = itoa(int64(n))
+	if n, ok := WholeNum(rec, "AddOnType"); ok {
+		attrs[semconv.AttrTeamsAddonTypeId] = Itoa(n)
 	}
 	telemetry.SetStr(attrs, semconv.AttrTeamsAddonName, collectors.Str(rec, "AddOnName"))
 	telemetry.SetStr(attrs, semconv.AttrTeamsTabType, collectors.Str(rec, "TabType"))
@@ -139,18 +141,11 @@ func addTeamsParticipantInfo(attrs telemetry.Attrs, info map[string]any) {
 // and so is the .NET zero date (year one, with or without a zone or fraction):
 // it means unset, as on teams/phonewindow and the other Graph collectors.
 func setWireTime(attrs telemetry.Attrs, attr string, rec map[string]any, key string) {
-	raw := collectors.Str(rec, key)
-	if raw == "" {
+	t, ok := ParseWireTime(collectors.Str(rec, key))
+	if !ok || t.Year() <= 1 {
 		return
 	}
-	for _, layout := range creationTimeLayouts {
-		if t, err := time.Parse(layout, raw); err == nil {
-			if t.Year() > 1 {
-				attrs[attr] = t.UTC().Format(time.RFC3339Nano)
-			}
-			return
-		}
-	}
+	attrs[attr] = t.UTC().Format(time.RFC3339Nano)
 }
 
 // setWireBool reads the "True"/"False" strings ExtraProperties carries.
@@ -237,8 +232,17 @@ func teamsAttendeeRow(m map[string]any) (any, bool) {
 }
 
 func wholeNumber(m map[string]any, key string) *float64 {
-	if n, ok := m[key].(float64); ok && math.Trunc(n) == n {
-		return &n
+	switch v := m[key].(type) {
+	case float64:
+		if math.Trunc(v) == v {
+			return &v
+		}
+	case int:
+		f := float64(v)
+		return &f
+	case int64:
+		f := float64(v)
+		return &f
 	}
 	return nil
 }

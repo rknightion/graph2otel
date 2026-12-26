@@ -29,9 +29,9 @@
 // That equivalence is a CONTRACT, not a coincidence, and holding it up costs
 // real work: the two sources disagree on the type of RecordType and UserType
 // (int here, string there), on the casing of ClientIP, on where Workload lives,
-// and on whether `service` exists at all. See recordtypes.go, and mapRecord's
-// comments per field. Any attribute added here must be checked against
-// unifiedaudit.mapRecord, and vice versa.
+// and on whether `service` exists at all. Both transports delegate classic
+// audit mapping, severity, and body formatting to
+// internal/collectors/m365/internal/auditmap.
 //
 // # User identity: two identifiers, two names, same meaning on both transports
 //
@@ -123,13 +123,11 @@
 package activity
 
 import (
-	"encoding/json"
-	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/m365/internal/auditmap"
 	"github.com/rknightion/graph2otel/internal/o365activityclient"
 	"github.com/rknightion/graph2otel/internal/o365pipeline"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -197,7 +195,7 @@ const (
 	// deliberately IDENTICAL to m365.unified_audit's: the two are one signal
 	// over two transports, and forking the name would make them un-joinable
 	// (see the package doc).
-	eventName = "m365.audit"
+	eventName = auditmap.EventName
 	// checkpointKey namespaces this collector's cursor. It is deliberately NOT
 	// interchangeable with m365.unified_audit's: that one stores a query
 	// watermark over createdDateTime, this one a watermark plus seen contentIds
@@ -281,11 +279,11 @@ func (c *collectorImpl) ConflictsWith() []string {
 // #100's "the value IS the credential": it exfiltrates arbitrary adjacent text
 // bounded only by a character window.
 //
-// Same class as ModifiedProperties OldValue/NewValue (see mapRecord): emit the
-// classification metadata and NEVER DetectedValues. mapRecord's allowlist
-// excludes it by construction and addDLPAttrs reads nothing from that object
-// except ResultsTruncated; a sentinel test proves the values reach no
-// attribute, body or fixture by any path.
+// Same class as ModifiedProperties OldValue/NewValue (see auditmap): emit the
+// classification metadata and NEVER DetectedValues. auditmap's allowlist
+// excludes it by construction and reads nothing from that object except
+// ResultsTruncated; a sentinel test proves the values reach no attribute, body
+// or fixture by any path.
 func (c *collectorImpl) RequiredPermissions() []string {
 	perms := []string{"ActivityFeed.Read"}
 	for _, ct := range c.contentTypes {
@@ -346,13 +344,8 @@ func recordTypeFilter(ids []int64) func(map[string]any) bool {
 		allowed[id] = struct{}{}
 	}
 	return func(rec map[string]any) bool {
-		id, ok := num(rec, "RecordType")
+		id, ok := auditmap.WholeNum(rec, "RecordType")
 		if !ok {
-			return false
-		}
-		// FetchContent decodes JSON numbers as float64. Do not let num's
-		// conversion turn a fractional wire value into a matching integer ID.
-		if raw, floating := rec["RecordType"].(float64); floating && raw != float64(id) {
 			return false
 		}
 		_, match := allowed[id]
@@ -378,23 +371,6 @@ var (
 	_ collectors.ConflictsWith  = (*collectorImpl)(nil)
 )
 
-// creationTimeLayouts are the layouts tried, in order, against CreationTime.
-//
-// THE trap on this path: CreationTime is documented UTC but arrives with NO
-// ZONE and NO Z — "2015-06-29T20:03:19" (Microsoft's own documented example,
-// mirrored in o365activityclient/content_test.go). time.Parse(time.RFC3339, …)
-// FAILS on that outright, so the obvious layout drops every record silently.
-//
-// RFC3339Nano is tried first anyway so that a Z or an offset — should Microsoft
-// ever start sending one — is honored rather than misread. The zone-less
-// layout is second and, having no zone in the layout, time.Parse returns it as
-// UTC, which is what the schema says it is. Its ".999999999" makes fractional
-// seconds optional, so it covers both "…:19" and "…:19.123".
-var creationTimeLayouts = []string{
-	time.RFC3339Nano,
-	"2006-01-02T15:04:05.999999999",
-}
-
 // mapRecord turns one raw Management Activity API record into its dedupe id
 // (the record's immutable Id) and the OTLP log Event.
 //
@@ -412,17 +388,17 @@ var creationTimeLayouts = []string{
 // Common Schema — so this is a should-never-happen path, and shipping an
 // undedupeable record beats silently discarding one.
 //
-// Every attribute below that has a query-API twin MUST agree with
-// unifiedaudit.mapRecord's value for the same event — see the package doc.
-// It sets only the attributes actually present, so a record without a UPN or
-// client IP omits them rather than emitting empty ones.
+// Classic auditData fields (Workload, ResultStatus, ClientIP, OrganizationId,
+// Version, AzureActiveDirectoryEventType, ModifiedProperties,
+// ExtendedProperties, Actor, quarantine fields, DLP metadata, and Teams
+// fields) are delegated to auditmap.MapClassicAttrs so m365.activity and
+// m365.unified_audit emit identical attributes for the same classic record.
 func mapRecord(rec map[string]any) (string, telemetry.Event, bool) {
-	ts, ok := eventTime(rec)
+	ts, ok := auditmap.ParseWireTime(collectors.Str(rec, "CreationTime"))
 	if !ok {
 		return "", telemetry.Event{}, false
 	}
 	id := collectors.Str(rec, "Id")
-
 	operation := collectors.Str(rec, "Operation")
 	// `service` is ABSENT on this API. The query API emits it, and on the live
 	// #98 record it was byte-identical to auditData.Workload — so Workload
@@ -432,426 +408,42 @@ func mapRecord(rec map[string]any) (string, telemetry.Event, bool) {
 	// UserId on the classic schema IS the query API's userPrincipalName —
 	// live-verified byte-identical on 500/500 records over the same tenant and
 	// window (2026-07-17, #100), sentinels and all. So it feeds `user_id` on
-	// both transports, and the copy is UNCONDITIONAL.
-	//
-	// The unconditional part is the whole finding and it is counter-intuitive.
-	// UserId is NOT always UPN-shaped: live it is a bare GUID, the literal
-	// "Not Available", "ServicePrincipal_<guid>", or a display name on ~9% of
-	// records. Gating the copy on UPN shape therefore looks careful — and is
-	// wrong, because the query API applies no such gate and emits
-	// userPrincipalName="Not Available" verbatim. A gate here would omit the
-	// attribute on exactly the records where the twin emits it. This attribute
-	// was withheld entirely on a first pass for the same "would be inventing a
-	// value" reasoning; the wire settled it. See
-	// TestUserIDIsTheClassicUserIDVerbatim.
-	//
-	// That same ~9% is why this is `user_id` and not `user_principal_name` (the
-	// name it carried until 2026-07-17): a value that is a GUID or "Not
-	// Available" is not a principal NAME, so the old name was wrong on roughly
-	// one record in eleven. Renaming lost nothing — same field, same value, a
-	// name that matches the classic schema's own.
-	//
-	// Do NOT re-add `user_principal_name` alongside this. That is #151 rebuilt:
-	// the bug was these two names set from this one variable, unconditionally,
-	// identical by construction with no branch that could ever separate them.
+	// both transports unconditionally.
 	userID := collectors.Str(rec, "UserId")
 	result := collectors.Str(rec, "ResultStatus")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrOperation, operation)
-	telemetry.SetStr(attrs, semconv.AttrWorkload, workload)
 	telemetry.SetStr(attrs, semconv.AttrService, workload)
-	telemetry.SetStr(attrs, semconv.AttrResultStatus, result)
-	// The classic UserId. The query API carries the same value in its
-	// `userPrincipalName` field and emits it under this same name, so `user_id`
-	// means the classic UserId on both transports. See the comment above for why
-	// this is an unconditional copy rather than a UPN-shape-gated one, and why
-	// no `user_principal_name` sits alongside it.
 	telemetry.SetStr(attrs, semconv.AttrUserId, userID)
-	// The classic UserKey. The query API carries the same value in its
-	// (misnamed) top-level `userId` field and emits it under this same name, so
-	// `user_key` means the classic UserKey on both transports (#151).
 	telemetry.SetStr(attrs, semconv.AttrUserKey, collectors.Str(rec, "UserKey"))
-	// ClientIP here, clientIp on the query API — same attribute either way.
-	telemetry.SetStr(attrs, semconv.AttrClientIp, collectors.Str(rec, "ClientIP"))
 	telemetry.SetStr(attrs, semconv.AttrObjectId, collectors.Str(rec, "ObjectId"))
-	telemetry.SetStr(attrs, semconv.AttrOrganizationId, collectors.Str(rec, "OrganizationId"))
 
 	// RecordType / UserType are INTs here and STRINGs on the query API. Emit
 	// the int unconditionally (it is the only lossless form, and Microsoft's
 	// published table does not cover every value this tenant emits) and the
-	// converged name only when it resolves — never a guess. See recordtypes.go.
-	if n, present := num(rec, "RecordType"); present {
-		attrs[semconv.AttrRecordTypeId] = itoa(n)
-		if name, known := recordTypeName(n); known {
+	// converged name only when it resolves — never a guess.
+	if n, present := auditmap.Num(rec, "RecordType"); present {
+		attrs[semconv.AttrRecordTypeId] = auditmap.Itoa(n)
+		if name, known := auditmap.RecordTypeName(n); known {
 			attrs[semconv.AttrRecordType] = name
 		}
 	}
-	if n, present := num(rec, "UserType"); present {
-		attrs[semconv.AttrUserTypeId] = itoa(n)
-		if name, known := userTypeName(n); known {
+	if n, present := auditmap.Num(rec, "UserType"); present {
+		attrs[semconv.AttrUserTypeId] = auditmap.Itoa(n)
+		if name, known := auditmap.UserTypeName(n); known {
 			attrs[semconv.AttrUserType] = name
 		}
 	}
-	if n, present := num(rec, "Version"); present {
-		attrs[semconv.AttrVersion] = itoa(n)
-	}
-	// AzureActiveDirectoryEventType is an int enum with no query-API twin
-	// (unifiedaudit does not read auditData for it), so it is additive-only and
-	// carries no convergence risk. It is emitted un-named: no live sample pins
-	// its int-to-name mapping, and recordtypes.go's rule is that a guessed name
-	// is worse than none.
-	if n, present := num(rec, "AzureActiveDirectoryEventType"); present {
-		attrs[semconv.AttrAzureAdEventType] = itoa(n)
-	}
 
-	// SECURITY: names only, never OldValue/NewValue — those can carry
-	// credentials and certificates. The names must still be emitted: excluding
-	// the values must not decay into dropping the field (#112).
-	telemetry.SetStrs(attrs, semconv.AttrModifiedPropertyNames, namesOf(rec, "ModifiedProperties", "Name"))
-	// ExtendedProperties values ARE emitted, unlike ModifiedProperties'. They are
-	// event metadata, not changed-property values, and cannot BE a credential:
-	// live they carry additionalDetails ({"User-Agent":…,"AppId":…}),
-	// extendedAuditEventCategory, and LoginError. A SIEM builds detections on
-	// exactly those. They were withheld in a first pass because the value is a
-	// JSON-encoded string of workload-defined shape (#100) — but that is an
-	// argument about being awkward to model, not about being unsafe, and
-	// withholding per-entity data for tidiness is #83's bug and #110/#111's
-	// reasoning error.
-	//
-	// Names and values are parallel slices, index-aligned, rather than one
-	// attribute per property name: the names are workload-defined and unbounded,
-	// so attribute-per-name would mint unbounded attribute KEYS.
-	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyNames, namesOf(rec, "ExtendedProperties", "Name"))
-	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyValues, namesOf(rec, "ExtendedProperties", "Value"))
-	// Actor[] is per-entity identity data with no query-API twin. #112: it must
-	// reach a pipeline rather than the floor, and a log attribute is where
-	// per-entity data belongs.
-	telemetry.SetStrs(attrs, semconv.AttrActorIds, namesOf(rec, "Actor", "ID"))
-
-	// DLP.All classification metadata (#370). Keyed off the STRUCTURAL presence
-	// of PolicyDetails rather than off Operation or RecordType, deliberately:
-	// the two DLP workloads disagree on the spelling of the same operation —
-	// OneDrive sends `DLPRuleMatch`, Exchange sends `DlpRuleMatch`
-	// (live-measured 2026-07-29) — so a case-sensitive switch on the name
-	// silently drops one entire workload, and on the live sample the dropped
-	// one would have been Exchange, 1 record in 8.
-	addDLPAttrs(attrs, rec)
-	addTeamsAttrs(attrs, rec)
-
-	// Severity uses the same predicate as unifiedaudit.mapRecord, so the same
-	// event cannot arrive INFO from one transport and WARN from the other. The
-	// vocabulary spans both "Failed" (classic) and "Failure" (Entra).
-	sev := telemetry.SeverityInfo
-	if result == "Failed" || result == "Failure" {
-		sev = telemetry.SeverityWarn
-	}
+	auditmap.MapClassicAttrs(attrs, rec)
 
 	return id, telemetry.Event{
 		Name:      eventName,
-		Body:      auditBody(operation, workload, userID),
-		Severity:  sev,
+		Body:      auditmap.Body(operation, workload, userID),
+		Severity:  auditmap.Severity(result),
 		Timestamp: ts,
 		Attrs:     attrs,
 	}, true
 }
-
-// eventTime resolves the record's event time from CreationTime, and from
-// nothing else. See creationTimeLayouts for why the layout list is not just
-// RFC3339, and mapRecord for why there is no fallback.
-func eventTime(rec map[string]any) (time.Time, bool) {
-	raw := collectors.Str(rec, "CreationTime")
-	if raw == "" {
-		return time.Time{}, false
-	}
-	for _, layout := range creationTimeLayouts {
-		if t, err := time.Parse(layout, raw); err == nil {
-			return t, true
-		}
-	}
-	return time.Time{}, false
-}
-
-// auditBody builds a short human-readable summary line, in the same shape
-// unifiedaudit.auditBody produces, so the two transports read identically in a
-// log pane.
-func auditBody(operation, service, who string) string {
-	if who == "" {
-		who = "unknown principal"
-	}
-	if operation == "" {
-		operation = "activity"
-	}
-	if service == "" {
-		return fmt.Sprintf("%s by %s", operation, who)
-	}
-	return fmt.Sprintf("%s by %s [%s]", operation, who, service)
-}
-
-// addDLPAttrs adds the classification metadata of a DLP rule match, and
-// NEVER the matched content.
-//
-// # The exclusion, measured
-//
-// PolicyDetails[].Rules[].ConditionsMatched.SensitiveInformation[]
-// .SensitiveInformationDetections carries DetectedValues[], whose `Name` is the
-// matched value verbatim and whose `Value` is a ~100-135 character WINDOW OF
-// THE SURROUNDING DOCUMENT — on the live 2026-07-29 sample it leaked the tail
-// of the preceding AWS access key ID and the start of the next section, content
-// that was never itself a match. So `Value` exfiltrates arbitrary adjacent text
-// bounded only by a character window, which is strictly worse than #100's "the
-// value IS the credential".
-//
-// This function never reads that object except for ResultsTruncated, and
-// mapRecord's allowlist construction means nothing else can reach it either.
-// The safe half separates cleanly because every field below sits OUTSIDE
-// SensitiveInformationDetections.
-//
-// # Parallel slices, not attribute-per-name
-//
-// Policy names, rule names and SIT names are tenant-defined and unbounded, so
-// one attribute per name would mint unbounded attribute KEYS. The SIT
-// dimensions (name, id, confidence, count) are index-aligned, exactly as
-// ExtendedProperties' names/values already are.
-func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
-	policies, ok := rec["PolicyDetails"].([]any)
-	if !ok || len(policies) == 0 {
-		return
-	}
-
-	var policyNames, policyIDs, ruleNames, ruleModes, actions []string
-	var sitNames, sitIDs, confidences, counts []string
-	var location string
-	truncated := false
-	sawTruncatedFlag := false
-
-	for _, p := range policies {
-		pd, ok := p.(map[string]any)
-		if !ok {
-			continue
-		}
-		policyNames = appendNonEmpty(policyNames, collectors.Str(pd, "PolicyName"))
-		policyIDs = appendNonEmpty(policyIDs, collectors.Str(pd, "PolicyId"))
-
-		rules, ok := pd["Rules"].([]any)
-		if !ok {
-			continue
-		}
-		for _, r := range rules {
-			ru, ok := r.(map[string]any)
-			if !ok {
-				continue
-			}
-			ruleNames = appendNonEmpty(ruleNames, collectors.Str(ru, "RuleName"))
-			ruleModes = appendNonEmpty(ruleModes, collectors.Str(ru, "RuleMode"))
-			if sev := collectors.Str(ru, "Severity"); sev != "" {
-				telemetry.SetStr(attrs, semconv.AttrSeverity, sev)
-			}
-			if as, ok := ru["Actions"].([]any); ok {
-				for _, a := range as {
-					if v, ok := a.(string); ok {
-						actions = appendNonEmpty(actions, v)
-					}
-				}
-			}
-
-			cm, ok := ru["ConditionsMatched"].(map[string]any)
-			if !ok {
-				continue
-			}
-			sis, ok := cm["SensitiveInformation"].([]any)
-			if !ok {
-				continue
-			}
-			for _, s := range sis {
-				si, ok := s.(map[string]any)
-				if !ok {
-					continue
-				}
-				sitNames = append(sitNames, collectors.Str(si, "SensitiveInformationTypeName"))
-				sitIDs = append(sitIDs, collectors.Str(si, "SensitiveType"))
-				confidences = append(confidences, numString(si, "Confidence"))
-				counts = append(counts, numString(si, "Count"))
-				if location == "" {
-					location = collectors.Str(si, "Location")
-				}
-				// ResultsTruncated is the ONLY field read out of
-				// SensitiveInformationDetections. It is safe and it matters:
-				// it says the counts above are a floor, not a total.
-				if det, ok := si["SensitiveInformationDetections"].(map[string]any); ok {
-					if v, ok := det["ResultsTruncated"].(bool); ok {
-						sawTruncatedFlag = true
-						truncated = truncated || v
-					}
-				}
-			}
-		}
-	}
-
-	telemetry.SetStrs(attrs, semconv.AttrDlpPolicyNames, policyNames)
-	telemetry.SetStrs(attrs, semconv.AttrDlpPolicyIds, policyIDs)
-	telemetry.SetStrs(attrs, semconv.AttrDlpRuleNames, ruleNames)
-	telemetry.SetStrs(attrs, semconv.AttrDlpRuleModes, ruleModes)
-	telemetry.SetStrs(attrs, semconv.AttrDlpActions, actions)
-	telemetry.SetStrs(attrs, semconv.AttrDlpSensitiveTypeNames, sitNames)
-	telemetry.SetStrs(attrs, semconv.AttrDlpSensitiveTypeIds, sitIDs)
-	telemetry.SetStrs(attrs, semconv.AttrDlpMatchConfidences, confidences)
-	telemetry.SetStrs(attrs, semconv.AttrDlpMatchCounts, counts)
-	telemetry.SetStr(attrs, semconv.AttrDlpMatchLocation, location)
-	if sawTruncatedFlag {
-		telemetry.SetBool(attrs, semconv.AttrDlpResultsTruncated, truncated)
-	}
-
-	telemetry.SetStr(attrs, semconv.AttrDlpEvaluationSource, collectors.Str(rec, "EvaluationSource"))
-	telemetry.SetStr(attrs, semconv.AttrIncidentId, collectors.Str(rec, "IncidentId"))
-	if v, ok := rec["SensitiveInfoDetectionIsIncluded"].(bool); ok {
-		telemetry.SetBool(attrs, semconv.AttrDlpDetectionIncluded, v)
-	}
-
-	// The two workload metadata blocks are DISJOINT (live-measured
-	// 2026-07-29): SharePointMetaData carries file/site fields,
-	// ExchangeMetaData carries message fields, with only From, FileSize,
-	// IsViewableByExternalUsers, SensitivityLabelNames and UniqueID in common.
-	// Sharing one struct over them would invent a shape neither sends.
-	addDLPItemMetadata(attrs, collectors.Nested(rec, "SharePointMetaData"), collectors.Nested(rec, "ExchangeMetaData"))
-}
-
-// addDLPItemMetadata maps whichever of the two workload metadata blocks the
-// record carried. Everything here is per-entity and log-only (#112).
-func addDLPItemMetadata(attrs telemetry.Attrs, sp, ex map[string]any) {
-	for _, m := range []map[string]any{sp, ex} {
-		if m == nil {
-			continue
-		}
-		telemetry.SetStr(attrs, semconv.AttrMailFrom, collectors.Str(m, "From"))
-		if v, present := num(m, "FileSize"); present {
-			attrs[semconv.AttrFileSizeBytes] = v
-		}
-		if v, ok := m["IsViewableByExternalUsers"].(bool); ok {
-			telemetry.SetBool(attrs, semconv.AttrIsViewableByExternalUsers, v)
-		}
-		telemetry.SetStrs(attrs, semconv.AttrSensitivityLabelNames, stringsOf(m, "SensitivityLabelNames"))
-	}
-	if sp != nil {
-		telemetry.SetStr(attrs, semconv.AttrFileName, collectors.Str(sp, "FileName"))
-		telemetry.SetStr(attrs, semconv.AttrFilePathUrl, collectors.Str(sp, "FilePathUrl"))
-		telemetry.SetStr(attrs, semconv.AttrFileOwner, collectors.Str(sp, "FileOwner"))
-		telemetry.SetStr(attrs, semconv.AttrSiteCollectionUrl, collectors.Str(sp, "SiteCollectionUrl"))
-	}
-	if ex != nil {
-		// Subject IS emitted. It is metadata by position and content by
-		// nature — a card number mailed in the subject line is exactly what
-		// these policies catch — but a DLP alert without the subject is very
-		// hard to action, and the per-entity SIEM feed is the point (#112).
-		// Recorded as a deliberate call on #370 rather than left implicit.
-		telemetry.SetStr(attrs, semconv.AttrSubject, collectors.Str(ex, "Subject"))
-		telemetry.SetStrs(attrs, semconv.AttrMailTo, stringsOf(ex, "To"))
-		telemetry.SetStrs(attrs, semconv.AttrMailCc, stringsOf(ex, "CC"))
-		telemetry.SetStrs(attrs, semconv.AttrMailBcc, stringsOf(ex, "BCC"))
-		if v, present := num(ex, "RecipientCount"); present {
-			attrs[semconv.AttrRecipientCount] = v
-		}
-	}
-}
-
-// appendNonEmpty appends v unless it is empty or already present, so a record
-// tripping three rules of one policy does not repeat the policy name three
-// times.
-func appendNonEmpty(dst []string, v string) []string {
-	if v == "" {
-		return dst
-	}
-	for _, existing := range dst {
-		if existing == v {
-			return dst
-		}
-	}
-	return append(dst, v)
-}
-
-// numString renders a numeric field for an index-aligned parallel slice, or ""
-// when absent — the slot must still exist so the SIT dimensions stay aligned.
-func numString(m map[string]any, key string) string {
-	if v, present := num(m, key); present {
-		return itoa(v)
-	}
-	return ""
-}
-
-// stringsOf reads a JSON array of strings.
-func stringsOf(m map[string]any, key string) []string {
-	raw, ok := m[key].([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]string, 0, len(raw))
-	for _, v := range raw {
-		if s, ok := v.(string); ok && s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-// --- small defensive accessors for untyped JSON ---
-
-// num coerces a JSON number field to int64, tolerating every representation it
-// could plausibly arrive as.
-//
-// float64 is the one that actually happens — encoding/json decodes every JSON
-// number into map[string]any as float64, so a .(int) assertion would silently
-// match nothing. The rest are defense against the #89 lesson that Microsoft's
-// field types are not stable across sources or even within one record: this
-// same field is already a string on the query API.
-func num(m map[string]any, key string) (int64, bool) {
-	switch v := m[key].(type) {
-	case float64:
-		return int64(v), true
-	case int:
-		return int64(v), true
-	case int64:
-		return v, true
-	case json.Number:
-		n, err := v.Int64()
-		return n, err == nil
-	case string:
-		n, err := strconv.ParseInt(v, 10, 64)
-		return n, err == nil
-	default:
-		return 0, false
-	}
-}
-
-// namesOf extracts field `field` from every object in the array at rec[key],
-// skipping anything that is not a string. It is the ONLY way this package reads
-// ModifiedProperties and ExtendedProperties, which is what structurally
-// prevents an OldValue/NewValue from ever reaching an attribute.
-func namesOf(m map[string]any, key, field string) []string {
-	arr, ok := m[key].([]any)
-	if !ok {
-		return nil
-	}
-	var out []string
-	for _, e := range arr {
-		obj, ok := e.(map[string]any)
-		if !ok {
-			continue
-		}
-		if v := collectors.Str(obj, field); v != "" {
-			out = append(out, v)
-		}
-	}
-	return out
-}
-
-// itoa renders an enum/scalar int as a string.
-//
-// Every attribute this package emits is a string, matching every sibling
-// collector (intune/auditevents, entra/signins) and the backend: a log
-// attribute becomes Loki STRUCTURED METADATA, which is string-valued, so an
-// int64 attribute buys no fidelity downstream. It also costs: telemetrytest
-// cannot render a log.Int64 ("AsString: invalid Kind"), so an int-valued
-// attribute reads as empty in any recorder-based assertion — a silent trap for
-// the next test written here.
-func itoa(n int64) string { return strconv.FormatInt(n, 10) }

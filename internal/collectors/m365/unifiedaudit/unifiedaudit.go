@@ -112,6 +112,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/collectors/m365/internal/auditmap"
 	"github.com/rknightion/graph2otel/internal/jobpipeline"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -134,7 +135,7 @@ const (
 	// eventName is the OTLP LogRecord EventName every unified-audit record
 	// carries — a NEW top-level m365.* namespace (this is neither an Entra nor
 	// an Intune signal).
-	eventName = "m365.audit"
+	eventName = auditmap.EventName
 	// timeField is the audit record's event-time field (RFC3339 string) the
 	// engine uses to timestamp the log and evict SeenIDs.
 	timeField = "createdDateTime"
@@ -313,12 +314,12 @@ func (w *watcher) check(rec map[string]any) {
 			"record type "+rt+" came back from a query that did not ask for it — recordTypeFilters is no longer filtering server-side, and this collector is ingesting record types it deliberately excludes")
 	}
 
-	// auditData as anything but a nested object takes six attributes with it.
+	// auditData as anything but a nested object takes classic audit attributes with it.
 	raw, present := rec["auditData"]
 	if present && raw != nil {
 		if _, ok := raw.(map[string]any); !ok {
 			w.r.Invariant(e, ruleAuditDataObject,
-				fmt.Sprintf("auditData arrived as %T, not a nested object — workload, result_status, client_ip, network_message_id, release_to and request_type are all silently dropped", raw))
+				fmt.Sprintf("auditData arrived as %T, not a nested object — classic auditData attributes (workload, result_status, client_ip, Teams, quarantine, and properties) are all silently dropped", raw))
 		}
 	}
 
@@ -389,18 +390,17 @@ func buildRequest(from, to time.Time) ([]byte, error) {
 }
 
 // mapRecord turns one raw auditLogRecord (the #98 live shape) into its dedupe id
-// (the immutable auditLogRecord.id) and the OTLP log Event. It sets only the
-// attributes actually present, so a record without a UPN or client IP simply
-// omits them rather than emitting empty ones. Workload, ResultStatus, and
-// ClientIP all come from the polymorphic auditData sub-object (the classic
-// O365 Management schema embedded there) — see the client_ip comment below for
-// why, unlike additionalInfo on entra/riskdetections, auditData needs no
-// second JSON decode here.
+// (the immutable auditLogRecord.id) and the OTLP log Event. It maps the query
+// envelope fields (with userId -> user_key and userPrincipalName -> user_id
+// crossed per #151) and delegates the nested classic auditData object to
+// auditmap.MapClassicAttrs so m365.unified_audit and m365.activity emit
+// identical attributes for the same classic event.
 func mapRecord(rec map[string]any) (string, telemetry.Event) {
 	id := collectors.Str(rec, "id")
 	operation := collectors.Str(rec, "operation")
 	recordType := collectors.Str(rec, "auditLogRecordType")
 	service := collectors.Str(rec, "service")
+	userID := collectors.Str(rec, "userPrincipalName")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
@@ -408,97 +408,25 @@ func mapRecord(rec map[string]any) (string, telemetry.Event) {
 	telemetry.SetStr(attrs, semconv.AttrRecordType, recordType)
 	telemetry.SetStr(attrs, semconv.AttrService, service)
 	telemetry.SetStr(attrs, semconv.AttrUserType, collectors.Str(rec, "userType"))
-	// The two user fields are CROSSED between wire and attribute — NOT a typo,
-	// and the single most counter-intuitive pair of lines in this package:
-	//
-	//	wire userId            -> attr user_key : it holds the classic UserKey
-	//	wire userPrincipalName -> attr user_id  : it holds the classic UserId
-	//
-	// The wire's `userId` is a Microsoft misnomer: its CONTENT is the classic
-	// O365 schema's UserKey, not the classic UserId. Live-verified 500/500 over
-	// the same tenant and window as the m365.activity twin (2026-07-17,
-	// #100/#151):
-	//
-	//	userId            == classic UserKey : 500/500
-	//	userPrincipalName == classic UserId  : 500/500 (byte-identical)
-	//
-	// Taking the wire names at face value IS #151: it made `user_id` mean UserKey
-	// here and UserId on m365.activity — one attribute, two meanings, with
-	// nothing on the record saying which. Each attribute is named for what it
-	// CONTAINS, so both transports emit `user_key` (classic UserKey) and
-	// `user_id` (classic UserId), and no attribute carries two meanings. See
-	// TestTopLevelUserIDIsTheClassicUserKey.
-	//
-	// `user_id` was called `user_principal_name` until 2026-07-17. The classic
-	// UserId is UPN-shaped on only ~91% of live records (bare GUIDs, "Not
-	// Available", "ServicePrincipal_<guid>", display names make up the rest), so
-	// that name was false on the rest. Do not re-add it alongside `user_id`:
-	// two attributes from one field, identical by construction, is #151 exactly.
+	// The two user fields are CROSSED between wire and attribute — NOT a typo
+	// (#151): wire userId holds classic UserKey, wire userPrincipalName holds
+	// classic UserId.
 	telemetry.SetStr(attrs, semconv.AttrUserKey, collectors.Str(rec, "userId"))
-	telemetry.SetStr(attrs, semconv.AttrUserId, collectors.Str(rec, "userPrincipalName"))
+	telemetry.SetStr(attrs, semconv.AttrUserId, userID)
 	telemetry.SetStr(attrs, semconv.AttrObjectId, collectors.Str(rec, "objectId"))
 
-	sev := telemetry.SeverityInfo
+	var resultStatus string
 	if data := collectors.Nested(rec, "auditData"); data != nil {
-		telemetry.SetStr(attrs, semconv.AttrWorkload, collectors.Str(data, "Workload"))
-		result := collectors.Str(data, "ResultStatus")
-		telemetry.SetStr(attrs, semconv.AttrResultStatus, result)
-		if result == "Failed" || result == "Failure" {
-			sev = telemetry.SeverityWarn
-		}
-		// The envelope's top-level clientIp is null on every record this
-		// project has ever captured (500/500, #170); the real address lives
-		// nested in auditData, which is already a decoded map[string]any at
-		// this point (unlike entra/riskdetections' additionalInfo, auditData
-		// is NOT a doubly-JSON-encoded string on this transport — it arrives
-		// as a plain nested object, same as Workload/ResultStatus above), so
-		// no second json.Unmarshal is needed to reach it.
-		telemetry.SetStr(attrs, semconv.AttrClientIp, collectors.Str(data, "ClientIP"))
-		// The quarantine record types' payload (#233), present only on those
-		// records — SetStr/SetNum omit an absent value, so no record-type branch
-		// is needed here (and a `recordType == "Quarantine"` guard would be both
-		// dead weight and wrong: it would miss the other three types).
-		//
-		// network_message_id is the join key. defender.email,
-		// defender.email_post_delivery and defender.email_url all key on the
-		// same id, so it is what ties "this message was released from
-		// quarantine" to the message itself — the whole reason these records are
-		// worth collecting rather than counting.
-		//
-		// RequestType is an UNDOCUMENTED integer enum: Microsoft publishes no
-		// member list for it, so it is emitted as the raw number rather than a
-		// guessed label. Do not invent a mapping — a wrong label is worse than a
-		// number a reader can look up once the enum is known.
-		telemetry.SetStr(attrs, semconv.AttrNetworkMessageId, collectors.Str(data, "NetworkMessageId"))
-		telemetry.SetStr(attrs, semconv.AttrReleaseTo, collectors.Str(data, "ReleaseTo"))
-		telemetry.SetNum(attrs, semconv.AttrRequestType, data, "RequestType")
+		auditmap.MapClassicAttrs(attrs, data)
+		resultStatus = collectors.Str(data, "ResultStatus")
 	}
 
 	return id, telemetry.Event{
 		Name:     eventName,
-		Body:     auditBody(operation, service, collectors.Str(rec, "userPrincipalName")),
-		Severity: sev,
+		Body:     auditmap.Body(operation, service, userID),
+		Severity: auditmap.Severity(resultStatus),
 		Attrs:    attrs,
 	}
-}
-
-// auditBody builds a short human-readable summary line for an audit record.
-//
-// userID is the classic UserId (the wire's userPrincipalName). It is NOT
-// necessarily a UPN — ~9% of live records carry a GUID or a sentinel — which is
-// why neither the parameter nor the attribute calls it one.
-func auditBody(operation, service, userID string) string {
-	who := userID
-	if who == "" {
-		who = "unknown principal"
-	}
-	if operation == "" {
-		operation = "activity"
-	}
-	if service == "" {
-		return fmt.Sprintf("%s by %s", operation, who)
-	}
-	return fmt.Sprintf("%s by %s [%s]", operation, who, service)
 }
 
 // newCollector builds the M365 unified-audit WindowCollector for one tenant. It
