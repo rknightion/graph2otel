@@ -37,6 +37,9 @@ collectors, or network clients:
 - `source` must be unset or one of the exact values `graph`, `blob` or `eventhub`.
   Only collectors with that transport in the [collector reference](collectors.md)
   accept it. Setting `graph` explicitly on a collector without a source switch is an error.
+- `graph2otel check` rejects unknown `o365_activity.content_types` values before
+  building credentials. It also prints configuration warnings, including a backfill
+  lookback above the fixed emit horizon.
 
 Collector-name, interval, and source faults from YAML use paths such as
 `collectors["entra.directory_audits"].source` or
