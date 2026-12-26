@@ -342,6 +342,16 @@ the standard OpenTelemetry environment variables read by the pinned HTTP and gRP
 exporters. There are no `otlp.headers` or `otlp.tls` YAML keys, and strict
 validation rejects them.
 
+**Behaviour change on upgrade:** Set the final OTLP/HTTP collector URL directly.
+Metrics and logs treat redirects as failed exports. For OTLP/HTTP with a Grafana
+Cloud token or a recognised auth header, and for Pyroscope with basic auth, use
+HTTPS unless the destination is `localhost` or a loopback IP address. Otherwise
+validation stops startup. This also applies to the effective OpenTelemetry
+endpoint for each signal and to `PYROSCOPE_ADHOC_SERVER_ADDRESS`. Validation
+recognises `Authorization`, `Proxy-Authorization`, `Cookie`, `X-API-Key`,
+`Api-Key` and `X-Auth-Token`. Use HTTPS for other custom credentials too.
+Unauthenticated HTTP remains available. gRPC settings are unchanged.
+
 Set `otlp.protocol` and `otlp.endpoint` to match the receiver:
 
 - For `otlp.protocol: http`, set `otlp.endpoint` to an `http://` or `https://` URL

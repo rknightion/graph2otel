@@ -31,6 +31,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -41,7 +42,9 @@ import (
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/structs"
 	"github.com/knadh/koanf/v2"
+	"golang.org/x/net/http/httpguts"
 
+	"github.com/rknightion/graph2otel/internal/secureurl"
 	"github.com/rknightion/graph2otel/internal/teams/quality"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 )
@@ -963,8 +966,18 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	if c.Profiling.Pyroscope.Enabled && c.Profiling.Pyroscope.ServerAddress == "" {
-		return fmt.Errorf("profiling.pyroscope.server_address is required when profiling.pyroscope.enabled is true")
+	if p := c.Profiling.Pyroscope; p.Enabled {
+		if p.ServerAddress == "" {
+			return fmt.Errorf("profiling.pyroscope.server_address is required when profiling.pyroscope.enabled is true")
+		}
+		key, address := "profiling.pyroscope.server_address", p.ServerAddress
+		if override, ok := os.LookupEnv("PYROSCOPE_ADHOC_SERVER_ADDRESS"); ok {
+			key, address = "PYROSCOPE_ADHOC_SERVER_ADDRESS", override
+		}
+		basicAuth := p.BasicAuthPassword != "" || p.BasicAuthPasswordFile != "" || p.BasicAuthUser != ""
+		if err := validateCredentialURL(key, address, basicAuth); err != nil {
+			return err
+		}
 	}
 
 	if c.Backfill.InitialLookback < 0 {
@@ -1080,6 +1093,55 @@ func validateOverlap(d *time.Duration) error {
 	return nil
 }
 
+func validateCredentialURL(key, address string, authenticated bool) error {
+	u, err := url.Parse(address)
+	if !authenticated && (err != nil || u.User == nil) {
+		return nil
+	}
+	if err != nil || u.Hostname() == "" || !secureurl.Allowed(u) {
+		return fmt.Errorf("%s must use HTTPS or loopback HTTP with credentials", key)
+	}
+	return nil
+}
+
+// The HTTP exporters prefer per-signal endpoints over the shared OTLP endpoint.
+func otlpEndpoint(signal string) (string, string) {
+	key := "OTEL_EXPORTER_OTLP_" + signal + "_ENDPOINT"
+	if v := os.Getenv(key); strings.TrimSpace(v) != "" {
+		return key, v
+	}
+	key = "OTEL_EXPORTER_OTLP_ENDPOINT"
+	return key, os.Getenv(key)
+}
+
+// Signal headers replace the shared list. otlploghttp.convHeaders rejects a
+// malformed list as a whole, while the metrics exporter skips individual entries.
+func otlpAuthHeaders(signal string) bool {
+	for _, key := range []string{"OTEL_EXPORTER_OTLP_" + signal + "_HEADERS", "OTEL_EXPORTER_OTLP_HEADERS"} {
+		headers := strings.TrimSpace(os.Getenv(key))
+		if headers == "" {
+			continue
+		}
+		auth, valid := false, true
+		for header := range strings.SplitSeq(headers, ",") {
+			name, value, found := strings.Cut(header, "=")
+			name = strings.TrimSpace(name)
+			if _, err := url.PathUnescape(strings.TrimSpace(value)); !found || !httpguts.ValidHeaderFieldName(name) || err != nil {
+				valid = false
+				continue
+			}
+			switch strings.ToLower(name) {
+			case "authorization", "proxy-authorization", "cookie", "x-api-key", "api-key", "x-auth-token":
+				auth = true
+			}
+		}
+		if valid || signal == "METRICS" {
+			return auth
+		}
+	}
+	return false
+}
+
 func (c *Config) validateOTLP() error {
 	if !oneOf(c.OTLP.Protocol, "grpc", "http", "stdout") {
 		return fmt.Errorf("otlp.protocol %q invalid: must be one of grpc, http, stdout", c.OTLP.Protocol)
@@ -1098,6 +1160,23 @@ func (c *Config) validateOTLP() error {
 	}
 
 	endpoint := strings.TrimSpace(c.OTLP.Endpoint)
+	if c.OTLP.Protocol == "http" {
+		cloud := c.OTLP.GrafanaCloud
+		cloudAuth := cloud.Token != "" || cloud.TokenFile != ""
+		for _, signal := range []string{"METRICS", "LOGS"} {
+			key, address := "otlp.endpoint", c.OTLP.Endpoint
+			if address == "" {
+				key, address = otlpEndpoint(signal)
+				if address == "" {
+					continue // Both exporters default to localhost.
+				}
+			}
+			authenticated := cloudAuth || otlpAuthHeaders(signal)
+			if err := validateCredentialURL(key, address, authenticated); err != nil {
+				return err
+			}
+		}
+	}
 	if endpoint == "" {
 		return nil
 	}

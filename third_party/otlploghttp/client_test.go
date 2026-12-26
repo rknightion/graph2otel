@@ -1,5 +1,7 @@
 // Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
+//
+// Modified by the graph2otel project in 2026 to test body replay with an explicit client.
 
 package otlploghttp
 
@@ -1017,7 +1019,7 @@ func TestGetBodyCalledOnRedirect(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 
-	opts := []Option{WithEndpoint(server.Listener.Addr().String()), WithInsecure()}
+	opts := []Option{WithEndpoint(server.Listener.Addr().String()), WithInsecure(), WithHTTPClient(server.Client())}
 	cfg := newConfig(opts)
 	client, err := newHTTPClient(t.Context(), cfg)
 	require.NoError(t, err)
@@ -1071,6 +1073,7 @@ func TestGetBodyCalledOnRedirectWithGzip(t *testing.T) {
 	defer server.Close()
 
 	opts := []Option{
+		WithHTTPClient(server.Client()),
 		WithEndpoint(server.Listener.Addr().String()),
 		WithInsecure(),
 		WithCompression(GzipCompression),
