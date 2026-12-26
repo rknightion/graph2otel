@@ -327,7 +327,8 @@ otlp:
   gateway; override for another region or backend. When set (non-empty), `http` requires
   an `http://` or `https://` URL with a host, and `grpc` rejects `http://` and `https://`
   URLs (so override the default HTTPS endpoint when using `grpc`; gRPC targets such as
-  `host:port` remain valid). Leave empty to fall back to `OTEL_EXPORTER_OTLP_ENDPOINT`.
+  `host:port` remain valid). Leave empty to use the OpenTelemetry endpoint environment
+  variables described below.
 - `grafana_cloud.instance_id` / `.token` — Grafana Cloud OTLP auth. **`token` is a
   credential and must be set via `G2O_OTLP__GRAFANA_CLOUD__TOKEN`, never written into
   YAML** — it's documented here only to name the key. When `protocol` is not `stdout`,
@@ -346,9 +347,9 @@ validation rejects them.
 Metrics and logs treat redirects as failed exports. For OTLP/HTTP with a Grafana
 Cloud token or a recognised auth header, and for Pyroscope with basic auth, use
 HTTPS unless the destination is `localhost` or a loopback IP address. Otherwise
-validation stops startup. This also applies to the effective OpenTelemetry
-endpoint for each signal and to `PYROSCOPE_ADHOC_SERVER_ADDRESS`. Validation
-recognises `Authorization`, `Proxy-Authorization`, `Cookie`, `X-API-Key`,
+validation stops startup. The same restriction applies to URLs containing credentials,
+the effective OpenTelemetry endpoint for each signal and `PYROSCOPE_ADHOC_SERVER_ADDRESS`.
+Validation recognises `Authorization`, `Proxy-Authorization`, `Cookie`, `X-API-Key`,
 `Api-Key` and `X-Auth-Token`. Use HTTPS for other custom credentials too.
 Unauthenticated HTTP remains available. gRPC settings are unchanged.
 
@@ -380,9 +381,17 @@ Two precedence limits apply:
   `otlp.grafana_cloud` unset when sending custom headers from the environment.
 - **`otlp.endpoint` and `otlp.protocol` beat the OpenTelemetry variables.** Because
   `otlp.endpoint` carries a built-in Grafana Cloud default, it always overrides
-  `OTEL_EXPORTER_OTLP_ENDPOINT` unless you set `otlp.endpoint: ""` in YAML or
-  `G2O_OTLP__ENDPOINT=""` in the environment. Transport selection always comes from
-  `otlp.protocol` (`G2O_OTLP__PROTOCOL`), never `OTEL_EXPORTER_OTLP_PROTOCOL`.
+  `OTEL_EXPORTER_OTLP_ENDPOINT` and the signal-specific endpoint variables unless you set
+  `otlp.endpoint: ""` in YAML or `G2O_OTLP__ENDPOINT=""` in the environment. When it is
+  empty, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`
+  take precedence over `OTEL_EXPORTER_OTLP_ENDPOINT` for their respective signals.
+  For HTTP, include the full signal path in each signal-specific URL; the shared
+  endpoint is a base URL. Transport selection always comes from `otlp.protocol`
+  (`G2O_OTLP__PROTOCOL`), never `OTEL_EXPORTER_OTLP_PROTOCOL`.
+
+`OTEL_EXPORTER_OTLP_METRICS_HEADERS` and `OTEL_EXPORTER_OTLP_LOGS_HEADERS` replace
+the shared headers for their respective signals. Configure each signal's complete
+header list when using these variables.
 
 In **Helm**, set `config.otlp` for the target protocol and endpoint, pass
 `OTEL_EXPORTER_OTLP_HEADERS` and the certificate paths via `extraEnv`, and mount
@@ -642,6 +651,11 @@ job, and a failure to reach Pyroscope is non-fatal (logged, then the process car
 `basic_auth_password` authenticate to Grafana Cloud Profiles; on a self-hosted Pyroscope
 they can be left empty. `upload_rate` controls how often profiles are flushed (default
 `15s`); `tags` attaches static labels to every profile.
+
+`PYROSCOPE_ADHOC_SERVER_ADDRESS` overrides the destination, but you must still set
+`pyroscope.server_address` when profiling is enabled. See the
+[endpoint requirements](#custom-headers-and-tls-opentelemetry-environment-variables)
+before using credentials.
 
 `mutex_profile_fraction` and `block_profile_rate` turn on the Go runtime's mutex- and
 block-contention sampling that feed the corresponding Pyroscope profiles. Sampling them
