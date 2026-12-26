@@ -42,6 +42,7 @@ import (
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/structs"
 	"github.com/knadh/koanf/v2"
+	"golang.org/x/net/http/httpguts"
 
 	"github.com/rknightion/graph2otel/internal/secureurl"
 	"github.com/rknightion/graph2otel/internal/teams/quality"
@@ -1113,12 +1114,29 @@ func otlpEndpoint(signal string) (string, string) {
 	return key, os.Getenv(key)
 }
 
-func otlpAuthHeaders(headers string) bool {
-	for header := range strings.SplitSeq(headers, ",") {
-		name, _, _ := strings.Cut(header, "=")
-		switch strings.ToLower(strings.TrimSpace(name)) {
-		case "authorization", "proxy-authorization", "cookie", "x-api-key", "api-key", "x-auth-token":
-			return true
+// Signal headers replace the shared list. otlploghttp.convHeaders rejects a
+// malformed list as a whole, while the metrics exporter skips individual entries.
+func otlpAuthHeaders(signal string) bool {
+	for _, key := range []string{"OTEL_EXPORTER_OTLP_" + signal + "_HEADERS", "OTEL_EXPORTER_OTLP_HEADERS"} {
+		headers := strings.TrimSpace(os.Getenv(key))
+		if headers == "" {
+			continue
+		}
+		auth, valid := false, true
+		for header := range strings.SplitSeq(headers, ",") {
+			name, value, found := strings.Cut(header, "=")
+			name = strings.TrimSpace(name)
+			if _, err := url.PathUnescape(strings.TrimSpace(value)); !found || !httpguts.ValidHeaderFieldName(name) || err != nil {
+				valid = false
+				continue
+			}
+			switch strings.ToLower(name) {
+			case "authorization", "proxy-authorization", "cookie", "x-api-key", "api-key", "x-auth-token":
+				auth = true
+			}
+		}
+		if valid || signal == "METRICS" {
+			return auth
 		}
 	}
 	return false
@@ -1144,8 +1162,7 @@ func (c *Config) validateOTLP() error {
 	endpoint := strings.TrimSpace(c.OTLP.Endpoint)
 	if c.OTLP.Protocol == "http" {
 		cloud := c.OTLP.GrafanaCloud
-		// The log exporter can fall back to shared headers on a per-signal parse error.
-		sharedAuth := cloud.Token != "" || cloud.TokenFile != "" || otlpAuthHeaders(os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"))
+		cloudAuth := cloud.Token != "" || cloud.TokenFile != ""
 		for _, signal := range []string{"METRICS", "LOGS"} {
 			key, address := "otlp.endpoint", c.OTLP.Endpoint
 			if address == "" {
@@ -1154,7 +1171,7 @@ func (c *Config) validateOTLP() error {
 					continue // Both exporters default to localhost.
 				}
 			}
-			authenticated := sharedAuth || otlpAuthHeaders(os.Getenv("OTEL_EXPORTER_OTLP_"+signal+"_HEADERS"))
+			authenticated := cloudAuth || otlpAuthHeaders(signal)
 			if err := validateCredentialURL(key, address, authenticated); err != nil {
 				return err
 			}
