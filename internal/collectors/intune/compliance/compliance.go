@@ -21,11 +21,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -116,7 +116,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	var errs []error
 
 	if err := c.collectDeviceStateSummary(ctx, e); err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("compliance: device state summary unavailable on this tenant; skipping",
@@ -129,7 +129,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	policies, err := c.collectPolicies(ctx, e)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("compliance: policy list unavailable on this tenant; skipping",
@@ -146,7 +146,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 
 	if err := c.collectSettingStateSummaries(ctx, e); err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("compliance: setting state summaries unavailable on this tenant; skipping",
@@ -250,7 +250,7 @@ func (c *Collector) collectPolicies(ctx context.Context, e telemetry.Emitter) ([
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		name := orUnknown(p.DisplayName)
+		name := collectors.OrUnknown(p.DisplayName)
 		refs = append(refs, policyRef{id: p.ID, name: name})
 		points = append(points, telemetry.GaugePoint{
 			Value: float64(p.Version),
@@ -318,7 +318,7 @@ func (c *Collector) collectPolicyOverviews(ctx context.Context, e telemetry.Emit
 		switch {
 		case err == nil:
 			devicePoints = append(devicePoints, devOverview.points(p.name)...)
-		case isForbidden(err):
+		case graphclient.HasStatus(err, 403):
 			outcome.RecordError(c.outcomes, err)
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("compliance: deviceStatusOverview unavailable; skipping policy",
@@ -333,7 +333,7 @@ func (c *Collector) collectPolicyOverviews(ctx context.Context, e telemetry.Emit
 		switch {
 		case err == nil:
 			userPoints = append(userPoints, userOverview.points(p.name)...)
-		case isForbidden(err):
+		case graphclient.HasStatus(err, 403):
 			outcome.RecordError(c.outcomes, err)
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("compliance: userStatusOverview unavailable; skipping policy",
@@ -393,7 +393,7 @@ func (c *Collector) collectSettingStateSummaries(ctx context.Context, e telemetr
 	// correctly instead of one row silently shadowing another.
 	agg := map[settingStateKey]int64{}
 	add := func(settingName, platform, state string, n int64) {
-		agg[settingStateKey{orUnknown(settingName), orUnknown(platform), state}] += n
+		agg[settingStateKey{collectors.OrUnknown(settingName), collectors.OrUnknown(platform), state}] += n
 	}
 
 	for _, r := range raw {
@@ -423,23 +423,6 @@ func (c *Collector) collectSettingStateSummaries(ctx context.Context, e telemetr
 	e.GaugeSnapshot(settingDevicesMetricName, "{device}",
 		"Intune compliance setting-state summary, aggregated across every policy checking that setting, by setting, platform, and state.", points)
 	return nil
-}
-
-// isForbidden reports whether err is a 403 from the Graph client — this
-// collector's endpoints all require an active Intune license on the tenant
-// in addition to the Graph scope, so "forbidden" is treated as an expected
-// "no data here" condition, not a failure.
-func isForbidden(err error) bool {
-	return strings.Contains(err.Error(), "status 403")
-}
-
-// orUnknown substitutes "unknown" for an empty label value, so a gauge point
-// never carries an empty attribute value.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var _ collector.SnapshotCollector = (*Collector)(nil)

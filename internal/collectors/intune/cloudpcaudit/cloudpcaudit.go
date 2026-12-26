@@ -152,7 +152,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	telemetry.SetStr(attrs, semconv.AttrActivityOperationType, first(reOperationType, oep))
 	telemetry.SetStr(attrs, semconv.AttrActivityResult, resultType)
 	telemetry.SetStr(attrs, semconv.AttrCategory, first(reCategory, oep))
-	telemetry.SetStr(attrs, semconv.AttrComponentName, str(props, "ComponentName"))
+	telemetry.SetStr(attrs, semconv.AttrComponentName, collectors.Str(props, "ComponentName"))
 	telemetry.SetStr(attrs, semconv.AttrCorrelationId, first(reCorrelationID, oep))
 
 	if id, _ := rec["identity"].(map[string]any); id != nil {
@@ -204,11 +204,6 @@ func dedupeSorted(in []string) []string {
 	return out
 }
 
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
 // blobCollector wraps the generic BlobCollector in a package-local named type so
 // collectordoc can recover THIS package (and its signals golden) by reflection —
 // a bare *blobpipeline.BlobCollector resolves to the blobpipeline package instead.
@@ -226,7 +221,7 @@ func (*blobCollector) Profiles() collector.ProfileSet { return collector.Profile
 func newBlobCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     blobContainer,
-		Prefix:        "tenantId=" + d.TenantID + "/",
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapRecord,
 		CollectorName: name,
 	}

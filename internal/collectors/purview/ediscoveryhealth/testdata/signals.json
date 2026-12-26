@@ -29,7 +29,7 @@
       "Name": "purview.ediscovery.case_operations",
       "Unit": "{operation}",
       "Kind": "gauge",
-      "Description": "eDiscovery case operations across every covered case, counted by action and status. Never labeled by case or operation identity (#112).",
+      "Description": "eDiscovery case operations across every covered case, counted by action and status. Never labeled by case or operation identity.",
       "AttrKeys": [
         "action",
         "status"
@@ -39,14 +39,14 @@
       "Name": "purview.ediscovery.custodians",
       "Unit": "{custodian}",
       "Kind": "gauge",
-      "Description": "eDiscovery custodians across every covered case — a plain count, no field mapper. Every case observed live returns zero rows; see the package doc for why no ediscoveryCustodian shape is mapped. Absent entirely when no case's fetch succeeded, so a total read failure never reads as a measured zero (#240).",
+      "Description": "eDiscovery custodians across every covered case — a plain count, no field mapper. Every case observed live returns zero rows; see the package doc for why no ediscoveryCustodian shape is mapped. Absent entirely when no case's fetch succeeded, so a total read failure never reads as a measured zero.",
       "AttrKeys": []
     },
     {
       "Name": "purview.ediscovery.hold_sources",
       "Unit": "{source}",
       "Kind": "gauge",
-      "Description": "eDiscovery legal-hold data sources (userSources + siteSources) across every covered case, counted by which collection the row came from and its dataSourceHoldStatus. Never labeled by case, hold or source identity (#112).",
+      "Description": "eDiscovery legal-hold data sources (userSources + siteSources) across every covered case, counted by which collection the row came from and its dataSourceHoldStatus. Never labeled by case, hold or source identity.",
       "AttrKeys": [
         "hold_status",
         "source_type"
@@ -56,7 +56,7 @@
       "Name": "purview.ediscovery.legal_holds",
       "Unit": "{hold}",
       "Kind": "gauge",
-      "Description": "eDiscovery legal holds across every covered case, counted by isEnabled and whether the hold's errors array is non-empty. legalHold.status is null on every hold observed live, so it does not bucket this gauge — see AttrHoldState on the log twin. Never labeled by case or hold identity (#112).",
+      "Description": "eDiscovery legal holds across every covered case, counted by isEnabled and whether the hold's errors array is non-empty. legalHold.status is null on every hold observed live, so it does not bucket this gauge — see AttrHoldState on the log twin. Never labeled by case or hold identity.",
       "AttrKeys": [
         "enabled",
         "has_errors"
@@ -66,7 +66,7 @@
       "Name": "purview.ediscovery.noncustodial_data_sources",
       "Unit": "{source}",
       "Kind": "gauge",
-      "Description": "eDiscovery non-custodial data sources across every covered case — a plain count, no field mapper. Absent entirely when no case's fetch succeeded (#240).",
+      "Description": "eDiscovery non-custodial data sources across every covered case — a plain count, no field mapper. Absent entirely when no case's fetch succeeded.",
       "AttrKeys": []
     }
   ],

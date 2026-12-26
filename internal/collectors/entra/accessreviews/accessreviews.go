@@ -155,7 +155,6 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
-	"github.com/rknightion/graph2otel/internal/collectors/entra/internal/boundedslice"
 	"github.com/rknightion/graph2otel/internal/graphclient"
 	entraoutcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
@@ -454,7 +453,7 @@ func (c *Collector) RequiredPermissions() []string {
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+definitionsPath, nil, outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping access reviews: endpoint returned 403 (governance feature or scope unavailable on this tenant)",
 				"collector", collectorName, "error", graphclient.FormatODataError(err))
@@ -495,7 +494,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	e.GaugeSnapshot(metricReviews, "{review}",
 		"Entra access-review definitions configured for the tenant, by review status.", points)
 
-	fanoutIDs, defsTruncated := boundedslice.Truncate(definitionIDs, maxDefinitions)
+	fanoutIDs, defsTruncated := collectors.TruncateSlice(definitionIDs, maxDefinitions)
 	if defsTruncated {
 		c.logger.Warn("access reviews: instances fan-out capped",
 			"collector", collectorName, "limit", maxDefinitions, "definitions", len(definitionIDs))
@@ -568,7 +567,7 @@ func (c *Collector) collectInstances(
 		instances = append(instances, inst)
 	}
 
-	capped, truncated := boundedslice.Truncate(instances, maxInstancesPerDefinition)
+	capped, truncated := collectors.TruncateSlice(instances, maxInstancesPerDefinition)
 	if truncated {
 		c.logger.Warn("access reviews: instances truncated for definition",
 			"collector", collectorName, "definition_id", definitionID,
@@ -609,7 +608,7 @@ func (c *Collector) collectDecisions(
 		return false, fmt.Errorf("fetch decisions for instance %s: %w", inst.ID, err)
 	}
 
-	capped, truncated := boundedslice.Truncate(raws, maxDecisionsPerInstance)
+	capped, truncated := collectors.TruncateSlice(raws, maxDecisionsPerInstance)
 	if truncated {
 		c.logger.Warn("access reviews: decisions truncated for instance",
 			"collector", collectorName, "instance_id", inst.ID,
@@ -930,23 +929,6 @@ func displayOrID(name string, p *decisionPrincipal) string {
 		return p.ID
 	}
 	return "unknown"
-}
-
-// isForbidden reports whether err is a Graph 403 — the signal that this tenant
-// may not use the endpoint, which is a graceful skip rather than a collection
-// failure. The raw-REST path embeds the status in the error string
-// ("status 403"); the OData path codes it Authorization_RequestDenied.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 func init() {

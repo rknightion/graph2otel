@@ -100,29 +100,21 @@ func TestCheckShapeNeverEchoesValues(t *testing.T) {
 	}
 }
 
-// Beta collection fixtures taken from the collectors' live-captured shapes.
-const encryptionBetaOK = `{"value":[` +
-	`{"id":"d1","userPrincipalName":"user@example.com","deviceType":"windowsRT","osVersion":"10.0.26200","tpmSpecificationVersion":"2.0","deviceName":"HOST-1","encryptionReadinessState":"ready","encryptionState":"encrypted","encryptionPolicySettingState":"notAssigned","advancedBitLockerStates":"osVolumeEncryptionMethodMismatch","fileVaultStates":null},` +
-	`{"id":"d2","userPrincipalName":"user@example.com","deviceType":"macMDM","osVersion":"27.0","tpmSpecificationVersion":null,"deviceName":"HOST-2","encryptionReadinessState":"notReady","encryptionState":"encrypted","encryptionPolicySettingState":"notAssigned","advancedBitLockerStates":null,"fileVaultStates":null}` +
-	`]}`
-
+// Beta collection fixture taken from the collector's live-captured shape.
 const wfaBetaOK = `{"value":[{"id":"d1","deviceName":"HOST-1","serialNumber":"SN1","manufacturer":"Acme","model":"ModelX","ownership":"Corporate","osDescription":"Windows","osVersion":"10.0.26120","upgradeEligibility":"upgraded","ramCheckFailed":false,"storageCheckFailed":false,"processorCoreCountCheckFailed":false,"processorSpeedCheckFailed":false,"tpmCheckFailed":false,"secureBootCheckFailed":false,"processorFamilyCheckFailed":false,"processor64BitCheckFailed":false,"osCheckFailed":false,"workFromAnywhereScore":null,"windowsScore":null,"cloudManagementScore":null,"cloudIdentityScore":null,"cloudProvisioningScore":null,"healthStatus":"unknown"}]}`
 
 func TestCheckShapeBetaCollection(t *testing.T) {
-	if oc, err := CheckShape(endpoint(t, "managedDeviceEncryptionStates"), []byte(encryptionBetaOK)); err != nil || oc != OutcomeChecked {
-		t.Fatalf("managedDeviceEncryptionStates valid sample: got (%v, %v), want checked", oc, err)
-	}
-	if oc, err := CheckShape(endpoint(t, "uxaWorkFromAnywhereMetricDevices"), []byte(wfaBetaOK)); err != nil || oc != OutcomeChecked {
+	ep := endpoint(t, "uxaWorkFromAnywhereMetricDevices")
+	if oc, err := CheckShape(ep, []byte(wfaBetaOK)); err != nil || oc != OutcomeChecked {
 		t.Fatalf("uxaWorkFromAnywhereMetricDevices valid sample: got (%v, %v), want checked", oc, err)
 	}
 
-	ep := endpoint(t, "managedDeviceEncryptionStates")
 	cases := []struct {
 		name, body, want string
 	}{
-		{"missing field", strings.Replace(encryptionBetaOK, `"encryptionState"`, `"encState"`, 2), `"encryptionState" missing`},
-		{"wrong type", strings.Replace(encryptionBetaOK, `"encryptionReadinessState":"ready"`, `"encryptionReadinessState":1`, 1), `"encryptionReadinessState" is number, want string`},
-		{"null non-nullable", strings.Replace(encryptionBetaOK, `"deviceType":"windowsRT"`, `"deviceType":null`, 1), `"deviceType" is null, want string`},
+		{"missing field", strings.Replace(wfaBetaOK, `"upgradeEligibility":"upgraded",`, "", 1), `"upgradeEligibility" missing`},
+		{"wrong type", strings.Replace(wfaBetaOK, `"ramCheckFailed":false`, `"ramCheckFailed":1`, 1), `"ramCheckFailed" is number, want bool`},
+		{"null non-nullable", strings.Replace(wfaBetaOK, `"healthStatus":"unknown"`, `"healthStatus":null`, 1), `"healthStatus" is null, want string`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -139,7 +131,7 @@ func TestCheckShapeBetaCollection(t *testing.T) {
 		})
 	}
 
-	secretBody := `{"value":[{"id":"secret-device-id","encryptionState":99}]}`
+	secretBody := `{"value":[{"id":"secret-device-id","healthStatus":99}]}`
 	_, err := CheckShape(ep, []byte(secretBody))
 	if err == nil || strings.Contains(err.Error(), "secret-device-id") || strings.Contains(err.Error(), "99") {
 		t.Fatalf("beta collection error must exist and carry no response values: %v", err)
@@ -302,7 +294,6 @@ func TestBetaEndpointsMatchCollectorQueriesAndHeaders(t *testing.T) {
 	}
 
 	for _, id := range []string{
-		"managedDeviceEncryptionStates",
 		"managedDevicesBeta",
 		"uxaBaselines",
 		"uxaBatteryHealthDevicePerformance",

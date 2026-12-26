@@ -231,12 +231,13 @@ func joinConfigPath(prefix, key string) string {
 
 // ValidateCollectorOverrides checks the registry-dependent portion of config
 // validation without importing collectors into this package. Callers supply
-// the runtime names, the Graph/diagnostic intersection, and diagnostic names.
-func (c *Config) ValidateCollectorOverrides(knownNames, sourceSwitchable, diagnostic map[string]bool) error {
+// the runtime names, the Graph/diagnostic intersection, diagnostic names, and
+// the collectors that accept an overlap override.
+func (c *Config) ValidateCollectorOverrides(knownNames, sourceSwitchable, diagnostic, overlapConfigurable map[string]bool) error {
 	if c == nil {
 		return nil
 	}
-	if err := c.validateCollectorMap(c.Collectors, "collectors", knownNames, sourceSwitchable, diagnostic); err != nil {
+	if err := c.validateCollectorMap(c.Collectors, "collectors", knownNames, sourceSwitchable, diagnostic, overlapConfigurable); err != nil {
 		return err
 	}
 	for i := range c.Tenants {
@@ -247,6 +248,7 @@ func (c *Config) ValidateCollectorOverrides(knownNames, sourceSwitchable, diagno
 			knownNames,
 			sourceSwitchable,
 			diagnostic,
+			overlapConfigurable,
 		); err != nil {
 			return err
 		}
@@ -268,7 +270,7 @@ func (c *Config) validateCollectorMap(
 	overrides map[string]CollectorConfig,
 	prefix string,
 	knownNames map[string]bool,
-	sourceSwitchable, diagnostic map[string]bool,
+	sourceSwitchable, diagnostic, overlapConfigurable map[string]bool,
 ) error {
 	names := make([]string, 0, len(overrides))
 	for name := range overrides {
@@ -289,6 +291,15 @@ func (c *Config) validateCollectorMap(
 		if err := validateInterval(override.Interval); err != nil {
 			path := basePath + keyDelim + "interval"
 			return fmt.Errorf("%s: %w", c.collectorOrigin(path), err)
+		}
+		if override.Overlap != nil {
+			overlapPath := c.collectorOrigin(basePath + keyDelim + "overlap")
+			if !overlapConfigurable[name] {
+				return fmt.Errorf("%s: overlap is only valid for supported Entra sign-in and directory-audit Graph collectors", overlapPath)
+			}
+			if err := validateOverlap(override.Overlap); err != nil {
+				return fmt.Errorf("%s: %w", overlapPath, err)
+			}
 		}
 		if override.Source == "" {
 			continue

@@ -223,7 +223,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	c = &local
 	defs, err := c.listDefinitions(ctx)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.logger.Info("rbac: roleDefinitions forbidden (missing scope?); skipping",
 				"collector", collectorName, "error", graphclient.FormatODataError(err))
@@ -272,7 +272,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	for i := range assignments {
 		a := &assignments[i]
 		def := assignmentRole[a.ID]
-		assignCounts[[2]string{orUnknown(a.ScopeType), builtInLabel(def)}]++
+		assignCounts[[2]string{collectors.OrUnknown(a.ScopeType), builtInLabel(def)}]++
 		e.LogEvent(assignmentTwin(a, def))
 	}
 
@@ -425,7 +425,7 @@ func assignmentTwin(a *roleAssignment, def *roleDefinition) telemetry.Event {
 	return telemetry.Event{
 		Name: eventRoleAssignment,
 		Body: fmt.Sprintf("intune role assignment %s: role=%s scope_type=%s members=%d",
-			labelOf(a.DisplayName, a.ID), labelOf(roleName, unknownValue), orUnknown(a.ScopeType), len(a.Members)),
+			labelOf(a.DisplayName, a.ID), labelOf(roleName, unknownValue), collectors.OrUnknown(a.ScopeType), len(a.Members)),
 		Severity: severity,
 		Attrs:    attrs,
 	}
@@ -515,7 +515,7 @@ func builtInLabel(def *roleDefinition) string {
 // discriminator. A row without one (the top-level assignment shape) yields
 // "unknown" rather than an empty gauge label.
 func subtypeOf(odataType string) string {
-	return orUnknown(strings.TrimPrefix(odataType, odataTypePrefix))
+	return collectors.OrUnknown(strings.TrimPrefix(odataType, odataTypePrefix))
 }
 
 // labelOf picks the most human identifier available for a log body.
@@ -527,29 +527,6 @@ func labelOf(preferred, fallback string) string {
 		return fallback
 	}
 	return unknownValue
-}
-
-// orUnknown keeps a bounded gauge dimension from ever carrying an empty label.
-func orUnknown(v string) string {
-	if v == "" {
-		return unknownValue
-	}
-	return v
-}
-
-// isForbidden reports whether err is a Graph 403 — a graceful skip (missing
-// scope, or the surface absent on this tenant) rather than a collection failure.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 var (

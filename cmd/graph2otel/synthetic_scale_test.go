@@ -97,10 +97,15 @@ func TestSyntheticScaleApp(t *testing.T) {
 	enabled := true
 	for _, name := range selected {
 		interval := 24 * time.Hour // Snapshots run once; no cancellation mid-sweep.
+		cc := config.CollectorConfig{Enabled: &enabled, Interval: interval}
 		if !in.Scenario.LossProbe && scaleWindow(name) {
-			interval = 0 // Keep the production window cadence.
+			cc.Interval = 0 // Keep the production window cadence.
 		}
-		cfg.Collectors[name] = config.CollectorConfig{Enabled: &enabled, Interval: interval}
+		if scaleWindow(name) && in.Scenario.Overlap > 0 {
+			overlap := in.Scenario.Overlap
+			cc.Overlap = &overlap
+		}
+		cfg.Collectors[name] = cc
 	}
 	var workers sync.WaitGroup
 	defer func() {

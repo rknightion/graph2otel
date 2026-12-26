@@ -39,6 +39,10 @@ func Run(ctx context.Context, opts RunOptions) (bool, error) {
 		return false, fmt.Errorf("preflight: nil Requirements for configured tenants")
 	}
 
+	if len(opts.Config.Tenants) == 0 {
+		fmt.Fprintln(opts.Out, "No tenants configured.")
+	}
+
 	allOK := true
 	for _, t := range opts.Config.Tenants {
 		reqs := opts.Requirements(t.TenantID)
@@ -60,6 +64,6 @@ func Run(ctx context.Context, opts RunOptions) (bool, error) {
 		}
 	}
 
-	fmt.Fprintln(opts.Out, HelpText())
+	fmt.Fprintln(opts.Out, "Run `graph2otel check -h` for least-privilege notes, caveats, and representative scopes.")
 	return allOK, nil
 }

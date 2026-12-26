@@ -234,8 +234,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}
 		outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(recs)))
 		for _, r := range recs {
-			action := str(r, fieldAction)
-			subtype := str(r, fieldListSubType)
+			action := collectors.Str(r, fieldAction)
+			subtype := collectors.Str(r, fieldListSubType)
 			if subtype == "" {
 				// Never invent a subtype the wire did not carry; fold it into
 				// the tenant-managed bucket only when the API actually said so.
@@ -265,7 +265,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 	outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(spoofRecs)))
 	for _, r := range spoofRecs {
-		spoofCounts[[2]string{str(r, fieldSpoofType), str(r, fieldAction)}]++
+		spoofCounts[[2]string{collectors.Str(r, fieldSpoofType), collectors.Str(r, fieldAction)}]++
 		e.LogEvent(spoofTwin(r))
 		outcomes.Add(recordoutcome.OutcomeMapped, 1)
 		outcomes.Add(recordoutcome.OutcomeEmitted, 1)
@@ -358,7 +358,7 @@ func emitSpoof(e telemetry.Emitter, spoofCounts map[[2]string]float64) {
 // has neither an expiration date nor a remove-after window — nothing will ever
 // remove it, so it is a permanent hole past mail security.
 func entryTwin(r map[string]any, listType string, now time.Time) telemetry.Event {
-	action := str(r, fieldAction)
+	action := collectors.Str(r, fieldAction)
 	exp, hasExp := timeField(r, fieldExpirationDate)
 	_, hasRemoveAfter := numField(r, fieldRemoveAfter)
 
@@ -373,22 +373,22 @@ func entryTwin(r map[string]any, listType string, now time.Time) telemetry.Event
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrListType, listType)
 	telemetry.SetStr(attrs, semconv.AttrAction, action)
-	telemetry.SetStr(attrs, semconv.AttrListSubtype, str(r, fieldListSubType))
-	telemetry.SetStr(attrs, semconv.AttrEntryValue, str(r, fieldValue))
-	telemetry.SetStr(attrs, semconv.AttrNotes, str(r, fieldNotes))
+	telemetry.SetStr(attrs, semconv.AttrListSubtype, collectors.Str(r, fieldListSubType))
+	telemetry.SetStr(attrs, semconv.AttrEntryValue, collectors.Str(r, fieldValue))
+	telemetry.SetStr(attrs, semconv.AttrNotes, collectors.Str(r, fieldNotes))
 	telemetry.SetStr(attrs, semconv.AttrExpiryBucket, bucket)
-	telemetry.SetStr(attrs, semconv.AttrExpirationDateTime, str(r, fieldExpirationDate))
+	telemetry.SetStr(attrs, semconv.AttrExpirationDateTime, collectors.Str(r, fieldExpirationDate))
 	telemetry.SetNum(attrs, semconv.AttrRemoveAfterDays, r, fieldRemoveAfter)
-	telemetry.SetBool(attrs, semconv.AttrSysManaged, boolVal(r, fieldSysManaged))
-	telemetry.SetStr(attrs, semconv.AttrModifiedBy, str(r, fieldModifiedBy))
-	telemetry.SetStr(attrs, semconv.AttrSubmissionId, str(r, fieldSubmissionID))
-	telemetry.SetStr(attrs, semconv.AttrLastUsedDate, str(r, fieldLastUsedDate))
-	telemetry.SetStr(attrs, semconv.AttrCreatedDateTime, str(r, fieldCreatedDateTime))
-	telemetry.SetStr(attrs, semconv.AttrLastModifiedDateTime, str(r, fieldLastModifiedDateTime))
-	telemetry.SetStr(attrs, semconv.AttrEntryValueHash, str(r, fieldEntryValueHash))
-	telemetry.SetStr(attrs, semconv.AttrObjectState, str(r, fieldObjectState))
-	telemetry.SetStr(attrs, semconv.AttrEntryError, str(r, fieldError))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldIdentity))
+	telemetry.SetBool(attrs, semconv.AttrSysManaged, collectors.Bool(r, fieldSysManaged))
+	telemetry.SetStr(attrs, semconv.AttrModifiedBy, collectors.Str(r, fieldModifiedBy))
+	telemetry.SetStr(attrs, semconv.AttrSubmissionId, collectors.Str(r, fieldSubmissionID))
+	telemetry.SetStr(attrs, semconv.AttrLastUsedDate, collectors.Str(r, fieldLastUsedDate))
+	telemetry.SetStr(attrs, semconv.AttrCreatedDateTime, collectors.Str(r, fieldCreatedDateTime))
+	telemetry.SetStr(attrs, semconv.AttrLastModifiedDateTime, collectors.Str(r, fieldLastModifiedDateTime))
+	telemetry.SetStr(attrs, semconv.AttrEntryValueHash, collectors.Str(r, fieldEntryValueHash))
+	telemetry.SetStr(attrs, semconv.AttrObjectState, collectors.Str(r, fieldObjectState))
+	telemetry.SetStr(attrs, semconv.AttrEntryError, collectors.Str(r, fieldError))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldIdentity))
 
 	sev := telemetry.SeverityInfo
 	standing := action == actionAllow && !hasExp && !hasRemoveAfter
@@ -396,9 +396,9 @@ func entryTwin(r map[string]any, listType string, now time.Time) telemetry.Event
 		sev = telemetry.SeverityError
 	}
 
-	body := fmt.Sprintf("%s %s entry %q: expiry=%s", listType, strings.ToLower(action), str(r, fieldValue), bucket)
+	body := fmt.Sprintf("%s %s entry %q: expiry=%s", listType, strings.ToLower(action), collectors.Str(r, fieldValue), bucket)
 	if standing {
-		body = fmt.Sprintf("%s allow entry %q never expires — a permanent bypass of mail security", listType, str(r, fieldValue))
+		body = fmt.Sprintf("%s allow entry %q never expires — a permanent bypass of mail security", listType, collectors.Str(r, fieldValue))
 	}
 	return telemetry.Event{Name: eventName, Body: body, Severity: sev, Attrs: attrs}
 }
@@ -407,20 +407,20 @@ func entryTwin(r map[string]any, listType string, now time.Time) telemetry.Event
 // expiry field at all, so an allow is permanent by construction and takes the
 // same Error as a standing allow on the other lists.
 func spoofTwin(r map[string]any) telemetry.Event {
-	action := str(r, fieldAction)
+	action := collectors.Str(r, fieldAction)
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrListType, "Spoof")
 	telemetry.SetStr(attrs, semconv.AttrAction, action)
-	telemetry.SetStr(attrs, semconv.AttrSpoofType, str(r, fieldSpoofType))
-	telemetry.SetStr(attrs, semconv.AttrSpoofedUser, str(r, fieldSpoofedUser))
-	telemetry.SetStr(attrs, semconv.AttrSendingInfrastructure, str(r, fieldSendingInfrastructure))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldIdentity))
+	telemetry.SetStr(attrs, semconv.AttrSpoofType, collectors.Str(r, fieldSpoofType))
+	telemetry.SetStr(attrs, semconv.AttrSpoofedUser, collectors.Str(r, fieldSpoofedUser))
+	telemetry.SetStr(attrs, semconv.AttrSendingInfrastructure, collectors.Str(r, fieldSendingInfrastructure))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldIdentity))
 
 	sev := telemetry.SeverityInfo
-	body := fmt.Sprintf("spoof %s: %s via %s", strings.ToLower(action), str(r, fieldSpoofedUser), str(r, fieldSendingInfrastructure))
+	body := fmt.Sprintf("spoof %s: %s via %s", strings.ToLower(action), collectors.Str(r, fieldSpoofedUser), collectors.Str(r, fieldSendingInfrastructure))
 	if action == actionAllow {
 		sev = telemetry.SeverityError
-		body = fmt.Sprintf("spoof allow for %s via %s never expires — spoof overrides have no expiry mechanism", str(r, fieldSpoofedUser), str(r, fieldSendingInfrastructure))
+		body = fmt.Sprintf("spoof allow for %s via %s never expires — spoof overrides have no expiry mechanism", collectors.Str(r, fieldSpoofedUser), collectors.Str(r, fieldSendingInfrastructure))
 	}
 	return telemetry.Event{Name: eventName, Body: body, Severity: sev, Attrs: attrs}
 }
@@ -440,21 +440,6 @@ func expiryBucketFor(now, exp time.Time) string {
 	}
 }
 
-// str reads a string column, "" when absent or non-string. Reading by exact name
-// ignores both the "<Name>@data.type" sidecars and the malformed duplicate
-// "LastUsedDate(DateTime])" key the items cmdlet emits (live-measured).
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column. Booleans on THIS transport are real JSON
-// bools, unlike the advanced-hunting API's SByte 0/1 encoding (#249).
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
 // numField reads a numeric column, reporting whether it was present as a number.
 // A null RemoveAfter is absent, not zero — the difference between "removes after
 // 0 days" and "never removes".
@@ -466,7 +451,7 @@ func numField(m map[string]any, key string) (float64, bool) {
 // timeField parses a datetime column, reporting whether it was present and
 // parseable. A null ExpirationDate is absent, which is the standing-hole case.
 func timeField(m map[string]any, key string) (time.Time, bool) {
-	s := str(m, key)
+	s := collectors.Str(m, key)
 	if s == "" {
 		return time.Time{}, false
 	}

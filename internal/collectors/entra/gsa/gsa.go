@@ -365,7 +365,7 @@ func (c *Collector) collectConditionalAccess(ctx context.Context, e telemetry.Em
 	}
 	e.Gauge(metricSignalingEnabled, "{setting}",
 		"Whether Global Secure Access data-plane signaling to Conditional Access is enabled (1) or not (0).",
-		boolTo01(s.SignalingStatus == "enabled"), nil)
+		collectors.BoolFloat64(s.SignalingStatus == "enabled"), nil)
 	entraoutcome.Emitted(outcomes, 1)
 	return nil
 }
@@ -391,7 +391,7 @@ func (c *Collector) collectCrossTenantAccess(ctx context.Context, e telemetry.Em
 	}
 	e.Gauge(metricPacketTaggingEnabled, "{setting}",
 		"Whether Global Secure Access cross-tenant network packet tagging is enabled (1) or not (0).",
-		boolTo01(s.NetworkPacketTaggingStatus == "enabled"), nil)
+		collectors.BoolFloat64(s.NetworkPacketTaggingStatus == "enabled"), nil)
 	entraoutcome.Emitted(outcomes, 1)
 	return nil
 }
@@ -410,14 +410,6 @@ func (c *Collector) collectRemoteNetworks(ctx context.Context, e telemetry.Emitt
 		float64(len(raws)), nil)
 	entraoutcome.Emitted(outcomes, uint64(len(raws)))
 	return nil
-}
-
-// boolTo01 maps a posture flag to the 0/1 the gauge carries.
-func boolTo01(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func init() {

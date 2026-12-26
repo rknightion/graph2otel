@@ -79,18 +79,18 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	}
 
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrDeviceId, defender.Str(props, "DeviceId"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceName, defender.Str(props, "DeviceName"))
-	telemetry.SetStr(attrs, semconv.AttrMachineGroup, defender.Str(props, "MachineGroup"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceId, collectors.Str(props, "DeviceId"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceName, collectors.Str(props, "DeviceName"))
+	telemetry.SetStr(attrs, semconv.AttrMachineGroup, collectors.Str(props, "MachineGroup"))
 	defender.StampStrings(attrs, props, networkInfoStrFields)
 	defender.StampBools(attrs, props, networkInfoBoolFields)
 
 	return telemetry.Event{
 		Name: eventName,
 		Body: fmt.Sprintf("%s network info: %s (%s)",
-			defender.Str(props, "DeviceName"),
-			defender.Str(props, "MacAddress"),
-			defender.Str(props, "NetworkAdapterName")),
+			collectors.Str(props, "DeviceName"),
+			collectors.Str(props, "MacAddress"),
+			collectors.Str(props, "NetworkAdapterName")),
 		Severity:  telemetry.SeverityInfo,
 		Timestamp: ts,
 		Attrs:     attrs,

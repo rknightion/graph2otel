@@ -30,9 +30,9 @@ from builder import CENSUS_SENTINEL, Builder, titleize
 # is looking at a dashboard, not at docs/signals.md.
 PREAMBLE = """\
 **Metrics answer "how many"; logs answer "which one".** graph2otel puts bounded,
-tenant-shaped aggregates on metrics and per-entity detail on the log twin (#112).
-If a panel here cannot tell you *which* device or user, the Logs row at the bottom
-can.
+tenant-shaped aggregates on metrics and per-entity detail on the log twin.
+If a panel here cannot tell you *which* device or user, the "Logs — which one,
+not how many" tab under each domain can.
 
 **Metric names are the OTLP→Prometheus normalized form** — dots become underscores
 and unit/type suffixes are appended (`_total` on counters, `_seconds`, `_ratio`,
@@ -50,9 +50,10 @@ silently** — it is not an error. Always:
 
 **Empty is often correct.** Several collectors are opt-in (blob ingest, beta Graph
 surfaces, high-volume feeds) and several are empty on a healthy tenant. Check the
-Signal availability row before interpreting an empty metric panel: it distinguishes
-disabled, covered, healthy-empty, limited, blocked and failed collectors. An empty
-availability table is unknown, not evidence that a collector is disabled.
+domain's "Signal availability" tab (or "Collector availability" under Self-obs)
+before interpreting an empty metric panel: it distinguishes disabled, covered,
+healthy-empty, limited, blocked and failed collectors. An empty availability table
+is unknown, not evidence that a collector is disabled.
 """
 
 
@@ -111,7 +112,7 @@ def add(b: Builder, mod) -> dict:
         extra(b)
     logs = getattr(mod, "LOGS", ())
     if logs:
-        b.row("Logs — which one, not how many (#162)")
+        b.row("Logs — which one, not how many")
         for spec in logs:
             _log_entry(b, spec)
 

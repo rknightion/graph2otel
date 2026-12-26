@@ -97,7 +97,7 @@ row below. Each row lists which of graph2otel's log signals name that entity, an
 then every record that names it, in the tenant and time range currently selected.
 
 **Metrics cannot answer this and never will.** Per-entity identifiers are
-deliberately not metric labels (#112): a series keyed by UPN or device grows with
+deliberately not metric labels: a series keyed by UPN or device grows with
 tenant size and gets one sample ever. The log twin answers "which one" for free.
 
 **These are navigation aids, not joins.** Two records naming the same id are two

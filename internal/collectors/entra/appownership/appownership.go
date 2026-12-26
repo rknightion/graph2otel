@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -165,7 +166,7 @@ func (c *Collector) collectAppOwnership(ctx context.Context, e telemetry.Emitter
 				return fmt.Errorf("decode application: %w", err)
 			}
 			hasOwner := len(a.Owners) > 0
-			counts[[2]string{boolStr(hasOwner), a.SignInAudience}]++
+			counts[[2]string{strconv.FormatBool(hasOwner), a.SignInAudience}]++
 
 			attrs := telemetry.Attrs{}
 			telemetry.SetStr(attrs, semconv.AttrAppId, a.AppID)
@@ -206,7 +207,7 @@ func (c *Collector) collectSPOwnership(ctx context.Context, e telemetry.Emitter,
 				return fmt.Errorf("decode service principal: %w", err)
 			}
 			hasOwner := len(s.Owners) > 0
-			counts[[2]string{boolStr(hasOwner), s.ServicePrincipalType}]++
+			counts[[2]string{strconv.FormatBool(hasOwner), s.ServicePrincipalType}]++
 
 			attrs := telemetry.Attrs{}
 			telemetry.SetStr(attrs, semconv.AttrServicePrincipalObjectId, s.ID)
@@ -332,13 +333,6 @@ func displayOr(name, fallback string) string {
 		return fallback
 	}
 	return "unknown"
-}
-
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 func init() {

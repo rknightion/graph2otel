@@ -42,6 +42,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -191,13 +192,6 @@ func boolAttr(b bool) string {
 		return "true"
 	}
 	return "false"
-}
-
-func boolValue(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // normGroupTag maps an empty groupTag to the bounded "unassigned" bucket
@@ -417,6 +411,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 	byRawTag := map[[2]string]int64{}
 	staleByRawTag := map[string]int64{}
 	now := c.now()
+	var decoded uint64
 
 	err := collectors.WalkValues(ctx, c.g, c.baseURL+"/deviceManagement/windowsAutopilotDeviceIdentities", nil, c.outcomes, func(page []json.RawMessage) error {
 		for _, r := range page {
@@ -426,7 +421,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 				outcome.Errored(c.outcomes, 1, recordoutcome.CauseDecodeError)
 				continue
 			}
-			outcome.Emitted(c.outcomes, 1)
+			decoded++
 			norm := normGroupTag(d.GroupTag)
 			tagTotals[norm]++
 			if d.LastContactedDateTime != nil && now.Sub(*d.LastContactedDateTime) > staleContactThreshold {
@@ -438,7 +433,10 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 		return nil
 	})
 	if err != nil {
-		if isUnavailable(err) {
+		if decoded > 0 {
+			outcome.Errored(c.outcomes, decoded, recordoutcome.CauseNone)
+		}
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("autopilot: device identities endpoint unavailable; skipping",
 				"collector", collectorName, "error", err)
 			return nil
@@ -474,6 +472,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 		})
 	}
 	e.GaugeSnapshot(staleContactMetricName, "{device}", "Windows Autopilot device identities whose lastContactedDateTime is older than the stale-contact threshold, by group tag.", stalePoints)
+	outcome.Emitted(c.outcomes, decoded)
 
 	return nil
 }
@@ -487,7 +486,7 @@ func (c *Collector) collectDevices(ctx context.Context, e telemetry.Emitter) err
 func (c *Collector) collectProfiles(ctx context.Context, e telemetry.Emitter) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.betaURL+"/deviceManagement/windowsAutopilotDeploymentProfiles", nil, c.outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("autopilot: deployment profiles endpoint unavailable; skipping",
 				"collector", collectorName, "error", err)
 			return nil
@@ -516,7 +515,7 @@ func (c *Collector) collectProfiles(ctx context.Context, e telemetry.Emitter) er
 		name := p.profileName()
 		for _, sb := range settingBuckets {
 			settingPoints = append(settingPoints, telemetry.GaugePoint{
-				Value: boolValue(sb.get(p)),
+				Value: collectors.BoolFloat64(sb.get(p)),
 				Attrs: telemetry.Attrs{semconv.AttrProfileName: name, semconv.AttrSetting: sb.attr},
 			})
 		}
@@ -594,7 +593,7 @@ type autopilotSyncSettings struct {
 func (c *Collector) collectSyncSettings(ctx context.Context, e telemetry.Emitter) error {
 	body, err := c.g.RawGet(ctx, c.betaURL+"/deviceManagement/windowsAutopilotSettings")
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			outcome.RecordError(c.outcomes, err)
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -656,14 +655,6 @@ func syncTwin(s autopilotSyncSettings) telemetry.Event {
 		Severity: telemetry.SeverityWarn,
 		Attrs:    attrs,
 	}
-}
-
-// isUnavailable reports whether err is a 4xx from the beta endpoint being
-// unavailable/unlicensed on the tenant (403 forbidden, 404 not found) - an
-// expected "no data here" condition, not a failure.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 // Compile-time interface assertions.

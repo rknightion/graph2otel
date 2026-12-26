@@ -22,11 +22,11 @@ func TestScaleReportingLimiterHoldsUnderLoad(t *testing.T) {
 	l := NewWorkloadLimiter()
 	ctx := context.Background()
 
-	// Reporting = burst 5, then one token every 2s. Fire burst+2 = 7 requests;
-	// the 2 beyond the burst must wait ~2s each, so total >= ~4s. We assert a
-	// conservative floor (>= 3.5s) to avoid flakiness while still proving the
-	// ceiling is enforced (an un-limited path would return near-instantly).
-	const n = 7
+	// Reporting = burst 1, then one token every 2.1s (#1152). Fire burst+2 = 3
+	// requests; the 2 beyond the burst must wait ~2.1s each, so total >= ~4.2s.
+	// We assert a conservative floor (>= 3.8s) to avoid flakiness while still
+	// proving the ceiling is enforced (an un-limited path returns near-instantly).
+	const n = 3
 	start := time.Now()
 	for i := 0; i < n; i++ {
 		if err := l.Wait(ctx, "tenant-1", WorkloadReporting); err != nil {
@@ -34,8 +34,8 @@ func TestScaleReportingLimiterHoldsUnderLoad(t *testing.T) {
 		}
 	}
 	elapsed := time.Since(start)
-	if elapsed < 3500*time.Millisecond {
-		t.Errorf("7 reporting requests took %v; expected >= ~4s (burst 5 + 2 paced @ 2s) — limiter not enforcing the 5/10s ceiling", elapsed)
+	if elapsed < 3800*time.Millisecond {
+		t.Errorf("3 reporting requests took %v; expected >= ~4.2s (burst 1 + 2 paced @ 2.1s) — limiter not enforcing the 5/10s ceiling", elapsed)
 	}
 }
 
@@ -47,11 +47,9 @@ func TestScalePerTenantLimiterIsolation(t *testing.T) {
 	l := NewWorkloadLimiter()
 	ctx := context.Background()
 
-	// Drain tenant A's reporting burst.
-	for i := 0; i < 5; i++ {
-		if err := l.Wait(ctx, "tenant-A", WorkloadReporting); err != nil {
-			t.Fatalf("A Wait %d: %v", i, err)
-		}
+	// Drain tenant A's reporting burst (capacity 1).
+	if err := l.Wait(ctx, "tenant-A", WorkloadReporting); err != nil {
+		t.Fatalf("A Wait: %v", err)
 	}
 	// Tenant B's first request should be instant (its own fresh burst).
 	start := time.Now()
@@ -74,11 +72,16 @@ func TestScaleLimiterBudgetsMatchDocumentedCeilings(t *testing.T) {
 		wantBurst int
 		desc      string
 	}{
-		{WorkloadReporting, rate.Every(10 * time.Second / 5), 5, "reporting 5/10s"},
+		// Burst 1 and 5/10.5s (2.1s spacing) keep concurrent reporting callers
+		// within Microsoft's 5/10s sliding window with 500ms jitter headroom (#1152).
+		{WorkloadReporting, rate.Every(10500 * time.Millisecond / 5), 1, "reporting 5/10.5s burst 1"},
 		{WorkloadIPC, rate.Every(time.Second), 1, "identity-protection 1/s"},
 		// Deliberately half Microsoft's documented 48/min with a small burst:
 		// the documented ceiling 429s under the 6h export-tick burst.
 		{WorkloadIntuneExport, rate.Every(time.Minute / 24), 4, "intune-export 24/min burst 4"},
+		// Half Microsoft's documented 30/s per app per tenant ceiling for
+		// GET /teams/{id} (documented figure, not measured live; #1036).
+		{WorkloadTeams, rate.Limit(15), 15, "teams 15/s burst 15"},
 		{WorkloadTeamsPhone, rate.Every(time.Minute / 50), 1, "teams-phone 50/min burst 1"},
 		{WorkloadTeamsCallRecords, rate.Every(20 * time.Second / 30), 1, "teams-call-records 30/20s burst 1"},
 	}

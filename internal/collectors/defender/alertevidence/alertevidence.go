@@ -106,7 +106,7 @@ func severityFor(s string) telemetry.Severity {
 // (live-sampled 2026-07-18); other entity types no-op here since AdditionalFields
 // decodes to a map with no "Location" key.
 func stampGeo(attrs telemetry.Attrs, props map[string]any) {
-	raw := defender.Str(props, "AdditionalFields")
+	raw := collectors.Str(props, "AdditionalFields")
 	if raw == "" {
 		return
 	}
@@ -149,14 +149,14 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	attrs := telemetry.Attrs{}
 	defender.StampStrings(attrs, props, evidenceStrFields)
 	defender.StampNums(attrs, props, evidenceNumFields)
-	telemetry.SetStr(attrs, semconv.AttrAdditionalFields, defender.Str(props, "AdditionalFields"))
+	telemetry.SetStr(attrs, semconv.AttrAdditionalFields, collectors.Str(props, "AdditionalFields"))
 	stampGeo(attrs, props)
 
 	return telemetry.Event{
 		Name: eventName,
 		Body: fmt.Sprintf("%s evidence (%s/%s): %s",
-			defender.Str(props, "Title"), defender.Str(props, "EntityType"), defender.Str(props, "EvidenceRole"), defender.Str(props, "ServiceSource")),
-		Severity:  severityFor(defender.Str(props, "Severity")),
+			collectors.Str(props, "Title"), collectors.Str(props, "EntityType"), collectors.Str(props, "EvidenceRole"), collectors.Str(props, "ServiceSource")),
+		Severity:  severityFor(collectors.Str(props, "Severity")),
 		Timestamp: ts,
 		Attrs:     attrs,
 	}, true

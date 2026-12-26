@@ -149,7 +149,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
 			errs = append(errs, fmt.Errorf("decode adminConsentRequestPolicy: %w", err))
 		} else {
-			settings["admin_consent_workflow_enabled"] = b2f(p.IsEnabled)
+			settings["admin_consent_workflow_enabled"] = collectors.BoolFloat64(p.IsEnabled)
 			twin[semconv.AttrAdminConsentReviewerCount] = int64(len(p.Reviewers))
 			twin[semconv.AttrAdminConsentRequestDuration] = int64(p.RequestDurationInDays)
 			entraoutcome.Emitted(outcomes, 1)
@@ -165,9 +165,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			entraoutcome.Errored(outcomes, 1, recordoutcome.CauseDecodeError)
 			errs = append(errs, fmt.Errorf("decode defaultAppManagementPolicy: %w", err))
 		} else {
-			settings["app_management_policy_enabled"] = b2f(p.IsEnabled)
+			settings["app_management_policy_enabled"] = collectors.BoolFloat64(p.IsEnabled)
 			restricted := len(p.ApplicationRestrictions.PasswordCredentials) > 0
-			settings["app_password_credentials_restricted"] = b2f(restricted)
+			settings["app_password_credentials_restricted"] = collectors.BoolFloat64(restricted)
 			telemetry.SetBool(twin, semconv.AttrAppPasswordCredsRestricted, restricted)
 			entraoutcome.Emitted(outcomes, 1)
 		}
@@ -200,17 +200,17 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // applyAuthorizationPolicy fans the authorizationPolicy fields into the bounded
 // setting map and the raw twin.
 func (c *Collector) applyAuthorizationPolicy(p authorizationPolicy, settings map[string]float64, twin telemetry.Attrs) {
-	settings["users_can_create_apps"] = b2f(p.DefaultUserRolePermissions.AllowedToCreateApps)
-	settings["users_can_create_security_groups"] = b2f(p.DefaultUserRolePermissions.AllowedToCreateSecurityGroups)
-	settings["users_can_create_tenants"] = b2f(p.DefaultUserRolePermissions.AllowedToCreateTenants)
-	settings["users_can_read_other_users"] = b2f(p.DefaultUserRolePermissions.AllowedToReadOtherUsers)
+	settings["users_can_create_apps"] = collectors.BoolFloat64(p.DefaultUserRolePermissions.AllowedToCreateApps)
+	settings["users_can_create_security_groups"] = collectors.BoolFloat64(p.DefaultUserRolePermissions.AllowedToCreateSecurityGroups)
+	settings["users_can_create_tenants"] = collectors.BoolFloat64(p.DefaultUserRolePermissions.AllowedToCreateTenants)
+	settings["users_can_read_other_users"] = collectors.BoolFloat64(p.DefaultUserRolePermissions.AllowedToReadOtherUsers)
 	// A derived boolean: guest invitations are unrestricted only when anyone may
 	// invite. The raw enum rides the twin so the exact scope is not lost.
-	settings["guest_invite_restricted"] = b2f(!strings.EqualFold(p.AllowInvitesFrom, "everyone"))
-	settings["msol_powershell_blocked"] = b2f(p.BlockMsolPowerShell)
-	settings["user_consent_for_risky_apps_allowed"] = b2f(p.AllowUserConsentForRiskyApps)
-	settings["sspr_allowed"] = b2f(p.AllowedToUseSSPR)
-	settings["email_verified_join_allowed"] = b2f(p.AllowEmailVerifiedUsersToJoinOrganization)
+	settings["guest_invite_restricted"] = collectors.BoolFloat64(!strings.EqualFold(p.AllowInvitesFrom, "everyone"))
+	settings["msol_powershell_blocked"] = collectors.BoolFloat64(p.BlockMsolPowerShell)
+	settings["user_consent_for_risky_apps_allowed"] = collectors.BoolFloat64(p.AllowUserConsentForRiskyApps)
+	settings["sspr_allowed"] = collectors.BoolFloat64(p.AllowedToUseSSPR)
+	settings["email_verified_join_allowed"] = collectors.BoolFloat64(p.AllowEmailVerifiedUsersToJoinOrganization)
 
 	telemetry.SetStr(twin, semconv.AttrAllowInvitesFrom, p.AllowInvitesFrom)
 	telemetry.SetStr(twin, semconv.AttrGuestUserRoleId, p.GuestUserRoleID)
@@ -257,14 +257,6 @@ func (c *Collector) collectScopedPolicies(ctx context.Context, e telemetry.Emitt
 // getObject GETs a single-object (non-collection) policy endpoint.
 func (c *Collector) getObject(ctx context.Context, path string) ([]byte, error) {
 	return c.g.RawGet(ctx, c.baseURL+path)
-}
-
-// b2f maps a bool to a 0/1 gauge value.
-func b2f(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func init() {

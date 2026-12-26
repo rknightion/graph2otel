@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/rknightion/graph2otel/internal/blobpipeline"
+	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 )
@@ -124,21 +125,21 @@ func newActivityDeriver() *activityDeriver {
 // distinct-path headroom gauge.
 func (a *activityDeriver) derive(rec map[string]any, ev telemetry.Event) []blobpipeline.MetricPoint {
 	pts := deriveActivity(rec, ev)
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return pts
 	}
-	path := a.cappedPath(normalizeGraphPath(str(props, "requestUri")))
+	path := a.cappedPath(normalizeGraphPath(collectors.Str(props, "requestUri")))
 	status, _ := intOf(props, "responseStatusCode")
 	epAttrs := telemetry.Attrs{}
 	telemetry.SetStr(epAttrs, semconv.AttrNormalizedPath, path)
-	telemetry.SetStr(epAttrs, semconv.AttrRequestMethod, str(props, "requestMethod"))
+	telemetry.SetStr(epAttrs, semconv.AttrRequestMethod, collectors.Str(props, "requestMethod"))
 	telemetry.SetStr(epAttrs, semconv.AttrResponseStatusClass, statusClass(status))
 	pts = append(pts, blobpipeline.MetricPoint{
 		Name:  "entra.graph_activity.endpoint_requests",
 		Kind:  blobpipeline.MetricCounter,
 		Unit:  "{request}",
-		Desc:  "Microsoft Graph API calls by normalized endpoint path, method, and status class (#185).",
+		Desc:  "Microsoft Graph API calls by normalized endpoint path, method, and status class.",
 		Value: 1,
 		Attrs: epAttrs,
 	})
@@ -150,7 +151,7 @@ func (a *activityDeriver) derive(rec map[string]any, ev telemetry.Event) []blobp
 		Name:  "graph2otel.blob.endpoint_paths",
 		Kind:  blobpipeline.MetricGauge,
 		Unit:  "{path}",
-		Desc:  "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap (#185).",
+		Desc:  "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap.",
 		Value: float64(n),
 		Attrs: telemetry.Attrs{telemetry.AttrCollector: collectorName},
 	})

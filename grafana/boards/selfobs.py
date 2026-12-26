@@ -534,7 +534,7 @@ def extra(b):
         [f"{EXPECTED_INTERVAL}{_SEL}"],
         viz="table",
         unit="s",
-        desc="The scheduler's EFFECTIVE interval per collector (#299) — a clamped or "
+        desc="The scheduler's EFFECTIVE interval per collector — a clamped or "
         "defaulted value, never the raw config override. This is exactly what the "
         "collector-staleness alert's staleness/expected-interval ratio compares "
         "against, so a collector with a short or long interval gets its own "
@@ -546,9 +546,8 @@ def extra(b):
         viz="table",
         unit="s",
         about="graph2otel.collector.watermark_timestamp",
-        desc="How far behind the clock each window collector's durable cursor sits "
-        "(#422). This is the direct read of the #417 fault, which every "
-        "success/staleness signal missed for 11 days: a livelocked collector "
+        desc="How far behind the clock each window collector's durable cursor sits. "
+        "A livelocked collector "
         "re-polls one frozen window, dedupes everything it fetches, and reports a "
         "healthy collection forever while this value climbs without bound. A QUIET "
         "tenant does NOT climb — logpipeline advances the watermark to "
@@ -777,7 +776,7 @@ def extra(b):
         "g2o-export-throttle-exhausted alert fires on this.",
     )
 
-    b.row("Cardinality limiter (#235)")
+    b.row("Cardinality limiter")
     b.raw(
         "Active series by source metric (process-wide)",
         [f"topk(25, {SERIES_ACTIVE})"],
@@ -920,7 +919,7 @@ def extra(b):
         "Unexpected values do not drop records.",
     )
 
-    b.row("Emit horizon (#401)")
+    b.row("Emit horizon")
     b.raw(
         "Records dropped as older than the fixed 165h emit horizon",
         [
@@ -932,14 +931,14 @@ def extra(b):
         legends=["{{tenant_id}} {{io_m7kni_exporter_collector_name}} {{ingest_transport}}"],
         desc="Any nonzero value is data loss, and it is EXPECTED on a blob-derived "
         "stream: those replay historical records, so a record can age past the "
-        "fixed 165h emit horizon before it is ever read (#401). graph2otel "
+        "fixed 165h emit horizon before it is ever read. graph2otel "
         "drops it, although the backend may still have accepted some. Pair with 'Source-event lag at emission' above: a rising p95 "
         "there is the leading indicator of this counter starting to move. Note "
         "that record_outcomes counts these as emitted, so this counter — not "
         "that one — is the authoritative statement that they did not land.",
     )
 
-    b.row("Record size limit (#419)")
+    b.row("Record size limit")
     b.raw(
         "Records whose attributes were clipped to fit the backend size limit",
         [
@@ -952,7 +951,7 @@ def extra(b):
         desc="A nonzero value is CONTENT loss, not record loss: the record landed, "
         "but one or more attribute values were shortened to keep the entry "
         "under Loki's 64 KiB structured-metadata limit, which refuses an "
-        "oversized entry per-entry and loses it outright (#419). The record "
+        "oversized entry per-entry and loses it outright. The record "
         'itself carries attrs_truncated="true", attrs_truncated_bytes, and '
         "attrs_truncated_keys naming the fields that were shortened — query "
         '\'{service_name="graph2otel"} | attrs_truncated = "true"\' to see '

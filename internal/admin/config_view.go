@@ -2,6 +2,7 @@ package admin
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/rknightion/graph2otel/internal/config"
 )
@@ -60,24 +61,29 @@ type ConfigCardinalityView struct {
 
 // ConfigTenantView is one tenant's non-secret configuration. TenantConfig
 // carries no credential material at all (auth is resolved out of band via
-// DefaultAzureCredential), so every field here is safe to render.
+// DefaultAzureCredential), and BlobIngest / EventHubIngest are surfaced
+// presence-only so storage URLs, Event Hub namespaces, entity paths, consumer
+// groups, and connection string paths are never exposed.
 type ConfigTenantView struct {
 	TenantID    string `json:"tenant_id"`
 	ClientID    string `json:"client_id,omitempty"`
 	ExcludeSelf bool   `json:"exclude_self,omitempty"`
 	// BlobIngest is true when this tenant has a blob storage account configured.
 	BlobIngest bool `json:"blob_ingest,omitempty"`
+	// EventHubIngest is true when this tenant has an Event Hub configured.
+	EventHubIngest bool `json:"event_hub_ingest,omitempty"`
 	// Overrides are this tenant's per-collector overrides, sorted by name.
 	Overrides []ConfigCollectorView `json:"collector_overrides,omitempty"`
 }
 
 // ConfigCollectorView is one collector override entry (global or per-tenant).
 // Enabled is a *bool so an unset override (inherit) is distinct from an explicit
-// false; Interval/Source are empty when unset.
+// false; Interval, Overlap, and Source are empty when unset.
 type ConfigCollectorView struct {
 	Name     string `json:"name"`
 	Enabled  *bool  `json:"enabled,omitempty"`
 	Interval string `json:"interval,omitempty"`
+	Overlap  string `json:"overlap,omitempty"`
 	Source   string `json:"source,omitempty"`
 }
 
@@ -91,6 +97,25 @@ func (c ConfigCollectorView) EnabledLabel() string {
 	default:
 		return "disabled"
 	}
+}
+
+// OverrideSummary renders all active override fields for compact display in the
+// per-tenant overrides table cell.
+func (c ConfigCollectorView) OverrideSummary() string {
+	var parts []string
+	if c.Enabled != nil {
+		parts = append(parts, c.EnabledLabel())
+	}
+	if c.Source != "" {
+		parts = append(parts, "source="+c.Source)
+	}
+	if c.Interval != "" {
+		parts = append(parts, "interval="+c.Interval)
+	}
+	if c.Overlap != "" {
+		parts = append(parts, "overlap="+c.Overlap)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // configView assembles the non-secret configuration snapshot from s.cfg. A nil
@@ -136,11 +161,12 @@ func (s *Server) configView() ConfigView {
 	for i := range c.Tenants {
 		t := c.Tenants[i]
 		v.Tenants = append(v.Tenants, ConfigTenantView{
-			TenantID:    t.TenantID,
-			ClientID:    t.ClientID,
-			ExcludeSelf: t.ExcludeSelf,
-			BlobIngest:  t.BlobIngest.AccountURL != "",
-			Overrides:   collectorOverrides(t.Collectors),
+			TenantID:       t.TenantID,
+			ClientID:       t.ClientID,
+			ExcludeSelf:    t.ExcludeSelf,
+			BlobIngest:     t.BlobIngest.AccountURL != "",
+			EventHubIngest: t.EventHubIngest.Configured(),
+			Overrides:      collectorOverrides(t.Collectors),
 		})
 	}
 	return v
@@ -163,6 +189,9 @@ func collectorOverrides(m map[string]config.CollectorConfig) []ConfigCollectorVi
 		cv := ConfigCollectorView{Name: n, Enabled: cc.Enabled, Source: cc.Source}
 		if cc.Interval > 0 {
 			cv.Interval = cc.Interval.String()
+		}
+		if cc.Overlap != nil && *cc.Overlap > 0 {
+			cv.Overlap = cc.Overlap.String()
 		}
 		out = append(out, cv)
 	}

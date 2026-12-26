@@ -629,6 +629,9 @@ func (readers tenantGeoIPReaders) setupTenantWithGraphAndLicenseBuilders(
 		TeamsGeoIP:             readers[ta.TenantID],
 		TeamsInternalDomains:   teamsDomains,
 		TeamsQualityThresholds: &cfg.Teams.QualityThresholds,
+		CollectorOverlap: func(name string) time.Duration {
+			return cfg.CollectorOverlap(ta.TenantID, name)
+		},
 	}
 	selfIdentity.applyWindow(&wdeps)
 	for _, static := range inventory {

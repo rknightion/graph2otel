@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"math"
+	"strconv"
 	"strings"
 )
 
@@ -54,6 +56,10 @@ var funcs = template.FuncMap{
 	"shapeFor": func(class string) template.HTML { return iconUse(shapeName(class), "gl") },
 	// headroomClass is the throttle headroom color ramp (state class).
 	"headroomClass": headroomClass,
+	// headroomGlyph renders the severity glyph before a throttle headroom
+	// percentage: warning for warn (20..60), warning-circle for critical (<20),
+	// and nothing for ok (>60).
+	"headroomGlyph": func(pct float64) template.HTML { return iconUse(headroomGlyphName(pct), "gl") },
 	// sparkline renders a recent-duration trend as an inline SVG polyline.
 	// Returns "" for fewer than two points (nothing meaningful to draw).
 	"sparkline": sparkline,
@@ -63,6 +69,50 @@ var funcs = template.FuncMap{
 	"sparklineF": sparklineF,
 	// outcomeStrip renders recent run outcomes as a row of ok/fail ticks.
 	"outcomeStrip": outcomeStrip,
+	// availabilityDetail formats availability reason, limitations, and missing capabilities.
+	"availabilityDetail": availabilityDetail,
+	// rollupCounts sums per-tenant collector counts for the first-paint hero
+	// rollup before the background sampler populates FleetInfo.
+	"rollupCounts": rollupCounts,
+	// hasRateLimits reports whether any tenant has active throttle buckets.
+	"hasRateLimits": hasRateLimits,
+	// formatCost formats microunits (10^-6 currency units) to 6 decimal places.
+	"formatCost": formatCost,
+	// formatBytes formats byte counts as human-readable whole units plus exact bytes.
+	"formatBytes": formatBytes,
+	// formatCount formats integer counts with comma thousands separators.
+	"formatCount": formatCount,
+	// formatToken replaces underscores with spaces in operator-visible enum tokens.
+	"formatToken": formatToken,
+	// formatInterval formats a collector interval in seconds as a short duration.
+	"formatInterval": formatInterval,
+	// formatDurationMs formats a run duration in ms below 1s, else seconds with 1 decimal.
+	"formatDurationMs": formatDurationMs,
+}
+
+func hasRateLimits(tenants []TenantStatus) bool {
+	for _, t := range tenants {
+		if len(t.RateLimits) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+type fleetRollup struct {
+	Enabled int
+	Failing int
+	Pending int
+}
+
+func rollupCounts(tenants []TenantStatus) fleetRollup {
+	var out fleetRollup
+	for _, t := range tenants {
+		out.Enabled += t.EnabledCount
+		out.Failing += t.FailingCount
+		out.Pending += t.PendingCount
+	}
+	return out
 }
 
 // tail returns the last n elements of s (all of s when it is shorter).
@@ -80,17 +130,24 @@ type sparkNumber interface {
 }
 
 // sparkline builds an inline SVG polyline from a recent-duration series.
-func sparkline(series []int64) template.HTML { return sparklineOf(series) }
+func sparkline(series []int64) template.HTML { return sparklineOf(series, "ms") }
 
-// sparklineF builds an inline SVG polyline from a recent float series.
-func sparklineF(series []float64) template.HTML { return sparklineOf(series) }
+// sparklineF builds an inline SVG polyline from a recent float series, falling
+// back to visually hidden text when fewer than two samples exist.
+func sparklineF(series []float64) template.HTML {
+	if out := sparklineOf(series, "%"); out != "" {
+		return out
+	}
+	return `<span class="sr-only">no trend yet</span>`
+}
 
 // Sparkline geometry is the family small-chart standard: 100 x 22, no axis.
 const sparkW, sparkH = 100.0, 22.0
 
 // sparklineOf builds an inline SVG polyline (viewBox 0..100 x 0..22) from the
-// most recent samples. A flat line is drawn when every sample is equal.
-func sparklineOf[T sparkNumber](series []T) template.HTML {
+// most recent samples, with a role="img" text alternative carrying first, latest,
+// minimum, and maximum values. A flat line is drawn when every sample is equal.
+func sparklineOf[T sparkNumber](series []T, unit string) template.HTML {
 	pts := tail(series, sparkMaxPoints)
 	if len(pts) < 2 {
 		return ""
@@ -119,9 +176,19 @@ func sparklineOf[T sparkNumber](series []T) template.HTML {
 		}
 		fmt.Fprintf(&b, "%.1f,%.1f", x, y)
 	}
-	return template.HTML(fmt.Sprintf( //nolint:gosec // G203: all inputs are numeric, no user data
-		`<svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true"><polyline points="%s"/></svg>`,
-		b.String()))
+	label := fmt.Sprintf("first %s, latest %s, minimum %s, maximum %s",
+		formatSparkVal(pts[0], unit),
+		formatSparkVal(pts[len(pts)-1], unit),
+		formatSparkVal(minV, unit),
+		formatSparkVal(maxV, unit),
+	)
+	return template.HTML(fmt.Sprintf( //nolint:gosec // G203: all inputs are numeric and fixed unit literals, no user data
+		`<svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none" role="img" aria-label="%s"><polyline points="%s"/></svg>`,
+		template.HTMLEscapeString(label), b.String()))
+}
+
+func formatSparkVal[T sparkNumber](v T, unit string) string {
+	return fmt.Sprintf("%d%s", int64(math.Floor(float64(v)+0.5)), unit)
 }
 
 // outcomeStrip renders the recent run outcomes (true=success) as a compact row
@@ -209,6 +276,20 @@ func headroomClass(pct float64) string {
 	}
 }
 
+// headroomGlyphName maps a throttle headroom percentage to its sprite glyph id,
+// matching headroomClass boundaries: warn (20..60) -> i-warning, err (<20) ->
+// i-warning-circle, ok (>60) -> "".
+func headroomGlyphName(pct float64) string {
+	switch headroomClass(pct) {
+	case "warn":
+		return "i-warning"
+	case "err":
+		return "i-warning-circle"
+	default:
+		return ""
+	}
+}
+
 // iconUse references a symbol in the page's inline icon sprite. An empty id
 // renders nothing.
 func iconUse(id, class string) template.HTML {
@@ -217,6 +298,242 @@ func iconUse(id, class string) template.HTML {
 	}
 	return template.HTML(fmt.Sprintf( //nolint:gosec // G203: id and class are fixed internal literals
 		`<svg class="%s" aria-hidden="true"><use href="#%s"/></svg>`, class, id))
+}
+
+// availabilityDetail formats an availability point's reason, limitations, and
+// missing capabilities into a middle-dot-separated detail string for SSR rows.
+func availabilityDetail(a *CollectorAvailability) string {
+	if a == nil {
+		return ""
+	}
+	var parts []string
+	if a.Reason != "" {
+		parts = append(parts, formatToken(string(a.Reason)))
+	}
+	for _, lim := range a.Limitations {
+		if lim != "" {
+			parts = append(parts, formatToken(string(lim)))
+		}
+	}
+	if len(a.MissingCapabilities) > 0 {
+		caps := make([]string, 0, len(a.MissingCapabilities))
+		for _, c := range a.MissingCapabilities {
+			if c != "" {
+				caps = append(caps, string(c))
+			}
+		}
+		if len(caps) > 0 {
+			parts = append(parts, "missing: "+strings.Join(caps, ", "))
+		}
+	}
+	return strings.Join(parts, " \u00b7 ")
+}
+
+func formatToken(v any) string {
+	if v == nil {
+		return ""
+	}
+	return strings.ReplaceAll(fmt.Sprint(v), "_", " ")
+}
+
+func groupDigits(digits string) string {
+	if len(digits) <= 3 {
+		return digits
+	}
+	var b strings.Builder
+	b.Grow(len(digits) + (len(digits)-1)/3)
+	rem := len(digits) % 3
+	if rem > 0 {
+		b.WriteString(digits[:rem])
+	}
+	for i := rem; i < len(digits); i += 3 {
+		if b.Len() > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(digits[i : i+3])
+	}
+	return b.String()
+}
+
+func formatCount(v any) string {
+	switch n := v.(type) {
+	case uint64:
+		return groupDigits(strconv.FormatUint(n, 10))
+	case uint:
+		return groupDigits(strconv.FormatUint(uint64(n), 10))
+	case uint32:
+		return groupDigits(strconv.FormatUint(uint64(n), 10))
+	case int64:
+		if n < 0 {
+			return "-" + groupDigits(strconv.FormatUint(absInt64(n), 10))
+		}
+		return groupDigits(strconv.FormatUint(uint64(n), 10))
+	case int:
+		return formatCount(int64(n))
+	case int32:
+		return formatCount(int64(n))
+	case float64:
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			return "0"
+		}
+		return formatCount(int64(math.Trunc(n)))
+	default:
+		return "0"
+	}
+}
+
+func formatCost(v any, currency string) string {
+	var neg bool
+	var abs uint64
+	switch n := v.(type) {
+	case uint64:
+		abs = n
+	case uint:
+		abs = uint64(n)
+	case uint32:
+		abs = uint64(n)
+	case int64:
+		if n < 0 {
+			neg = true
+			abs = absInt64(n)
+		} else {
+			abs = uint64(n)
+		}
+	case int:
+		return formatCost(int64(n), currency)
+	case int32:
+		return formatCost(int64(n), currency)
+	case float64:
+		if !math.IsNaN(n) && !math.IsInf(n, 0) {
+			if n < 0 {
+				neg = true
+				abs = uint64(math.Round(-n))
+			} else {
+				abs = uint64(math.Round(n))
+			}
+		}
+	}
+	if abs == 0 {
+		neg = false
+	}
+	whole := abs / 1_000_000
+	frac := abs % 1_000_000
+	amount := fmt.Sprintf("%s.%06d", groupDigits(strconv.FormatUint(whole, 10)), frac)
+	if neg {
+		amount = "-" + amount
+	}
+	if code := strings.TrimSpace(currency); code != "" {
+		return code + " " + amount
+	}
+	return amount
+}
+
+func formatBytes(v any) string {
+	var b uint64
+	switch n := v.(type) {
+	case uint64:
+		b = n
+	case uint:
+		b = uint64(n)
+	case uint32:
+		b = uint64(n)
+	case int64:
+		if n > 0 {
+			b = uint64(n)
+		}
+	case int:
+		if n > 0 {
+			b = uint64(n)
+		}
+	}
+	if b < 1024 {
+		return strconv.FormatUint(b, 10) + " B"
+	}
+	return fmt.Sprintf("%s (%s B)", humanBytes(b), groupDigits(strconv.FormatUint(b, 10)))
+}
+
+func toInt64(v any) int64 {
+	switch n := v.(type) {
+	case int:
+		return int64(n)
+	case int8:
+		return int64(n)
+	case int16:
+		return int64(n)
+	case int32:
+		return int64(n)
+	case int64:
+		return n
+	case uint:
+		if uint64(n) > math.MaxInt64 {
+			return math.MaxInt64
+		}
+		return int64(n)
+	case uint64:
+		if n > math.MaxInt64 {
+			return math.MaxInt64
+		}
+		return int64(n)
+	case float64:
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			return 0
+		}
+		return int64(math.Round(n))
+	default:
+		return 0
+	}
+}
+
+func formatInterval(v any) string {
+	sec := toInt64(v)
+	if sec == 0 {
+		return "0s"
+	}
+	sign := ""
+	var u uint64
+	if sec < 0 {
+		sign = "-"
+		u = absInt64(sec)
+	} else {
+		u = uint64(sec)
+	}
+	h := u / 3600
+	m := (u % 3600) / 60
+	s := u % 60
+	var b strings.Builder
+	b.WriteString(sign)
+	if h > 0 {
+		fmt.Fprintf(&b, "%dh", h)
+	}
+	if m > 0 {
+		fmt.Fprintf(&b, "%dm", m)
+	}
+	if s > 0 {
+		fmt.Fprintf(&b, "%ds", s)
+	}
+	return b.String()
+}
+
+func formatDurationMs(v any) string {
+	ms := toInt64(v)
+	if ms < 0 {
+		ms = 0
+	}
+	if ms < 1000 {
+		return fmt.Sprintf("%dms", ms)
+	}
+	tenths := (uint64(ms) + 50) / 100
+	return fmt.Sprintf("%d.%ds", tenths/10, tenths%10)
+}
+
+func absInt64(n int64) uint64 {
+	if n >= 0 {
+		return uint64(n)
+	}
+	if pos := -(n + 1); pos >= 0 {
+		return uint64(pos) + 1
+	}
+	return 0
 }
 
 // render writes the HTML status page for p to w.

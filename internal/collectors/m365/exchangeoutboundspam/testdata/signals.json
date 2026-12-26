@@ -4,7 +4,7 @@
       "Name": "m365.exchange.outbound_spam.policies",
       "Unit": "{policy}",
       "Kind": "gauge",
-      "Description": "Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here (#112).",
+      "Description": "Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here.",
       "AttrKeys": [
         "enabled",
         "is_default"

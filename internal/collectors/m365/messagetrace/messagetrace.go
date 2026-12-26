@@ -481,7 +481,7 @@ func (c *Collector) emitVolume(e telemetry.Emitter, counts, sizeTotals map[strin
 // "now", so emitting an undateable record would silently claim it happened on
 // arrival — misdated is wrong, and only wrong justifies a drop.
 func (c *Collector) mapRecord(e telemetry.Emitter, r map[string]any) (message, bool) {
-	received := str(r, fieldReceived)
+	received := collectors.Str(r, fieldReceived)
 	eventTime, err := time.Parse(time.RFC3339, received)
 	if err != nil {
 		c.watch.MissingField(e, fieldReceived)
@@ -489,16 +489,16 @@ func (c *Collector) mapRecord(e telemetry.Emitter, r map[string]any) (message, b
 	}
 
 	m := message{
-		traceID:   str(r, fieldMessageTraceId),
-		messageID: str(r, fieldMessageId),
+		traceID:   collectors.Str(r, fieldMessageTraceId),
+		messageID: collectors.Str(r, fieldMessageId),
 		received:  received,
 		eventTime: eventTime.UTC(),
-		sender:    str(r, fieldSenderAddress),
-		recipient: str(r, fieldRecipientAddress),
-		fromIP:    str(r, fieldFromIP),
-		toIP:      str(r, fieldToIP),
-		subject:   str(r, fieldSubject),
-		status:    str(r, fieldStatus),
+		sender:    collectors.Str(r, fieldSenderAddress),
+		recipient: collectors.Str(r, fieldRecipientAddress),
+		fromIP:    collectors.Str(r, fieldFromIP),
+		toIP:      collectors.Str(r, fieldToIP),
+		subject:   collectors.Str(r, fieldSubject),
+		status:    collectors.Str(r, fieldStatus),
 	}
 	m.size, m.hasSize = r[fieldSize].(float64)
 
@@ -569,13 +569,6 @@ func severityFor(status string) telemetry.Severity {
 		return telemetry.SeverityWarn
 	}
 	return telemetry.SeverityInfo
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact name
-// ignores the "<Name>@data.type" sidecars that travel beside Received and Size.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 // factory constructs the collector for one tenant, or declines.

@@ -58,19 +58,11 @@ func (*blobCollector) Profiles() collector.ProfileSet { return collector.Profile
 func newBlobCollector(d collectors.BlobDeps) collector.SnapshotCollector {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     blobContainer,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapBlobDirectoryAudit,
 		CollectorName: name,
 	}
 	return &blobCollector{blobpipeline.NewBlobCollector(name, d.BlobInterval(), d.TenantID, cfg, d.Source, d.Store, d.Logger)}
-}
-
-// blobPrefix returns the listing prefix for a tenant's records: "tenantId=<guid>/"
-// — the tenant-level (microsoft.aadiam) diagnostic-settings layout, NOT the
-// subscription-scoped "resourceId=/…" form every Microsoft example shows, which
-// would list zero blobs and report success forever (#89).
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
 }
 
 // mapBlobDirectoryAudit turns one raw diagnostic-settings record into its OTLP
@@ -83,7 +75,7 @@ func blobPrefix(tenantID string) string {
 // at-least-once (#138), so this transport can pass a duplicate through;
 // properties.id equals the polled id, so downstream dedupe on `id` works.
 func mapBlobDirectoryAudit(rec map[string]any) (telemetry.Event, bool) {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return telemetry.Event{}, false
 	}
@@ -105,7 +97,7 @@ func mapBlobDirectoryAudit(rec map[string]any) (telemetry.Event, bool) {
 // as an instant, never string-compared (the string test lies — #135). No
 // fallback: an unparseable timestamp drops the record rather than mis-dating it.
 func blobEventTime(props map[string]any) (time.Time, bool) {
-	raw := str(props, "activityDateTime")
+	raw := collectors.Str(props, "activityDateTime")
 	if raw == "" {
 		return time.Time{}, false
 	}

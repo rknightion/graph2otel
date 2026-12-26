@@ -57,7 +57,6 @@ package agentriskdetections
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -129,27 +128,11 @@ func (c *collectorImpl) CollectWindow(
 	outcomes *recordoutcome.Recorder,
 ) (time.Time, error) {
 	watermark, err := c.LogCollector.CollectWindow(ctx, from, to, e, outcomes)
-	if err != nil && isForbidden(err) {
+	if graphclient.HasStatus(err, 403) {
 		outcomes.Cause(recordoutcome.CausePermissionDenied)
 		return from, nil
 	}
 	return watermark, err
-}
-
-// isForbidden reports whether err is a Graph 403 — the signal that this tenant
-// lacks the agent-risk feature. Matches the string form the graphclient
-// produces as well as the typed OData authorization code.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 // newCollector builds the agent risk-detections WindowCollector. Its Path is
@@ -175,36 +158,36 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // are set (omit-empty accessors), so a detection type missing an optional field
 // simply omits that attribute.
 func mapAgentRiskDetection(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	riskEventType := str(rec, "riskEventType")
-	riskLevel := str(rec, "riskLevel")
+	id := collectors.Str(rec, "id")
+	riskEventType := collectors.Str(rec, "riskEventType")
+	riskLevel := collectors.Str(rec, "riskLevel")
 
 	// agentId and identityId are the same Entra Agent ID identity id on the
 	// observed row; prefer agentId and fall back to identityId.
-	agentID := str(rec, "agentId")
+	agentID := collectors.Str(rec, "agentId")
 	if agentID == "" {
-		agentID = str(rec, "identityId")
+		agentID = collectors.Str(rec, "identityId")
 	}
 	// agentDisplayName and displayName both carried the agent's name on the
 	// observed row; prefer agentDisplayName and fall back to displayName.
-	agentName := str(rec, "agentDisplayName")
+	agentName := collectors.Str(rec, "agentDisplayName")
 	if agentName == "" {
-		agentName = str(rec, "displayName")
+		agentName = collectors.Str(rec, "displayName")
 	}
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrRiskEventType, riskEventType)
 	telemetry.SetStr(attrs, semconv.AttrRiskLevel, riskLevel)
-	telemetry.SetStr(attrs, semconv.AttrRiskState, str(rec, "riskState"))
-	telemetry.SetStr(attrs, semconv.AttrRiskDetail, str(rec, "riskDetail"))
-	telemetry.SetStr(attrs, semconv.AttrRiskEvidence, str(rec, "riskEvidence"))
-	telemetry.SetStr(attrs, semconv.AttrDetectionTimingType, str(rec, "detectionTimingType"))
-	telemetry.SetStr(attrs, semconv.AttrSource, str(rec, "source"))
-	telemetry.SetStr(attrs, semconv.AttrIdentityType, str(rec, "identityType"))
+	telemetry.SetStr(attrs, semconv.AttrRiskState, collectors.Str(rec, "riskState"))
+	telemetry.SetStr(attrs, semconv.AttrRiskDetail, collectors.Str(rec, "riskDetail"))
+	telemetry.SetStr(attrs, semconv.AttrRiskEvidence, collectors.Str(rec, "riskEvidence"))
+	telemetry.SetStr(attrs, semconv.AttrDetectionTimingType, collectors.Str(rec, "detectionTimingType"))
+	telemetry.SetStr(attrs, semconv.AttrSource, collectors.Str(rec, "source"))
+	telemetry.SetStr(attrs, semconv.AttrIdentityType, collectors.Str(rec, "identityType"))
 	telemetry.SetStr(attrs, semconv.AttrAgentId, agentID)
 	telemetry.SetStr(attrs, semconv.AttrAgentDisplayName, agentName)
-	telemetry.SetStr(attrs, semconv.AttrBlueprintId, str(rec, "blueprintId"))
+	telemetry.SetStr(attrs, semconv.AttrBlueprintId, collectors.Str(rec, "blueprintId"))
 
 	pairs := additionalinfo.Decode(rec["additionalInfo"])
 	telemetry.SetStrs(attrs, semconv.AttrMitreTechniques, pairs.MitreTechniques())
@@ -240,11 +223,6 @@ func severityFor(riskLevel string) telemetry.Severity {
 	default:
 		return telemetry.SeverityInfo
 	}
-}
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

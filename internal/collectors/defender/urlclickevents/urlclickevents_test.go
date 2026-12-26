@@ -101,7 +101,7 @@ func TestMapRecordEmitsUrlClickEvent(t *testing.T) {
 	}
 
 	// UrlChain is a plain string column on the wire (pre-serialized JSON, not a
-	// native array) — mapped verbatim via defender.Str, not re-marshaled.
+	// native array) — mapped verbatim via collectors.Str, not re-marshaled.
 	chain, _ := ev.Attrs[semconv.AttrUrlChain].(string)
 	if chain == "" {
 		t.Fatal("url_chain should be present and non-empty")

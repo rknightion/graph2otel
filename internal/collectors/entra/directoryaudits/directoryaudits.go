@@ -62,6 +62,10 @@ func (*collectorImpl) Profiles() collector.ProfileSet { return collector.Profile
 // RequiredPermissions declares the least-privilege Graph application scope.
 func (c *collectorImpl) RequiredPermissions() []string { return []string{"AuditLog.Read.All"} }
 
+// OverlapConfigurable reports that the Graph directory-audits stream honors a
+// configured steady-state overlap override (#907).
+func (*collectorImpl) OverlapConfigurable() bool { return true }
+
 // newCollector builds the directory-audits WindowCollector.
 func newCollector(d collectors.WindowDeps) *collectorImpl {
 	cfg := logpipeline.EndpointConfig{
@@ -69,6 +73,7 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 		TimeField:       "activityDateTime",
 		Flavor:          logpipeline.FlavorGeLe,
 		OrderByReliable: true, // $orderby activityDateTime asc is reliable on directoryAudits
+		Overlap:         d.OverlapFor(name),
 		Map:             mapDirectoryAudit,
 	}
 	lc := logpipeline.NewLogCollector(name, interval, lag, d.TenantID, cfg, d.Fetcher, d.Store)
@@ -81,33 +86,33 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // than a user) has no initiatedBy.user, and a record with no targetResources
 // entries carries none of the target attributes.
 func mapDirectoryAudit(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	category := str(rec, "category")
-	activityDisplayName := str(rec, "activityDisplayName")
-	result := str(rec, "result")
+	id := collectors.Str(rec, "id")
+	category := collectors.Str(rec, "category")
+	activityDisplayName := collectors.Str(rec, "activityDisplayName")
+	result := collectors.Str(rec, "result")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrCategory, category)
 	telemetry.SetStr(attrs, semconv.AttrActivityDisplayName, activityDisplayName)
 	telemetry.SetStr(attrs, semconv.AttrResult, result)
-	telemetry.SetStr(attrs, semconv.AttrResultReason, str(rec, "resultReason"))
-	telemetry.SetStr(attrs, semconv.AttrLoggedByService, str(rec, "loggedByService"))
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(rec, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrResultReason, collectors.Str(rec, "resultReason"))
+	telemetry.SetStr(attrs, semconv.AttrLoggedByService, collectors.Str(rec, "loggedByService"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(rec, "correlationId"))
 
-	if initiatedBy := nested(rec, "initiatedBy"); initiatedBy != nil {
-		if user := nested(initiatedBy, "user"); user != nil {
-			telemetry.SetStr(attrs, semconv.AttrInitiatorUserPrincipalName, str(user, "userPrincipalName"))
-			telemetry.SetStr(attrs, semconv.AttrInitiatorUserId, str(user, "id"))
+	if initiatedBy := collectors.Nested(rec, "initiatedBy"); initiatedBy != nil {
+		if user := collectors.Nested(initiatedBy, "user"); user != nil {
+			telemetry.SetStr(attrs, semconv.AttrInitiatorUserPrincipalName, collectors.Str(user, "userPrincipalName"))
+			telemetry.SetStr(attrs, semconv.AttrInitiatorUserId, collectors.Str(user, "id"))
 		}
-		if app := nested(initiatedBy, "app"); app != nil {
-			telemetry.SetStr(attrs, semconv.AttrInitiatorAppDisplayName, str(app, "displayName"))
-			telemetry.SetStr(attrs, semconv.AttrInitiatorAppId, str(app, "appId"))
+		if app := collectors.Nested(initiatedBy, "app"); app != nil {
+			telemetry.SetStr(attrs, semconv.AttrInitiatorAppDisplayName, collectors.Str(app, "displayName"))
+			telemetry.SetStr(attrs, semconv.AttrInitiatorAppId, collectors.Str(app, "appId"))
 			// appId is null on every app-initiated record this project has
 			// captured live; servicePrincipalId is the only identifier left
 			// on those records, so it is mapped as its own distinct
 			// attribute rather than folded into initiator_app_id (#168).
-			telemetry.SetStr(attrs, semconv.AttrInitiatorServicePrincipalId, str(app, "servicePrincipalId"))
+			telemetry.SetStr(attrs, semconv.AttrInitiatorServicePrincipalId, collectors.Str(app, "servicePrincipalId"))
 		}
 	}
 
@@ -121,7 +126,7 @@ func mapDirectoryAudit(rec map[string]any) (string, telemetry.Event) {
 			if !ok {
 				continue
 			}
-			if dn := str(t, "displayName"); dn != "" {
+			if dn := collectors.Str(t, "displayName"); dn != "" {
 				displayNames = append(displayNames, dn)
 			}
 			// modifiedProperties[] carries the actually-actionable detail of a
@@ -137,7 +142,7 @@ func mapDirectoryAudit(rec map[string]any) (string, telemetry.Event) {
 				if !ok {
 					continue
 				}
-				dn := str(m, "displayName")
+				dn := collectors.Str(m, "displayName")
 				if dn == "" {
 					continue
 				}
@@ -153,11 +158,11 @@ func mapDirectoryAudit(rec map[string]any) (string, telemetry.Event) {
 				switch dn {
 				case "Role.DisplayName":
 					if _, set := attrs[semconv.AttrRoleName]; !set {
-						telemetry.SetStr(attrs, semconv.AttrRoleName, unquoteAuditValue(str(m, "newValue")))
+						telemetry.SetStr(attrs, semconv.AttrRoleName, unquoteAuditValue(collectors.Str(m, "newValue")))
 					}
 				case "AppRole.Value":
 					if _, set := attrs[semconv.AttrGrantedScope]; !set {
-						telemetry.SetStr(attrs, semconv.AttrGrantedScope, unquoteAuditValue(str(m, "newValue")))
+						telemetry.SetStr(attrs, semconv.AttrGrantedScope, unquoteAuditValue(collectors.Str(m, "newValue")))
 					}
 				}
 			}
@@ -185,16 +190,6 @@ func mapDirectoryAudit(rec map[string]any) (string, telemetry.Event) {
 }
 
 // --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
-}
 
 // unquoteAuditValue strips the extra JSON-string layer Graph wraps a
 // modifiedProperty newValue in: the wire `"newValue":"\"Purview Workload
@@ -224,5 +219,6 @@ func init() {
 // Compile-time checks that the directory-audits collector satisfies every
 // interface the composition root type-asserts on.
 var (
-	_ collector.WindowCollector = (*collectorImpl)(nil)
+	_ collector.WindowCollector      = (*collectorImpl)(nil)
+	_ collectors.OverlapConfigurable = (*collectorImpl)(nil)
 )

@@ -1309,7 +1309,7 @@ func TestExcludedRecordTypeIsReportedAsAFilterBreak(t *testing.T) {
 
 // auditData arrives as a plain nested object on this transport, not the
 // doubly-JSON-encoded string entra/riskdetections' additionalInfo is. If that
-// flips, nested() returns nil and six attributes vanish at once.
+// flips, collectors.Nested() returns nil and six attributes vanish at once.
 func TestAuditDataAsAStringIsReportedAsAnInvariantBreak(t *testing.T) {
 	raw := mutateLive(t, liveQuarantineReleaseRecord, func(rec map[string]any) {
 		encoded, err := json.Marshal(rec["auditData"])

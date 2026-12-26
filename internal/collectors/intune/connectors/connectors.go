@@ -46,6 +46,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -182,7 +183,7 @@ func (c *Collector) RequiredPermissions() []string {
 // MTD, and NDES are each collected independently: a failure in one is logged
 // and joined into the returned error, but never prevents the other two from
 // emitting. All three get the same graceful-skip treatment for
-// isUnavailable errors (403/404/501): a tenant that simply hasn't configured
+// unavailable status errors (403/404/501): a tenant that simply hasn't configured
 // a given connector type (verified live — a missing Exchange connector
 // returns 501 NotSupported, not an empty list) yields no points for that
 // type and no entry in the returned error, rather than "collector failed" on
@@ -203,7 +204,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	exPoints, exAge, err := c.exchangeSnapshot(ctx, now)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404, 501) {
 			c.logger.Info("connectors: exchange connectors endpoint unavailable on this tenant; skipping exchange metrics",
 				"collector", collectorName, "error", err)
 		} else {
@@ -219,7 +220,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	mtdPoints, mtdAge, platformPoints, err := c.mtdSnapshot(ctx, now)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404, 501) {
 			c.logger.Info("connectors: mobile threat defense connectors endpoint unavailable on this tenant; skipping mtd metrics",
 				"collector", collectorName, "error", err)
 		} else {
@@ -236,7 +237,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	ndesPoints, ndesAge, err := c.ndesSnapshot(ctx, now)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404, 501) {
 			c.logger.Info("connectors: ndes connectors endpoint unavailable on this tenant; skipping NDES metrics",
 				"collector", collectorName, "error", err)
 		} else {
@@ -253,7 +254,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	amsPoints, amsAge, err := c.androidManagedStoreSnapshot(ctx, now, e)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404, 501) {
 			outcome.RecordError(c.outcomes, err)
 			if strings.Contains(err.Error(), "status 403") {
 				c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -310,7 +311,7 @@ func (c *Collector) exchangeSnapshot(ctx context.Context, now time.Time) ([]tele
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		byState[orUnknown(conn.Status)]++
+		byState[collectors.OrUnknown(conn.Status)]++
 		if !conn.LastSyncDateTime.IsZero() {
 			if age := now.Sub(conn.LastSyncDateTime).Seconds(); !haveAge || age > maxAge {
 				maxAge, haveAge = age, true
@@ -362,7 +363,7 @@ func (c *Collector) mtdSnapshot(ctx context.Context, now time.Time) ([]telemetry
 		}
 		outcome.Emitted(c.outcomes, 1)
 		instances++
-		byState[orUnknown(conn.PartnerState)]++
+		byState[collectors.OrUnknown(conn.PartnerState)]++
 		if !conn.LastHeartbeatDateTime.IsZero() {
 			if age := now.Sub(conn.LastHeartbeatDateTime).Seconds(); !haveAge || age > maxAge {
 				maxAge, haveAge = age, true
@@ -423,7 +424,7 @@ func (c *Collector) ndesSnapshot(ctx context.Context, now time.Time) ([]telemetr
 			continue
 		}
 		outcome.Emitted(c.outcomes, 1)
-		byState[orUnknown(conn.State)]++
+		byState[collectors.OrUnknown(conn.State)]++
 		if !conn.LastConnectionDateTime.IsZero() {
 			if age := now.Sub(conn.LastConnectionDateTime).Seconds(); !haveAge || age > maxAge {
 				maxAge, haveAge = age, true
@@ -464,7 +465,7 @@ type androidManagedStoreSettings struct {
 // them this is a singleton GET, not a list, so it always yields exactly one
 // state point (count 1). It also emits the one intune.connector log twin (#114)
 // carrying the per-connector detail the bounded metrics collapse away. Errors
-// are returned as-is for Collect to classify (isUnavailable vs. real).
+// are returned as-is for Collect to classify (unavailable status vs. real).
 func (c *Collector) androidManagedStoreSnapshot(ctx context.Context, now time.Time, e telemetry.Emitter) ([]telemetry.GaugePoint, *telemetry.GaugePoint, error) {
 	body, err := c.g.RawGet(ctx, c.betaURL+"/deviceManagement/androidManagedStoreAccountEnterpriseSettings")
 	if err != nil {
@@ -479,7 +480,7 @@ func (c *Collector) androidManagedStoreSnapshot(ctx context.Context, now time.Ti
 
 	points := []telemetry.GaugePoint{{
 		Value: 1,
-		Attrs: telemetry.Attrs{semconv.AttrConnectorType: connectorTypeAndroidManagedStore, semconv.AttrState: orUnknown(s.BindStatus)},
+		Attrs: telemetry.Attrs{semconv.AttrConnectorType: connectorTypeAndroidManagedStore, semconv.AttrState: collectors.OrUnknown(s.BindStatus)},
 	}}
 
 	agePoint := agePointOrNil(connectorTypeAndroidManagedStore, now.Sub(s.LastAppSyncDateTime).Seconds(), !s.LastAppSyncDateTime.IsZero())
@@ -508,7 +509,7 @@ func androidManagedStoreTwin(s androidManagedStoreSettings) telemetry.Event {
 	}
 	return telemetry.Event{
 		Name:     eventConnector,
-		Body:     fmt.Sprintf("managed google play connector: bind_status=%s last_app_sync_status=%s", orUnknown(s.BindStatus), orUnknown(s.LastAppSyncStatus)),
+		Body:     fmt.Sprintf("managed google play connector: bind_status=%s last_app_sync_status=%s", collectors.OrUnknown(s.BindStatus), collectors.OrUnknown(s.LastAppSyncStatus)),
 		Severity: sev,
 		Attrs:    attrs,
 	}
@@ -542,35 +543,11 @@ func agePointOrNil(connectorType string, age float64, have bool) *telemetry.Gaug
 	return &telemetry.GaugePoint{Value: age, Attrs: telemetry.Attrs{semconv.AttrConnectorType: connectorType}}
 }
 
-// isUnavailable reports whether err reflects the connector type simply not
-// being provisioned/licensed on this tenant, rather than a real failure: 403
-// (forbidden/unlicensed), 404 (not found), or 501 (NotSupported — verified
-// live: GET /deviceManagement/exchangeConnectors returns 501 on a tenant with
-// no Exchange connector configured, not an empty list). Applied to all three
-// connector fetches so a tenant simply missing a connector type degrades to
-// "no points for that type" instead of "collector failed" on every collection.
-// Mirrors entra/recommendations' isUnavailable, the precedent for a beta
-// collector degrading cleanly.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404") || strings.Contains(s, "status 501")
-}
-
 func classifyCollectionError(err error) recordoutcome.Cause {
-	if isUnavailable(err) {
+	if graphclient.HasStatus(err, 403, 404, 501) {
 		return recordoutcome.CauseNone
 	}
 	return recordoutcome.CauseForError(err)
-}
-
-// orUnknown maps an empty enum string to "unknown" so a missing/nullable
-// state field still yields a bounded, present bucket rather than a silently
-// dropped connector instance.
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 func init() {

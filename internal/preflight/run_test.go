@@ -162,3 +162,51 @@ func TestRun_ExportExceptionNoted(t *testing.T) {
 		t.Errorf("output missing the expected-exception note:\n%s", out.String())
 	}
 }
+
+func TestRun_OmitsHelpTextAndPrintsPointer(t *testing.T) {
+	cfg := &config.Config{Tenants: []config.TenantConfig{{TenantID: "tenant-a"}}}
+	src := fakeSource{granted: map[string][]string{"tenant-a": {"AuditLog.Read.All"}}}
+	reqs := func(string) []CollectorReq {
+		return []CollectorReq{{Name: "sign_ins", Permissions: []string{"AuditLog.Read.All"}}}
+	}
+
+	var out bytes.Buffer
+	ok, err := Run(context.Background(), RunOptions{Config: cfg, Source: src, Requirements: reqs, Out: &out})
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if !ok {
+		t.Fatalf("Run() ok = false, want true; output:\n%s", out.String())
+	}
+
+	got := out.String()
+	if !strings.Contains(got, "graph2otel check -h") {
+		t.Errorf("output missing pointer to `graph2otel check -h`:\n%s", got)
+	}
+	if strings.Contains(got, HelpText()) || strings.Contains(got, "Least-privilege notes:") {
+		t.Errorf("output unexpectedly contains HelpText():\n%s", got)
+	}
+}
+
+func TestRun_NoTenants(t *testing.T) {
+	cfg := &config.Config{}
+	var out bytes.Buffer
+	ok, err := Run(context.Background(), RunOptions{Config: cfg, Source: fakeSource{}, Out: &out})
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if !ok {
+		t.Errorf("Run() ok = false, want true for zero tenants; output:\n%s", out.String())
+	}
+
+	got := out.String()
+	if !strings.Contains(got, "No tenants configured.") {
+		t.Errorf("output missing zero-tenant summary:\n%s", got)
+	}
+	if !strings.Contains(got, "graph2otel check -h") {
+		t.Errorf("output missing pointer to `graph2otel check -h`:\n%s", got)
+	}
+	if strings.Contains(got, HelpText()) || strings.Contains(got, "Least-privilege notes:") {
+		t.Errorf("output unexpectedly contains HelpText():\n%s", got)
+	}
+}

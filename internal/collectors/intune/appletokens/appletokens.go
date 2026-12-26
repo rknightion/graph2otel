@@ -24,6 +24,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -192,7 +193,7 @@ func (c *Collector) apnsPoint(ctx context.Context, now time.Time) (telemetry.Gau
 	outcome.Emitted(c.outcomes, 1)
 	return telemetry.GaugePoint{
 		Value: days,
-		Attrs: telemetry.Attrs{semconv.AttrType: "apns", semconv.AttrState: orUnknown(cert.CertificateUploadStatus), semconv.AttrTokenName: ""},
+		Attrs: telemetry.Attrs{semconv.AttrType: "apns", semconv.AttrState: collectors.OrUnknown(cert.CertificateUploadStatus), semconv.AttrTokenName: ""},
 	}, true, nil
 }
 
@@ -222,7 +223,7 @@ func (c *Collector) vppPoints(ctx context.Context, now time.Time) ([]telemetry.G
 		outcome.Emitted(c.outcomes, 1)
 		points = append(points, telemetry.GaugePoint{
 			Value: days,
-			Attrs: telemetry.Attrs{semconv.AttrType: "vpp", semconv.AttrState: orUnknown(tok.State), semconv.AttrTokenName: tok.OrganizationName},
+			Attrs: telemetry.Attrs{semconv.AttrType: "vpp", semconv.AttrState: collectors.OrUnknown(tok.State), semconv.AttrTokenName: tok.OrganizationName},
 		})
 	}
 	return points, nil
@@ -273,7 +274,7 @@ func (c *Collector) depPoints(ctx context.Context, now time.Time) ([]telemetry.G
 // other failure is logged at Warn and returned wrapped with context so it
 // still surfaces via errors.Join for self-obs visibility.
 func (c *Collector) handleFetchErr(source string, err error) error {
-	if isUnavailable(err) {
+	if graphclient.HasStatus(err, 403, 404) {
 		outcome.RecordError(c.outcomes, err)
 		if strings.Contains(err.Error(), "status 403") {
 			c.outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -284,15 +285,6 @@ func (c *Collector) handleFetchErr(source string, err error) error {
 	}
 	c.logger.Warn("apple_tokens: "+source+" fetch failed", "collector", collectorName, "error", err)
 	return fmt.Errorf("%s: %w", source, err)
-}
-
-// isUnavailable reports whether err is a 4xx from a source being
-// unavailable/unlicensed/under-scoped on the tenant (403 forbidden, 404 not
-// found) — an expected "no data here" condition, not a failure. Mirrors the
-// entra/recommendations beta collector's classifier.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 // daysUntil parses a Graph timestamp and returns the (possibly negative)
@@ -311,13 +303,6 @@ func daysUntil(raw string, now time.Time) (days float64, ok bool) {
 		}
 	}
 	return end.Sub(now).Hours() / 24, true
-}
-
-func orUnknown(s string) string {
-	if s == "" {
-		return "unknown"
-	}
-	return s
 }
 
 var _ collector.SnapshotCollector = (*Collector)(nil)

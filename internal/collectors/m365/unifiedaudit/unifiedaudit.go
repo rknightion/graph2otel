@@ -51,7 +51,7 @@
 //     this transport, NOT the doubly-JSON-encoded string entra/riskdetections'
 //     additionalInfo is. Six attributes are read straight out of it — workload,
 //     result_status, client_ip, network_message_id, release_to, request_type — so
-//     if it ever arrives as a string, nested() returns nil and all six disappear
+//     if it ever arrives as a string, collectors.Nested() returns nil and all six disappear
 //     at once with no error anywhere.
 //
 //   - Invariant(user_field_crossing). The wire's `userId` holds the classic
@@ -308,7 +308,7 @@ func (w *watcher) check(rec map[string]any) {
 	// the counter). The engine coverage is exercised by TestMissingRecordIDIsReported.
 
 	// The include-list is what keeps this collector off the tenant's firehose.
-	if rt := str(rec, "auditLogRecordType"); excludedRecordTypes.Has(rt) {
+	if rt := collectors.Str(rec, "auditLogRecordType"); excludedRecordTypes.Has(rt) {
 		w.r.Invariant(e, ruleRecordTypeFilter,
 			"record type "+rt+" came back from a query that did not ask for it — recordTypeFilters is no longer filtering server-side, and this collector is ingesting record types it deliberately excludes")
 	}
@@ -326,12 +326,12 @@ func (w *watcher) check(rec map[string]any) {
 	// classic O365 field names live inside auditData, so a record proves or
 	// disproves the crossing by itself. Only compared when both sides are
 	// populated — an absent side is the normal case, not a break.
-	if data := nested(rec, "auditData"); data != nil {
-		if classic, top := str(data, "UserKey"), str(rec, "userId"); classic != "" && top != "" && classic != top {
+	if data := collectors.Nested(rec, "auditData"); data != nil {
+		if classic, top := collectors.Str(data, "UserKey"), collectors.Str(rec, "userId"); classic != "" && top != "" && classic != top {
 			w.r.Invariant(e, ruleUserFieldCrossing,
 				"the envelope's userId no longer holds auditData.UserKey — user_key is mapped from that crossing (#151)")
 		}
-		if classic, top := str(data, "UserId"), str(rec, "userPrincipalName"); classic != "" && top != "" && classic != top {
+		if classic, top := collectors.Str(data, "UserId"), collectors.Str(rec, "userPrincipalName"); classic != "" && top != "" && classic != top {
 			w.r.Invariant(e, ruleUserFieldCrossing,
 				"the envelope's userPrincipalName no longer holds auditData.UserId — user_id is mapped from that crossing (#151)")
 		}
@@ -397,17 +397,17 @@ func buildRequest(from, to time.Time) ([]byte, error) {
 // why, unlike additionalInfo on entra/riskdetections, auditData needs no
 // second JSON decode here.
 func mapRecord(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	operation := str(rec, "operation")
-	recordType := str(rec, "auditLogRecordType")
-	service := str(rec, "service")
+	id := collectors.Str(rec, "id")
+	operation := collectors.Str(rec, "operation")
+	recordType := collectors.Str(rec, "auditLogRecordType")
+	service := collectors.Str(rec, "service")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrOperation, operation)
 	telemetry.SetStr(attrs, semconv.AttrRecordType, recordType)
 	telemetry.SetStr(attrs, semconv.AttrService, service)
-	telemetry.SetStr(attrs, semconv.AttrUserType, str(rec, "userType"))
+	telemetry.SetStr(attrs, semconv.AttrUserType, collectors.Str(rec, "userType"))
 	// The two user fields are CROSSED between wire and attribute — NOT a typo,
 	// and the single most counter-intuitive pair of lines in this package:
 	//
@@ -434,14 +434,14 @@ func mapRecord(rec map[string]any) (string, telemetry.Event) {
 	// Available", "ServicePrincipal_<guid>", display names make up the rest), so
 	// that name was false on the rest. Do not re-add it alongside `user_id`:
 	// two attributes from one field, identical by construction, is #151 exactly.
-	telemetry.SetStr(attrs, semconv.AttrUserKey, str(rec, "userId"))
-	telemetry.SetStr(attrs, semconv.AttrUserId, str(rec, "userPrincipalName"))
-	telemetry.SetStr(attrs, semconv.AttrObjectId, str(rec, "objectId"))
+	telemetry.SetStr(attrs, semconv.AttrUserKey, collectors.Str(rec, "userId"))
+	telemetry.SetStr(attrs, semconv.AttrUserId, collectors.Str(rec, "userPrincipalName"))
+	telemetry.SetStr(attrs, semconv.AttrObjectId, collectors.Str(rec, "objectId"))
 
 	sev := telemetry.SeverityInfo
-	if data := nested(rec, "auditData"); data != nil {
-		telemetry.SetStr(attrs, semconv.AttrWorkload, str(data, "Workload"))
-		result := str(data, "ResultStatus")
+	if data := collectors.Nested(rec, "auditData"); data != nil {
+		telemetry.SetStr(attrs, semconv.AttrWorkload, collectors.Str(data, "Workload"))
+		result := collectors.Str(data, "ResultStatus")
 		telemetry.SetStr(attrs, semconv.AttrResultStatus, result)
 		if result == "Failed" || result == "Failure" {
 			sev = telemetry.SeverityWarn
@@ -453,7 +453,7 @@ func mapRecord(rec map[string]any) (string, telemetry.Event) {
 		// is NOT a doubly-JSON-encoded string on this transport — it arrives
 		// as a plain nested object, same as Workload/ResultStatus above), so
 		// no second json.Unmarshal is needed to reach it.
-		telemetry.SetStr(attrs, semconv.AttrClientIp, str(data, "ClientIP"))
+		telemetry.SetStr(attrs, semconv.AttrClientIp, collectors.Str(data, "ClientIP"))
 		// The quarantine record types' payload (#233), present only on those
 		// records — SetStr/SetNum omit an absent value, so no record-type branch
 		// is needed here (and a `recordType == "Quarantine"` guard would be both
@@ -469,14 +469,14 @@ func mapRecord(rec map[string]any) (string, telemetry.Event) {
 		// member list for it, so it is emitted as the raw number rather than a
 		// guessed label. Do not invent a mapping — a wrong label is worse than a
 		// number a reader can look up once the enum is known.
-		telemetry.SetStr(attrs, semconv.AttrNetworkMessageId, str(data, "NetworkMessageId"))
-		telemetry.SetStr(attrs, semconv.AttrReleaseTo, str(data, "ReleaseTo"))
+		telemetry.SetStr(attrs, semconv.AttrNetworkMessageId, collectors.Str(data, "NetworkMessageId"))
+		telemetry.SetStr(attrs, semconv.AttrReleaseTo, collectors.Str(data, "ReleaseTo"))
 		telemetry.SetNum(attrs, semconv.AttrRequestType, data, "RequestType")
 	}
 
 	return id, telemetry.Event{
 		Name:     eventName,
-		Body:     auditBody(operation, service, str(rec, "userPrincipalName")),
+		Body:     auditBody(operation, service, collectors.Str(rec, "userPrincipalName")),
 		Severity: sev,
 		Attrs:    attrs,
 	}
@@ -519,18 +519,6 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 	}
 	jc := jobpipeline.NewJobCollector(name, interval, lag, d.TenantID, cfg, d.JobClient, d.Store)
 	return &collectorImpl{JobCollector: jc, watch: w}
-}
-
-// --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
 }
 
 func init() {

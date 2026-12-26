@@ -13,7 +13,10 @@ import (
 // throttling limits (none of these workloads reliably send Retry-After, so a
 // proactive client-side gate is the only backstop):
 //
-//   - reporting:      5 requests / 10s per app per tenant.
+//   - reporting:      5 requests / 10s per app per tenant documented; paced at
+//     5 / 10.5s (one per 2.1s) with burst 1 (#1152). A token bucket with burst
+//     5 admits 9 requests in 8s after idle and exact 2.0s spacing leaves zero
+//     margin for arrival jitter against a 5-in-10s sliding window.
 //   - identity-protection: 1 request / second per TENANT, across ALL apps —
 //     see the keying note on WorkloadLimiter below.
 //   - directory:      coarse defensive backstop only (~50 / 10s per tenant);
@@ -29,6 +32,9 @@ import (
 //     of firing 48 back to back. Half is a safety margin, not a measured
 //     ceiling; exportjob's concurrency cap (3 jobs) is the primary burst control,
 //     and graph2otel.throttle.count{workload="intune-export"} is the check.
+//   - teams: 15 requests / second, burst 15 — half Microsoft's documented
+//     30 req/s per app per tenant limit for GET /teams/{id} (documented
+//     figure, not measured live; #1036).
 //   - teams-phone: Microsoft documents 200/min per app per tenant and
 //     50/min per collection. A shared 50/min bucket with a burst of one
 //     keeps either collection below both limits, including page requests.
@@ -50,12 +56,13 @@ var workloadRates = map[Workload]struct {
 	burst    int
 	adaptive *adaptiveSpec
 }{
-	WorkloadReporting:        {every: rate.Every(10 * time.Second / 5), burst: 5},
+	WorkloadReporting:        {every: rate.Every(10500 * time.Millisecond / 5), burst: 1},
 	WorkloadIPC:              {every: rate.Every(time.Second), burst: 1},
 	WorkloadDirectory:        {every: rate.Every(10 * time.Second / 50), burst: 50},
 	WorkloadIntuneGeneral:    {every: rate.Every(20 * time.Second / 1000), burst: 1000},
 	WorkloadIntuneDevices:    {every: rate.Every(20 * time.Second / 2000), burst: 2000},
 	WorkloadIntuneExport:     {every: rate.Every(time.Minute / 24), burst: 4, adaptive: &intuneExportAdaptive},
+	WorkloadTeams:            {every: rate.Limit(15), burst: 15},
 	WorkloadTeamsPhone:       {every: rate.Every(time.Minute / 50), burst: 1},
 	WorkloadTeamsCallRecords: {every: rate.Every(20 * time.Second / 30), burst: 1},
 }

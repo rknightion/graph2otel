@@ -492,31 +492,6 @@ func (c *Collector) namedLocationPoints(raw []json.RawMessage, e telemetry.Emitt
 	return points
 }
 
-// capStrings returns at most max entries from items (the first max, in
-// order) plus whether truncation happened. Called by setCappedStrs below for
-// every array attribute this collector emits; see maxArrayAttr.
-func capStrings(items []string, max int) (capped []string, truncated bool) {
-	if len(items) <= max {
-		return items, false
-	}
-	return items[:max], true
-}
-
-// setCappedStrs sets attrs[key] to a maxArrayAttr-bounded copy of items when
-// non-empty (an empty slice omits the attribute, same convention as
-// telemetry.SetStrs), and reports whether it had to truncate — callers OR
-// this into a per-record "did anything on this record get capped" flag
-// (semconv.AttrArraysTruncated) rather than emitting a companion
-// "<field>_truncated" flag per array.
-func setCappedStrs(attrs telemetry.Attrs, key string, items []string) (truncated bool) {
-	if len(items) == 0 {
-		return false
-	}
-	capped, truncated := capStrings(items, maxArrayAttr)
-	attrs[key] = capped
-	return truncated
-}
-
 // displayOfPolicy picks the most human-readable identifier a policy carries,
 // falling back to its id — same pattern as entra/risk's displayOf.
 func displayOfPolicy(p conditionalAccessPolicy) string {
@@ -545,20 +520,20 @@ func policyLogEvent(p conditionalAccessPolicy) telemetry.Event {
 
 	var truncated bool
 	if p.Conditions != nil {
-		truncated = setCappedStrs(attrs, semconv.AttrClientAppTypes, p.Conditions.ClientAppTypes) || truncated
-		truncated = setCappedStrs(attrs, semconv.AttrSignInRiskLevels, p.Conditions.SignInRiskLevels) || truncated
-		truncated = setCappedStrs(attrs, semconv.AttrUserRiskLevels, p.Conditions.UserRiskLevels) || truncated
+		truncated = telemetry.SetCappedStrs(attrs, semconv.AttrClientAppTypes, p.Conditions.ClientAppTypes, maxArrayAttr) || truncated
+		truncated = telemetry.SetCappedStrs(attrs, semconv.AttrSignInRiskLevels, p.Conditions.SignInRiskLevels, maxArrayAttr) || truncated
+		truncated = telemetry.SetCappedStrs(attrs, semconv.AttrUserRiskLevels, p.Conditions.UserRiskLevels, maxArrayAttr) || truncated
 		if p.Conditions.Users != nil {
-			truncated = setCappedStrs(attrs, semconv.AttrIncludeUsers, p.Conditions.Users.IncludeUsers) || truncated
-			truncated = setCappedStrs(attrs, semconv.AttrExcludeUsers, p.Conditions.Users.ExcludeUsers) || truncated
-			truncated = setCappedStrs(attrs, semconv.AttrIncludeGroups, p.Conditions.Users.IncludeGroups) || truncated
-			truncated = setCappedStrs(attrs, semconv.AttrExcludeGroups, p.Conditions.Users.ExcludeGroups) || truncated
-			truncated = setCappedStrs(attrs, semconv.AttrIncludeRoles, p.Conditions.Users.IncludeRoles) || truncated
-			truncated = setCappedStrs(attrs, semconv.AttrExcludeRoles, p.Conditions.Users.ExcludeRoles) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrIncludeUsers, p.Conditions.Users.IncludeUsers, maxArrayAttr) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrExcludeUsers, p.Conditions.Users.ExcludeUsers, maxArrayAttr) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrIncludeGroups, p.Conditions.Users.IncludeGroups, maxArrayAttr) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrExcludeGroups, p.Conditions.Users.ExcludeGroups, maxArrayAttr) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrIncludeRoles, p.Conditions.Users.IncludeRoles, maxArrayAttr) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrExcludeRoles, p.Conditions.Users.ExcludeRoles, maxArrayAttr) || truncated
 		}
 		if p.Conditions.Locations != nil {
-			truncated = setCappedStrs(attrs, semconv.AttrIncludeLocations, p.Conditions.Locations.IncludeLocations) || truncated
-			truncated = setCappedStrs(attrs, semconv.AttrExcludeLocations, p.Conditions.Locations.ExcludeLocations) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrIncludeLocations, p.Conditions.Locations.IncludeLocations, maxArrayAttr) || truncated
+			truncated = telemetry.SetCappedStrs(attrs, semconv.AttrExcludeLocations, p.Conditions.Locations.ExcludeLocations, maxArrayAttr) || truncated
 		}
 	}
 
@@ -571,7 +546,7 @@ func policyLogEvent(p conditionalAccessPolicy) telemetry.Event {
 	attrs[semconv.AttrHasGrantControls] = p.GrantControls != nil
 	if p.GrantControls != nil {
 		telemetry.SetStr(attrs, semconv.AttrGrantControlsOperator, p.GrantControls.Operator)
-		truncated = setCappedStrs(attrs, semconv.AttrBuiltInControls, p.GrantControls.BuiltInControls) || truncated
+		truncated = telemetry.SetCappedStrs(attrs, semconv.AttrBuiltInControls, p.GrantControls.BuiltInControls, maxArrayAttr) || truncated
 		if p.GrantControls.AuthenticationStrength != nil {
 			telemetry.SetStr(attrs, semconv.AttrAuthenticationStrengthDisplayName, p.GrantControls.AuthenticationStrength.DisplayName)
 		}
@@ -641,11 +616,11 @@ func namedLocationLogEvent(l namedLocation, typ string) telemetry.Event {
 				v6 = append(v6, r.Address)
 			}
 		}
-		truncated = setCappedStrs(attrs, semconv.AttrIPv4CidrRanges, v4) || truncated
-		truncated = setCappedStrs(attrs, semconv.AttrIPv6CidrRanges, v6) || truncated
+		truncated = telemetry.SetCappedStrs(attrs, semconv.AttrIPv4CidrRanges, v4, maxArrayAttr) || truncated
+		truncated = telemetry.SetCappedStrs(attrs, semconv.AttrIPv6CidrRanges, v6, maxArrayAttr) || truncated
 	}
 
-	truncated = setCappedStrs(attrs, semconv.AttrCountries, l.CountriesAndRegions) || truncated
+	truncated = telemetry.SetCappedStrs(attrs, semconv.AttrCountries, l.CountriesAndRegions, maxArrayAttr) || truncated
 	telemetry.SetStr(attrs, semconv.AttrCountryLookupMethod, l.CountryLookupMethod)
 	if l.IncludeUnknownCountriesAndRegions != nil {
 		attrs[semconv.AttrIncludeUnknownCountriesAndRegions] = *l.IncludeUnknownCountriesAndRegions

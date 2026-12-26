@@ -68,7 +68,6 @@ func TestIntuneExportLimiterConvergesBelowServerCeiling(t *testing.T) {
 	rt := &rateLimitTransport{
 		next:     srv,
 		limiter:  NewWorkloadLimiter(),
-		backoff:  &Backoff{Base: time.Millisecond, Max: time.Millisecond},
 		tenantID: "tenant-a",
 	}
 
@@ -218,7 +217,7 @@ func TestOtherWorkloadsAreNotAdaptive(t *testing.T) {
 func TestEffectiveRateGaugePublishedForIntuneExportOnly(t *testing.T) {
 	rec := telemetrytest.New()
 	srv := &ceilingServer{gap: time.Hour} // first request ok, then 429
-	rt := &rateLimitTransport{next: srv, limiter: NewWorkloadLimiter(), backoff: &Backoff{Base: time.Millisecond, Max: time.Millisecond}, tenantID: "tenant-a", emitter: rec.Emitter()}
+	rt := &rateLimitTransport{next: srv, limiter: NewWorkloadLimiter(), tenantID: "tenant-a", emitter: rec.Emitter()}
 	do := func(path string) {
 		req, _ := http.NewRequest(http.MethodGet, "https://graph.example/v1.0"+path, nil)
 		resp, err := rt.RoundTrip(req)
@@ -299,7 +298,6 @@ func TestConcurrent429BurstHalvesOnce(t *testing.T) {
 	rt := &rateLimitTransport{
 		next:     &statusServer{delay: 10 * time.Millisecond, next: func() int { return http.StatusTooManyRequests }},
 		limiter:  NewWorkloadLimiter(),
-		backoff:  &Backoff{Base: time.Millisecond, Max: time.Millisecond},
 		tenantID: "tenant-a",
 	}
 	var wg sync.WaitGroup
@@ -321,7 +319,6 @@ func newFakeClockTransport(t *testing.T, status *int, rec *telemetrytest.Recorde
 	rt := &rateLimitTransport{
 		next:     &statusServer{next: func() int { return *status }},
 		limiter:  l,
-		backoff:  &Backoff{Base: time.Millisecond, Max: time.Millisecond},
 		tenantID: "tenant-a",
 		emitter:  rec.Emitter(),
 	}

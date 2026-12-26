@@ -256,7 +256,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	// (info, not a failure or a 15-min WARN loop), the same way the log collectors
 	// treat a missing scope.
 	if err := c.collectHalf(ctx, e, spsHalf, nil, outcomes); err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping risky service principals: endpoint returned 403 (likely no Workload Identities Premium on this tenant)",
 				"collector", collectorName, "error", graphclient.FormatODataError(err))
@@ -268,24 +268,6 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 
 	return errors.Join(errs...)
-}
-
-// isForbidden reports whether err is a Graph 403 — the signal that this tenant
-// may not use the endpoint (no Workload Identities Premium), which is a graceful
-// skip rather than a collection failure. The raw-REST path embeds the status in
-// the error string ("status 403"); the typed SDK path surfaces an OData error
-// coded "Authorization_RequestDenied".
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 // collectHalf pages one of the two current-risk endpoints and emits BOTH sides

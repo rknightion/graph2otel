@@ -318,7 +318,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		})
 	}
 	e.GaugeSnapshot(metricAssignments, unitAssignment,
-		"Standing FullAccess/SendAs mailbox delegation assignments this poll examined, bucketed by kind (full_access|send_as), trustee_kind (self|delegated) and is_inherited (true|false|unknown). trustee_kind=self is the implicit NT AUTHORITY\\SELF permission present on every mailbox, counted here but never given a log twin — see the package doc. Mailbox and trustee identity are never labels (#112); see the m365.mailbox_delegation log twin for those.",
+		"Standing FullAccess/SendAs mailbox delegation assignments this poll examined, bucketed by kind (full_access|send_as), trustee_kind (self|delegated) and is_inherited (true|false|unknown). trustee_kind=self is the implicit NT AUTHORITY\\SELF permission present on every mailbox, counted here but never given a log twin — see the package doc. Mailbox and trustee identity are never labels; see the m365.mailbox_delegation log twin for those.",
 		points)
 
 	if fetched > 0 || mapped > 0 || filtered > 0 || errored > 0 {
@@ -342,8 +342,8 @@ func (c *Collector) classifyFullAccess(e telemetry.Emitter, mb exofanout.Mailbox
 		return 0, 1, 0
 	}
 
-	trustee := str(r, fieldMailboxPermUser)
-	sid := str(r, fieldMailboxPermUserSid)
+	trustee := collectors.Str(r, fieldMailboxPermUser)
+	sid := collectors.Str(r, fieldMailboxPermUserSid)
 	self := isSelfTrustee(sid, trustee)
 	inheritedPtr := boolPtr(r, fieldMailboxPermIsInherited)
 	denyPtr := boolPtr(r, fieldMailboxPermDeny)
@@ -368,8 +368,8 @@ func (c *Collector) classifySendAs(e telemetry.Emitter, mb exofanout.Mailbox, r 
 		return 0, 1, 0
 	}
 
-	trustee := str(r, fieldRecipientPermTrustee)
-	sid := str(r, fieldRecipientPermTrusteeSid)
+	trustee := collectors.Str(r, fieldRecipientPermTrustee)
+	sid := collectors.Str(r, fieldRecipientPermTrusteeSid)
 	self := isSelfTrustee(sid, trustee)
 	// Get-RecipientPermission carries no IsInherited field, live-measured —
 	// nil here is what buckets to "unknown" rather than a fabricated false.
@@ -382,7 +382,7 @@ func (c *Collector) classifySendAs(e telemetry.Emitter, mb exofanout.Mailbox, r 
 		return 0, 1, 0
 	}
 
-	accessControlType := str(r, fieldRecipientPermAccessControlType)
+	accessControlType := collectors.Str(r, fieldRecipientPermAccessControlType)
 	e.LogEvent(delegationTwin(kindSendAs, mb.PrimarySmtpAddress, trustee, sid, rights, nil, accessControlType))
 	return 1, 0, 1
 }
@@ -484,13 +484,6 @@ func boolPtr(m map[string]any, key string) *bool {
 		return nil
 	}
 	return &b
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact
-// name ignores the "<Name>@data.type"/"@odata.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

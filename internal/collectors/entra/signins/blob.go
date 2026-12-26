@@ -164,7 +164,7 @@ func (c *blobCollectorImpl) ConflictsWith() []string { return c.conflicts }
 func newBlobCollector(s blobSpec, d collectors.BlobDeps) *blobCollectorImpl {
 	cfg := blobpipeline.ContainerConfig{
 		Container:     s.container,
-		Prefix:        blobPrefix(d.TenantID),
+		Prefix:        blobpipeline.TenantPrefix(d.TenantID),
 		Map:           mapBlobSignIn,
 		CollectorName: s.name,
 		// exclude_self (#154): a sign-in record carries the signing-in app's appId,
@@ -191,16 +191,6 @@ func newBlobCollector(s blobSpec, d collectors.BlobDeps) *blobCollectorImpl {
 	}
 }
 
-// blobPrefix returns the listing prefix for a tenant's records: "tenantId=<guid>/".
-//
-// NOT the documented "resourceId=/tenants/<guid>/providers/microsoft.aadiam/…"
-// form — every published Microsoft example is subscription-scoped, while these
-// are tenant-level (microsoft.aadiam) settings. Coding to the docs produces a
-// collector that lists zero blobs and reports success forever (#89).
-func blobPrefix(tenantID string) string {
-	return "tenantId=" + tenantID + "/"
-}
-
 // mapBlobSignIn turns one raw diagnostic-settings record into its OTLP log
 // Event: unwrap the envelope, hand the inner object to the canonical mapper,
 // and fix the timestamp the envelope would get wrong.
@@ -223,7 +213,7 @@ func blobPrefix(tenantID string) string {
 // properties.id equals the polled signIn.id, so both the blob duplicates and any
 // polled/blob overlap are dedupe-able downstream on the `id` attribute today.
 func mapBlobSignIn(rec map[string]any) (telemetry.Event, bool) {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return telemetry.Event{}, false
 	}
@@ -258,20 +248,20 @@ func mapBlobSignIn(rec map[string]any) (telemetry.Event, bool) {
 // empty values) so every point carries the same four keys and series shape
 // never depends on which fields a particular sign-in happened to populate.
 func deriveSignin(rec map[string]any, _ telemetry.Event) []blobpipeline.MetricPoint {
-	props := nested(rec, "properties")
+	props := collectors.Nested(rec, "properties")
 	if props == nil {
 		return nil
 	}
 	attrs := telemetry.Attrs{}
 	attrs[semconv.AttrResult] = signinResult(props)
-	attrs[semconv.AttrConditionalAccessStatus] = str(props, "conditionalAccessStatus")
-	attrs[semconv.AttrRiskLevelDuringSignIn] = str(props, "riskLevelDuringSignIn")
-	attrs[semconv.AttrClientAppUsed] = str(props, "clientAppUsed")
+	attrs[semconv.AttrConditionalAccessStatus] = collectors.Str(props, "conditionalAccessStatus")
+	attrs[semconv.AttrRiskLevelDuringSignIn] = collectors.Str(props, "riskLevelDuringSignIn")
+	attrs[semconv.AttrClientAppUsed] = collectors.Str(props, "clientAppUsed")
 	return []blobpipeline.MetricPoint{{
 		Name:  "entra.signin.count",
 		Kind:  blobpipeline.MetricCounter,
 		Unit:  "{signin}",
-		Desc:  "Sign-ins against the tenant, by result, conditional access status, risk level, and client app used (#187).",
+		Desc:  "Sign-ins against the tenant, by result, conditional access status, risk level, and client app used.",
 		Value: 1,
 		Attrs: attrs,
 	}}
@@ -284,7 +274,7 @@ func deriveSignin(rec map[string]any, _ telemetry.Event) []blobpipeline.MetricPo
 // carried onto the metric — it is per-failure-reason detail, unbounded across
 // a tenant's history, and stays log-only via status_error_code.
 func signinResult(props map[string]any) string {
-	st := nested(props, "status")
+	st := collectors.Nested(props, "status")
 	if st == nil {
 		return "success"
 	}
@@ -301,7 +291,7 @@ func signinResult(props map[string]any) string {
 // with the exclude_self filter (#154) so the filter compares the field that
 // actually ships, never a divergent one.
 func blobSelfAppID(rec map[string]any) string {
-	return str(nested(rec, "properties"), "appId")
+	return collectors.Str(collectors.Nested(rec, "properties"), "appId")
 }
 
 // blobEventTime resolves the sign-in's real event time from
@@ -323,7 +313,7 @@ func blobSelfAppID(rec map[string]any) string {
 // are byte-identical. The envelope is not consistent across categories, so this
 // rule is per-category and cannot be hoisted into a shared helper.
 func blobEventTime(props map[string]any) (time.Time, bool) {
-	raw := str(props, "createdDateTime")
+	raw := collectors.Str(props, "createdDateTime")
 	if raw == "" {
 		return time.Time{}, false
 	}

@@ -93,17 +93,28 @@ Compose defaults are not capacity claims.
   poll rate. See [per-collector overrides](configuration.md#per-collector-overrides-tenant-beats-global).
 - **Cold start, maximum window and overlap:** `backfill.initial_lookback`
   chooses how far back to start **only when there is no checkpoint**. Keep it
-  within source retention and the backend's accepted event age. On restart, a
-  window poller resumes from its watermark minus `Overlap` and uses its saved
-  seen IDs to avoid re-emitting known records. Overlap catches late events at
-  the cost of repeat page reads and checkpoint space. `MaxWindow` caps the
-  time range the scheduler advances in one tick; a long gap takes several
-  ticks. Client-sorted collectors buffer a whole query window, while ordered
-  collectors can stream pages but still retain dedupe state. **`MaxWindow` and
-  `Overlap` are collector settings in code, not YAML or environment knobs.**
-  Changing cadence or initial lookback does not change either one. Preserve
-  `checkpoint_dir` on a persistent volume (`persistence.enabled=true` on Helm)
-  so restarts do not launch fresh backfills.
+  within source retention and the backend's accepted event age. After a
+  checkpoint exists, a window poller resumes from its watermark minus `Overlap`
+  and uses its saved seen IDs to avoid re-emitting known records. Overlap
+  catches late events at the cost of repeat page reads and checkpoint space.
+  `MaxWindow` caps the time range the scheduler advances in one tick; a long
+  gap takes several ticks. Client-sorted collectors buffer a whole query
+  window, while ordered collectors can stream pages but still retain dedupe
+  state. The default overlap stays `2h` for every window collector. For the
+  four `entra.signins.*` Graph collectors (`entra.signins.interactive`,
+  `entra.signins.non_interactive`, `entra.signins.service_principal`,
+  `entra.signins.managed_identity`) and `entra.directory_audits`, you can opt
+  into a custom `overlap` between `1m` and `24h` under
+  `collectors.<name>.overlap`, `tenants[].collectors.<name>.overlap`, or
+  `G2O_COLLECTORS__<NAME>__OVERLAP`. With `overlap: 5m` on the default
+  five-minute cadence, each steady-state tick reads about 25 minutes and
+  catches records up to about 35 minutes late; later records are missed without
+  an error. Raising `overlap` again later can re-emit some records once,
+  because older seen IDs were already evicted under the shorter window. Other
+  collectors do not accept `overlap`, and `MaxWindow` remains a collector
+  setting in code. Preserve `checkpoint_dir` on a persistent volume
+  (`persistence.enabled=true` on Helm) so restarts do not launch fresh
+  backfills.
 - **Metric series:** `cardinality.per_metric_limit` and
   `cardinality.global_limit` are process-wide guardrails. Watch for
   [cardinality clipping](signals.md#cardinality-limiting-what-gets-clipped-and-how-you-know)

@@ -499,7 +499,7 @@ func (c *Collector) emitApp(e telemetry.Emitter, app discoveredApp, s uploadedSt
 	}
 	telemetry.SetStrs(attrs, semconv.AttrTags, app.Tags)
 
-	capped, truncated := capStrings(app.Domains, maxDomains)
+	capped, truncated := collectors.TruncateSlice(app.Domains, maxDomains)
 	telemetry.SetStrs(attrs, semconv.AttrDomains, capped)
 	if len(app.Domains) > 0 {
 		attrs[semconv.AttrDomainCount] = float64(len(app.Domains))
@@ -566,18 +566,6 @@ func streamTwin(s uploadedStream, appsDiscovered int, truncated bool) telemetry.
 		Severity: telemetry.SeverityInfo,
 		Attrs:    attrs,
 	}
-}
-
-// capStrings caps vals at max, reporting whether it had to. Never mutates
-// vals — the returned slice on the truncated path is a fresh subslice header,
-// matching the identical helper in authmethodspolicy/authstrength/etc (this
-// codebase's convention is a local copy per package, not a shared exported
-// helper).
-func capStrings(vals []string, max int) (out []string, truncated bool) {
-	if len(vals) > max {
-		return vals[:max:max], true
-	}
-	return vals, false
 }
 
 func init() {

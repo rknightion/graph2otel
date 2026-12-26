@@ -161,8 +161,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	counts := map[gaugeKey]int64{}
 	for _, r := range recs {
 		counts[gaugeKey{
-			enabled: strconv.FormatBool(boolVal(r, "Enabled")),
-			status:  str(r, "Status"),
+			enabled: strconv.FormatBool(collectors.Bool(r, "Enabled")),
+			status:  collectors.Str(r, "Status"),
 		}]++
 		e.LogEvent(logTwin(r))
 		outcomes.Add(recordoutcome.OutcomeMapped, 1)
@@ -225,7 +225,7 @@ var dkimBoolFields = []struct{ attr, src string }{
 func logTwin(r map[string]any) telemetry.Event {
 	attrs := telemetry.Attrs{}
 	for _, f := range dkimStrFields {
-		telemetry.SetStr(attrs, f.attr, str(r, f.src))
+		telemetry.SetStr(attrs, f.attr, collectors.Str(r, f.src))
 	}
 	for _, f := range dkimNumFields {
 		telemetry.SetNum(attrs, f.attr, r, f.src)
@@ -236,8 +236,8 @@ func logTwin(r map[string]any) telemetry.Event {
 		}
 	}
 
-	enabled := boolVal(r, "Enabled")
-	status := str(r, "Status")
+	enabled := collectors.Bool(r, "Enabled")
+	status := collectors.Str(r, "Status")
 	sev := telemetry.SeverityInfo
 	if enabled && status != statusValid {
 		// Signing is on but the selector configuration is not valid: mail is going
@@ -255,7 +255,7 @@ func logTwin(r map[string]any) telemetry.Event {
 
 // body builds a short human-readable summary line for one domain's DKIM state.
 func body(r map[string]any, enabled bool, status string) string {
-	domain := str(r, "Domain")
+	domain := collectors.Str(r, "Domain")
 	if domain == "" {
 		domain = "unknown domain"
 	}
@@ -263,20 +263,6 @@ func body(r map[string]any, enabled bool, status string) string {
 		return fmt.Sprintf("DKIM signing disabled for %s (status %s)", domain, status)
 	}
 	return fmt.Sprintf("DKIM signing enabled for %s: status %s", domain, status)
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
-// str reads a string column, "" when absent or non-string. The adminapi
-// decorates several columns with sidecar "<Name>@data.type" / "<Name>@odata.type"
-// keys; reading by exact name ignores them.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

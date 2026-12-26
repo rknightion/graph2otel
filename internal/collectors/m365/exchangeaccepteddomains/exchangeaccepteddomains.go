@@ -65,6 +65,7 @@ package exchangeaccepteddomains
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -176,8 +177,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	counts := map[bucketKey]float64{}
 	for _, r := range recs {
 		key := bucketKey{
-			domainType: str(r, fieldDomainType),
-			isDefault:  boolStr(boolVal(r, fieldDefault)),
+			domainType: collectors.Str(r, fieldDomainType),
+			isDefault:  strconv.FormatBool(collectors.Bool(r, fieldDefault)),
 		}
 		counts[key]++
 		e.LogEvent(domainTwin(r))
@@ -194,7 +195,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	}
 
 	e.GaugeSnapshot(metricDomains, unitDomain,
-		"Exchange Online accepted domains by domain type and whether each is the tenant's default domain. domain_type and is_default_domain are both bounded by the API (a small enum and a strict boolean); the domain NAME itself lives on the m365.exchange_accepted_domain log twin only, never here (#112).",
+		"Exchange Online accepted domains by domain type and whether each is the tenant's default domain. domain_type and is_default_domain are both bounded by the API (a small enum and a strict boolean); the domain NAME itself lives on the m365.exchange_accepted_domain log twin only, never here.",
 		points)
 	return nil
 }
@@ -204,61 +205,37 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // misconfiguration — so every twin this collector emits carries Info
 // severity regardless of DomainType. See the package doc.
 func domainTwin(r map[string]any) telemetry.Event {
-	domain := str(r, fieldDomainName)
-	domainType := str(r, fieldDomainType)
+	domain := collectors.Str(r, fieldDomainName)
+	domainType := collectors.Str(r, fieldDomainType)
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrDomain, domain)
-	telemetry.SetStr(attrs, semconv.AttrName, str(r, fieldName))
+	telemetry.SetStr(attrs, semconv.AttrName, collectors.Str(r, fieldName))
 	telemetry.SetStr(attrs, semconv.AttrDomainType, domainType)
-	telemetry.SetBool(attrs, semconv.AttrIsDefaultDomain, boolVal(r, fieldDefault))
-	telemetry.SetBool(attrs, semconv.AttrIsInitialDomain, boolVal(r, fieldInitialDomain))
-	telemetry.SetBool(attrs, semconv.AttrMatchSubdomains, boolVal(r, fieldMatchSubDomains))
-	telemetry.SetStr(attrs, semconv.AttrSmtpDaneStatus, str(r, fieldSmtpDaneStatus))
-	telemetry.SetStr(attrs, semconv.AttrAuthenticationType, str(r, fieldAuthenticationType))
-	telemetry.SetBool(attrs, semconv.AttrExternallyManaged, boolVal(r, fieldExternallyManaged))
-	telemetry.SetBool(attrs, semconv.AttrPendingRemoval, boolVal(r, fieldPendingRemoval))
-	telemetry.SetBool(attrs, semconv.AttrPendingCompletion, boolVal(r, fieldPendingCompletion))
-	telemetry.SetBool(attrs, semconv.AttrOutboundOnly, boolVal(r, fieldOutboundOnly))
-	telemetry.SetBool(attrs, semconv.AttrEmailOnly, boolVal(r, fieldEmailOnly))
-	telemetry.SetBool(attrs, semconv.AttrAddressBookEnabled, boolVal(r, fieldAddressBookEnabled))
-	telemetry.SetBool(attrs, semconv.AttrSendingFromDomainDisabled, boolVal(r, fieldSendingFromDomainDisabled))
-	telemetry.SetBool(attrs, semconv.AttrSendingToDomainDisabled, boolVal(r, fieldSendingToDomainDisabled))
-	telemetry.SetBool(attrs, semconv.AttrIsCoexistenceDomain, boolVal(r, fieldIsCoexistenceDomain))
-	telemetry.SetStr(attrs, semconv.AttrCatchAllRecipientId, str(r, fieldCatchAllRecipientID))
-	telemetry.SetStr(attrs, semconv.AttrFederatedOrganizationLink, str(r, fieldFederatedOrganizationLink))
-	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, str(r, fieldDistinguishedName))
-	telemetry.SetStr(attrs, semconv.AttrExchangeVersion, str(r, fieldExchangeVersion))
-	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, str(r, fieldAdminDisplayName))
-	telemetry.SetStr(attrs, semconv.AttrMailFlowRegion, str(r, fieldMailFlowRegion))
-	telemetry.SetStr(attrs, semconv.AttrAzureProvisioningRegion, str(r, fieldAzureProvisioningRegion))
+	telemetry.SetBool(attrs, semconv.AttrIsDefaultDomain, collectors.Bool(r, fieldDefault))
+	telemetry.SetBool(attrs, semconv.AttrIsInitialDomain, collectors.Bool(r, fieldInitialDomain))
+	telemetry.SetBool(attrs, semconv.AttrMatchSubdomains, collectors.Bool(r, fieldMatchSubDomains))
+	telemetry.SetStr(attrs, semconv.AttrSmtpDaneStatus, collectors.Str(r, fieldSmtpDaneStatus))
+	telemetry.SetStr(attrs, semconv.AttrAuthenticationType, collectors.Str(r, fieldAuthenticationType))
+	telemetry.SetBool(attrs, semconv.AttrExternallyManaged, collectors.Bool(r, fieldExternallyManaged))
+	telemetry.SetBool(attrs, semconv.AttrPendingRemoval, collectors.Bool(r, fieldPendingRemoval))
+	telemetry.SetBool(attrs, semconv.AttrPendingCompletion, collectors.Bool(r, fieldPendingCompletion))
+	telemetry.SetBool(attrs, semconv.AttrOutboundOnly, collectors.Bool(r, fieldOutboundOnly))
+	telemetry.SetBool(attrs, semconv.AttrEmailOnly, collectors.Bool(r, fieldEmailOnly))
+	telemetry.SetBool(attrs, semconv.AttrAddressBookEnabled, collectors.Bool(r, fieldAddressBookEnabled))
+	telemetry.SetBool(attrs, semconv.AttrSendingFromDomainDisabled, collectors.Bool(r, fieldSendingFromDomainDisabled))
+	telemetry.SetBool(attrs, semconv.AttrSendingToDomainDisabled, collectors.Bool(r, fieldSendingToDomainDisabled))
+	telemetry.SetBool(attrs, semconv.AttrIsCoexistenceDomain, collectors.Bool(r, fieldIsCoexistenceDomain))
+	telemetry.SetStr(attrs, semconv.AttrCatchAllRecipientId, collectors.Str(r, fieldCatchAllRecipientID))
+	telemetry.SetStr(attrs, semconv.AttrFederatedOrganizationLink, collectors.Str(r, fieldFederatedOrganizationLink))
+	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, collectors.Str(r, fieldDistinguishedName))
+	telemetry.SetStr(attrs, semconv.AttrExchangeVersion, collectors.Str(r, fieldExchangeVersion))
+	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, collectors.Str(r, fieldAdminDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrMailFlowRegion, collectors.Str(r, fieldMailFlowRegion))
+	telemetry.SetStr(attrs, semconv.AttrAzureProvisioningRegion, collectors.Str(r, fieldAzureProvisioningRegion))
 
-	body := fmt.Sprintf("accepted domain %q: type=%s default=%t initial=%t", domain, domainType, boolVal(r, fieldDefault), boolVal(r, fieldInitialDomain))
+	body := fmt.Sprintf("accepted domain %q: type=%s default=%t initial=%t", domain, domainType, collectors.Bool(r, fieldDefault), collectors.Bool(r, fieldInitialDomain))
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact
-// name ignores the "<Name>@data.type" sidecars. A JSON null (e.g.
-// CatchAllRecipientID when no catch-all is configured) also decodes to "" here
-// and SetStr omits empty strings, so null is correctly never stamped.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
-// boolStr renders a bool as the "true"/"false" string used for metric label
-// values, matching telemetry.SetBool's convention.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 func init() {

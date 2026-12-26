@@ -141,8 +141,8 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	return telemetry.Event{
 		Name: eventName,
 		Body: fmt.Sprintf("%s (%s): criticality=%s",
-			defender.Str(props, "AccountDisplayName"),
-			defender.Str(props, "AccountUpn"),
+			collectors.Str(props, "AccountDisplayName"),
+			collectors.Str(props, "AccountUpn"),
 			criticalityStr(props)),
 		Severity:  telemetry.SeverityInfo,
 		Timestamp: ts,

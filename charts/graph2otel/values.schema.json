@@ -205,6 +205,21 @@
                 }
             }
         },
+        "overlapCollectorOverride": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "interval": {
+                    "type": "string"
+                },
+                "overlap": {
+                    "type": "string"
+                }
+            }
+        },
         "sourceSwitchableCollectorOverride": {
             "type": "object",
             "additionalProperties": false,
@@ -213,6 +228,29 @@
                     "type": "boolean"
                 },
                 "interval": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "graph",
+                        "blob",
+                        "eventhub"
+                    ]
+                }
+            }
+        },
+        "sourceSwitchableOverlapCollectorOverride": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "interval": {
+                    "type": "string"
+                },
+                "overlap": {
                     "type": "string"
                 },
                 "source": {
@@ -241,13 +279,25 @@
             },
             "properties": {
                 "entra.directory_audits": {
-                    "$ref": "#/definitions/sourceSwitchableCollectorOverride"
+                    "$ref": "#/definitions/sourceSwitchableOverlapCollectorOverride"
                 },
                 "entra.provisioning": {
                     "$ref": "#/definitions/sourceSwitchableCollectorOverride"
                 },
                 "entra.risk_detections": {
                     "$ref": "#/definitions/sourceSwitchableCollectorOverride"
+                },
+                "entra.signins.interactive": {
+                    "$ref": "#/definitions/overlapCollectorOverride"
+                },
+                "entra.signins.managed_identity": {
+                    "$ref": "#/definitions/overlapCollectorOverride"
+                },
+                "entra.signins.non_interactive": {
+                    "$ref": "#/definitions/overlapCollectorOverride"
+                },
+                "entra.signins.service_principal": {
+                    "$ref": "#/definitions/overlapCollectorOverride"
                 },
                 "defender.alert_evidence": { "$ref": "#/definitions/diagnosticCollectorOverride" },
                 "defender.alert_info": { "$ref": "#/definitions/diagnosticCollectorOverride" },

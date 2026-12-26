@@ -27,7 +27,6 @@ package license
 import (
 	"context"
 	"fmt"
-	"strings"
 )
 
 // Capability identifies one premium licensing capability that can gate an
@@ -218,23 +217,4 @@ func ShouldRun(c any, caps Capabilities) (ok bool, requiredCap Capability, has b
 // entra_p2".
 func SkipReason(collectorName, tenantID string, requiredCap Capability) string {
 	return fmt.Sprintf("skipping collector %s for tenant %s: requires %s", collectorName, tenantID, requiredCap)
-}
-
-// IsInsufficientData reports whether err represents the Intune reporting
-// workload's "insufficientData" response — returned for a fresh or very
-// small tenant that has not yet accumulated enough device/compliance data for
-// the requested report. This is expected, not a failure: a WindowCollector or
-// SnapshotCollector hitting an Intune reports-export endpoint should treat a
-// true result as "capability present but data not yet available" and defer
-// (skip this tick's emission, keep its checkpoint unchanged) rather than
-// count it as a collector error.
-//
-// The match is a case-insensitive substring check against err's message,
-// since the SDK surfaces this condition as free-text inside the export job's
-// status/error payload rather than as a distinct typed error.
-func IsInsufficientData(err error) bool {
-	if err == nil {
-		return false
-	}
-	return strings.Contains(strings.ToLower(err.Error()), "insufficientdata")
 }

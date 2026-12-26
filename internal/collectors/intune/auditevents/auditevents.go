@@ -130,18 +130,18 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // secret itself. See the package doc: that exclusion is about secrets, not
 // PII — actor UPN/id/IP are emitted here deliberately.
 func mapAuditEvent(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	activityType := str(rec, "activityType")
-	activityOperationType := str(rec, "activityOperationType")
-	activityResult := str(rec, "activityResult")
-	category := str(rec, "category")
+	id := collectors.Str(rec, "id")
+	activityType := collectors.Str(rec, "activityType")
+	activityOperationType := collectors.Str(rec, "activityOperationType")
+	activityResult := collectors.Str(rec, "activityResult")
+	category := collectors.Str(rec, "category")
 	// activity is null on every live-captured row (#172, live-measured
 	// 2026-07-17) — telemetry.SetStr already omits it here when empty, so this is a
 	// no-op on real data today. Kept (not removed) because a non-empty
 	// activity is plausible on some activityType this project hasn't
 	// captured yet; do not "fix" the gap by inventing a fixture value for
 	// it — that's the exact regression #172 documents.
-	activity := str(rec, "activity")
+	activity := collectors.Str(rec, "activity")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
@@ -150,17 +150,17 @@ func mapAuditEvent(rec map[string]any) (string, telemetry.Event) {
 	telemetry.SetStr(attrs, semconv.AttrActivityOperationType, activityOperationType)
 	telemetry.SetStr(attrs, semconv.AttrActivityResult, activityResult)
 	telemetry.SetStr(attrs, semconv.AttrCategory, category)
-	telemetry.SetStr(attrs, semconv.AttrComponentName, str(rec, "componentName"))
-	telemetry.SetStr(attrs, semconv.AttrDisplayName, str(rec, "displayName"))
-	telemetry.SetStr(attrs, semconv.AttrCorrelationId, str(rec, "correlationId"))
+	telemetry.SetStr(attrs, semconv.AttrComponentName, collectors.Str(rec, "componentName"))
+	telemetry.SetStr(attrs, semconv.AttrDisplayName, collectors.Str(rec, "displayName"))
+	telemetry.SetStr(attrs, semconv.AttrCorrelationId, collectors.Str(rec, "correlationId"))
 
-	if actor := nested(rec, "actor"); actor != nil {
-		telemetry.SetStr(attrs, semconv.AttrActorType, str(actor, "auditActorType"))
-		telemetry.SetStr(attrs, semconv.AttrActorUserPrincipalName, str(actor, "userPrincipalName"))
-		telemetry.SetStr(attrs, semconv.AttrActorUserId, str(actor, "userId"))
-		telemetry.SetStr(attrs, semconv.AttrActorApplicationDisplayName, str(actor, "applicationDisplayName"))
-		telemetry.SetStr(attrs, semconv.AttrActorApplicationId, str(actor, "applicationId"))
-		telemetry.SetStr(attrs, semconv.AttrActorIpAddress, str(actor, "ipAddress"))
+	if actor := collectors.Nested(rec, "actor"); actor != nil {
+		telemetry.SetStr(attrs, semconv.AttrActorType, collectors.Str(actor, "auditActorType"))
+		telemetry.SetStr(attrs, semconv.AttrActorUserPrincipalName, collectors.Str(actor, "userPrincipalName"))
+		telemetry.SetStr(attrs, semconv.AttrActorUserId, collectors.Str(actor, "userId"))
+		telemetry.SetStr(attrs, semconv.AttrActorApplicationDisplayName, collectors.Str(actor, "applicationDisplayName"))
+		telemetry.SetStr(attrs, semconv.AttrActorApplicationId, collectors.Str(actor, "applicationId"))
+		telemetry.SetStr(attrs, semconv.AttrActorIpAddress, collectors.Str(actor, "ipAddress"))
 	}
 
 	if resources, ok := rec["resources"].([]any); ok {
@@ -170,10 +170,10 @@ func mapAuditEvent(rec map[string]any) (string, telemetry.Event) {
 			if !ok {
 				continue
 			}
-			if rt := str(res, "auditResourceType"); rt != "" {
+			if rt := collectors.Str(res, "auditResourceType"); rt != "" {
 				resourceTypes = append(resourceTypes, rt)
 			}
-			if dn := str(res, "displayName"); dn != "" {
+			if dn := collectors.Str(res, "displayName"); dn != "" {
 				resourceDisplayNames = append(resourceDisplayNames, dn)
 			}
 			// Deliberately extract ONLY the property name below — never
@@ -184,7 +184,7 @@ func mapAuditEvent(rec map[string]any) (string, telemetry.Event) {
 					if !ok {
 						continue
 					}
-					if name := str(prop, "displayName"); name != "" {
+					if name := collectors.Str(prop, "displayName"); name != "" {
 						modifiedPropertyNames = append(modifiedPropertyNames, name)
 					}
 				}
@@ -215,22 +215,10 @@ func mapAuditEvent(rec map[string]any) (string, telemetry.Event) {
 	// changes what the log Body renders from.
 	return id, telemetry.Event{
 		Name:     eventName,
-		Body:     fmt.Sprintf("%s: %s (%s)", category, str(rec, "displayName"), activityResult),
+		Body:     fmt.Sprintf("%s: %s (%s)", category, collectors.Str(rec, "displayName"), activityResult),
 		Severity: sev,
 		Attrs:    attrs,
 	}
-}
-
-// --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
 }
 
 func init() {

@@ -213,18 +213,3 @@ func TestShouldRunUngatedCollectorAlwaysRuns(t *testing.T) {
 		t.Error("ShouldRun(ungated collector) has = true, want false (no requirement declared)")
 	}
 }
-
-func TestIsInsufficientData(t *testing.T) {
-	if IsInsufficientData(nil) {
-		t.Error("IsInsufficientData(nil) = true, want false")
-	}
-	if IsInsufficientData(errors.New("boom")) {
-		t.Error("IsInsufficientData(plain error) = true, want false")
-	}
-	if !IsInsufficientData(errors.New("Report is not ready. Reason: insufficientData")) {
-		t.Error("IsInsufficientData(insufficientData error) = false, want true")
-	}
-	if !IsInsufficientData(errors.New("INSUFFICIENTDATA")) {
-		t.Error("IsInsufficientData is expected to be case-insensitive")
-	}
-}

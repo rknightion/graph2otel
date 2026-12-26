@@ -272,12 +272,12 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(rows)))
 
 		for _, r := range rows {
-			enabled := boolVal(r, fieldEnabled)
+			enabled := collectors.Bool(r, fieldEnabled)
 			forwardTo := strs(r, fieldForwardTo)
 			forwardAsAttachmentTo := strs(r, fieldForwardAsAttachmentTo)
 			redirectTo := strs(r, fieldRedirectTo)
 			forwarding := len(forwardTo) > 0 || len(forwardAsAttachmentTo) > 0 || len(redirectTo) > 0
-			deletes := boolVal(r, fieldDeleteMessage)
+			deletes := collectors.Bool(r, fieldDeleteMessage)
 
 			counts[bucket{enabled: enabled, forwarding: forwarding, deletes: deletes}]++
 
@@ -299,7 +299,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		})
 	}
 	e.GaugeSnapshot(metricRules, unitRule,
-		"Inbox rules across every polled mailbox (Get-InboxRule -IncludeHidden), counted by enabled, has_forwarding (any of ForwardTo/ForwardAsAttachmentTo/RedirectTo non-empty) and deletes (DeleteMessage=true). Never labeled by mailbox or rule identity (#112) — see the m365.inbox_rule log twin for per-rule detail.",
+		"Inbox rules across every polled mailbox (Get-InboxRule -IncludeHidden), counted by enabled, has_forwarding (any of ForwardTo/ForwardAsAttachmentTo/RedirectTo non-empty) and deletes (DeleteMessage=true). Never labeled by mailbox or rule identity — see the m365.inbox_rule log twin for per-rule detail.",
 		points)
 
 	return errors.Join(errs...)
@@ -327,7 +327,7 @@ func extractDisplayNames(vals []string) []string {
 // PrimarySmtpAddress this rule was fetched under (Get-InboxRule's -Identity),
 // which the rule object itself does not carry.
 func ruleTwin(mailbox string, r map[string]any, forwarding bool) telemetry.Event {
-	name := str(r, fieldName)
+	name := collectors.Str(r, fieldName)
 	ruleID := ruleIdentityString(r[fieldRuleIdentity])
 	forwardTo := strs(r, fieldForwardTo)
 	forwardAsAttachmentTo := strs(r, fieldForwardAsAttachmentTo)
@@ -336,12 +336,12 @@ func ruleTwin(mailbox string, r map[string]any, forwarding bool) telemetry.Event
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrPrimarySmtpAddress, mailbox)
 	telemetry.SetStr(attrs, semconv.AttrName, name)
-	telemetry.SetStr(attrs, semconv.AttrDescription, str(r, fieldDescription))
-	telemetry.SetStr(attrs, semconv.AttrIdentity, str(r, fieldIdentity))
+	telemetry.SetStr(attrs, semconv.AttrDescription, collectors.Str(r, fieldDescription))
+	telemetry.SetStr(attrs, semconv.AttrIdentity, collectors.Str(r, fieldIdentity))
 	telemetry.SetStr(attrs, semconv.AttrRuleIdentity, ruleID)
-	telemetry.SetStr(attrs, semconv.AttrErrorType, str(r, fieldErrorType))
-	telemetry.SetStr(attrs, semconv.AttrMailboxOwnerId, str(r, fieldMailboxOwnerId))
-	telemetry.SetStr(attrs, semconv.AttrObjectState, str(r, fieldObjectState))
+	telemetry.SetStr(attrs, semconv.AttrErrorType, collectors.Str(r, fieldErrorType))
+	telemetry.SetStr(attrs, semconv.AttrMailboxOwnerId, collectors.Str(r, fieldMailboxOwnerId))
+	telemetry.SetStr(attrs, semconv.AttrObjectState, collectors.Str(r, fieldObjectState))
 	telemetry.SetNum(attrs, semconv.AttrPriority, r, fieldPriority)
 	telemetry.SetStrs(attrs, semconv.AttrSubjectContainsWords, strs(r, fieldSubjectContainsWords))
 	telemetry.SetStrs(attrs, semconv.AttrForwardTo, forwardTo)
@@ -422,21 +422,6 @@ func boolPtr(m map[string]any, key string) (*bool, bool) {
 		return nil, false
 	}
 	return &b, true
-}
-
-// boolVal reads a boolean column, false when absent or non-bool. Used ONLY
-// for the bounded gauge's bucket keys, which need a definite value every
-// cycle — see the package doc. The log twin uses boolPtr instead, so an
-// absent key is never asserted false there.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
-// str reads a string column, "" when absent or non-string.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 // strs reads a JSON array-of-string column (decoded as []any by

@@ -189,7 +189,7 @@ func parseCollectorEnvName(name string) (collectorEnvOverride, bool) {
 		return collectorEnvOverride{}, false
 	}
 	switch parts[2] {
-	case "ENABLED", "INTERVAL", "SOURCE":
+	case "ENABLED", "INTERVAL", "OVERLAP", "SOURCE":
 	default:
 		return collectorEnvOverride{}, false
 	}
@@ -235,6 +235,12 @@ func applyCollectorEnvironment(cfg *Config, overrides []collectorEnvOverride) er
 				return fmt.Errorf("decode environment variable %s: expected a duration", override.variable)
 			}
 			collectorConfig.Interval = interval
+		case "overlap":
+			overlap, err := time.ParseDuration(override.value)
+			if err != nil {
+				return fmt.Errorf("decode environment variable %s: expected a duration", override.variable)
+			}
+			collectorConfig.Overlap = &overlap
 		case "source":
 			collectorConfig.Source = override.value
 		}

@@ -13,9 +13,10 @@ import (
 // candidate transport sets long enough to derive source-switchable names by
 // intersection.
 type collectorOverrideFactoryVisitor struct {
-	known  map[string]bool
-	polled map[string]bool
-	blob   map[string]bool
+	known               map[string]bool
+	polled              map[string]bool
+	blob                map[string]bool
+	overlapConfigurable map[string]bool
 }
 
 func (v *collectorOverrideFactoryVisitor) Snapshot(factories []collectors.Factory) {
@@ -30,6 +31,9 @@ func (v *collectorOverrideFactoryVisitor) Window(factories []collectors.WindowFa
 		registered := factory(deps)
 		if registered.Collector != nil {
 			v.addPolled(registered.Collector)
+			if oc, ok := registered.Collector.(collectors.OverlapConfigurable); ok && oc.OverlapConfigurable() {
+				v.overlapConfigurable[registered.Collector.Name()] = true
+			}
 		}
 	}
 }
@@ -83,15 +87,15 @@ func (v *collectorOverrideFactoryVisitor) addKnown(candidate interface{ Name() s
 
 var _ collectorFactoryVisitor = (*collectorOverrideFactoryVisitor)(nil)
 
-// collectorOverrideInventory returns every logical collector name and the names
-// for which source: graph|blob is meaningful. Source switching is a registry
-// fact: only a name represented on both the Graph-polled snapshot/window paths
-// and the blob path is switchable.
-func collectorOverrideInventory() (known, sourceSwitchable, diagnostic map[string]bool) {
+// collectorOverrideInventory returns every logical collector name, the names
+// for which source: graph|blob is meaningful, diagnostic names, and the
+// window collectors that accept an overlap override.
+func collectorOverrideInventory() (known, sourceSwitchable, diagnostic, overlapConfigurable map[string]bool) {
 	visitor := collectorOverrideFactoryVisitor{
-		known:  make(map[string]bool),
-		polled: make(map[string]bool),
-		blob:   make(map[string]bool),
+		known:               make(map[string]bool),
+		polled:              make(map[string]bool),
+		blob:                make(map[string]bool),
+		overlapConfigurable: make(map[string]bool),
 	}
 	visitRegisteredCollectorFactories(&visitor)
 
@@ -101,7 +105,7 @@ func collectorOverrideInventory() (known, sourceSwitchable, diagnostic map[strin
 			sourceSwitchable[name] = true
 		}
 	}
-	return visitor.known, sourceSwitchable, visitor.blob
+	return visitor.known, sourceSwitchable, visitor.blob, visitor.overlapConfigurable
 }
 
 // loadValidatedConfig is the shared post-load gate for both startup modes.
@@ -112,8 +116,8 @@ func loadValidatedConfig(path string) (*config.Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
-	known, sourceSwitchable, diagnostic := collectorOverrideInventory()
-	if err := cfg.ValidateCollectorOverrides(known, sourceSwitchable, diagnostic); err != nil {
+	known, sourceSwitchable, diagnostic, overlapConfigurable := collectorOverrideInventory()
+	if err := cfg.ValidateCollectorOverrides(known, sourceSwitchable, diagnostic, overlapConfigurable); err != nil {
 		return nil, fmt.Errorf("invalid config: %w", err)
 	}
 	if err := cfg.Validate(); err != nil {

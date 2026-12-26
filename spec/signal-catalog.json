@@ -174,7 +174,7 @@
       "prometheus_name": "defender_mdo_rules_conditions",
       "unit": "{rule}",
       "kind": "gauge",
-      "description": "MDO/EOP rules by rule family and which recipient condition they carry (sent_to, sent_to_member_of, recipient_domain_is, except_sent_to, except_sent_to_member_of, except_recipient_domain_is). The recipient VALUES are twin-only (#112); this counts only which condition KIND is present.",
+      "description": "MDO/EOP rules by rule family and which recipient condition they carry (sent_to, sent_to_member_of, recipient_domain_is, except_sent_to, except_sent_to_member_of, except_recipient_domain_is). The recipient VALUES are twin-only; this counts only which condition KIND is present.",
       "additive": true,
       "domain": "defender",
       "attr_keys": [
@@ -818,7 +818,7 @@
       "prometheus_name": "entra_deleted_items_count",
       "unit": "{object}",
       "kind": "gauge",
-      "description": "Current count of recoverable soft-deleted directory objects, by type and near-purge state (#191).",
+      "description": "Current count of recoverable soft-deleted directory objects, by type and near-purge state.",
       "additive": true,
       "domain": "entra",
       "attr_keys": [
@@ -1037,7 +1037,7 @@
       "prometheus_name": "entra_graph_activity_endpoint_requests_total",
       "unit": "{request}",
       "kind": "sum",
-      "description": "Microsoft Graph API calls by normalized endpoint path, method, and status class (#185).",
+      "description": "Microsoft Graph API calls by normalized endpoint path, method, and status class.",
       "additive": true,
       "domain": "entra",
       "attr_keys": [
@@ -1055,7 +1055,7 @@
       "prometheus_name": "entra_graph_activity_request_duration_milliseconds",
       "unit": "ms",
       "kind": "histogram",
-      "description": "Server-side duration of Microsoft Graph API calls against the tenant, by method (#186).",
+      "description": "Server-side duration of Microsoft Graph API calls against the tenant, by method.",
       "additive": true,
       "domain": "entra",
       "attr_keys": [
@@ -1071,7 +1071,7 @@
       "prometheus_name": "entra_graph_activity_requests_total",
       "unit": "{request}",
       "kind": "sum",
-      "description": "Microsoft Graph API calls against the tenant, by method, response status, caller identity type, and replay flag (#128).",
+      "description": "Microsoft Graph API calls against the tenant, by method, response status, caller identity type, and replay flag.",
       "additive": true,
       "domain": "entra",
       "attr_keys": [
@@ -1090,7 +1090,7 @@
       "prometheus_name": "entra_graph_activity_response_size_bytes",
       "unit": "By",
       "kind": "histogram",
-      "description": "Response size of Microsoft Graph API calls against the tenant, by method (#186).",
+      "description": "Response size of Microsoft Graph API calls against the tenant, by method.",
       "additive": true,
       "domain": "entra",
       "attr_keys": [
@@ -1911,7 +1911,7 @@
       "prometheus_name": "entra_service_activity_signins",
       "unit": "{signin}",
       "kind": "gauge",
-      "description": "Count of tenant sign-ins in the latest complete 30-minute bucket, by activity (MFA success/failure, SAML, Conditional Access outcome). Beta M365 monitoring serviceActivity surface (#368) — measured sign-in experience, distinct from m365.service_health's declared incidents. See the package doc.",
+      "description": "Count of tenant sign-ins in the latest complete 30-minute bucket, by activity (MFA success/failure, SAML, Conditional Access outcome). Beta M365 monitoring serviceActivity surface — measured sign-in experience, distinct from m365.service_health's declared incidents. See the package doc.",
       "additive": true,
       "domain": "entra",
       "attr_keys": [
@@ -1958,7 +1958,7 @@
       "prometheus_name": "entra_signin_count_total",
       "unit": "{signin}",
       "kind": "sum",
-      "description": "Sign-ins against the tenant, by result, conditional access status, risk level, and client app used (#187).",
+      "description": "Sign-ins against the tenant, by result, conditional access status, risk level, and client app used.",
       "additive": true,
       "domain": "entra",
       "attr_keys": [
@@ -2173,7 +2173,7 @@
       "prometheus_name": "graph2otel_blob_endpoint_paths",
       "unit": "{path}",
       "kind": "gauge",
-      "description": "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap (#185).",
+      "description": "Distinct normalized Graph endpoint paths seen by this collector — headroom against the path cap.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
@@ -2189,7 +2189,7 @@
       "prometheus_name": "graph2otel_blob_event_age_seconds",
       "unit": "s",
       "kind": "gauge",
-      "description": "Freshest blob event age this tick — the metric propagation floor (#128).",
+      "description": "Freshest blob event age this tick — the metric propagation floor.",
       "additive": false,
       "domain": "graph2otel",
       "attr_keys": [
@@ -2207,7 +2207,7 @@
       "prometheus_name": "graph2otel_blob_metric_emitted_total",
       "unit": "{record}",
       "kind": "sum",
-      "description": "Blob records that reached the metrics path (#128).",
+      "description": "Blob records that reached the metrics path.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
@@ -2225,7 +2225,7 @@
       "prometheus_name": "graph2otel_blob_metric_gated_total",
       "unit": "{record}",
       "kind": "sum",
-      "description": "Blob records too old for the metrics path, taken log-only (#128).",
+      "description": "Blob records too old for the metrics path, taken log-only.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
@@ -2243,7 +2243,7 @@
       "prometheus_name": "graph2otel_blob_records_dropped_total",
       "unit": "{record}",
       "kind": "sum",
-      "description": "Blob records dropped because they had no parseable event time (#275).",
+      "description": "Blob records dropped because they had no parseable event time.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
@@ -2259,7 +2259,7 @@
       "prometheus_name": "graph2otel_blob_self_excluded_total",
       "unit": "{record}",
       "kind": "sum",
-      "description": "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).",
+      "description": "Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
@@ -2786,7 +2786,7 @@
       "prometheus_name": "graph2otel_logpipeline_self_excluded_total",
       "unit": "{record}",
       "kind": "sum",
-      "description": "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).",
+      "description": "Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID.",
       "additive": true,
       "domain": "graph2otel",
       "attr_keys": [
@@ -5446,7 +5446,7 @@
       "prometheus_name": "m365_exchange_accepted_domains",
       "unit": "{domain}",
       "kind": "gauge",
-      "description": "Exchange Online accepted domains by domain type and whether each is the tenant's default domain. domain_type and is_default_domain are both bounded by the API (a small enum and a strict boolean); the domain NAME itself lives on the m365.exchange_accepted_domain log twin only, never here (#112).",
+      "description": "Exchange Online accepted domains by domain type and whether each is the tenant's default domain. domain_type and is_default_domain are both bounded by the API (a small enum and a strict boolean); the domain NAME itself lives on the m365.exchange_accepted_domain log twin only, never here.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [
@@ -5462,7 +5462,7 @@
       "prometheus_name": "m365_exchange_audit_bypass_enabled_count",
       "unit": "{association}",
       "kind": "gauge",
-      "description": "Exchange Online mailbox audit-bypass associations with AuditBypassEnabled=true — mailboxes producing NO mailbox audit records. The healthy steady state is zero. Per-mailbox identity is never a label here (#112); see the m365.exchange_audit_bypass log twin, emitted only for associations counted in this gauge.",
+      "description": "Exchange Online mailbox audit-bypass associations with AuditBypassEnabled=true — mailboxes producing NO mailbox audit records. The healthy steady state is zero. Per-mailbox identity is never a label here; see the m365.exchange_audit_bypass log twin, emitted only for associations counted in this gauge.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [],
@@ -5503,7 +5503,7 @@
       "prometheus_name": "m365_exchange_connection_filter_ip_allow_list_length",
       "unit": "{ip}",
       "kind": "gauge",
-      "description": "The tenant's DEFAULT connection filter policy's IPAllowList entry count. Emitted as a measured 0 when empty (this project's healthy default), never omitted — a vanished series and a measured zero are different facts. Individual IPs are per-entity data and are never a label here (#112); see the m365.exchange_connection_filter_policy log twin.",
+      "description": "The tenant's DEFAULT connection filter policy's IPAllowList entry count. Emitted as a measured 0 when empty (this project's healthy default), never omitted — a vanished series and a measured zero are different facts. Individual IPs are per-entity data and are never a label here; see the m365.exchange_connection_filter_policy log twin.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [],
@@ -5516,7 +5516,7 @@
       "prometheus_name": "m365_exchange_connection_filter_ip_block_list_length",
       "unit": "{ip}",
       "kind": "gauge",
-      "description": "The tenant's DEFAULT connection filter policy's IPBlockList entry count. Emitted as a measured 0 when empty, never omitted. Individual IPs are per-entity data and are never a label here (#112); see the m365.exchange_connection_filter_policy log twin.",
+      "description": "The tenant's DEFAULT connection filter policy's IPBlockList entry count. Emitted as a measured 0 when empty, never omitted. Individual IPs are per-entity data and are never a label here; see the m365.exchange_connection_filter_policy log twin.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [],
@@ -5529,7 +5529,7 @@
       "prometheus_name": "m365_exchange_connection_filter_policies",
       "unit": "{policy}",
       "kind": "gauge",
-      "description": "Exchange Online connection filter policies by whether each is the tenant's default policy and whether Microsoft's dynamic safe list is enabled. Both dimensions are strict booleans; the policy NAME/identity and its IP lists live on the m365.exchange_connection_filter_policy log twin only, never here (#112).",
+      "description": "Exchange Online connection filter policies by whether each is the tenant's default policy and whether Microsoft's dynamic safe list is enabled. Both dimensions are strict booleans; the policy NAME/identity and its IP lists live on the m365.exchange_connection_filter_policy log twin only, never here.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [
@@ -5639,7 +5639,7 @@
       "prometheus_name": "m365_exchange_outbound_spam_policies",
       "unit": "{policy}",
       "kind": "gauge",
-      "description": "Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here (#112).",
+      "description": "Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [
@@ -5742,7 +5742,7 @@
       "prometheus_name": "m365_inbox_rules_rules",
       "unit": "{rule}",
       "kind": "gauge",
-      "description": "Inbox rules across every polled mailbox (Get-InboxRule -IncludeHidden), counted by enabled, has_forwarding (any of ForwardTo/ForwardAsAttachmentTo/RedirectTo non-empty) and deletes (DeleteMessage=true). Never labeled by mailbox or rule identity (#112) — see the m365.inbox_rule log twin for per-rule detail.",
+      "description": "Inbox rules across every polled mailbox (Get-InboxRule -IncludeHidden), counted by enabled, has_forwarding (any of ForwardTo/ForwardAsAttachmentTo/RedirectTo non-empty) and deletes (DeleteMessage=true). Never labeled by mailbox or rule identity — see the m365.inbox_rule log twin for per-rule detail.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [
@@ -5759,7 +5759,7 @@
       "prometheus_name": "m365_mailbox_delegation_assignments",
       "unit": "{assignment}",
       "kind": "gauge",
-      "description": "Standing FullAccess/SendAs mailbox delegation assignments this poll examined, bucketed by kind (full_access|send_as), trustee_kind (self|delegated) and is_inherited (true|false|unknown). trustee_kind=self is the implicit NT AUTHORITY\\SELF permission present on every mailbox, counted here but never given a log twin — see the package doc. Mailbox and trustee identity are never labels (#112); see the m365.mailbox_delegation log twin for those.",
+      "description": "Standing FullAccess/SendAs mailbox delegation assignments this poll examined, bucketed by kind (full_access|send_as), trustee_kind (self|delegated) and is_inherited (true|false|unknown). trustee_kind=self is the implicit NT AUTHORITY\\SELF permission present on every mailbox, counted here but never given a log twin — see the package doc. Mailbox and trustee identity are never labels; see the m365.mailbox_delegation log twin for those.",
       "additive": true,
       "domain": "m365",
       "attr_keys": [
@@ -6521,7 +6521,7 @@
       "prometheus_name": "purview_ediscovery_case_operations",
       "unit": "{operation}",
       "kind": "gauge",
-      "description": "eDiscovery case operations across every covered case, counted by action and status. Never labeled by case or operation identity (#112).",
+      "description": "eDiscovery case operations across every covered case, counted by action and status. Never labeled by case or operation identity.",
       "additive": true,
       "domain": "purview",
       "attr_keys": [
@@ -6552,7 +6552,7 @@
       "prometheus_name": "purview_ediscovery_custodians",
       "unit": "{custodian}",
       "kind": "gauge",
-      "description": "eDiscovery custodians across every covered case — a plain count, no field mapper. Every case observed live returns zero rows; see the package doc for why no ediscoveryCustodian shape is mapped. Absent entirely when no case's fetch succeeded, so a total read failure never reads as a measured zero (#240).",
+      "description": "eDiscovery custodians across every covered case — a plain count, no field mapper. Every case observed live returns zero rows; see the package doc for why no ediscoveryCustodian shape is mapped. Absent entirely when no case's fetch succeeded, so a total read failure never reads as a measured zero.",
       "additive": true,
       "domain": "purview",
       "attr_keys": [],
@@ -6565,7 +6565,7 @@
       "prometheus_name": "purview_ediscovery_hold_sources",
       "unit": "{source}",
       "kind": "gauge",
-      "description": "eDiscovery legal-hold data sources (userSources + siteSources) across every covered case, counted by which collection the row came from and its dataSourceHoldStatus. Never labeled by case, hold or source identity (#112).",
+      "description": "eDiscovery legal-hold data sources (userSources + siteSources) across every covered case, counted by which collection the row came from and its dataSourceHoldStatus. Never labeled by case, hold or source identity.",
       "additive": true,
       "domain": "purview",
       "attr_keys": [
@@ -6581,7 +6581,7 @@
       "prometheus_name": "purview_ediscovery_legal_holds",
       "unit": "{hold}",
       "kind": "gauge",
-      "description": "eDiscovery legal holds across every covered case, counted by isEnabled and whether the hold's errors array is non-empty. legalHold.status is null on every hold observed live, so it does not bucket this gauge — see AttrHoldState on the log twin. Never labeled by case or hold identity (#112).",
+      "description": "eDiscovery legal holds across every covered case, counted by isEnabled and whether the hold's errors array is non-empty. legalHold.status is null on every hold observed live, so it does not bucket this gauge — see AttrHoldState on the log twin. Never labeled by case or hold identity.",
       "additive": true,
       "domain": "purview",
       "attr_keys": [
@@ -6597,7 +6597,7 @@
       "prometheus_name": "purview_ediscovery_noncustodial_data_sources",
       "unit": "{source}",
       "kind": "gauge",
-      "description": "eDiscovery non-custodial data sources across every covered case — a plain count, no field mapper. Absent entirely when no case's fetch succeeded (#240).",
+      "description": "eDiscovery non-custodial data sources across every covered case — a plain count, no field mapper. Absent entirely when no case's fetch succeeded.",
       "additive": true,
       "domain": "purview",
       "attr_keys": [],

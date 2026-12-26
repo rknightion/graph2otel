@@ -160,7 +160,6 @@ func newGraphHTTPClient(opts Options) *http.Client {
 		base = &rateLimitTransport{
 			next:      base,
 			limiter:   opts.Limiter,
-			backoff:   NewBackoff(),
 			tenantID:  opts.TenantID,
 			emitter:   opts.Emitter,
 			onAttempt: opts.OnAttempt,

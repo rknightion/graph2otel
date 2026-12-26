@@ -41,52 +41,52 @@ const (
 	BlobCategoriesDescription = "Azure diagnostic-settings categories on the aadiam provider, by census state: consumed / enabled_unread (billed but read by no collector) / mapped_but_disabled (a collector polls a container that is never written) / disabled."
 )
 
-// BlobEndpointPaths is the gauge graph2otel.blob.endpoint_paths: Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap (#185).
+// BlobEndpointPaths is the gauge graph2otel.blob.endpoint_paths: Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap.
 // Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobEndpointPathsName        = "graph2otel.blob.endpoint_paths"
 	BlobEndpointPathsUnit        = "{path}"
-	BlobEndpointPathsDescription = "Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap (#185)."
+	BlobEndpointPathsDescription = "Distinct normalized Graph endpoint paths seen by this collector - headroom against the path cap."
 )
 
-// BlobEventAge is the gauge graph2otel.blob.event_age: Freshest blob event age this tick - the metric propagation floor (#128).
+// BlobEventAge is the gauge graph2otel.blob.event_age: Freshest blob event age this tick - the metric propagation floor.
 // Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobEventAgeName        = "graph2otel.blob.event_age"
 	BlobEventAgeUnit        = "s"
-	BlobEventAgeDescription = "Freshest blob event age this tick - the metric propagation floor (#128)."
+	BlobEventAgeDescription = "Freshest blob event age this tick - the metric propagation floor."
 )
 
-// BlobMetricEmitted is the counter graph2otel.blob.metric_emitted: Blob records that reached the metrics path (#128).
+// BlobMetricEmitted is the counter graph2otel.blob.metric_emitted: Blob records that reached the metrics path.
 // Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobMetricEmittedName        = "graph2otel.blob.metric_emitted"
 	BlobMetricEmittedUnit        = "{record}"
-	BlobMetricEmittedDescription = "Blob records that reached the metrics path (#128)."
+	BlobMetricEmittedDescription = "Blob records that reached the metrics path."
 )
 
-// BlobMetricGated is the counter graph2otel.blob.metric_gated: Blob records too old for the metrics path, taken log-only (#128).
+// BlobMetricGated is the counter graph2otel.blob.metric_gated: Blob records too old for the metrics path, taken log-only.
 // Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobMetricGatedName        = "graph2otel.blob.metric_gated"
 	BlobMetricGatedUnit        = "{record}"
-	BlobMetricGatedDescription = "Blob records too old for the metrics path, taken log-only (#128)."
+	BlobMetricGatedDescription = "Blob records too old for the metrics path, taken log-only."
 )
 
-// BlobRecordsDropped is the counter graph2otel.blob.records_dropped: Blob records dropped because they had no parseable event time (#275).
+// BlobRecordsDropped is the counter graph2otel.blob.records_dropped: Blob records dropped because they had no parseable event time.
 // Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobRecordsDroppedName        = "graph2otel.blob.records_dropped"
 	BlobRecordsDroppedUnit        = "{record}"
-	BlobRecordsDroppedDescription = "Blob records dropped because they had no parseable event time (#275)."
+	BlobRecordsDroppedDescription = "Blob records dropped because they had no parseable event time."
 )
 
-// BlobSelfExcluded is the counter graph2otel.blob.self_excluded: Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#154).
+// BlobSelfExcluded is the counter graph2otel.blob.self_excluded: Blob records dropped by exclude_self because their appId matched the poller's proved authenticated application ID.
 // Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	BlobSelfExcludedName        = "graph2otel.blob.self_excluded"
 	BlobSelfExcludedUnit        = "{record}"
-	BlobSelfExcludedDescription = "Blob records dropped by exclude_self because their appId matched the poller\u0027s proved authenticated application ID (#154)."
+	BlobSelfExcludedDescription = "Blob records dropped by exclude_self because their appId matched the poller\u0027s proved authenticated application ID."
 )
 
 // BuildInfo is the gauge graph2otel.build_info: Constant 1 build-info gauge; carries the graph2otel version and Go runtime version as attributes.
@@ -329,12 +329,12 @@ const (
 	IngestSourceRecordsDescription = "Count of logical source records fetched by completed collector runs, classified by traffic phase."
 )
 
-// LogpipelineSelfExcluded is the counter graph2otel.logpipeline.self_excluded: Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID (#176).
+// LogpipelineSelfExcluded is the counter graph2otel.logpipeline.self_excluded: Graph-polled records dropped by exclude_self because their appId matched the poller's proved authenticated application ID.
 // Attributes: io.m7kni.exporter.collector.name, tenant_id.
 const (
 	LogpipelineSelfExcludedName        = "graph2otel.logpipeline.self_excluded"
 	LogpipelineSelfExcludedUnit        = "{record}"
-	LogpipelineSelfExcludedDescription = "Graph-polled records dropped by exclude_self because their appId matched the poller\u0027s proved authenticated application ID (#176)."
+	LogpipelineSelfExcludedDescription = "Graph-polled records dropped by exclude_self because their appId matched the poller\u0027s proved authenticated application ID."
 )
 
 // MdcaHTTPClientRequestDuration is the histogram graph2otel.mdca.http.client.request.duration: Duration of an outbound Microsoft Defender for Cloud Apps API HTTP request.

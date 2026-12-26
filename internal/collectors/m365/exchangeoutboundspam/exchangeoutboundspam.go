@@ -83,6 +83,7 @@ package exchangeoutboundspam
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -210,9 +211,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	var defaultPolicy map[string]any
 
 	for _, r := range recs {
-		isDefault := boolVal(r, fieldIsDefault)
-		enabled := boolVal(r, fieldEnabled)
-		counts[bucketKey{boolStr(isDefault), boolStr(enabled)}]++
+		isDefault := collectors.Bool(r, fieldIsDefault)
+		enabled := collectors.Bool(r, fieldEnabled)
+		counts[bucketKey{strconv.FormatBool(isDefault), strconv.FormatBool(enabled)}]++
 		if isDefault && defaultPolicy == nil {
 			defaultPolicy = r
 		}
@@ -229,7 +230,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}})
 	}
 	e.GaugeSnapshot(metricPolicies, unitPolicy,
-		"Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here (#112).",
+		"Exchange Online outbound spam filter policies by whether each is the tenant's default policy and whether it is enabled. Both dimensions are strict booleans; the policy NAME/identity lives on the m365.exchange_outbound_spam_policy log twin only, never here.",
 		policyPoints)
 
 	e.GaugeSnapshot(metricRecipientLimit, unitRecipient,
@@ -274,28 +275,28 @@ func recipientLimitPoints(defaultPolicy map[string]any) []telemetry.GaugePoint {
 // ActionWhenThresholdReached) is carried verbatim with no severity
 // classification attached — see the package doc's wirecheck-restraint note.
 func policyTwin(r map[string]any) telemetry.Event {
-	name := str(r, fieldName)
-	isDefault := boolVal(r, fieldIsDefault)
-	enabled := boolVal(r, fieldEnabled)
+	name := collectors.Str(r, fieldName)
+	isDefault := collectors.Bool(r, fieldIsDefault)
+	enabled := collectors.Bool(r, fieldEnabled)
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrName, name)
-	telemetry.SetStr(attrs, semconv.AttrIdentity, str(r, fieldIdentity))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldId))
-	telemetry.SetStr(attrs, semconv.AttrGuid, str(r, fieldGuid))
-	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, str(r, fieldAdminDisplayName))
-	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, str(r, fieldDistinguishedName))
-	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, str(r, fieldExchangeObjectId))
-	telemetry.SetStr(attrs, semconv.AttrOrganizationId, str(r, fieldOrganizationId))
-	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, str(r, fieldWhenChangedUTC))
-	telemetry.SetBool(attrs, semconv.AttrIsValid, boolVal(r, fieldIsValid))
+	telemetry.SetStr(attrs, semconv.AttrIdentity, collectors.Str(r, fieldIdentity))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldId))
+	telemetry.SetStr(attrs, semconv.AttrGuid, collectors.Str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, collectors.Str(r, fieldAdminDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, collectors.Str(r, fieldDistinguishedName))
+	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, collectors.Str(r, fieldExchangeObjectId))
+	telemetry.SetStr(attrs, semconv.AttrOrganizationId, collectors.Str(r, fieldOrganizationId))
+	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, collectors.Str(r, fieldWhenChangedUTC))
+	telemetry.SetBool(attrs, semconv.AttrIsValid, collectors.Bool(r, fieldIsValid))
 
 	telemetry.SetBool(attrs, semconv.AttrIsDefault, isDefault)
 	telemetry.SetBool(attrs, semconv.AttrEnabled, enabled)
-	telemetry.SetStr(attrs, semconv.AttrConfigType, str(r, fieldConfigurationType))
-	telemetry.SetStr(attrs, semconv.AttrRecommendedPolicyType, str(r, fieldRecommendedPolicyType))
-	telemetry.SetStr(attrs, semconv.AttrAutoForwardingMode, str(r, fieldAutoForwardingMode))
-	telemetry.SetStr(attrs, semconv.AttrActionWhenThresholdReached, str(r, fieldActionWhenThresholdReached))
+	telemetry.SetStr(attrs, semconv.AttrConfigType, collectors.Str(r, fieldConfigurationType))
+	telemetry.SetStr(attrs, semconv.AttrRecommendedPolicyType, collectors.Str(r, fieldRecommendedPolicyType))
+	telemetry.SetStr(attrs, semconv.AttrAutoForwardingMode, collectors.Str(r, fieldAutoForwardingMode))
+	telemetry.SetStr(attrs, semconv.AttrActionWhenThresholdReached, collectors.Str(r, fieldActionWhenThresholdReached))
 
 	// Present on the wire as a real number (including 0) — SetNum omits only
 	// when the field is absent or not a JSON number, so a measured zero is
@@ -304,39 +305,17 @@ func policyTwin(r map[string]any) telemetry.Event {
 	telemetry.SetNum(attrs, semconv.AttrRecipientLimitInternalPerHour, r, fieldRecipientLimitInternalPerHour)
 	telemetry.SetNum(attrs, semconv.AttrRecipientLimitPerDay, r, fieldRecipientLimitPerDay)
 
-	telemetry.SetBool(attrs, semconv.AttrBccSuspiciousOutboundMail, boolVal(r, fieldBccSuspiciousOutboundMail))
-	telemetry.SetBool(attrs, semconv.AttrNotifyOutboundSpam, boolVal(r, fieldNotifyOutboundSpam))
+	telemetry.SetBool(attrs, semconv.AttrBccSuspiciousOutboundMail, collectors.Bool(r, fieldBccSuspiciousOutboundMail))
+	telemetry.SetBool(attrs, semconv.AttrNotifyOutboundSpam, collectors.Bool(r, fieldNotifyOutboundSpam))
 
-	truncated := setCappedStrs(attrs, semconv.AttrBccSuspiciousOutboundAdditionalRecipients, strs(r, fieldBccSuspiciousOutboundAdditionalRecipients))
-	truncated = setCappedStrs(attrs, semconv.AttrNotifyOutboundSpamRecipients, strs(r, fieldNotifyOutboundSpamRecipients)) || truncated
+	truncated := telemetry.SetCappedStrs(attrs, semconv.AttrBccSuspiciousOutboundAdditionalRecipients, strs(r, fieldBccSuspiciousOutboundAdditionalRecipients), maxRecipientList)
+	truncated = telemetry.SetCappedStrs(attrs, semconv.AttrNotifyOutboundSpamRecipients, strs(r, fieldNotifyOutboundSpamRecipients), maxRecipientList) || truncated
 	if truncated {
 		attrs[semconv.AttrArraysTruncated] = true
 	}
 
-	body := fmt.Sprintf("outbound spam policy %q: default=%t enabled=%t auto_forwarding=%s", name, isDefault, enabled, str(r, fieldAutoForwardingMode))
+	body := fmt.Sprintf("outbound spam policy %q: default=%t enabled=%t auto_forwarding=%s", name, isDefault, enabled, collectors.Str(r, fieldAutoForwardingMode))
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact
-// name ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
-// boolStr renders a bool as the "true"/"false" string used for metric label
-// values, matching telemetry.SetBool's convention.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 // strs reads a JSON array-of-string column (decoded as []any by
@@ -354,28 +333,6 @@ func strs(m map[string]any, key string) []string {
 		}
 	}
 	return out
-}
-
-// capStrings returns at most max entries from items (the first max, in
-// order) plus whether truncation happened, same helper and rationale as
-// entra/conditionalaccess's capStrings.
-func capStrings(items []string, max int) (capped []string, truncated bool) {
-	if len(items) <= max {
-		return items, false
-	}
-	return items[:max], true
-}
-
-// setCappedStrs sets attrs[key] to a maxRecipientList-bounded copy of items
-// when non-empty (an empty slice omits the attribute, same convention as
-// telemetry.SetStrs), and reports whether it had to truncate.
-func setCappedStrs(attrs telemetry.Attrs, key string, items []string) (truncated bool) {
-	if len(items) == 0 {
-		return false
-	}
-	capped, truncated := capStrings(items, maxRecipientList)
-	attrs[key] = capped
-	return truncated
 }
 
 func init() {

@@ -236,9 +236,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		for _, r := range recs {
 			c.checkWireAssumptions(e, r)
 			counts[gaugeKey{
-				quarantineType: str(r, "QuarantineTypes"),
-				direction:      str(r, "Direction"),
-				entityType:     str(r, "EntityType"),
+				quarantineType: collectors.Str(r, "QuarantineTypes"),
+				direction:      collectors.Str(r, "Direction"),
+				entityType:     collectors.Str(r, "EntityType"),
 			}]++
 			e.LogEvent(logTwin(r))
 			outcomes.Add(recordoutcome.OutcomeMapped, 1)
@@ -280,9 +280,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // field is not a reason to lose the message, which would turn cosmetic drift
 // into a hole in the data. See the `var` block above for why each check exists.
 func (c *Collector) checkWireAssumptions(e telemetry.Emitter, r map[string]any) {
-	c.watch.Value(e, semconv.AttrQuarantineType, str(r, "QuarantineTypes"), knownQuarantineTypes)
-	c.watch.Value(e, semconv.AttrEntityType, str(r, "EntityType"), knownEntityTypes)
-	c.watch.Value(e, semconv.AttrDirection, str(r, "Direction"), knownDirections)
+	c.watch.Value(e, semconv.AttrQuarantineType, collectors.Str(r, "QuarantineTypes"), knownQuarantineTypes)
+	c.watch.Value(e, semconv.AttrEntityType, collectors.Str(r, "EntityType"), knownEntityTypes)
+	c.watch.Value(e, semconv.AttrDirection, collectors.Str(r, "Direction"), knownDirections)
 
 	// The collector asked for held messages only. A released row here means the
 	// server-side filter is no longer doing what was measured, and every number
@@ -297,7 +297,7 @@ func (c *Collector) checkWireAssumptions(e telemetry.Emitter, r map[string]any) 
 	// and the m365.unified_audit quarantine records. The message still counts
 	// toward the gauge without it; what is lost is the ability to say WHICH
 	// message, which is invisible unless reported.
-	if networkMessageID(str(r, "Identity")) == "" {
+	if networkMessageID(collectors.Str(r, "Identity")) == "" {
 		c.watch.MissingField(e, semconv.AttrNetworkMessageId)
 	}
 }
@@ -362,9 +362,9 @@ func logTwin(r map[string]any) telemetry.Event {
 	// with no parseable Identity still counts toward the gauge (it occupies
 	// quarantine either way); it simply loses its join key rather than being
 	// dropped.
-	telemetry.SetStr(attrs, semconv.AttrNetworkMessageId, networkMessageID(str(r, "Identity")))
+	telemetry.SetStr(attrs, semconv.AttrNetworkMessageId, networkMessageID(collectors.Str(r, "Identity")))
 	for _, f := range quarantineStrFields {
-		telemetry.SetStr(attrs, f.attr, str(r, f.src))
+		telemetry.SetStr(attrs, f.attr, collectors.Str(r, f.src))
 	}
 	for _, f := range quarantineNumFields {
 		telemetry.SetNum(attrs, f.attr, r, f.src)
@@ -388,11 +388,11 @@ func logTwin(r map[string]any) telemetry.Event {
 
 // body builds a short human-readable summary line for a held message.
 func body(r map[string]any) string {
-	kind := str(r, "QuarantineTypes")
+	kind := collectors.Str(r, "QuarantineTypes")
 	if kind == "" {
 		kind = "message"
 	}
-	return fmt.Sprintf("%s held from %s: %q", kind, str(r, "SenderAddress"), str(r, "Subject"))
+	return fmt.Sprintf("%s held from %s: %q", kind, collectors.Str(r, "SenderAddress"), collectors.Str(r, "Subject"))
 }
 
 // networkMessageID extracts the leading segment of a quarantine Identity. The
@@ -405,14 +405,6 @@ func networkMessageID(identity string) string {
 		return ""
 	}
 	return id
-}
-
-// str reads a string column, "" when absent or non-string. The API decorates
-// several columns with sidecar "<Name>@data.type" / "<Name>@odata.type" keys;
-// reading by exact name ignores them.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 // strSlice reads a JSON array-of-strings column, dropping any non-string

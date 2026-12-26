@@ -33,6 +33,7 @@ import (
 
 	"github.com/rknightion/graph2otel/internal/collector"
 	"github.com/rknightion/graph2otel/internal/collectors"
+	"github.com/rknightion/graph2otel/internal/graphclient"
 	outcome "github.com/rknightion/graph2otel/internal/outcomehelper"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -274,12 +275,12 @@ func (c *Collector) collectRings(ctx context.Context, e telemetry.Emitter) error
 		name := ring.DisplayName
 
 		pauseState = append(pauseState,
-			telemetry.GaugePoint{Value: bool2float(ring.QualityUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
-			telemetry.GaugePoint{Value: bool2float(ring.FeatureUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.QualityUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.FeatureUpdatesPaused), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
 		)
 		rollback = append(rollback,
-			telemetry.GaugePoint{Value: bool2float(ring.QualityUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
-			telemetry.GaugePoint{Value: bool2float(ring.FeatureUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.QualityUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "quality"}},
+			telemetry.GaugePoint{Value: collectors.BoolFloat64(ring.FeatureUpdatesWillBeRolledBack), Attrs: telemetry.Attrs{semconv.AttrRingName: name, semconv.AttrUpdateType: "feature"}},
 		)
 		if ring.QualityUpdatesPauseExpiryDateTime != nil {
 			pauseExpiry = append(pauseExpiry, telemetry.GaugePoint{
@@ -328,7 +329,7 @@ func (c *Collector) collectRings(ctx context.Context, e telemetry.Emitter) error
 func (c *Collector) collectFeatureProfiles(ctx context.Context, e telemetry.Emitter) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.betaURL+"/deviceManagement/windowsFeatureUpdateProfiles", nil, c.outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("updates: windowsFeatureUpdateProfiles unavailable on this tenant; skipping", "collector", collectorName, "error", err)
 			e.GaugeSnapshot(featureEOLMetric, "s", "Seconds until a Windows feature update profile's target version reaches end of support.", nil)
 			return nil
@@ -390,7 +391,7 @@ func (c *Collector) collectQualityConfigs(ctx context.Context, e telemetry.Emitt
 func (c *Collector) countNamedResources(ctx context.Context, url string) (int, error) {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, url, nil, c.outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("updates: quality update resource unavailable on this tenant; skipping", "collector", collectorName, "url", url, "error", err)
 			return -1, nil
 		}
@@ -418,7 +419,7 @@ func (c *Collector) countNamedResources(ctx context.Context, url string) (int, e
 func (c *Collector) collectDriverProfiles(ctx context.Context, e telemetry.Emitter) error {
 	raw, err := collectors.GetAllValuesRecorded(ctx, c.g, c.betaURL+"/deviceManagement/windowsDriverUpdateProfiles", nil, c.outcomes)
 	if err != nil {
-		if isUnavailable(err) {
+		if graphclient.HasStatus(err, 403, 404) {
 			c.logger.Info("updates: windowsDriverUpdateProfiles unavailable on this tenant; skipping", "collector", collectorName, "error", err)
 			e.GaugeSnapshot(driverPendingMetric, "{update}", "Pending-approval driver updates awaiting admin action, by driver update profile.", nil)
 			e.GaugeSnapshot(driverStalenessMetric, "s", "Seconds since a driver update profile's last successful inventory sync.", nil)
@@ -451,23 +452,6 @@ func (c *Collector) collectDriverProfiles(ctx context.Context, e telemetry.Emitt
 	e.GaugeSnapshot(driverPendingMetric, "{update}", "Pending-approval driver updates awaiting admin action, by driver update profile.", pending)
 	e.GaugeSnapshot(driverStalenessMetric, "s", "Seconds since a driver update profile's last successful inventory sync.", staleness)
 	return nil
-}
-
-// bool2float converts a boolean state gauge value to its OTEL 1/0 form.
-func bool2float(b bool) float64 {
-	if b {
-		return 1
-	}
-	return 0
-}
-
-// isUnavailable reports whether err is a 4xx from a beta endpoint being
-// unavailable/unlicensed on the tenant (403 forbidden, 404 not found) - an
-// expected "no data here" condition, not a failure, mirroring the
-// entra/recommendations precedent.
-func isUnavailable(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "status 403") || strings.Contains(s, "status 404")
 }
 
 var (

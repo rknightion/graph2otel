@@ -98,6 +98,28 @@ type WindowDeps struct {
 	// VAAC is the optional tenant-local Teams voice analytics transport. The
 	// factory still exposes its metadata with a nil client for inventories.
 	VAAC *vaacclient.Client
+	// CollectorOverlap returns the operator-configured steady-state overlap for
+	// the named window collector on this tenant, or 0 when unset (leaving
+	// logpipeline.DefaultOverlap, 2h, in effect). Nil means unset for all
+	// collectors. Only overlap-configurable collectors consult it (#907).
+	CollectorOverlap func(collectorName string) time.Duration
+}
+
+// OverlapFor returns the configured overlap override for collectorName, or 0
+// when unset.
+func (d WindowDeps) OverlapFor(collectorName string) time.Duration {
+	if d.CollectorOverlap == nil {
+		return 0
+	}
+	return d.CollectorOverlap(collectorName)
+}
+
+// OverlapConfigurable is optionally implemented by a window collector that
+// honors an operator-configured steady-state overlap override (#907).
+// Config validation and Helm schema contract tests derive the supported
+// collector set from this interface rather than hard-coding collector names.
+type OverlapConfigurable interface {
+	OverlapConfigurable() bool
 }
 
 // RegisteredWindow bundles a constructed window collector with the schedule

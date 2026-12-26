@@ -195,9 +195,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	var defaultPolicy map[string]any
 
 	for _, r := range recs {
-		isDefault := boolVal(r, fieldIsDefault)
-		safeList := boolVal(r, fieldEnableSafeList)
-		counts[bucketKey{boolStr(isDefault), boolStr(safeList)}]++
+		isDefault := collectors.Bool(r, fieldIsDefault)
+		safeList := collectors.Bool(r, fieldEnableSafeList)
+		counts[bucketKey{strconv.FormatBool(isDefault), strconv.FormatBool(safeList)}]++
 		if isDefault && defaultPolicy == nil {
 			defaultPolicy = r
 		}
@@ -214,17 +214,17 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}})
 	}
 	e.GaugeSnapshot(metricPolicies, unitPolicy,
-		"Exchange Online connection filter policies by whether each is the tenant's default policy and whether Microsoft's dynamic safe list is enabled. Both dimensions are strict booleans; the policy NAME/identity and its IP lists live on the m365.exchange_connection_filter_policy log twin only, never here (#112).",
+		"Exchange Online connection filter policies by whether each is the tenant's default policy and whether Microsoft's dynamic safe list is enabled. Both dimensions are strict booleans; the policy NAME/identity and its IP lists live on the m365.exchange_connection_filter_policy log twin only, never here.",
 		policyPoints)
 
 	if defaultPolicy != nil {
 		allowLen := float64(len(strs(defaultPolicy, fieldIPAllowList)))
 		blockLen := float64(len(strs(defaultPolicy, fieldIPBlockList)))
 		e.GaugeSnapshot(metricIPAllowListLength, unitIP,
-			"The tenant's DEFAULT connection filter policy's IPAllowList entry count. Emitted as a measured 0 when empty (this project's healthy default), never omitted — a vanished series and a measured zero are different facts. Individual IPs are per-entity data and are never a label here (#112); see the m365.exchange_connection_filter_policy log twin.",
+			"The tenant's DEFAULT connection filter policy's IPAllowList entry count. Emitted as a measured 0 when empty (this project's healthy default), never omitted — a vanished series and a measured zero are different facts. Individual IPs are per-entity data and are never a label here; see the m365.exchange_connection_filter_policy log twin.",
 			[]telemetry.GaugePoint{{Value: allowLen}})
 		e.GaugeSnapshot(metricIPBlockListLength, unitIP,
-			"The tenant's DEFAULT connection filter policy's IPBlockList entry count. Emitted as a measured 0 when empty, never omitted. Individual IPs are per-entity data and are never a label here (#112); see the m365.exchange_connection_filter_policy log twin.",
+			"The tenant's DEFAULT connection filter policy's IPBlockList entry count. Emitted as a measured 0 when empty, never omitted. Individual IPs are per-entity data and are never a label here; see the m365.exchange_connection_filter_policy log twin.",
 			[]telemetry.GaugePoint{{Value: blockLen}})
 	}
 
@@ -235,64 +235,42 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // DirectoryBasedEdgeBlockMode is carried verbatim with no severity
 // classification attached — see the package doc's wirecheck-restraint note.
 func policyTwin(r map[string]any) telemetry.Event {
-	name := str(r, fieldName)
-	isDefault := boolVal(r, fieldIsDefault)
+	name := collectors.Str(r, fieldName)
+	isDefault := collectors.Bool(r, fieldIsDefault)
 
 	allow := strs(r, fieldIPAllowList)
 	block := strs(r, fieldIPBlockList)
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrName, name)
-	telemetry.SetStr(attrs, semconv.AttrIdentity, str(r, fieldIdentity))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldId))
-	telemetry.SetStr(attrs, semconv.AttrGuid, str(r, fieldGuid))
-	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, str(r, fieldAdminDisplayName))
-	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, str(r, fieldDistinguishedName))
-	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, str(r, fieldExchangeObjectId))
-	telemetry.SetStr(attrs, semconv.AttrOrganizationId, str(r, fieldOrganizationId))
-	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, str(r, fieldWhenChangedUTC))
-	telemetry.SetBool(attrs, semconv.AttrIsValid, boolVal(r, fieldIsValid))
+	telemetry.SetStr(attrs, semconv.AttrIdentity, collectors.Str(r, fieldIdentity))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldId))
+	telemetry.SetStr(attrs, semconv.AttrGuid, collectors.Str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, collectors.Str(r, fieldAdminDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrDistinguishedName, collectors.Str(r, fieldDistinguishedName))
+	telemetry.SetStr(attrs, semconv.AttrExchangeObjectId, collectors.Str(r, fieldExchangeObjectId))
+	telemetry.SetStr(attrs, semconv.AttrOrganizationId, collectors.Str(r, fieldOrganizationId))
+	telemetry.SetStr(attrs, semconv.AttrWhenChangedUtc, collectors.Str(r, fieldWhenChangedUTC))
+	telemetry.SetBool(attrs, semconv.AttrIsValid, collectors.Bool(r, fieldIsValid))
 
 	telemetry.SetBool(attrs, semconv.AttrIsDefault, isDefault)
-	telemetry.SetBool(attrs, semconv.AttrEnableSafeList, boolVal(r, fieldEnableSafeList))
-	telemetry.SetStr(attrs, semconv.AttrDirectoryBasedEdgeBlockMode, str(r, fieldDirectoryBasedEdgeBlockMode))
+	telemetry.SetBool(attrs, semconv.AttrEnableSafeList, collectors.Bool(r, fieldEnableSafeList))
+	telemetry.SetStr(attrs, semconv.AttrDirectoryBasedEdgeBlockMode, collectors.Str(r, fieldDirectoryBasedEdgeBlockMode))
 
 	// The TRUE counts are always stamped, even zero and even when the list
 	// attribute below gets capped — see the package doc.
 	attrs[semconv.AttrIpAllowListCount] = strconv.Itoa(len(allow))
 	attrs[semconv.AttrIpBlockListCount] = strconv.Itoa(len(block))
 
-	truncated := setCappedStrs(attrs, semconv.AttrIpAllowList, allow)
-	truncated = setCappedStrs(attrs, semconv.AttrIpBlockList, block) || truncated
+	truncated := telemetry.SetCappedStrs(attrs, semconv.AttrIpAllowList, allow, maxIPListAttr)
+	truncated = telemetry.SetCappedStrs(attrs, semconv.AttrIpBlockList, block, maxIPListAttr) || truncated
 	if truncated {
 		attrs[semconv.AttrArraysTruncated] = true
 	}
 
 	body := fmt.Sprintf("connection filter policy %q: default=%t allow=%d block=%d safe_list=%t",
-		name, isDefault, len(allow), len(block), boolVal(r, fieldEnableSafeList))
+		name, isDefault, len(allow), len(block), collectors.Bool(r, fieldEnableSafeList))
 	return telemetry.Event{Name: eventName, Body: body, Severity: telemetry.SeverityInfo, Attrs: attrs}
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact
-// name ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
-}
-
-// boolStr renders a bool as the "true"/"false" string used for metric label
-// values, matching telemetry.SetBool's convention.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }
 
 // strs reads a JSON array-of-string column (decoded as []any by
@@ -312,28 +290,6 @@ func strs(m map[string]any, key string) []string {
 		}
 	}
 	return out
-}
-
-// capStrings returns at most max entries from items (the first max, in
-// order) plus whether truncation happened, same helper and rationale as
-// entra/conditionalaccess's capStrings.
-func capStrings(items []string, max int) (capped []string, truncated bool) {
-	if len(items) <= max {
-		return items, false
-	}
-	return items[:max], true
-}
-
-// setCappedStrs sets attrs[key] to a maxIPListAttr-bounded copy of items
-// when non-empty (an empty slice omits the attribute, same convention as
-// telemetry.SetStrs), and reports whether it had to truncate.
-func setCappedStrs(attrs telemetry.Attrs, key string, items []string) (truncated bool) {
-	if len(items) == 0 {
-		return false
-	}
-	capped, truncated := capStrings(items, maxIPListAttr)
-	attrs[key] = capped
-	return truncated
 }
 
 func init() {

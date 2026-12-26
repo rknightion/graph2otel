@@ -88,24 +88,24 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // attributes actually present, so an alert with no incidentId or evidence
 // simply omits those attributes rather than emitting empty/zero ones.
 func mapAlert(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	title := str(rec, "title")
-	severity := str(rec, "severity")
-	status := str(rec, "status")
-	serviceSource := str(rec, "serviceSource")
+	id := collectors.Str(rec, "id")
+	title := collectors.Str(rec, "title")
+	severity := collectors.Str(rec, "severity")
+	status := collectors.Str(rec, "status")
+	serviceSource := collectors.Str(rec, "serviceSource")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
 	telemetry.SetStr(attrs, semconv.AttrTitle, title)
-	telemetry.SetStr(attrs, semconv.AttrCategory, str(rec, "category"))
+	telemetry.SetStr(attrs, semconv.AttrCategory, collectors.Str(rec, "category"))
 	telemetry.SetStr(attrs, semconv.AttrSeverity, severity)
 	telemetry.SetStr(attrs, semconv.AttrStatus, status)
 	telemetry.SetStr(attrs, semconv.AttrServiceSource, serviceSource)
-	telemetry.SetStr(attrs, semconv.AttrDetectionSource, str(rec, "detectionSource"))
-	telemetry.SetStr(attrs, semconv.AttrDetermination, str(rec, "determination"))
-	telemetry.SetStr(attrs, semconv.AttrClassification, str(rec, "classification"))
-	telemetry.SetStr(attrs, semconv.AttrProviderAlertId, str(rec, "providerAlertId"))
-	telemetry.SetStr(attrs, semconv.AttrIncidentId, str(rec, "incidentId"))
+	telemetry.SetStr(attrs, semconv.AttrDetectionSource, collectors.Str(rec, "detectionSource"))
+	telemetry.SetStr(attrs, semconv.AttrDetermination, collectors.Str(rec, "determination"))
+	telemetry.SetStr(attrs, semconv.AttrClassification, collectors.Str(rec, "classification"))
+	telemetry.SetStr(attrs, semconv.AttrProviderAlertId, collectors.Str(rec, "providerAlertId"))
+	telemetry.SetStr(attrs, semconv.AttrIncidentId, collectors.Str(rec, "incidentId"))
 
 	// The record's own `tenantId` is deliberately NOT emitted (#143).
 	//
@@ -147,13 +147,6 @@ func severityFor(alertSeverity string) telemetry.Severity {
 	default:
 		return telemetry.SeverityInfo
 	}
-}
-
-// --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }
 
 func init() {

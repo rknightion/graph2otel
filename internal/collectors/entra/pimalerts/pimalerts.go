@@ -262,7 +262,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			Value: 1,
 			Attrs: telemetry.Attrs{
 				semconv.AttrAlertType: typ,
-				semconv.AttrSeverity:  orUnknown(def.SeverityLevel),
+				semconv.AttrSeverity:  collectors.OrUnknown(def.SeverityLevel),
 				semconv.AttrIsActive:  boolLabel(a.IsActive),
 			},
 		})
@@ -274,7 +274,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 				Value: float64(*a.IncidentCount),
 				Attrs: telemetry.Attrs{
 					semconv.AttrAlertType: typ,
-					semconv.AttrSeverity:  orUnknown(def.SeverityLevel),
+					semconv.AttrSeverity:  collectors.OrUnknown(def.SeverityLevel),
 				},
 			})
 		}
@@ -390,7 +390,7 @@ func body(typ string, def alertDefinition, a alert) string {
 		incidents = fmt.Sprintf("%d", *a.IncidentCount)
 	}
 	return fmt.Sprintf("PIM alert %s (%s): %s, severity=%s, incidents=%s",
-		typ, label, active, orUnknown(def.SeverityLevel), incidents)
+		typ, label, active, collectors.OrUnknown(def.SeverityLevel), incidents)
 }
 
 // joinKey is the id an alertConfiguration joins on. alertDefinitionId is
@@ -424,7 +424,7 @@ func fetch[T any](ctx context.Context, c *Collector, path string, outcomes *reco
 
 func (c *Collector) outcomeForFetchError(segment string, err error, outcomes *recordoutcome.Recorder) error {
 	result := c.skipOrFail(segment, err)
-	if result == nil && isForbidden(err) {
+	if result == nil && graphclient.HasStatus(err, 403) {
 		outcomes.Cause(recordoutcome.CausePermissionDenied)
 	}
 	if result != nil {
@@ -437,7 +437,7 @@ func (c *Collector) outcomeForFetchError(segment string, err error, outcomes *re
 // collection failure. See Collect for which is which and why.
 func (c *Collector) skipOrFail(segment string, err error) error {
 	switch {
-	case isForbidden(err):
+	case graphclient.HasStatus(err, 403):
 		c.logger.Info("pimalerts: roleManagementAlerts forbidden (missing RoleManagementAlert.Read.Directory?); skipping",
 			"collector", collectorName, "segment", segment, "error", graphclient.FormatODataError(err))
 		return nil
@@ -520,29 +520,6 @@ func setInt64Ptr(attrs telemetry.Attrs, key string, v *int64) {
 	if v != nil {
 		attrs[key] = *v
 	}
-}
-
-// orUnknown keeps a bounded gauge dimension from ever carrying an empty label.
-func orUnknown(v string) string {
-	if v == "" {
-		return unknownValue
-	}
-	return v
-}
-
-// isForbidden reports whether err is a Graph 403 — a graceful skip (missing
-// scope) rather than a collection failure.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 // isMissingProvider reports whether err is the 400 MissingProvider answer. Every

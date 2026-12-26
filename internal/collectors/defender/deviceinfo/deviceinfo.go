@@ -107,9 +107,9 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	}
 
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrDeviceId, defender.Str(props, "DeviceId"))
-	telemetry.SetStr(attrs, semconv.AttrDeviceName, defender.Str(props, "DeviceName"))
-	telemetry.SetStr(attrs, semconv.AttrMachineGroup, defender.Str(props, "MachineGroup"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceId, collectors.Str(props, "DeviceId"))
+	telemetry.SetStr(attrs, semconv.AttrDeviceName, collectors.Str(props, "DeviceName"))
+	telemetry.SetStr(attrs, semconv.AttrMachineGroup, collectors.Str(props, "MachineGroup"))
 	// ReportId is deliberately NOT emitted on DeviceInfo. It is an 18-digit
 	// per-report sequence that exceeds float64's exact-integer range, so
 	// encoding/json rounds it during decode (…463703 → …463744) before any
@@ -124,10 +124,10 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 	return telemetry.Event{
 		Name: eventName,
 		Body: fmt.Sprintf("%s: %s %s, health=%s",
-			defender.Str(props, "DeviceName"),
-			defender.Str(props, "OSPlatform"),
-			defender.Str(props, "OSVersion"),
-			defender.Str(props, "SensorHealthState")),
+			collectors.Str(props, "DeviceName"),
+			collectors.Str(props, "OSPlatform"),
+			collectors.Str(props, "OSVersion"),
+			collectors.Str(props, "SensorHealthState")),
 		Severity:  telemetry.SeverityInfo,
 		Timestamp: ts,
 		Attrs:     attrs,

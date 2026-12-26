@@ -86,6 +86,7 @@ package exchangeconnectors
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -245,7 +246,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 		}
 		outcomes.Add(recordoutcome.OutcomeFetched, uint64(len(recs)))
 		for _, r := range recs {
-			counts[[2]string{side.direction, boolStr(boolVal(r, fieldEnabled))}]++
+			counts[[2]string{side.direction, strconv.FormatBool(collectors.Bool(r, fieldEnabled))}]++
 			if !hasTLS(r, side.direction) {
 				noTLS[side.direction]++
 			}
@@ -291,26 +292,26 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // disabled redirecting rule. A disabled connector the hybrid wizard or the
 // service itself created is expected furniture and rates Info.
 func connectorTwin(r map[string]any, direction string) telemetry.Event {
-	name := str(r, fieldName)
-	enabled := boolVal(r, fieldEnabled)
+	name := collectors.Str(r, fieldName)
+	enabled := collectors.Bool(r, fieldEnabled)
 	requireTLS := hasTLS(r, direction)
-	handMade := str(r, fieldConnectorSource) == sourceAdminUI
+	handMade := collectors.Str(r, fieldConnectorSource) == sourceAdminUI
 
 	attrs := telemetry.Attrs{}
 	// Fields present on BOTH record shapes.
 	telemetry.SetStr(attrs, semconv.AttrDirection, direction)
 	telemetry.SetStr(attrs, semconv.AttrName, name)
-	telemetry.SetStr(attrs, semconv.AttrIdentity, str(r, fieldIdentity))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrIdentity, collectors.Str(r, fieldIdentity))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldGuid))
 	telemetry.SetBool(attrs, semconv.AttrEnabled, enabled)
-	telemetry.SetStr(attrs, semconv.AttrConnectorType, str(r, fieldConnectorType))
-	telemetry.SetStr(attrs, semconv.AttrConnectorSource, str(r, fieldConnectorSource))
-	telemetry.SetStr(attrs, semconv.AttrComment, str(r, fieldComment))
-	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, str(r, fieldAdminDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrConnectorType, collectors.Str(r, fieldConnectorType))
+	telemetry.SetStr(attrs, semconv.AttrConnectorSource, collectors.Str(r, fieldConnectorSource))
+	telemetry.SetStr(attrs, semconv.AttrComment, collectors.Str(r, fieldComment))
+	telemetry.SetStr(attrs, semconv.AttrAdminDisplayName, collectors.Str(r, fieldAdminDisplayName))
 	setBoolIfPresent(attrs, semconv.AttrCloudServicesMailEnabled, r, fieldCloudServicesMailEnabled)
 	setBoolIfPresent(attrs, semconv.AttrIsValid, r, fieldIsValid)
-	telemetry.SetStr(attrs, semconv.AttrWhenCreated, str(r, fieldWhenCreatedUTC))
-	telemetry.SetStr(attrs, semconv.AttrWhenChanged, str(r, fieldWhenChangedUTC))
+	telemetry.SetStr(attrs, semconv.AttrWhenCreated, collectors.Str(r, fieldWhenCreatedUTC))
+	telemetry.SetStr(attrs, semconv.AttrWhenChanged, collectors.Str(r, fieldWhenChangedUTC))
 
 	// INBOUND-only. Every one of these is ABSENT from an outbound record, so each
 	// is stamped only when the wire actually carried it (live-measured
@@ -325,7 +326,7 @@ func connectorTwin(r map[string]any, direction string) telemetry.Event {
 	setBoolIfPresent(attrs, semconv.AttrEnhancedFilteringSkipLastIp, r, fieldEFSkipLastIP)
 	// TlsSenderCertificateName is null when no certificate is pinned — omitted
 	// rather than stamped empty, so "no certificate" and "" stay distinguishable.
-	telemetry.SetStr(attrs, semconv.AttrTlsSenderCertificateName, str(r, fieldTLSSenderCertificateName))
+	telemetry.SetStr(attrs, semconv.AttrTlsSenderCertificateName, collectors.Str(r, fieldTLSSenderCertificateName))
 	// The list fields are where an INBOUND connector says what it trusts. Emitted
 	// verbatim, priority suffixes and all (#142) — "smtp:*;1" is the wire value,
 	// not something to parse into a domain and a number.
@@ -356,15 +357,15 @@ func connectorTwin(r map[string]any, direction string) telemetry.Event {
 	// optional pinned domain, NOT the inbound boolean. Emitted verbatim; the
 	// member names are deliberately not enumerated anywhere in this collector,
 	// because exactly one value has ever been observed on the wire.
-	telemetry.SetStr(attrs, semconv.AttrTlsSettings, str(r, fieldTLSSettings))
-	telemetry.SetStr(attrs, semconv.AttrTlsDomain, str(r, fieldTLSDomain))
-	telemetry.SetStr(attrs, semconv.AttrMtaStsMode, str(r, fieldMtaStsMode))
-	telemetry.SetStr(attrs, semconv.AttrSmtpDaneMode, str(r, fieldSmtpDaneMode))
-	telemetry.SetStr(attrs, semconv.AttrLastValidationTimestamp, str(r, fieldLastValidationTimestamp))
+	telemetry.SetStr(attrs, semconv.AttrTlsSettings, collectors.Str(r, fieldTLSSettings))
+	telemetry.SetStr(attrs, semconv.AttrTlsDomain, collectors.Str(r, fieldTLSDomain))
+	telemetry.SetStr(attrs, semconv.AttrMtaStsMode, collectors.Str(r, fieldMtaStsMode))
+	telemetry.SetStr(attrs, semconv.AttrSmtpDaneMode, collectors.Str(r, fieldSmtpDaneMode))
+	telemetry.SetStr(attrs, semconv.AttrLastValidationTimestamp, collectors.Str(r, fieldLastValidationTimestamp))
 
 	sev := telemetry.SeverityInfo
 	body := fmt.Sprintf("%s connector %q: enabled=%t require_tls=%t source=%s",
-		direction, name, enabled, requireTLS, str(r, fieldConnectorSource))
+		direction, name, enabled, requireTLS, collectors.Str(r, fieldConnectorSource))
 	switch {
 	case enabled && direction == directionOutbound:
 		sev = telemetry.SeverityError
@@ -380,19 +381,6 @@ func connectorTwin(r map[string]any, direction string) telemetry.Event {
 		body = fmt.Sprintf("%s connector %q is hand-created and disabled — one toggle from live", direction, name)
 	}
 	return telemetry.Event{Name: eventName, Body: body, Severity: sev, Attrs: attrs}
-}
-
-// str reads a string column, "" when absent, null or non-string. Reading by
-// exact name ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
 }
 
 // setBoolIfPresent stamps a boolean attribute ONLY when the wire actually
@@ -430,17 +418,9 @@ func setBoolIfPresent(attrs telemetry.Attrs, key string, m map[string]any, field
 // the single sample supports.
 func hasTLS(r map[string]any, direction string) bool {
 	if direction == directionOutbound {
-		return strings.TrimSpace(str(r, fieldTLSSettings)) != ""
+		return strings.TrimSpace(collectors.Str(r, fieldTLSSettings)) != ""
 	}
-	return boolVal(r, fieldRequireTLS)
-}
-
-// boolStr renders a bool as the metric label value.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
+	return collectors.Bool(r, fieldRequireTLS)
 }
 
 // setStrList stamps a JSON array of strings as one comma-joined attribute, and

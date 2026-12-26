@@ -78,7 +78,7 @@ func mapRecord(rec map[string]any) (telemetry.Event, bool) {
 
 	return telemetry.Event{
 		Name:      eventName,
-		Body:      fmt.Sprintf("attachment %s (%s) in message %s", defender.Str(props, "FileName"), defender.Str(props, "SHA256"), defender.Str(props, "NetworkMessageId")),
+		Body:      fmt.Sprintf("attachment %s (%s) in message %s", collectors.Str(props, "FileName"), collectors.Str(props, "SHA256"), collectors.Str(props, "NetworkMessageId")),
 		Severity:  telemetry.SeverityInfo,
 		Timestamp: ts,
 		Attrs:     attrs,

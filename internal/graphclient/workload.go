@@ -35,6 +35,13 @@ const (
 	// tightest Intune ceiling: documented 48 requests / minute per app, limited
 	// client-side to 24/min burst 4 (see workloadRates).
 	WorkloadIntuneExport Workload = "intune-export"
+	// WorkloadTeams covers Microsoft Teams inventory and sub-resource reads
+	// (/teams, /teams/{id}, /teams/{id}/installedApps, /teams/{id}/channels).
+	// Microsoft's documented throttling limits list 30 req/s per app per tenant
+	// for GET /teams/{id}, 60 req/s for GET /teams/{id}/channels, and 4 req/s
+	// per team (documented figures, not measured live); workloadRates paces
+	// this bucket at 15 req/s burst 15, half the lowest documented limit.
+	WorkloadTeams Workload = "teams"
 	// WorkloadTeamsPhone is the distinct Graph PSTN call records workload.
 	WorkloadTeamsPhone Workload = "teams-phone"
 	// WorkloadTeamsCallRecords covers call lists and per-call child reads.
@@ -92,11 +99,12 @@ var classifyRules = []workloadMatch{
 	{"/applications", WorkloadDirectory},
 	{"/devices", WorkloadDirectory},
 	{"/directoryRoles", WorkloadDirectory},
-	// /teams and /teams/{id} back the m365.teams inventory fan-out (#121). Teams
-	// are directory-backed groups, so they share the directory throttle bucket;
-	// without this entry the per-team summary fan-out would classify as
-	// WorkloadUnknown and bypass the limiter entirely.
-	{"/teams", WorkloadDirectory},
+	// /admin/teams/... backs Teams Phone admin endpoints (e.g.
+	// /admin/teams/userConfigurations) and MUST precede the /teams rule below
+	// because rules match by substring.
+	{"/admin/teams/", WorkloadDirectory},
+	// /teams and /teams/{id} back the m365.teams inventory fan-out (#121, #1036).
+	{"/teams", WorkloadTeams},
 	// Phone functions share a path prefix with call detail but have their own budget.
 	{"/communications/callRecords/getPstnCalls(", WorkloadTeamsPhone},
 	{"/communications/callRecords/getDirectRoutingCalls(", WorkloadTeamsPhone},

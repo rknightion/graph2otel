@@ -216,7 +216,7 @@ type policyFileRow struct {
 func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *recordoutcome.Recorder) error {
 	body, err := c.g.RawGet(ctx, c.baseURL+policyFilesPath)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
 			c.logger.Info("skipping DLP policies: endpoint returned 403 (surface/scope not available on this tenant)",
 				"collector", collectorName, "error", graphclient.FormatODataError(err))
@@ -550,22 +550,6 @@ func (c *Collector) persistVersion(v string) {
 	if err := c.store.Save(cp); err != nil {
 		c.logger.Warn("dlppolicies: checkpoint save failed", "collector", collectorName, "error", err)
 	}
-}
-
-// isForbidden reports whether err is a Graph 403 — the signal that this tenant
-// cannot reach the surface (feature/scope missing), a graceful skip rather than
-// a failure.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 // ---- the collector's policy model (decoupled from the raw XML) ----

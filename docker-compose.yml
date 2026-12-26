@@ -57,9 +57,18 @@ services:
       AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
       AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
       AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
-      G2O_OTLP__ENDPOINT: ${G2O_OTLP__ENDPOINT:-}
-      G2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID: ${G2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID:-}
-      G2O_OTLP__GRAFANA_CLOUD__TOKEN: ${G2O_OTLP__GRAFANA_CLOUD__TOKEN:-}
+      # Pass OTLP overrides only when set in the host environment or .env
+      # (empty strings would clobber config.yaml and built-in defaults).
+      G2O_OTLP__ENDPOINT:
+      G2O_OTLP__GRAFANA_CLOUD__INSTANCE_ID:
+      G2O_OTLP__GRAFANA_CLOUD__TOKEN:
+      # Optional standard OpenTelemetry OTLP headers and TLS (for non-Grafana
+      # backends or private CAs; leave G2O_OTLP__GRAFANA_CLOUD__* unset when
+      # using OTEL_EXPORTER_OTLP_HEADERS, and mount cert files read-only below):
+      # OTEL_EXPORTER_OTLP_HEADERS:
+      # OTEL_EXPORTER_OTLP_CERTIFICATE: /etc/graph2otel/certs/ca.crt
+      # OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE: /etc/graph2otel/certs/client.crt
+      # OTEL_EXPORTER_OTLP_CLIENT_KEY: /etc/graph2otel/certs/client.key
       G2O_LOG_LEVEL: ${G2O_LOG_LEVEL:-info}
       # Absolute path inside the container, matching the bind mount below. The
       # built-in default is the RELATIVE "./checkpoints", which cannot work here:

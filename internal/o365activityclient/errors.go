@@ -162,11 +162,6 @@ func HasCode(err error, code string) bool {
 	return apiErr.Code == code
 }
 
-// IsMissingPermission reports whether err is AF10001 — the token lacked the
-// ActivityFeed.Read claim. Actionable only by granting consent, so a caller
-// should surface it loudly rather than retry.
-func IsMissingPermission(err error) bool { return HasCode(err, CodeMissingPermission) }
-
 // IsNoSubscription reports whether err is AF20022 — no subscription exists for
 // the content type yet. The caller's cue to start one (or to skip this tick),
 // never to fail.
@@ -184,22 +179,7 @@ func IsSubscriptionDisabled(err error) bool { return HasCode(err, CodeSubscripti
 // reference documents a re-start as a safe update and omits this code entirely.
 func IsAlreadyEnabled(err error) bool { return HasCode(err, CodeAlreadyEnabled) }
 
-// IsContentNotFound reports whether err is AF20050 — the content blob does not
-// exist.
-func IsContentNotFound(err error) bool { return HasCode(err, CodeContentNotFound) }
-
 // IsContentExpired reports whether err is AF20051 — the blob aged past the
 // 7-day content lifetime. Expected on a blob listed shortly before it expired;
 // the caller drops it and continues.
 func IsContentExpired(err error) bool { return HasCode(err, CodeContentExpired) }
-
-// IsInvalidTimeRange reports whether err is AF20030 or AF20055 — the two codes
-// the reference documents for a startTime/endTime that breaks the both-or-
-// neither, <=24h-apart, <=7d-back rule.
-func IsInvalidTimeRange(err error) bool {
-	return HasCode(err, CodeInvalidTimeRange) || HasCode(err, CodeInvalidTimeRangeAlt)
-}
-
-// IsThrottled reports whether err is AF429 — the tenant's request quota is
-// exhausted.
-func IsThrottled(err error) bool { return HasCode(err, CodeTooManyRequests) }

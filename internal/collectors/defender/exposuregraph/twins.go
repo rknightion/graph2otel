@@ -3,6 +3,7 @@ package exposuregraph
 import (
 	"fmt"
 
+	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 )
@@ -125,7 +126,7 @@ var securityIssueStrFields = []fieldMap{
 
 func setStrTable(attrs telemetry.Attrs, m map[string]any, table []fieldMap) {
 	for _, f := range table {
-		telemetry.SetStr(attrs, f.attr, str(m, f.src))
+		telemetry.SetStr(attrs, f.attr, collectors.Str(m, f.src))
 	}
 }
 
@@ -152,7 +153,7 @@ func setListTable(attrs telemetry.Attrs, m map[string]any, table []fieldMap, tru
 		if len(list) == 0 {
 			continue
 		}
-		capped, wasTrunc := capList(list)
+		capped, wasTrunc := collectors.TruncateSlice(list, maxListItems)
 		telemetry.SetStrs(attrs, f.attr, capped)
 		if wasTrunc {
 			*truncated = true
@@ -170,14 +171,14 @@ func setListTable(attrs telemetry.Attrs, m map[string]any, table []fieldMap, tru
 // compromise indicator. Everything else is Info.
 func nodeTwin(row map[string]any) telemetry.Event {
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrNodeId, str(row, "NodeId"))
-	telemetry.SetStr(attrs, semconv.AttrNodeName, str(row, "NodeName"))
-	label := str(row, "NodeLabel")
+	telemetry.SetStr(attrs, semconv.AttrNodeId, collectors.Str(row, "NodeId"))
+	telemetry.SetStr(attrs, semconv.AttrNodeName, collectors.Str(row, "NodeName"))
+	label := collectors.Str(row, "NodeLabel")
 	telemetry.SetStr(attrs, semconv.AttrNodeLabel, label)
 
 	truncated := false
 	if cats := toStringSlice(row["Categories"]); len(cats) > 0 {
-		capped, wasTrunc := capList(cats)
+		capped, wasTrunc := collectors.TruncateSlice(cats, maxListItems)
 		telemetry.SetStrs(attrs, semconv.AttrCategories, capped)
 		if wasTrunc {
 			truncated = true
@@ -233,7 +234,7 @@ func nodeTwin(row map[string]any) telemetry.Event {
 		severity = telemetry.SeverityWarn
 	}
 
-	name := str(row, "NodeName")
+	name := collectors.Str(row, "NodeName")
 	if name == "" {
 		name = "unknown"
 	}
@@ -268,18 +269,18 @@ func safeGet(m map[string]any, key string) any {
 // wire does not assert.
 func edgeTwin(row map[string]any) telemetry.Event {
 	attrs := telemetry.Attrs{}
-	telemetry.SetStr(attrs, semconv.AttrEdgeId, str(row, "EdgeId"))
-	edgeLabel := str(row, "EdgeLabel")
+	telemetry.SetStr(attrs, semconv.AttrEdgeId, collectors.Str(row, "EdgeId"))
+	edgeLabel := collectors.Str(row, "EdgeLabel")
 	telemetry.SetStr(attrs, semconv.AttrEdgeLabel, edgeLabel)
-	telemetry.SetStr(attrs, semconv.AttrSourceNodeId, str(row, "SourceNodeId"))
-	sourceName := str(row, "SourceNodeName")
+	telemetry.SetStr(attrs, semconv.AttrSourceNodeId, collectors.Str(row, "SourceNodeId"))
+	sourceName := collectors.Str(row, "SourceNodeName")
 	telemetry.SetStr(attrs, semconv.AttrSourceNodeName, sourceName)
-	sourceLabel := str(row, "SourceNodeLabel")
+	sourceLabel := collectors.Str(row, "SourceNodeLabel")
 	telemetry.SetStr(attrs, semconv.AttrSourceNodeLabel, sourceLabel)
-	telemetry.SetStr(attrs, semconv.AttrTargetNodeId, str(row, "TargetNodeId"))
-	targetName := str(row, "TargetNodeName")
+	telemetry.SetStr(attrs, semconv.AttrTargetNodeId, collectors.Str(row, "TargetNodeId"))
+	targetName := collectors.Str(row, "TargetNodeName")
 	telemetry.SetStr(attrs, semconv.AttrTargetNodeName, targetName)
-	targetLabel := str(row, "TargetNodeLabel")
+	targetLabel := collectors.Str(row, "TargetNodeLabel")
 	telemetry.SetStr(attrs, semconv.AttrTargetNodeLabel, targetLabel)
 
 	truncated := false
@@ -297,14 +298,14 @@ func edgeTwin(row map[string]any) telemetry.Event {
 	if rawData := rawDataOf(row, "EdgeProperties"); rawData != nil {
 		if urod, ok := rawData["userRightsOnDevice"].(map[string]any); ok {
 			if rights := toStringSlice(urod["userRights"]); len(rights) > 0 {
-				capped, wasTrunc := capList(rights)
+				capped, wasTrunc := collectors.TruncateSlice(rights, maxListItems)
 				telemetry.SetStrs(attrs, semconv.AttrUserRights, capped)
 				if wasTrunc {
 					truncated = true
 				}
 			}
 			if methods := toStringSlice(urod["logonMethods"]); len(methods) > 0 {
-				capped, wasTrunc := capList(methods)
+				capped, wasTrunc := collectors.TruncateSlice(methods, maxListItems)
 				telemetry.SetStrs(attrs, semconv.AttrLogonMethods, capped)
 				if wasTrunc {
 					truncated = true

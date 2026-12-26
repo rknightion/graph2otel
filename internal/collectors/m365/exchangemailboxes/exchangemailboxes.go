@@ -67,6 +67,7 @@ package exchangemailboxes
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -170,18 +171,18 @@ var protectionSettings = []struct {
 	name string
 	on   func(map[string]any) bool
 }{
-	{settingAuditEnabled, func(r map[string]any) bool { return boolVal(r, fieldAuditEnabled) }},
-	{settingSingleItemRecovery, func(r map[string]any) bool { return boolVal(r, fieldSingleItemRecoveryEnabled) }},
-	{settingLitigationHold, func(r map[string]any) bool { return boolVal(r, fieldLitigationHoldEnabled) }},
-	{settingRetentionHold, func(r map[string]any) bool { return boolVal(r, fieldRetentionHoldEnabled) }},
-	{settingComplianceTagHold, func(r map[string]any) bool { return boolVal(r, fieldComplianceTagHoldApplied) }},
-	{settingHiddenFromAddress, func(r map[string]any) bool { return boolVal(r, fieldHiddenFromAddressListsEnabled) }},
+	{settingAuditEnabled, func(r map[string]any) bool { return collectors.Bool(r, fieldAuditEnabled) }},
+	{settingSingleItemRecovery, func(r map[string]any) bool { return collectors.Bool(r, fieldSingleItemRecoveryEnabled) }},
+	{settingLitigationHold, func(r map[string]any) bool { return collectors.Bool(r, fieldLitigationHoldEnabled) }},
+	{settingRetentionHold, func(r map[string]any) bool { return collectors.Bool(r, fieldRetentionHoldEnabled) }},
+	{settingComplianceTagHold, func(r map[string]any) bool { return collectors.Bool(r, fieldComplianceTagHoldApplied) }},
+	{settingHiddenFromAddress, func(r map[string]any) bool { return collectors.Bool(r, fieldHiddenFromAddressListsEnabled) }},
 	{settingForwarding, forwardingConfigured},
-	{settingDeliverAndForward, func(r map[string]any) bool { return boolVal(r, fieldDeliverToMailboxAndForward) }},
+	{settingDeliverAndForward, func(r map[string]any) bool { return collectors.Bool(r, fieldDeliverToMailboxAndForward) }},
 	{settingArchiveEnabled, archiveEnabled},
-	{settingMessageCopySentAs, func(r map[string]any) bool { return boolVal(r, fieldMessageCopyForSentAsEnabled) }},
-	{settingInactiveMailbox, func(r map[string]any) bool { return boolVal(r, fieldIsInactiveMailbox) }},
-	{settingAccountDisabled, func(r map[string]any) bool { return boolVal(r, fieldAccountDisabled) }},
+	{settingMessageCopySentAs, func(r map[string]any) bool { return collectors.Bool(r, fieldMessageCopyForSentAsEnabled) }},
+	{settingInactiveMailbox, func(r map[string]any) bool { return collectors.Bool(r, fieldIsInactiveMailbox) }},
+	{settingAccountDisabled, func(r map[string]any) bool { return collectors.Bool(r, fieldAccountDisabled) }},
 }
 
 // censusKey is the bounded tuple the census gauge is counted by.
@@ -243,9 +244,9 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	for _, r := range recs {
 		census[censusKey{
-			recipientType: str(r, fieldRecipientTypeDetails),
-			forwarding:    boolStr(forwardingConfigured(r)),
-			audit:         boolStr(boolVal(r, fieldAuditEnabled)),
+			recipientType: collectors.Str(r, fieldRecipientTypeDetails),
+			forwarding:    strconv.FormatBool(forwardingConfigured(r)),
+			audit:         strconv.FormatBool(collectors.Bool(r, fieldAuditEnabled)),
 		}]++
 		for _, s := range protectionSettings {
 			if s.on(r) {
@@ -286,62 +287,62 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // tenant is the mailbox-level exfiltration path and rates Error; an unaudited
 // mailbox is a blind spot rather than an active leak, so it rates Warn.
 func mailboxTwin(r map[string]any) telemetry.Event {
-	upn := str(r, fieldUserPrincipalName)
-	smtpFwd := str(r, fieldForwardingSmtpAddress)
-	internalFwd := str(r, fieldForwardingAddress)
-	audited := boolVal(r, fieldAuditEnabled)
+	upn := collectors.Str(r, fieldUserPrincipalName)
+	smtpFwd := collectors.Str(r, fieldForwardingSmtpAddress)
+	internalFwd := collectors.Str(r, fieldForwardingAddress)
+	audited := collectors.Bool(r, fieldAuditEnabled)
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrUserPrincipalName, upn)
-	telemetry.SetStr(attrs, semconv.AttrDisplayName, str(r, fieldDisplayName))
-	telemetry.SetStr(attrs, semconv.AttrPrimarySmtpAddress, str(r, fieldPrimarySmtpAddress))
-	telemetry.SetStr(attrs, semconv.AttrRecipientTypeDetails, str(r, fieldRecipientTypeDetails))
-	telemetry.SetStr(attrs, semconv.AttrExchangeGuid, str(r, fieldExchangeGuid))
-	telemetry.SetStr(attrs, semconv.AttrExternalDirectoryObjectId, str(r, fieldExternalDirectoryObjectId))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldIdentity))
+	telemetry.SetStr(attrs, semconv.AttrDisplayName, collectors.Str(r, fieldDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrPrimarySmtpAddress, collectors.Str(r, fieldPrimarySmtpAddress))
+	telemetry.SetStr(attrs, semconv.AttrRecipientTypeDetails, collectors.Str(r, fieldRecipientTypeDetails))
+	telemetry.SetStr(attrs, semconv.AttrExchangeGuid, collectors.Str(r, fieldExchangeGuid))
+	telemetry.SetStr(attrs, semconv.AttrExternalDirectoryObjectId, collectors.Str(r, fieldExternalDirectoryObjectId))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldIdentity))
 
 	telemetry.SetStr(attrs, semconv.AttrForwardingSmtpAddress, smtpFwd)
 	telemetry.SetStr(attrs, semconv.AttrForwardingAddress, internalFwd)
-	telemetry.SetBool(attrs, semconv.AttrDeliverToMailboxAndForward, boolVal(r, fieldDeliverToMailboxAndForward))
+	telemetry.SetBool(attrs, semconv.AttrDeliverToMailboxAndForward, collectors.Bool(r, fieldDeliverToMailboxAndForward))
 
 	telemetry.SetBool(attrs, semconv.AttrAuditEnabled, audited)
-	telemetry.SetStr(attrs, semconv.AttrAuditLogAgeLimit, str(r, fieldAuditLogAgeLimit))
-	telemetry.SetBool(attrs, semconv.AttrSingleItemRecoveryEnabled, boolVal(r, fieldSingleItemRecoveryEnabled))
-	telemetry.SetStr(attrs, semconv.AttrRetainDeletedItemsFor, str(r, fieldRetainDeletedItemsFor))
-	telemetry.SetBool(attrs, semconv.AttrLitigationHoldEnabled, boolVal(r, fieldLitigationHoldEnabled))
-	telemetry.SetStr(attrs, semconv.AttrLitigationHoldDuration, str(r, fieldLitigationHoldDuration))
-	telemetry.SetStr(attrs, semconv.AttrLitigationHoldDate, str(r, fieldLitigationHoldDate))
-	telemetry.SetStr(attrs, semconv.AttrLitigationHoldOwner, str(r, fieldLitigationHoldOwner))
-	telemetry.SetBool(attrs, semconv.AttrRetentionHoldEnabled, boolVal(r, fieldRetentionHoldEnabled))
-	telemetry.SetBool(attrs, semconv.AttrComplianceTagHoldApplied, boolVal(r, fieldComplianceTagHoldApplied))
+	telemetry.SetStr(attrs, semconv.AttrAuditLogAgeLimit, collectors.Str(r, fieldAuditLogAgeLimit))
+	telemetry.SetBool(attrs, semconv.AttrSingleItemRecoveryEnabled, collectors.Bool(r, fieldSingleItemRecoveryEnabled))
+	telemetry.SetStr(attrs, semconv.AttrRetainDeletedItemsFor, collectors.Str(r, fieldRetainDeletedItemsFor))
+	telemetry.SetBool(attrs, semconv.AttrLitigationHoldEnabled, collectors.Bool(r, fieldLitigationHoldEnabled))
+	telemetry.SetStr(attrs, semconv.AttrLitigationHoldDuration, collectors.Str(r, fieldLitigationHoldDuration))
+	telemetry.SetStr(attrs, semconv.AttrLitigationHoldDate, collectors.Str(r, fieldLitigationHoldDate))
+	telemetry.SetStr(attrs, semconv.AttrLitigationHoldOwner, collectors.Str(r, fieldLitigationHoldOwner))
+	telemetry.SetBool(attrs, semconv.AttrRetentionHoldEnabled, collectors.Bool(r, fieldRetentionHoldEnabled))
+	telemetry.SetBool(attrs, semconv.AttrComplianceTagHoldApplied, collectors.Bool(r, fieldComplianceTagHoldApplied))
 	telemetry.SetStr(attrs, semconv.AttrInPlaceHolds, joinStrings(r, fieldInPlaceHolds))
 
-	telemetry.SetStr(attrs, semconv.AttrArchiveStatus, str(r, fieldArchiveStatus))
-	telemetry.SetStr(attrs, semconv.AttrArchiveState, str(r, fieldArchiveState))
-	telemetry.SetStr(attrs, semconv.AttrArchiveGuid, str(r, fieldArchiveGuid))
+	telemetry.SetStr(attrs, semconv.AttrArchiveStatus, collectors.Str(r, fieldArchiveStatus))
+	telemetry.SetStr(attrs, semconv.AttrArchiveState, collectors.Str(r, fieldArchiveState))
+	telemetry.SetStr(attrs, semconv.AttrArchiveGuid, collectors.Str(r, fieldArchiveGuid))
 
-	telemetry.SetBool(attrs, semconv.AttrHiddenFromAddressLists, boolVal(r, fieldHiddenFromAddressListsEnabled))
-	telemetry.SetBool(attrs, semconv.AttrIsMailboxEnabled, boolVal(r, fieldIsMailboxEnabled))
-	telemetry.SetBool(attrs, semconv.AttrAccountDisabled, boolVal(r, fieldAccountDisabled))
-	telemetry.SetBool(attrs, semconv.AttrIsDirSynced, boolVal(r, fieldIsDirSynced))
-	telemetry.SetBool(attrs, semconv.AttrIsShared, boolVal(r, fieldIsShared))
-	telemetry.SetBool(attrs, semconv.AttrIsResource, boolVal(r, fieldIsResource))
-	telemetry.SetBool(attrs, semconv.AttrIsInactiveMailbox, boolVal(r, fieldIsInactiveMailbox))
-	telemetry.SetBool(attrs, semconv.AttrMessageCopyForSentAsEnabled, boolVal(r, fieldMessageCopyForSentAsEnabled))
-	telemetry.SetBool(attrs, semconv.AttrMessageCopyForSendOnBehalfEnabled, boolVal(r, fieldMessageCopyForSendOnBehalf))
+	telemetry.SetBool(attrs, semconv.AttrHiddenFromAddressLists, collectors.Bool(r, fieldHiddenFromAddressListsEnabled))
+	telemetry.SetBool(attrs, semconv.AttrIsMailboxEnabled, collectors.Bool(r, fieldIsMailboxEnabled))
+	telemetry.SetBool(attrs, semconv.AttrAccountDisabled, collectors.Bool(r, fieldAccountDisabled))
+	telemetry.SetBool(attrs, semconv.AttrIsDirSynced, collectors.Bool(r, fieldIsDirSynced))
+	telemetry.SetBool(attrs, semconv.AttrIsShared, collectors.Bool(r, fieldIsShared))
+	telemetry.SetBool(attrs, semconv.AttrIsResource, collectors.Bool(r, fieldIsResource))
+	telemetry.SetBool(attrs, semconv.AttrIsInactiveMailbox, collectors.Bool(r, fieldIsInactiveMailbox))
+	telemetry.SetBool(attrs, semconv.AttrMessageCopyForSentAsEnabled, collectors.Bool(r, fieldMessageCopyForSentAsEnabled))
+	telemetry.SetBool(attrs, semconv.AttrMessageCopyForSendOnBehalfEnabled, collectors.Bool(r, fieldMessageCopyForSendOnBehalf))
 	telemetry.SetStr(attrs, semconv.AttrGrantSendOnBehalfTo, joinStrings(r, fieldGrantSendOnBehalfTo))
 	telemetry.SetStr(attrs, semconv.AttrEmailAddresses, joinStrings(r, fieldEmailAddresses))
 
 	// Quotas stay verbatim: the wire sends a formatted string and re-deriving a
 	// byte count from it would emit a number the API never sent.
-	telemetry.SetStr(attrs, semconv.AttrProhibitSendQuota, str(r, fieldProhibitSendQuota))
-	telemetry.SetStr(attrs, semconv.AttrProhibitSendReceiveQuota, str(r, fieldProhibitSendReceiveQuota))
-	telemetry.SetStr(attrs, semconv.AttrIssueWarningQuota, str(r, fieldIssueWarningQuota))
-	telemetry.SetStr(attrs, semconv.AttrMailboxPlan, str(r, fieldMailboxPlan))
-	telemetry.SetStr(attrs, semconv.AttrWhenMailboxCreated, str(r, fieldWhenMailboxCreated))
+	telemetry.SetStr(attrs, semconv.AttrProhibitSendQuota, collectors.Str(r, fieldProhibitSendQuota))
+	telemetry.SetStr(attrs, semconv.AttrProhibitSendReceiveQuota, collectors.Str(r, fieldProhibitSendReceiveQuota))
+	telemetry.SetStr(attrs, semconv.AttrIssueWarningQuota, collectors.Str(r, fieldIssueWarningQuota))
+	telemetry.SetStr(attrs, semconv.AttrMailboxPlan, collectors.Str(r, fieldMailboxPlan))
+	telemetry.SetStr(attrs, semconv.AttrWhenMailboxCreated, collectors.Str(r, fieldWhenMailboxCreated))
 
 	sev := telemetry.SeverityInfo
-	body := fmt.Sprintf("mailbox %s: type=%s audit=%t", upn, str(r, fieldRecipientTypeDetails), audited)
+	body := fmt.Sprintf("mailbox %s: type=%s audit=%t", upn, collectors.Str(r, fieldRecipientTypeDetails), audited)
 	switch {
 	case smtpFwd != "":
 		sev = telemetry.SeverityError
@@ -359,13 +360,13 @@ func mailboxTwin(r map[string]any) telemetry.Event {
 // forwardingConfigured reports whether the mailbox sends copies anywhere, by
 // either the internal recipient or the SMTP route.
 func forwardingConfigured(r map[string]any) bool {
-	return str(r, fieldForwardingSmtpAddress) != "" || str(r, fieldForwardingAddress) != ""
+	return collectors.Str(r, fieldForwardingSmtpAddress) != "" || collectors.Str(r, fieldForwardingAddress) != ""
 }
 
 // archiveEnabled reports whether an archive mailbox is provisioned. "None" is
 // the live value for no archive; an empty status is treated the same.
 func archiveEnabled(r map[string]any) bool {
-	s := str(r, fieldArchiveStatus)
+	s := collectors.Str(r, fieldArchiveStatus)
 	return s != "" && s != archiveNone
 }
 
@@ -383,27 +384,6 @@ func joinStrings(m map[string]any, key string) string {
 		}
 	}
 	return strings.Join(out, ",")
-}
-
-// boolStr renders a bool as the metric-label string.
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact name
-// ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
 }
 
 func init() {

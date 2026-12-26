@@ -84,37 +84,37 @@ func newCollector(d collectors.WindowDeps) *collectorImpl {
 // or no errorInformation on a successful event, simply omits those
 // attributes rather than emitting them empty.
 func mapProvisioning(rec map[string]any) (string, telemetry.Event) {
-	id := str(rec, "id")
-	action := str(rec, "provisioningAction")
+	id := collectors.Str(rec, "id")
+	action := collectors.Str(rec, "provisioningAction")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
-	telemetry.SetStr(attrs, semconv.AttrJobId, str(rec, "jobId"))
-	telemetry.SetStr(attrs, semconv.AttrCycleId, str(rec, "cycleId"))
-	telemetry.SetStr(attrs, semconv.AttrChangeId, str(rec, "changeId"))
+	telemetry.SetStr(attrs, semconv.AttrJobId, collectors.Str(rec, "jobId"))
+	telemetry.SetStr(attrs, semconv.AttrCycleId, collectors.Str(rec, "cycleId"))
+	telemetry.SetStr(attrs, semconv.AttrChangeId, collectors.Str(rec, "changeId"))
 	telemetry.SetStr(attrs, semconv.AttrProvisioningAction, action)
 
 	status := ""
 	sev := telemetry.SeverityInfo
-	if statusInfo := nested(rec, "provisioningStatusInfo"); statusInfo != nil {
-		status = str(statusInfo, "status")
+	if statusInfo := collectors.Nested(rec, "provisioningStatusInfo"); statusInfo != nil {
+		status = collectors.Str(statusInfo, "status")
 		telemetry.SetStr(attrs, semconv.AttrStatus, status)
 		if status == "failure" {
 			sev = telemetry.SeverityWarn
 		}
-		if errInfo := nested(statusInfo, "errorInformation"); errInfo != nil {
-			telemetry.SetStr(attrs, semconv.AttrStatusInfo, str(errInfo, "reason"))
-			telemetry.SetStr(attrs, semconv.AttrStatusErrorCode, str(errInfo, "errorCode"))
+		if errInfo := collectors.Nested(statusInfo, "errorInformation"); errInfo != nil {
+			telemetry.SetStr(attrs, semconv.AttrStatusInfo, collectors.Str(errInfo, "reason"))
+			telemetry.SetStr(attrs, semconv.AttrStatusErrorCode, collectors.Str(errInfo, "errorCode"))
 		}
 	}
 
-	if src := nested(rec, "sourceIdentity"); src != nil {
-		telemetry.SetStr(attrs, semconv.AttrSourceIdentityId, str(src, "id"))
-		telemetry.SetStr(attrs, semconv.AttrSourceIdentityDisplayName, str(src, "displayName"))
+	if src := collectors.Nested(rec, "sourceIdentity"); src != nil {
+		telemetry.SetStr(attrs, semconv.AttrSourceIdentityId, collectors.Str(src, "id"))
+		telemetry.SetStr(attrs, semconv.AttrSourceIdentityDisplayName, collectors.Str(src, "displayName"))
 	}
-	if tgt := nested(rec, "targetIdentity"); tgt != nil {
-		telemetry.SetStr(attrs, semconv.AttrTargetIdentityId, str(tgt, "id"))
-		telemetry.SetStr(attrs, semconv.AttrTargetIdentityDisplayName, str(tgt, "displayName"))
+	if tgt := collectors.Nested(rec, "targetIdentity"); tgt != nil {
+		telemetry.SetStr(attrs, semconv.AttrTargetIdentityId, collectors.Str(tgt, "id"))
+		telemetry.SetStr(attrs, semconv.AttrTargetIdentityDisplayName, collectors.Str(tgt, "displayName"))
 	}
 	// servicePrincipal is a SINGLE OBJECT on provisioningObjectSummary
 	// `[live-measured 2026-07-17, #165, #167]`, not the collection the Graph
@@ -122,9 +122,9 @@ func mapProvisioning(rec map[string]any) (string, telemetry.Event) {
 	// The old firstNested/"name" reading matched the doc but never the wire,
 	// so service_principal_id/service_principal_name were silently dropped
 	// from every real record.
-	if sp := nested(rec, "servicePrincipal"); sp != nil {
-		telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, str(sp, "id"))
-		telemetry.SetStr(attrs, semconv.AttrServicePrincipalName, str(sp, "displayName"))
+	if sp := collectors.Nested(rec, "servicePrincipal"); sp != nil {
+		telemetry.SetStr(attrs, semconv.AttrServicePrincipalId, collectors.Str(sp, "id"))
+		telemetry.SetStr(attrs, semconv.AttrServicePrincipalName, collectors.Str(sp, "displayName"))
 	}
 
 	return id, telemetry.Event{
@@ -133,18 +133,6 @@ func mapProvisioning(rec map[string]any) (string, telemetry.Event) {
 		Severity: sev,
 		Attrs:    attrs,
 	}
-}
-
-// --- small defensive accessors for untyped Graph JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func nested(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
 }
 
 func init() {

@@ -12,9 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rknightion/graph2otel/internal/availability"
 	"github.com/rknightion/graph2otel/internal/config"
+	"github.com/rknightion/graph2otel/internal/graphclient"
+	"github.com/rknightion/graph2otel/internal/telemetry"
+	"github.com/rknightion/graph2otel/internal/telemetrytest"
+	"golang.org/x/net/html"
 )
 
 // The console shares Orbit's family palette. Pin its bytes, theme selection,
@@ -445,6 +450,32 @@ func TestHeadroomClassRamp(t *testing.T) {
 	}
 }
 
+func TestHeadroomGlyphsMatchRamp(t *testing.T) {
+	page := readRepoFile(t, "internal/admin/page.html.tmpl")
+	for pct, want := range map[float64]string{100: "", 60.1: "", 60: "i-warning", 20: "i-warning", 19.9: "i-warning-circle", 0: "i-warning-circle"} {
+		got := headroomGlyphName(pct)
+		if got != want {
+			t.Errorf("headroomGlyphName(%v) = %q, want %q", pct, got, want)
+		}
+		if got != "" && !strings.Contains(page, fmt.Sprintf("<symbol id=%q", got)) {
+			t.Errorf("icon sprite has no symbol %q", got)
+		}
+	}
+}
+
+func TestOutcomeStrip_TicksDifferByHeightAndBottomAlign(t *testing.T) {
+	page := readRepoFile(t, "internal/admin/page.html.tmpl")
+	for _, want := range []string{
+		".outcome{display:inline-flex;gap:2px;align-items:flex-end;height:13px;",
+		".outcome i{width:4px;height:6px;",
+		".outcome i.f{height:13px;background:var(--t2o-fail)}",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page missing outcome tick shape CSS %q", want)
+		}
+	}
+}
+
 // Every availability state, and every health class, maps to a shape or icon.
 func TestStateGlyphsCoverEveryAvailabilityState(t *testing.T) {
 	want := map[availability.State]string{
@@ -576,5 +607,575 @@ func TestConsoleV3_RenderedFontURLsResolve(t *testing.T) {
 	}
 	for name := range want {
 		t.Errorf("page has no font source for %s", name)
+	}
+}
+
+func htmlAttr(n *html.Node, key string) (string, bool) {
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return a.Val, true
+		}
+	}
+	return "", false
+}
+
+func htmlHasClass(n *html.Node, cls string) bool {
+	val, ok := htmlAttr(n, "class")
+	if !ok {
+		return false
+	}
+	for _, c := range strings.Fields(val) {
+		if c == cls {
+			return true
+		}
+	}
+	return false
+}
+
+func htmlText(n *html.Node) string {
+	var b strings.Builder
+	var walk func(*html.Node)
+	walk = func(cur *html.Node) {
+		if cur.Type == html.TextNode {
+			b.WriteString(cur.Data)
+		}
+		for c := cur.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(n)
+	return strings.TrimSpace(b.String())
+}
+
+func TestConsoleV3_SemanticHeadingsScrollRegionsConfigDLAndSkipLink(t *testing.T) {
+	tr, reg := runOnceAndTrack(t, "devices", nil)
+	lim := fakeLimiter{headroom: []graphclient.WorkloadHeadroom{
+		{TenantID: "tenant-a", Workload: graphclient.WorkloadReporting, LimitPerSec: 0.5, Burst: 5, Tokens: 4},
+	}}
+	card := telemetry.NewCardinalityTrackerWithCap(10)
+	for i := range 9 {
+		card.Observe("graph2otel.users.total", telemetry.Attrs{"tenant": fmt.Sprintf("t-%d", i)})
+	}
+	card.Report(telemetrytest.New().Emitter())
+
+	rate := int64(1)
+	provider := &fakeCapacityTelemetryStatus{
+		volume: []telemetry.VolumeRow{{
+			Attribution: telemetry.Attribution{
+				TenantID:     "tenant-a",
+				Collector:    "devices",
+				Transport:    telemetry.TransportGraph,
+				TrafficClass: telemetry.TrafficClassSteadyState,
+			},
+			SourceRecords: 10,
+			MetricPoints:  5,
+			LogPoints:     2,
+		}},
+		transport: telemetry.OTLPTransportSnapshot{
+			Metrics: telemetry.OTLPTransportSignal{PayloadBytes: 100},
+			Logs:    telemetry.OTLPTransportSignal{PayloadBytes: 200},
+		},
+	}
+	cfg := &config.Config{
+		LogLevel:      "info",
+		CheckpointDir: "/tmp/ckpt",
+		OTLP:          config.OTLPConfig{Protocol: "grpc", Endpoint: "https://otlp.example.invalid"},
+		Cardinality:   config.CardinalityConfig{PerMetricLimit: 10},
+		Collectors:    map[string]config.CollectorConfig{"devices": {Interval: 5 * time.Minute}},
+		Tenants:       []config.TenantConfig{{TenantID: "tenant-a", ClientID: "client-1"}},
+		Cost:          *testCostConfig(2*time.Minute, 1000, &rate, &rate, &rate, &rate),
+		Admin:         config.AdminConfig{Enabled: true, Addr: "127.0.0.1:0"},
+	}
+
+	s := New(cfg.Admin, []CollectorSource{{TenantID: "tenant-a", Registry: reg, Status: tr}}, nil, lim, cfg, card, provider)
+	clk := newStepClock()
+	s.trend.now = clk.now
+	s.trend.sample()
+	provider.volume[0].SourceRecords = 12
+	provider.volume[0].MetricPoints = 8
+	provider.transport.Metrics.PayloadBytes = 120
+	clk.advance(2 * time.Minute)
+	s.trend.sample()
+
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET / = %d, want 200", w.Code)
+	}
+	body := w.Body.String()
+
+	if strings.Contains(body, `<div class="sub-h"`) {
+		t.Error("rendered GET / still contains <div class=\"sub-h\">")
+	}
+	if strings.Contains(body, `<div class="kv"`) {
+		t.Error("rendered GET / still contains <div class=\"kv\">")
+	}
+
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse GET / HTML: %v", err)
+	}
+
+	byID := map[string]*html.Node{}
+	var (
+		subHeadings      []*html.Node
+		scrollRegions    []*html.Node
+		dlKVs            []*html.Node
+		mainEl           *html.Node
+		firstFocusableEl *html.Node
+	)
+	inBody := false
+	isFocusable := func(n *html.Node) bool {
+		if n.Type != html.ElementNode {
+			return false
+		}
+		if tb, ok := htmlAttr(n, "tabindex"); ok && tb != "" {
+			return true
+		}
+		switch n.Data {
+		case "a":
+			_, ok := htmlAttr(n, "href")
+			return ok
+		case "button", "input", "select", "textarea":
+			_, disabled := htmlAttr(n, "disabled")
+			return !disabled
+		}
+		return false
+	}
+
+	var walk func(*html.Node, bool)
+	walk = func(n *html.Node, insideBody bool) {
+		if n.Type == html.ElementNode {
+			if n.Data == "body" {
+				insideBody = true
+			}
+			if id, ok := htmlAttr(n, "id"); ok && id != "" {
+				byID[id] = n
+			}
+			if insideBody && firstFocusableEl == nil && isFocusable(n) {
+				firstFocusableEl = n
+			}
+			if htmlHasClass(n, "sub-h") {
+				subHeadings = append(subHeadings, n)
+			}
+			if htmlHasClass(n, "table-scroll") {
+				if _, ok := htmlAttr(n, "tabindex"); ok {
+					scrollRegions = append(scrollRegions, n)
+				}
+			}
+			if n.Data == "dl" && htmlHasClass(n, "kv") {
+				dlKVs = append(dlKVs, n)
+			}
+			if n.Data == "main" {
+				mainEl = n
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c, insideBody)
+		}
+	}
+	walk(doc, inBody)
+
+	if firstFocusableEl == nil || firstFocusableEl.Data != "a" {
+		t.Fatalf("first focusable element = %v, want skip-link <a>", firstFocusableEl)
+	}
+	if href, _ := htmlAttr(firstFocusableEl, "href"); href != "#main" {
+		t.Errorf("first focusable link href = %q, want #main", href)
+	}
+	if !htmlHasClass(firstFocusableEl, "skip-link") {
+		t.Errorf("first focusable link missing skip-link class")
+	}
+	if mainEl == nil {
+		t.Fatal("missing <main> element")
+	}
+	if id, _ := htmlAttr(mainEl, "id"); id != "main" {
+		t.Errorf("<main> id = %q, want main", id)
+	}
+	if tb, _ := htmlAttr(mainEl, "tabindex"); tb != "-1" {
+		t.Errorf("<main> tabindex = %q, want -1", tb)
+	}
+
+	if len(subHeadings) < 10 {
+		t.Fatalf("expected >=10 .sub-h headings, got %d", len(subHeadings))
+	}
+	for _, h := range subHeadings {
+		if h.Data != "h2" && h.Data != "h3" {
+			t.Errorf(".sub-h element <%s> (%q) must be h2 or h3", h.Data, htmlText(h))
+		}
+	}
+
+	if len(scrollRegions) != 8 {
+		t.Fatalf("focusable .table-scroll count = %d, want 8", len(scrollRegions))
+	}
+	for _, r := range scrollRegions {
+		if role, _ := htmlAttr(r, "role"); role != "region" {
+			t.Errorf(".table-scroll role = %q, want region", role)
+		}
+		label, hasLabel := htmlAttr(r, "aria-label")
+		labelledBy, hasLabelledBy := htmlAttr(r, "aria-labelledby")
+		switch {
+		case hasLabel && strings.TrimSpace(label) != "":
+		case hasLabelledBy && strings.TrimSpace(labelledBy) != "":
+			target := byID[labelledBy]
+			if target == nil || htmlText(target) == "" {
+				t.Errorf(".table-scroll aria-labelledby=%q does not resolve to non-empty element", labelledBy)
+			}
+		default:
+			t.Errorf(".table-scroll missing accessible name (aria-label or aria-labelledby)")
+		}
+	}
+
+	if len(dlKVs) != 3 {
+		t.Fatalf("<dl class=\"kv\"> count = %d, want 3", len(dlKVs))
+	}
+	for _, dl := range dlKVs {
+		var rows int
+		for c := dl.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode {
+				continue
+			}
+			if c.Data != "div" || !htmlHasClass(c, "kvr") {
+				t.Errorf("<dl class=\"kv\"> child <%s> is not <div class=\"kvr\">", c.Data)
+				continue
+			}
+			rows++
+			var hasDT, hasDD bool
+			for gc := c.FirstChild; gc != nil; gc = gc.NextSibling {
+				if gc.Type == html.ElementNode && gc.Data == "dt" && htmlHasClass(gc, "kk") {
+					hasDT = true
+				}
+				if gc.Type == html.ElementNode && gc.Data == "dd" && htmlHasClass(gc, "kvv") {
+					hasDD = true
+				}
+			}
+			if !hasDT || !hasDD {
+				t.Errorf(".kvr row missing <dt class=\"kk\"> or <dd class=\"kvv\">")
+			}
+		}
+		if rows == 0 {
+			t.Errorf("<dl class=\"kv\"> has zero .kvr rows")
+		}
+	}
+
+	tmpl := readRepoFile(t, "internal/admin/page.html.tmpl")
+	if strings.Contains(tmpl, `el('div',{'class':'sub-h'})`) {
+		t.Error("JS rebuild helpers still emit div.sub-h")
+	}
+	for _, want := range []string{
+		"function rebuildTenants",
+		"el('h2',{'class':'sub-h'})",
+		"function rebuildThrottle",
+		"el('h3',{'class':'sub-h'})",
+	} {
+		if !strings.Contains(tmpl, want) {
+			t.Errorf("template missing %q", want)
+		}
+	}
+}
+
+func TestConsoleV3_ChartWrappersAndReadinessReasonAccessibility(t *testing.T) {
+	body := renderString(t, richStatus())
+	doc, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	byID := map[string]*html.Node{}
+	var wraps []*html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if id, ok := htmlAttr(n, "id"); ok && id != "" {
+				byID[id] = n
+			}
+			if htmlHasClass(n, "chart-wrap") {
+				wraps = append(wraps, n)
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	if len(wraps) != 7 {
+		t.Fatalf(".chart-wrap count = %d, want 7", len(wraps))
+	}
+
+	wantCharts := map[string]string{
+		"chGoroutines": "Goroutines",
+		"chHeap":       "Heap in use",
+		"chGC":         "GC rate",
+		"chEmit":       "Emitted to SDK",
+		"chCard":       "Active series",
+		"chFailing":    "Collectors failing",
+		"chDuration":   "Mean run duration",
+	}
+	seenCharts := map[string]bool{}
+	for _, w := range wraps {
+		if tb, _ := htmlAttr(w, "tabindex"); tb != "0" {
+			t.Errorf(".chart-wrap tabindex = %q, want 0", tb)
+		}
+		if role, _ := htmlAttr(w, "role"); role != "group" {
+			t.Errorf(".chart-wrap role = %q, want group", role)
+		}
+		var accName string
+		if label, ok := htmlAttr(w, "aria-label"); ok && strings.TrimSpace(label) != "" {
+			accName = strings.TrimSpace(label)
+		} else if labelledBy, ok := htmlAttr(w, "aria-labelledby"); ok && strings.TrimSpace(labelledBy) != "" {
+			target := byID[labelledBy]
+			if target == nil || htmlText(target) == "" {
+				t.Errorf(".chart-wrap aria-labelledby=%q does not resolve to non-empty element", labelledBy)
+			} else {
+				accName = htmlText(target)
+			}
+		} else {
+			t.Error(".chart-wrap missing accessible name (aria-label or aria-labelledby)")
+		}
+
+		var svgID string
+		for c := w.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && c.Data == "svg" {
+				svgID, _ = htmlAttr(c, "id")
+				break
+			}
+		}
+		if svgID == "" {
+			t.Errorf(".chart-wrap missing child <svg> with id")
+			continue
+		}
+		seenCharts[svgID] = true
+		if wantTitle, ok := wantCharts[svgID]; !ok {
+			t.Errorf("unexpected chart id %q", svgID)
+		} else if accName != wantTitle {
+			t.Errorf("chart %s accessible name = %q, want %q", svgID, accName, wantTitle)
+		}
+	}
+	for id := range wantCharts {
+		if !seenCharts[id] {
+			t.Errorf("missing .chart-wrap for %s", id)
+		}
+	}
+
+	for _, tc := range []struct {
+		name        string
+		readiness   ReadinessStatus
+		wantVisible bool
+	}{
+		{
+			name: "not ready renders visible reason below ruReadiness",
+			readiness: ReadinessStatus{
+				Ready:  false,
+				State:  readinessWaitingForFirstSuccess,
+				Reason: "waiting for the first successful collector run",
+			},
+			wantVisible: true,
+		},
+		{
+			name: "ready hides reason while keeping badge title",
+			readiness: ReadinessStatus{
+				Ready:  true,
+				State:  readinessReady,
+				Reason: "ready: at least one tenant has completed a successful collector run",
+			},
+			wantVisible: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st := richStatus()
+			st.Readiness = tc.readiness
+			rendered := renderString(t, st)
+			d, err := html.Parse(strings.NewReader(rendered))
+			if err != nil {
+				t.Fatalf("parse HTML: %v", err)
+			}
+			ids := map[string]*html.Node{}
+			var collect func(*html.Node)
+			collect = func(n *html.Node) {
+				if n.Type == html.ElementNode {
+					if id, ok := htmlAttr(n, "id"); ok && id != "" {
+						ids[id] = n
+					}
+				}
+				for c := n.FirstChild; c != nil; c = c.NextSibling {
+					collect(c)
+				}
+			}
+			collect(d)
+
+			badge := ids["readinessBadge"]
+			if badge == nil {
+				t.Fatal("missing #readinessBadge")
+			}
+			if title, _ := htmlAttr(badge, "title"); title != tc.readiness.Reason {
+				t.Errorf("#readinessBadge title = %q, want %q", title, tc.readiness.Reason)
+			}
+
+			val := ids["ruReadiness"]
+			reason := ids["ruReadinessReason"]
+			if val == nil || reason == nil {
+				t.Fatalf("missing #ruReadiness (%v) or #ruReadinessReason (%v)", val != nil, reason != nil)
+			}
+			if reason.Parent != val.Parent {
+				t.Error("#ruReadinessReason must share .rc parent with #ruReadiness")
+			}
+			if htmlHasClass(reason, "rk") {
+				t.Error("#ruReadinessReason must not use .rk (which has CSS order:-1)")
+			}
+			seenVal := false
+			afterVal := false
+			for c := val.Parent.FirstChild; c != nil; c = c.NextSibling {
+				if c == val {
+					seenVal = true
+				}
+				if c == reason && seenVal {
+					afterVal = true
+				}
+			}
+			if !afterVal {
+				t.Error("#ruReadinessReason must follow #ruReadiness in DOM order")
+			}
+			_, isHidden := htmlAttr(reason, "hidden")
+			if tc.wantVisible {
+				if isHidden {
+					t.Error("#ruReadinessReason must not be hidden when not ready")
+				}
+				if got := htmlText(reason); got != tc.readiness.Reason {
+					t.Errorf("#ruReadinessReason text = %q, want %q", got, tc.readiness.Reason)
+				}
+			} else {
+				if !isHidden {
+					t.Error("#ruReadinessReason must be hidden when ready")
+				}
+				if got := htmlText(reason); got != "" {
+					t.Errorf("#ruReadinessReason visible text = %q, want empty when ready", got)
+				}
+			}
+		})
+	}
+}
+
+func TestConsoleV3_ControlsTabBadgesAndLegendSemantics(t *testing.T) {
+	var b strings.Builder
+	m := pageModel{
+		Status: richStatus(),
+		Cardinality: CardinalityView{
+			Offenders: []CardinalityMetric{{Metric: "graph2otel.users.total", Count: 9}},
+		},
+	}
+	if err := render(&b, m); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	doc, err := html.Parse(strings.NewReader(b.String()))
+	if err != nil {
+		t.Fatalf("parse HTML: %v", err)
+	}
+
+	byID := map[string]*html.Node{}
+	var labeled []*html.Node
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n.Type == html.ElementNode {
+			if id, ok := htmlAttr(n, "id"); ok && id != "" {
+				byID[id] = n
+			}
+			if _, ok := htmlAttr(n, "aria-label"); ok {
+				labeled = append(labeled, n)
+			} else if _, ok := htmlAttr(n, "aria-labelledby"); ok {
+				labeled = append(labeled, n)
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+
+	refresh := byID["refreshNow"]
+	if refresh == nil {
+		t.Fatal("missing #refreshNow")
+	}
+	if refresh.Data != "button" {
+		t.Errorf("#refreshNow element = <%s>, want <button>", refresh.Data)
+	}
+	if typ, _ := htmlAttr(refresh, "type"); typ != "button" {
+		t.Errorf("#refreshNow type = %q, want button", typ)
+	}
+	if !htmlHasClass(refresh, "ctl") {
+		t.Error("#refreshNow missing ctl class for adjacent chrome parity")
+	}
+	if got := htmlText(refresh); got != "refresh now" {
+		t.Errorf("#refreshNow text = %q, want %q", got, "refresh now")
+	}
+
+	toggle := byID["themeToggle"]
+	if toggle == nil {
+		t.Fatal("missing #themeToggle")
+	}
+	if toggle.Data != "button" {
+		t.Errorf("#themeToggle element = <%s>, want <button>", toggle.Data)
+	}
+	if typ, _ := htmlAttr(toggle, "type"); typ != "button" {
+		t.Errorf("#themeToggle type = %q, want button", typ)
+	}
+	if _, hasPressed := htmlAttr(toggle, "aria-pressed"); hasPressed {
+		t.Error("#themeToggle must not carry aria-pressed")
+	}
+	if got, _ := htmlAttr(toggle, "aria-label"); got != "Switch to dark theme" {
+		t.Errorf("#themeToggle aria-label = %q, want %q", got, "Switch to dark theme")
+	}
+	if got, _ := htmlAttr(toggle, "title"); got != "Switch to dark theme" {
+		t.Errorf("#themeToggle title = %q, want %q", got, "Switch to dark theme")
+	}
+
+	for _, tc := range []struct {
+		id     string
+		count  string
+		suffix string
+	}{
+		{id: "tabFailing", count: "1", suffix: "failing collectors"},
+		{id: "tabOffenders", count: "1", suffix: "high-cardinality offenders"},
+	} {
+		badge := byID[tc.id]
+		if badge == nil {
+			t.Fatalf("missing #%s", tc.id)
+		}
+		var srNode *html.Node
+		for c := badge.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type == html.ElementNode && htmlHasClass(c, "sr-only") {
+				srNode = c
+				break
+			}
+		}
+		if srNode == nil {
+			t.Errorf("#%s missing .sr-only label span", tc.id)
+			continue
+		}
+		if got := htmlText(srNode); got != tc.suffix {
+			t.Errorf("#%s .sr-only text = %q, want %q", tc.id, got, tc.suffix)
+		}
+		if got, want := htmlText(badge), tc.count+" "+tc.suffix; got != want {
+			t.Errorf("#%s text = %q, want %q", tc.id, got, want)
+		}
+	}
+
+	legend := byID["stateLegend"]
+	if legend == nil {
+		t.Fatal("missing #stateLegend")
+	}
+	if role, _ := htmlAttr(legend, "role"); role != "group" {
+		t.Errorf("#stateLegend role = %q, want group", role)
+	}
+	if label, _ := htmlAttr(legend, "aria-label"); label != "Collector state legend" {
+		t.Errorf("#stateLegend aria-label = %q, want %q", label, "Collector state legend")
+	}
+
+	for _, n := range labeled {
+		if n.Data == "div" || n.Data == "span" {
+			if role, _ := htmlAttr(n, "role"); role == "" {
+				id, _ := htmlAttr(n, "id")
+				t.Errorf("<%s id=%q> carries aria-label/aria-labelledby without an ARIA role", n.Data, id)
+			}
+		}
 	}
 }

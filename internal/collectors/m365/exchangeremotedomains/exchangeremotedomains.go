@@ -139,7 +139,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 
 	counts := map[bool]float64{true: 0, false: 0}
 	for _, r := range recs {
-		counts[boolVal(r, fieldAutoForwardEnabled)]++
+		counts[collectors.Bool(r, fieldAutoForwardEnabled)]++
 		e.LogEvent(domainTwin(r))
 		outcomes.Add(recordoutcome.OutcomeMapped, 1)
 		outcomes.Add(recordoutcome.OutcomeEmitted, 1)
@@ -158,40 +158,40 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 // wildcard domain is a tenant-wide exfiltration path and rates Error; on a named
 // domain it is a narrower decision and rates Warn.
 func domainTwin(r map[string]any) telemetry.Event {
-	domain := str(r, fieldDomainName)
-	forwards := boolVal(r, fieldAutoForwardEnabled)
+	domain := collectors.Str(r, fieldDomainName)
+	forwards := collectors.Bool(r, fieldAutoForwardEnabled)
 	wildcard := domain == wildcardDomain
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrDomain, domain)
-	telemetry.SetStr(attrs, semconv.AttrName, str(r, fieldName))
-	telemetry.SetStr(attrs, semconv.AttrId, str(r, fieldGuid))
+	telemetry.SetStr(attrs, semconv.AttrName, collectors.Str(r, fieldName))
+	telemetry.SetStr(attrs, semconv.AttrId, collectors.Str(r, fieldGuid))
 	telemetry.SetBool(attrs, semconv.AttrAutoForwardEnabled, forwards)
-	telemetry.SetBool(attrs, semconv.AttrAutoReplyEnabled, boolVal(r, fieldAutoReplyEnabled))
-	telemetry.SetStr(attrs, semconv.AttrAllowedOofType, str(r, fieldAllowedOOFType))
-	telemetry.SetBool(attrs, semconv.AttrIsInternal, boolVal(r, fieldIsInternal))
-	telemetry.SetBool(attrs, semconv.AttrTargetDeliveryDomain, boolVal(r, fieldTargetDeliveryDomain))
-	telemetry.SetBool(attrs, semconv.AttrDeliveryReportEnabled, boolVal(r, fieldDeliveryReportEnabled))
-	telemetry.SetBool(attrs, semconv.AttrNdrEnabled, boolVal(r, fieldNDREnabled))
-	telemetry.SetBool(attrs, semconv.AttrNdrDiagnosticInfoEnabled, boolVal(r, fieldNDRDiagnosticInfoEnabled))
-	telemetry.SetBool(attrs, semconv.AttrMeetingForwardNotificationEnabled, boolVal(r, fieldMeetingForwardNotificationEnabled))
-	telemetry.SetBool(attrs, semconv.AttrTrustedMailInboundEnabled, boolVal(r, fieldTrustedMailInboundEnabled))
-	telemetry.SetBool(attrs, semconv.AttrTrustedMailOutboundEnabled, boolVal(r, fieldTrustedMailOutboundEnabled))
-	telemetry.SetBool(attrs, semconv.AttrDisplaySenderName, boolVal(r, fieldDisplaySenderName))
-	telemetry.SetBool(attrs, semconv.AttrUseSimpleDisplayName, boolVal(r, fieldUseSimpleDisplayName))
-	telemetry.SetStr(attrs, semconv.AttrContentType, str(r, fieldContentType))
-	telemetry.SetStr(attrs, semconv.AttrCharacterSet, str(r, fieldCharacterSet))
-	telemetry.SetStr(attrs, semconv.AttrNonMimeCharacterSet, str(r, fieldNonMimeCharacterSet))
-	telemetry.SetStr(attrs, semconv.AttrLineWrapSize, str(r, fieldLineWrapSize))
-	telemetry.SetStr(attrs, semconv.AttrWhenChanged, str(r, fieldWhenChanged))
-	telemetry.SetStr(attrs, semconv.AttrWhenCreated, str(r, fieldWhenCreated))
-	telemetry.SetBool(attrs, semconv.AttrIsValid, boolVal(r, fieldIsValid))
+	telemetry.SetBool(attrs, semconv.AttrAutoReplyEnabled, collectors.Bool(r, fieldAutoReplyEnabled))
+	telemetry.SetStr(attrs, semconv.AttrAllowedOofType, collectors.Str(r, fieldAllowedOOFType))
+	telemetry.SetBool(attrs, semconv.AttrIsInternal, collectors.Bool(r, fieldIsInternal))
+	telemetry.SetBool(attrs, semconv.AttrTargetDeliveryDomain, collectors.Bool(r, fieldTargetDeliveryDomain))
+	telemetry.SetBool(attrs, semconv.AttrDeliveryReportEnabled, collectors.Bool(r, fieldDeliveryReportEnabled))
+	telemetry.SetBool(attrs, semconv.AttrNdrEnabled, collectors.Bool(r, fieldNDREnabled))
+	telemetry.SetBool(attrs, semconv.AttrNdrDiagnosticInfoEnabled, collectors.Bool(r, fieldNDRDiagnosticInfoEnabled))
+	telemetry.SetBool(attrs, semconv.AttrMeetingForwardNotificationEnabled, collectors.Bool(r, fieldMeetingForwardNotificationEnabled))
+	telemetry.SetBool(attrs, semconv.AttrTrustedMailInboundEnabled, collectors.Bool(r, fieldTrustedMailInboundEnabled))
+	telemetry.SetBool(attrs, semconv.AttrTrustedMailOutboundEnabled, collectors.Bool(r, fieldTrustedMailOutboundEnabled))
+	telemetry.SetBool(attrs, semconv.AttrDisplaySenderName, collectors.Bool(r, fieldDisplaySenderName))
+	telemetry.SetBool(attrs, semconv.AttrUseSimpleDisplayName, collectors.Bool(r, fieldUseSimpleDisplayName))
+	telemetry.SetStr(attrs, semconv.AttrContentType, collectors.Str(r, fieldContentType))
+	telemetry.SetStr(attrs, semconv.AttrCharacterSet, collectors.Str(r, fieldCharacterSet))
+	telemetry.SetStr(attrs, semconv.AttrNonMimeCharacterSet, collectors.Str(r, fieldNonMimeCharacterSet))
+	telemetry.SetStr(attrs, semconv.AttrLineWrapSize, collectors.Str(r, fieldLineWrapSize))
+	telemetry.SetStr(attrs, semconv.AttrWhenChanged, collectors.Str(r, fieldWhenChanged))
+	telemetry.SetStr(attrs, semconv.AttrWhenCreated, collectors.Str(r, fieldWhenCreated))
+	telemetry.SetBool(attrs, semconv.AttrIsValid, collectors.Bool(r, fieldIsValid))
 	// Tri-state: null means "use the default", so it is omitted rather than
 	// asserted false.
 	optBool(attrs, semconv.AttrTnefEnabled, r, fieldTNEFEnabled)
 
 	sev := telemetry.SeverityInfo
-	body := fmt.Sprintf("remote domain %q: auto_forward=%t oof=%s", domain, forwards, str(r, fieldAllowedOOFType))
+	body := fmt.Sprintf("remote domain %q: auto_forward=%t oof=%s", domain, forwards, collectors.Str(r, fieldAllowedOOFType))
 	switch {
 	case forwards && wildcard:
 		sev = telemetry.SeverityError
@@ -201,19 +201,6 @@ func domainTwin(r map[string]any) telemetry.Event {
 		body = fmt.Sprintf("remote domain %q permits automatic external forwarding", domain)
 	}
 	return telemetry.Event{Name: eventName, Body: body, Severity: sev, Attrs: attrs}
-}
-
-// str reads a string column, "" when absent or non-string. Reading by exact name
-// ignores the "<Name>@data.type" sidecars.
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-// boolVal reads a boolean column, false when absent or non-bool.
-func boolVal(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
 }
 
 // optBool stamps a boolean ONLY when the wire carried a real bool. A tri-state

@@ -421,14 +421,14 @@ func mapRecord(rec map[string]any) (string, telemetry.Event, bool) {
 	if !ok {
 		return "", telemetry.Event{}, false
 	}
-	id := str(rec, "Id")
+	id := collectors.Str(rec, "Id")
 
-	operation := str(rec, "Operation")
+	operation := collectors.Str(rec, "Operation")
 	// `service` is ABSENT on this API. The query API emits it, and on the live
 	// #98 record it was byte-identical to auditData.Workload — so Workload
 	// feeds both attributes, keeping `service` present on both transports
 	// rather than leaving a hole on one.
-	workload := str(rec, "Workload")
+	workload := collectors.Str(rec, "Workload")
 	// UserId on the classic schema IS the query API's userPrincipalName —
 	// live-verified byte-identical on 500/500 records over the same tenant and
 	// window (2026-07-17, #100), sentinels and all. So it feeds `user_id` on
@@ -454,8 +454,8 @@ func mapRecord(rec map[string]any) (string, telemetry.Event, bool) {
 	// Do NOT re-add `user_principal_name` alongside this. That is #151 rebuilt:
 	// the bug was these two names set from this one variable, unconditionally,
 	// identical by construction with no branch that could ever separate them.
-	userID := str(rec, "UserId")
-	result := str(rec, "ResultStatus")
+	userID := collectors.Str(rec, "UserId")
+	result := collectors.Str(rec, "ResultStatus")
 
 	attrs := telemetry.Attrs{}
 	telemetry.SetStr(attrs, semconv.AttrId, id)
@@ -472,11 +472,11 @@ func mapRecord(rec map[string]any) (string, telemetry.Event, bool) {
 	// The classic UserKey. The query API carries the same value in its
 	// (misnamed) top-level `userId` field and emits it under this same name, so
 	// `user_key` means the classic UserKey on both transports (#151).
-	telemetry.SetStr(attrs, semconv.AttrUserKey, str(rec, "UserKey"))
+	telemetry.SetStr(attrs, semconv.AttrUserKey, collectors.Str(rec, "UserKey"))
 	// ClientIP here, clientIp on the query API — same attribute either way.
-	telemetry.SetStr(attrs, semconv.AttrClientIp, str(rec, "ClientIP"))
-	telemetry.SetStr(attrs, semconv.AttrObjectId, str(rec, "ObjectId"))
-	telemetry.SetStr(attrs, semconv.AttrOrganizationId, str(rec, "OrganizationId"))
+	telemetry.SetStr(attrs, semconv.AttrClientIp, collectors.Str(rec, "ClientIP"))
+	telemetry.SetStr(attrs, semconv.AttrObjectId, collectors.Str(rec, "ObjectId"))
+	telemetry.SetStr(attrs, semconv.AttrOrganizationId, collectors.Str(rec, "OrganizationId"))
 
 	// RecordType / UserType are INTs here and STRINGs on the query API. Emit
 	// the int unconditionally (it is the only lossless form, and Microsoft's
@@ -561,7 +561,7 @@ func mapRecord(rec map[string]any) (string, telemetry.Event, bool) {
 // nothing else. See creationTimeLayouts for why the layout list is not just
 // RFC3339, and mapRecord for why there is no fallback.
 func eventTime(rec map[string]any) (time.Time, bool) {
-	raw := str(rec, "CreationTime")
+	raw := collectors.Str(rec, "CreationTime")
 	if raw == "" {
 		return time.Time{}, false
 	}
@@ -631,8 +631,8 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 		if !ok {
 			continue
 		}
-		policyNames = appendNonEmpty(policyNames, str(pd, "PolicyName"))
-		policyIDs = appendNonEmpty(policyIDs, str(pd, "PolicyId"))
+		policyNames = appendNonEmpty(policyNames, collectors.Str(pd, "PolicyName"))
+		policyIDs = appendNonEmpty(policyIDs, collectors.Str(pd, "PolicyId"))
 
 		rules, ok := pd["Rules"].([]any)
 		if !ok {
@@ -643,9 +643,9 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 			if !ok {
 				continue
 			}
-			ruleNames = appendNonEmpty(ruleNames, str(ru, "RuleName"))
-			ruleModes = appendNonEmpty(ruleModes, str(ru, "RuleMode"))
-			if sev := str(ru, "Severity"); sev != "" {
+			ruleNames = appendNonEmpty(ruleNames, collectors.Str(ru, "RuleName"))
+			ruleModes = appendNonEmpty(ruleModes, collectors.Str(ru, "RuleMode"))
+			if sev := collectors.Str(ru, "Severity"); sev != "" {
 				telemetry.SetStr(attrs, semconv.AttrSeverity, sev)
 			}
 			if as, ok := ru["Actions"].([]any); ok {
@@ -669,12 +669,12 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 				if !ok {
 					continue
 				}
-				sitNames = append(sitNames, str(si, "SensitiveInformationTypeName"))
-				sitIDs = append(sitIDs, str(si, "SensitiveType"))
+				sitNames = append(sitNames, collectors.Str(si, "SensitiveInformationTypeName"))
+				sitIDs = append(sitIDs, collectors.Str(si, "SensitiveType"))
 				confidences = append(confidences, numString(si, "Confidence"))
 				counts = append(counts, numString(si, "Count"))
 				if location == "" {
-					location = str(si, "Location")
+					location = collectors.Str(si, "Location")
 				}
 				// ResultsTruncated is the ONLY field read out of
 				// SensitiveInformationDetections. It is safe and it matters:
@@ -703,8 +703,8 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 		telemetry.SetBool(attrs, semconv.AttrDlpResultsTruncated, truncated)
 	}
 
-	telemetry.SetStr(attrs, semconv.AttrDlpEvaluationSource, str(rec, "EvaluationSource"))
-	telemetry.SetStr(attrs, semconv.AttrIncidentId, str(rec, "IncidentId"))
+	telemetry.SetStr(attrs, semconv.AttrDlpEvaluationSource, collectors.Str(rec, "EvaluationSource"))
+	telemetry.SetStr(attrs, semconv.AttrIncidentId, collectors.Str(rec, "IncidentId"))
 	if v, ok := rec["SensitiveInfoDetectionIsIncluded"].(bool); ok {
 		telemetry.SetBool(attrs, semconv.AttrDlpDetectionIncluded, v)
 	}
@@ -714,7 +714,7 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 	// ExchangeMetaData carries message fields, with only From, FileSize,
 	// IsViewableByExternalUsers, SensitivityLabelNames and UniqueID in common.
 	// Sharing one struct over them would invent a shape neither sends.
-	addDLPItemMetadata(attrs, nestedMap(rec, "SharePointMetaData"), nestedMap(rec, "ExchangeMetaData"))
+	addDLPItemMetadata(attrs, collectors.Nested(rec, "SharePointMetaData"), collectors.Nested(rec, "ExchangeMetaData"))
 }
 
 // addDLPItemMetadata maps whichever of the two workload metadata blocks the
@@ -724,7 +724,7 @@ func addDLPItemMetadata(attrs telemetry.Attrs, sp, ex map[string]any) {
 		if m == nil {
 			continue
 		}
-		telemetry.SetStr(attrs, semconv.AttrMailFrom, str(m, "From"))
+		telemetry.SetStr(attrs, semconv.AttrMailFrom, collectors.Str(m, "From"))
 		if v, present := num(m, "FileSize"); present {
 			attrs[semconv.AttrFileSizeBytes] = v
 		}
@@ -734,10 +734,10 @@ func addDLPItemMetadata(attrs telemetry.Attrs, sp, ex map[string]any) {
 		telemetry.SetStrs(attrs, semconv.AttrSensitivityLabelNames, stringsOf(m, "SensitivityLabelNames"))
 	}
 	if sp != nil {
-		telemetry.SetStr(attrs, semconv.AttrFileName, str(sp, "FileName"))
-		telemetry.SetStr(attrs, semconv.AttrFilePathUrl, str(sp, "FilePathUrl"))
-		telemetry.SetStr(attrs, semconv.AttrFileOwner, str(sp, "FileOwner"))
-		telemetry.SetStr(attrs, semconv.AttrSiteCollectionUrl, str(sp, "SiteCollectionUrl"))
+		telemetry.SetStr(attrs, semconv.AttrFileName, collectors.Str(sp, "FileName"))
+		telemetry.SetStr(attrs, semconv.AttrFilePathUrl, collectors.Str(sp, "FilePathUrl"))
+		telemetry.SetStr(attrs, semconv.AttrFileOwner, collectors.Str(sp, "FileOwner"))
+		telemetry.SetStr(attrs, semconv.AttrSiteCollectionUrl, collectors.Str(sp, "SiteCollectionUrl"))
 	}
 	if ex != nil {
 		// Subject IS emitted. It is metadata by position and content by
@@ -745,7 +745,7 @@ func addDLPItemMetadata(attrs telemetry.Attrs, sp, ex map[string]any) {
 		// these policies catch — but a DLP alert without the subject is very
 		// hard to action, and the per-entity SIEM feed is the point (#112).
 		// Recorded as a deliberate call on #370 rather than left implicit.
-		telemetry.SetStr(attrs, semconv.AttrSubject, str(ex, "Subject"))
+		telemetry.SetStr(attrs, semconv.AttrSubject, collectors.Str(ex, "Subject"))
 		telemetry.SetStrs(attrs, semconv.AttrMailTo, stringsOf(ex, "To"))
 		telemetry.SetStrs(attrs, semconv.AttrMailCc, stringsOf(ex, "CC"))
 		telemetry.SetStrs(attrs, semconv.AttrMailBcc, stringsOf(ex, "BCC"))
@@ -779,12 +779,6 @@ func numString(m map[string]any, key string) string {
 	return ""
 }
 
-// nestedMap returns a nested object, or nil.
-func nestedMap(m map[string]any, key string) map[string]any {
-	n, _ := m[key].(map[string]any)
-	return n
-}
-
 // stringsOf reads a JSON array of strings.
 func stringsOf(m map[string]any, key string) []string {
 	raw, ok := m[key].([]any)
@@ -801,11 +795,6 @@ func stringsOf(m map[string]any, key string) []string {
 }
 
 // --- small defensive accessors for untyped JSON ---
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
 
 // num coerces a JSON number field to int64, tolerating every representation it
 // could plausibly arrive as.
@@ -849,7 +838,7 @@ func namesOf(m map[string]any, key, field string) []string {
 		if !ok {
 			continue
 		}
-		if v := str(obj, field); v != "" {
+		if v := collectors.Str(obj, field); v != "" {
 			out = append(out, v)
 		}
 	}

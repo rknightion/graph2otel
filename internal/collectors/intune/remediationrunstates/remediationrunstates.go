@@ -151,7 +151,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 	c = &local
 	raws, err := collectors.GetAllValuesRecorded(ctx, c.g, c.baseURL+listPath, nil, c.outcomes)
 	if err != nil {
-		if isForbidden(err) {
+		if graphclient.HasStatus(err, 403) {
 			outcome.RecordError(c.outcomes, err)
 			c.logger.Info("remediationrunstates: deviceHealthScripts forbidden (missing scope?); skipping", "collector", collectorName, "error", graphclient.FormatODataError(err))
 			outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -196,7 +196,7 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			return decodeErr
 		}
 		if ferr != nil {
-			if isForbidden(ferr) {
+			if graphclient.HasStatus(ferr, 403) {
 				outcome.RecordError(c.outcomes, ferr)
 				c.logger.Info("remediationrunstates: deviceRunStates forbidden; skipping remediation", "collector", collectorName, "remediation", rem.DisplayName, "error", graphclient.FormatODataError(ferr))
 				outcomes.Cause(recordoutcome.CausePermissionDenied)
@@ -286,21 +286,6 @@ func deviceNameOf(rs runState) string {
 		return d
 	}
 	return "unknown"
-}
-
-// isForbidden reports whether err is a Graph 403 — a graceful skip (missing scope
-// or the tenant not licensed for remediations) rather than a collection failure.
-func isForbidden(err error) bool {
-	if err == nil {
-		return false
-	}
-	if strings.Contains(err.Error(), "status 403") {
-		return true
-	}
-	if code, _, ok := graphclient.UnwrapODataError(err); ok {
-		return code == "Authorization_RequestDenied"
-	}
-	return false
 }
 
 var (

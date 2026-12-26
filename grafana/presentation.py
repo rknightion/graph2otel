@@ -360,7 +360,7 @@ ENTRIES: dict = {
             evidence=(
                 "the emitter's description states this is whether the most "
                 "recent exporter callback failure remains unrecovered by a "
-                "subsequent successful export (#268)."
+                "subsequent successful export."
             ),
         ),
         thresholds=Thresholds(
@@ -368,7 +368,7 @@ ENTRIES: dict = {
             evidence=(
                 "1 means the most recent exporter failure has not been "
                 "followed by a success, so telemetry is being lost now. "
-                "This is the delivery-degradation state #268 defines, not a "
+                "This is the delivery-degradation state the emitter defines, not a "
                 "rate this repository chose a limit for."
             ),
         ),
