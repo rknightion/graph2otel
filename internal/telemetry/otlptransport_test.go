@@ -278,6 +278,38 @@ func TestProviderHTTPTransportHooksBothSignals(t *testing.T) {
 	}
 }
 
+func TestProviderHTTPUsesFinalEndpoints(t *testing.T) {
+	var metrics, logs atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/metrics":
+			metrics.Store(true)
+		case "/v1/logs":
+			logs.Store(true)
+		default:
+			t.Errorf("unexpected export to %s", r.URL.Path)
+			return
+		}
+		http.Redirect(w, r, "/other"+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	p, err := NewProvider(ctx, Options{ServiceName: "test", Protocol: "http", Endpoint: server.URL, MetricInterval: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Emitter().Counter("entra.test.counter", "1", "", 1, nil)
+	p.Emitter().LogEvent(Event{Name: "entra.test", Body: "test"})
+	if err := p.Shutdown(ctx); err == nil {
+		t.Error("expected unsuccessful export on HTTP 307")
+	}
+	if !metrics.Load() || !logs.Load() {
+		t.Errorf("expected both signals, got metrics=%t logs=%t", metrics.Load(), logs.Load())
+	}
+}
+
 // Removing either gRPC dial hook breaks a different half of the contract: the
 // interceptor observes exporter retry-loop RPCs, while OutPayload reports the
 // post-compression payload accepted by grpc-go for every actual send.

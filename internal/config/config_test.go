@@ -726,6 +726,54 @@ func TestValidateOTLP(t *testing.T) {
 	}
 }
 
+func TestValidateExportEndpoints(t *testing.T) {
+	const remote = "http://collector.example.test"
+	for _, suffix := range []string{"ENDPOINT", "HEADERS", "METRICS_ENDPOINT", "METRICS_HEADERS", "LOGS_ENDPOINT", "LOGS_HEADERS"} {
+		t.Setenv("OTEL_EXPORTER_OTLP_"+suffix, "")
+	}
+	for _, tc := range []struct {
+		name, endpoint, env, headers string
+		token, password              bool
+		wantErr                      string
+	}{
+		{name: "anonymous", endpoint: remote},
+		{name: "routing", endpoint: remote, headers: "X-Org-ID=test"},
+		{name: "custom auth", endpoint: remote, headers: "X-Org-ID=test,authorization=Bearer%20test", wantErr: "otlp.endpoint"},
+		{name: "metrics and logs", endpoint: remote, token: true, wantErr: "otlp.endpoint"},
+		{name: "profiles", endpoint: remote, password: true, wantErr: "profiling.pyroscope.server_address"},
+		{name: "local", endpoint: "http://localhost", token: true, password: true},
+		{name: "tls", endpoint: "https://collector.example.test", token: true, password: true},
+		{name: "shared", env: "OTEL_EXPORTER_OTLP_ENDPOINT", token: true, wantErr: "OTEL_EXPORTER_OTLP_ENDPOINT"},
+		{name: "metrics", env: "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", token: true, wantErr: "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"},
+		{name: "logs", env: "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", token: true, wantErr: "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"},
+		{name: "explicit takes precedence", endpoint: "https://collector.example.test", token: true, env: "OTEL_EXPORTER_OTLP_ENDPOINT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.Tenants = []config.TenantConfig{{TenantID: "00000000-0000-4000-8000-000000000001"}}
+			cfg.OTLP.Endpoint = tc.endpoint
+			t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", tc.headers)
+			if tc.env != "" {
+				t.Setenv(tc.env, remote)
+			}
+			if tc.token {
+				cfg.OTLP.GrafanaCloud.InstanceID = "test"
+				cfg.OTLP.GrafanaCloud.Token = config.Secret("test")
+			}
+			p := &cfg.Profiling.Pyroscope
+			p.Enabled = tc.endpoint != ""
+			p.ServerAddress = tc.endpoint
+			if tc.password {
+				p.BasicAuthPassword = config.Secret("test")
+			}
+			err := cfg.Validate()
+			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("Validate() = %v, want error field %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestValidateOTLP_LoadedTokenFileWithoutInstanceIDRejected(t *testing.T) {
 	tokenPath := writeSecretFile(t, "glc_from_file\n")
 	cfgPath := writeTemp(t, "otlp:\n  protocol: http\n  grafana_cloud:\n    token_file: "+tokenPath+"\ntenants:\n  - tenant_id: 4b8c18bd-2f9f-4227-af55-9f1061cf9c32\n")
