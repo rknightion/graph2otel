@@ -728,6 +728,10 @@ func TestValidateOTLP(t *testing.T) {
 
 func TestValidateExportEndpoints(t *testing.T) {
 	const remote = "http://collector.example.test"
+	t.Setenv("PYROSCOPE_ADHOC_SERVER_ADDRESS", "https://profiles.example.test")
+	if err := os.Unsetenv("PYROSCOPE_ADHOC_SERVER_ADDRESS"); err != nil {
+		t.Fatal(err)
+	}
 	for _, suffix := range []string{"ENDPOINT", "HEADERS", "METRICS_ENDPOINT", "METRICS_HEADERS", "LOGS_ENDPOINT", "LOGS_HEADERS"} {
 		t.Setenv("OTEL_EXPORTER_OTLP_"+suffix, "")
 	}
@@ -741,6 +745,7 @@ func TestValidateExportEndpoints(t *testing.T) {
 		{name: "custom auth", endpoint: remote, headers: "X-Org-ID=test,authorization=Bearer%20test", wantErr: "otlp.endpoint"},
 		{name: "metrics and logs", endpoint: remote, token: true, wantErr: "otlp.endpoint"},
 		{name: "profiles", endpoint: remote, password: true, wantErr: "profiling.pyroscope.server_address"},
+		{name: "profile override", endpoint: "https://profiles.example.test", password: true, env: "PYROSCOPE_ADHOC_SERVER_ADDRESS", wantErr: "PYROSCOPE_ADHOC_SERVER_ADDRESS"},
 		{name: "local", endpoint: "http://localhost", token: true, password: true},
 		{name: "tls", endpoint: "https://collector.example.test", token: true, password: true},
 		{name: "shared", env: "OTEL_EXPORTER_OTLP_ENDPOINT", token: true, wantErr: "OTEL_EXPORTER_OTLP_ENDPOINT"},
