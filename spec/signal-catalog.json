@@ -10142,6 +10142,7 @@
       "event_name": "intune.managed_device",
       "domain": "intune",
       "attr_keys": [
+        "compliance_grace_period_expiration",
         "compliance_state",
         "device_name",
         "id",

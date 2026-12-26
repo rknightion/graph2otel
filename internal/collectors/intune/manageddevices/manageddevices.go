@@ -99,13 +99,14 @@ const eventManagedDevice = "intune.managed_device"
 // bounded gauges aggregate on (complianceState, operatingSystem, isEncrypted,
 // lastSyncDateTime) PLUS the per-device identity fields the intune.managed_device
 // log twin carries (id, deviceName, serialNumber, userPrincipalName) - #114 -
-// PLUS osVersion (#124), which rides the same fetch to feed the standalone
-// intune.devices.os_version.count gauge and the log twin's os_version
-// attribute at zero extra Graph cost. Widening this further should stay
-// deliberate: every field here rides along on a full-fleet page walk (see the
-// package/issue notes on why full-fleet paging is the accepted exception for
-// this endpoint).
-const managedDevicesSelect = "?$select=id,complianceState,operatingSystem,isEncrypted,lastSyncDateTime,deviceName,serialNumber,userPrincipalName,osVersion,model,manufacturer,wiFiMacAddress,partnerReportedThreatState,complianceGracePeriodExpirationDateTime"
+// PLUS osVersion (#124), hardware/threat fields (#180), and
+// complianceGracePeriodExpirationDateTime (#193). It aliases
+// collectors.ManagedDevicesUnionSelect directly as the single source of truth
+// so the shared CachingFleetFetcher and DirectFleetFetcher projections cannot
+// drift apart. Widening this further should stay deliberate: every field here
+// rides along on a full-fleet page walk (see the package/issue notes on why
+// full-fleet paging is the accepted exception for this endpoint).
+const managedDevicesSelect = collectors.ManagedDevicesUnionSelect
 
 // complianceBuckets maps every documented managedDevice complianceState
 // value (https://learn.microsoft.com/en-us/graph/api/resources/intune-devices-manageddevice)
