@@ -31,6 +31,8 @@ jobs:
         charts/graph2otel/Chart.yaml:$.version
         charts/graph2otel/Chart.yaml:$.appVersion
         charts/graph2otel/README.md
+        README.md
+        docs/getting-started.md
       vended-paths: |
         .agents/skills/**
         .claude/skills/**
