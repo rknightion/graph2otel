@@ -172,9 +172,8 @@ tenants:
   `Audit.AzureActiveDirectory`, `Audit.General`, and `DLP.All`; the last requires
   `ActivityFeed.ReadDlp`. The API fetches all records in the selected content types.
   `Audit.General` is deliberately not a default: on the measured six-device tenant,
-  3,865 of 4,035 records over 23 hours were Endpoint DLP. The common audit mapper does
-  not emit `PolicyDetails`, `SensitiveInformation`, or `DetectedValues`; there is no
-  dedicated `DLP.All` classification mapper.
+  3,865 of 4,035 records over 23 hours were Endpoint DLP. For the classification
+  metadata emitted from `DLP.All`, see [M365 audit attributes](signals.md#attributes-that-mean-the-same-thing-on-both-m365-transports).
 - `o365_activity.record_type_allow_list` is an optional list of positive integer
   record type IDs. It applies to all selected O365 content types. Omit it or use `[]`
   to keep all records eligible for mapping. See [Teams audit filtering](o365-management-api.md#teams-audit-filtering)

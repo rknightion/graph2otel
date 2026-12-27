@@ -85,9 +85,9 @@ and the chat and message operations.
 
 ### Teams fields on `m365.audit`
 
-Type 25 records with workload `MicrosoftTeams` carry these attributes beside
-the generic ones, each only when the record has the source field. Type 57
-records keep the generic attributes only.
+Both audit transports map these fields when the classic record has type 25 and
+workload `MicrosoftTeams`. Each attribute is emitted only when its source field
+is present. Type 57 records keep the generic attributes only.
 
 | Attribute | Source field | Seen on |
 | --- | --- | --- |
@@ -183,15 +183,7 @@ throttle query creation.
   empty checkpoint is the steady state, not a fault. `advance()` moves the watermark only
   to blobs actually consumed. Anyone validating against defaults will conclude it is
   broken, or worse, that it works.
-- **`m365.unified_audit` must be disabled wherever `m365.activity` runs** — both emit
-  `m365.audit` with the same ids; both on = every record twice.
+- **`m365.unified_audit` must be disabled wherever `m365.activity` runs.** Both emit
+  `m365.audit` with the same ids, so graph2otel rejects the conflicting configuration at startup.
 
-## Current completion state
-
-All four #100 residuals are discharged. The classic schema emits its UPN-shaped identity as
-`user_id` rather than asserting that every value is a UPN; the `WindowCollector` adapter lives in
-`internal/o365pipeline`; `SECURITY.md` records the subscription-start write; and `DLP.All` was
-live-measured with three records. A dedicated `DLP.All` mapper is deliberately absent: those
-records are normally empty on m7kni and `DetectedValues` contains the matched secret in cleartext.
-Any future mapper must be built from a live sample, emit classification metadata only, and exclude
-`DetectedValues`.
+For the classification metadata emitted from `DLP.All`, see [M365 audit attributes](signals.md#attributes-that-mean-the-same-thing-on-both-m365-transports).
