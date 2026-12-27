@@ -621,7 +621,7 @@ A related query-side footgun that caused one of those wrong readings: `count_ove
 looks back only 24h, so records timestamped 2–3 days ago are excluded **by the query**, not
 missing from the store. Widen the range before drawing a conclusion.
 
-## Oversized records: attributes are clipped, never dropped
+## Oversized records: attribute clipping
 
 Loki caps one entry's **structured metadata** at **65536 bytes** — the sum of every key's and
 every value's length, counted across the record's own attributes *and* the resource attributes
@@ -641,7 +641,9 @@ so `graph2otel_record_outcomes_total` had already counted the record as `emitted
 graph2otel now clips at the emitter boundary instead. A record whose attributes exceed
 `telemetry.MaxAttributeBytes` (60000 — the limit less the live-measured 627–653 bytes of
 resource/scope overhead the guard cannot see, plus margin) has its **largest values shortened
-to a single common ceiling**, so every attribute survives and every small one survives intact.
+to a single common ceiling**. Parallel audit arrays can also lose whole trailing entries
+from a smaller value to keep their indexes aligned. If attribute keys alone exceed the
+budget, some attributes are removed.
 The record is delivered, degraded — never dropped. This is the #114 rule applied inside a
 record: undeliverable-as-is is degraded, and only *wrong* justifies a drop.
 
@@ -808,7 +810,7 @@ name or value leaves an empty string at that index; entries with neither a
 non-empty string name nor value are omitted. Both attributes are omitted when no
 entries remain.
 
-When an [oversized record](#oversized-records-attributes-are-clipped-never-dropped)
+When an [oversized record](#oversized-records-attribute-clipping)
 hits the log attribute budget, `extended_property_names` and
 `extended_property_values` are shortened in lockstep by dropping whole trailing
 pairs (or emptied or dropped together under an extreme key budget), so both
@@ -851,7 +853,15 @@ lockstep attribute-budget clipping as `ExtendedProperties`. Embedded commas,
 quotes, backslashes and empty slots round-trip without ambiguity, entries whose
 fields are all empty are omitted, and an oversized record trims whole trailing
 entries (or empties or drops the whole group under an extreme key budget) so all
-members of each group stay aligned.
+members of each group stay aligned. Identical policy name and ID pairs are emitted
+once. If no entry fits, the group contains empty arrays. In an extreme case where
+the per-value ceiling is less than two bytes, or the attribute keys alone exceed
+the budget, surviving group values are empty strings rather than JSON arrays.
+
+**Upgrade:** Update consumers of these DLP attributes and the extended property
+attributes to decode JSON string arrays instead of splitting on commas. Otherwise,
+commas, quotes and empty values can be interpreted incorrectly. Queries over stored
+older records may need to handle both formats.
 
 ## Risk signals: the two transports are NOT interchangeable
 
