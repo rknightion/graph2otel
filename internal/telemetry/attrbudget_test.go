@@ -557,3 +557,289 @@ func TestAttributeBudgetClipsExtendedPropertyPairsInLockstep(t *testing.T) {
 		}
 	})
 }
+
+func TestAttributeBudgetClipsDLPParallelGroupsInLockstep(t *testing.T) {
+	decodeGroup := func(t *testing.T, attrs map[string]string, keys []string) [][]string {
+		t.Helper()
+		out := make([][]string, len(keys))
+		for i, k := range keys {
+			var vals []string
+			if err := json.Unmarshal([]byte(attrs[k]), &vals); err != nil {
+				t.Fatalf("%s is not valid JSON: %q (%v)", k, attrs[k], err)
+			}
+			out[i] = vals
+		}
+		for i := 1; i < len(out); i++ {
+			if len(out[i]) != len(out[0]) {
+				t.Fatalf("group %v length mismatch: %s=%d vs %s=%d",
+					keys, keys[0], len(out[0]), keys[i], len(out[i]))
+			}
+		}
+		return out
+	}
+
+	policyKeys := []string{semconv.AttrDlpPolicyNames, semconv.AttrDlpPolicyIds}
+	sitKeys := []string{
+		semconv.AttrDlpSensitiveTypeNames,
+		semconv.AttrDlpSensitiveTypeIds,
+		semconv.AttrDlpMatchConfidences,
+		semconv.AttrDlpMatchCounts,
+	}
+
+	t.Run("2-key DLP policy group clips long names and short IDs in lockstep", func(t *testing.T) {
+		const budget = 3000
+		names := make([]string, 30)
+		ids := make([]string, 30)
+		for i := range 30 {
+			names[i] = fmt.Sprintf("Policy %02d, Region, %s", i, strings.Repeat("p", 200))
+			ids[i] = fmt.Sprintf("pol-%02d", i)
+		}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrDlpPolicyNames: mustMarshalJSONStrings(t, names),
+				semconv.AttrDlpPolicyIds:   mustMarshalJSONStrings(t, ids),
+				"operation":                "DLPRuleMatch",
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		got := decodeGroup(t, r.Attrs, policyKeys)
+		n := len(got[0])
+		if n == 0 || n >= len(names) {
+			t.Fatalf("expected partial prefix kept, got %d of %d", n, len(names))
+		}
+		if !slices.Equal(got[0], names[:n]) || !slices.Equal(got[1], ids[:n]) {
+			t.Errorf("kept policy pair prefix of length %d does not match input", n)
+		}
+		truncKeys := strings.Split(r.Attrs[semconv.AttrAttrsTruncatedKeys], ",")
+		for _, k := range policyKeys {
+			if !slices.Contains(truncKeys, k) {
+				t.Errorf("%s = %q missing %q", semconv.AttrAttrsTruncatedKeys, r.Attrs[semconv.AttrAttrsTruncatedKeys], k)
+			}
+		}
+	})
+
+	t.Run("2-key DLP policy group pathological key budget never emits only one key", func(t *testing.T) {
+		// Budget 300 -> reserve 150 -> clip budget 150.
+		// dlp_policy_ids (14) < dlp_policy_names (16): 15 keys of length 9 = 135 B,
+		// so 135 + 14 = 149 <= 150 fits dlp_policy_ids while 149 + 16 = 165 > 150 drops dlp_policy_names.
+		const budget = 300
+		attrs := telemetry.Attrs{
+			semconv.AttrDlpPolicyNames: mustMarshalJSONStrings(t, []string{"Policy A"}),
+			semconv.AttrDlpPolicyIds:   mustMarshalJSONStrings(t, []string{"pol-a"}),
+		}
+		for i := range 15 {
+			attrs[fmt.Sprintf("short_%03d", i)] = "x"
+		}
+		for i := range 10 {
+			attrs[fmt.Sprintf("very_long_attribute_key_%03d", i)] = "x"
+		}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{Name: "m365.audit", Attrs: attrs})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		_, hasNames := r.Attrs[semconv.AttrDlpPolicyNames]
+		_, hasIDs := r.Attrs[semconv.AttrDlpPolicyIds]
+		if hasNames != hasIDs {
+			t.Fatalf("pathological clip emitted asymmetric DLP policy group: hasNames=%v (%q) hasIDs=%v (%q)",
+				hasNames, r.Attrs[semconv.AttrDlpPolicyNames],
+				hasIDs, r.Attrs[semconv.AttrDlpPolicyIds])
+		}
+	})
+
+	t.Run("4-key DLP sensitive type group clips all four arrays in lockstep", func(t *testing.T) {
+		const budget = 3000
+		names := make([]string, 30)
+		ids := make([]string, 30)
+		confs := make([]string, 30)
+		counts := make([]string, 30)
+		for i := range 30 {
+			names[i] = fmt.Sprintf("SIT %02d, High, %s", i, strings.Repeat("s", 200))
+			ids[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+			confs[i] = strconv.Itoa(70 + (i % 30))
+			counts[i] = strconv.Itoa(i + 1)
+		}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrDlpSensitiveTypeNames: mustMarshalJSONStrings(t, names),
+				semconv.AttrDlpSensitiveTypeIds:   mustMarshalJSONStrings(t, ids),
+				semconv.AttrDlpMatchConfidences:   mustMarshalJSONStrings(t, confs),
+				semconv.AttrDlpMatchCounts:        mustMarshalJSONStrings(t, counts),
+				"operation":                       "DLPRuleMatch",
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		got := decodeGroup(t, r.Attrs, sitKeys)
+		n := len(got[0])
+		if n == 0 || n >= len(names) {
+			t.Fatalf("expected partial prefix kept, got %d of %d", n, len(names))
+		}
+		if !slices.Equal(got[0], names[:n]) ||
+			!slices.Equal(got[1], ids[:n]) ||
+			!slices.Equal(got[2], confs[:n]) ||
+			!slices.Equal(got[3], counts[:n]) {
+			t.Errorf("kept 4-tuple prefix of length %d does not match original prefix", n)
+		}
+		truncKeys := strings.Split(r.Attrs[semconv.AttrAttrsTruncatedKeys], ",")
+		for _, k := range sitKeys {
+			if !slices.Contains(truncKeys, k) {
+				t.Errorf("%s = %q missing %q", semconv.AttrAttrsTruncatedKeys, r.Attrs[semconv.AttrAttrsTruncatedKeys], k)
+			}
+		}
+	})
+
+	t.Run("4-key DLP sensitive type group clips to the tightest side when multiple exceed ceiling", func(t *testing.T) {
+		// Total bytes ~2296 > budget 2000 -> reserve 1000 -> clip budget 1000 ->
+		// value budget 917 -> ceiling 444. names fits 1 element, ids fits 2 elements,
+		// confidences and counts fit all 3 -> lockstep clipping must keep 1 tuple.
+		const budget = 2000
+		names := []string{"sit0", strings.Repeat("a", 900), "sit2"}
+		ids := []string{strings.Repeat("b", 350), "id1", strings.Repeat("c", 900)}
+		confs := []string{"85", "75", "65"}
+		counts := []string{"1", "2", "3"}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrDlpSensitiveTypeNames: mustMarshalJSONStrings(t, names),
+				semconv.AttrDlpSensitiveTypeIds:   mustMarshalJSONStrings(t, ids),
+				semconv.AttrDlpMatchConfidences:   mustMarshalJSONStrings(t, confs),
+				semconv.AttrDlpMatchCounts:        mustMarshalJSONStrings(t, counts),
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		got := decodeGroup(t, r.Attrs, sitKeys)
+		if len(got[0]) != 1 {
+			t.Fatalf("got %d tuples (%q), want 1 aligned tuple", len(got[0]), got)
+		}
+		if got[0][0] != names[0] || got[1][0] != ids[0] || got[2][0] != confs[0] || got[3][0] != counts[0] {
+			t.Errorf("got tuple (%q, %q, %q, %q), want (%q, %q, %q, %q)",
+				got[0][0], got[1][0], got[2][0], got[3][0],
+				names[0], ids[0], confs[0], counts[0])
+		}
+	})
+
+	t.Run("4-key DLP sensitive type group first entry exceeding ceiling yields empty JSON arrays", func(t *testing.T) {
+		const budget = 2500
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrDlpSensitiveTypeNames: mustMarshalJSONStrings(t, []string{strings.Repeat("x", 5000), "small"}),
+				semconv.AttrDlpSensitiveTypeIds:   mustMarshalJSONStrings(t, []string{"sit-0", "sit-1"}),
+				semconv.AttrDlpMatchConfidences:   mustMarshalJSONStrings(t, []string{"85", "75"}),
+				semconv.AttrDlpMatchCounts:        mustMarshalJSONStrings(t, []string{"1", "2"}),
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		for _, k := range sitKeys {
+			if r.Attrs[k] != "[]" {
+				t.Errorf("%s = %q, want \"[]\"", k, r.Attrs[k])
+			}
+		}
+	})
+
+	t.Run("4-key DLP sensitive type group ceiling below two bytes empties all four cleanly", func(t *testing.T) {
+		// Keys total 83 bytes (16 + 21 + 22 + 24).
+		// Budget 174 -> reserve 87 -> clip budget 87 -> 4 bytes left -> ceiling 1 (< len("[]")).
+		const budget = 174
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrDlpSensitiveTypeNames: mustMarshalJSONStrings(t, []string{"n1", strings.Repeat("n", 40)}),
+				semconv.AttrDlpSensitiveTypeIds:   mustMarshalJSONStrings(t, []string{"i1", strings.Repeat("i", 40)}),
+				semconv.AttrDlpMatchConfidences:   mustMarshalJSONStrings(t, []string{"85", "75"}),
+				semconv.AttrDlpMatchCounts:        mustMarshalJSONStrings(t, []string{"1", "2"}),
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		for _, k := range sitKeys {
+			if r.Attrs[k] != "" {
+				t.Errorf("%s = %q, want empty string when ceiling < 2", k, r.Attrs[k])
+			}
+		}
+	})
+
+	t.Run("4-key DLP sensitive type group pathological key budget never emits asymmetric subset", func(t *testing.T) {
+		// Keys sorted by length: dlp_match_counts (16), dlp_match_confidences (21),
+		// dlp_sensitive_type_ids (22), dlp_sensitive_type_names (24).
+		// Budget 300 -> reserve 150 -> clip budget 150.
+		// Using 10-byte filler keys ("shortk_000"):
+		//   13 fillers = 130 B (rem 20 -> 1 of 4 fits)
+		//   11 fillers = 110 B (rem 40 -> 2 of 4 fit)
+		//    9 fillers =  90 B (rem 60 -> 3 of 4 fit)
+		for _, tc := range []struct {
+			name        string
+			fillerCount int
+		}{
+			{name: "1 of 4 fits", fillerCount: 13},
+			{name: "2 of 4 fit", fillerCount: 11},
+			{name: "3 of 4 fit", fillerCount: 9},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				const budget = 300
+				attrs := telemetry.Attrs{
+					semconv.AttrDlpSensitiveTypeNames: mustMarshalJSONStrings(t, []string{"SIT A"}),
+					semconv.AttrDlpSensitiveTypeIds:   mustMarshalJSONStrings(t, []string{"sit-a"}),
+					semconv.AttrDlpMatchConfidences:   mustMarshalJSONStrings(t, []string{"85"}),
+					semconv.AttrDlpMatchCounts:        mustMarshalJSONStrings(t, []string{"1"}),
+				}
+				for i := range tc.fillerCount {
+					attrs[fmt.Sprintf("shortk_%03d", i)] = "x"
+				}
+				for i := range 10 {
+					attrs[fmt.Sprintf("very_long_attribute_key_%03d", i)] = "x"
+				}
+
+				rec, e := budgeted(t, budget)
+				e.LogEvent(telemetry.Event{Name: "m365.audit", Attrs: attrs})
+
+				r := rec.LogRecords()[0]
+				if got := recordedBytes(r); got > budget {
+					t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+				}
+				presentCount := 0
+				for _, k := range sitKeys {
+					if _, ok := r.Attrs[k]; ok {
+						presentCount++
+					}
+				}
+				if presentCount != 0 && presentCount != len(sitKeys) {
+					t.Fatalf("pathological clip emitted %d of %d DLP sensitive type keys (must be 0 or all %d)",
+						presentCount, len(sitKeys), len(sitKeys))
+				}
+			})
+		}
+	})
+}

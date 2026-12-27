@@ -660,3 +660,336 @@ func TestM365AuditExtendedPropertiesExportAlignment(t *testing.T) {
 		}
 	})
 }
+
+// TestM365AuditDLPExportAlignment verifies that exported DLP parallel slice
+// groups (dlp_policy_names/ids and dlp_sensitive_type_names/ids/
+// dlp_match_confidences/dlp_match_counts) stay unambiguously aligned across
+// both transports when policy or sensitive-info-type names contain commas or
+// quotes, when optional slots are empty, and when the log attribute budget
+// clips an oversized record (#1203).
+func TestM365AuditDLPExportAlignment(t *testing.T) {
+	const (
+		tenantID = "00000000-0000-4000-8000-000000000001"
+		orgID    = "00000000-0000-4000-8000-000000000010"
+	)
+
+	policyKeys := []string{semconv.AttrDlpPolicyNames, semconv.AttrDlpPolicyIds}
+	sitKeys := []string{
+		semconv.AttrDlpSensitiveTypeNames,
+		semconv.AttrDlpSensitiveTypeIds,
+		semconv.AttrDlpMatchConfidences,
+		semconv.AttrDlpMatchCounts,
+	}
+
+	decodeGroup := func(t *testing.T, label string, attrs map[string]string, keys []string) [][]string {
+		t.Helper()
+		out := make([][]string, len(keys))
+		for i, k := range keys {
+			raw, ok := attrs[k]
+			if !ok {
+				t.Fatalf("%s: expected attribute %s to be present", label, k)
+			}
+			var vals []string
+			if err := json.Unmarshal([]byte(raw), &vals); err != nil {
+				t.Fatalf("%s: %s = %q is not a valid JSON string array: %v", label, k, raw, err)
+			}
+			out[i] = vals
+		}
+		for i := 1; i < len(out); i++ {
+			if len(out[i]) != len(out[0]) {
+				t.Fatalf("%s: group %v length mismatch: %s=%d (%q) vs %s=%d (%q)",
+					label, keys, keys[0], len(out[0]), out[0], keys[i], len(out[i]), out[i])
+			}
+		}
+		return out
+	}
+
+	collectBoth := func(t *testing.T, classicRecords []map[string]any, budget int) (map[string]telemetrytest.LogRecord, map[string]telemetrytest.LogRecord) {
+		t.Helper()
+		classicPayload, err := json.Marshal(classicRecords)
+		if err != nil {
+			t.Fatalf("marshal classic records: %v", err)
+		}
+
+		unifiedRecords := make([]map[string]any, 0, len(classicRecords))
+		for _, c := range classicRecords {
+			created, _ := c["CreationTime"].(string)
+			unifiedRecords = append(unifiedRecords, map[string]any{
+				"id":                 c["Id"],
+				"createdDateTime":    created + "Z",
+				"auditLogRecordType": "ComplianceDLPSharePoint",
+				"operation":          c["Operation"],
+				"organizationId":     orgID,
+				"service":            c["Workload"],
+				"userType":           "Regular",
+				"userId":             c["UserKey"],
+				"userPrincipalName":  c["UserId"],
+				"objectId":           c["ObjectId"],
+				"clientIp":           nil,
+				"auditData":          c,
+			})
+		}
+
+		now := time.Now().UTC().Truncate(time.Second)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			const feed = "/api/v1.0/" + tenantID + "/activity/feed"
+			w.Header().Set("Content-Type", "application/json")
+			switch {
+			case r.URL.Path == feed+"/subscriptions/start" && r.Method == http.MethodPost:
+				_, _ = io.WriteString(w, `{"contentType":"DLP.All","status":"enabled"}`)
+			case r.URL.Path == feed+"/subscriptions/content" && r.Method == http.MethodGet:
+				_ = json.NewEncoder(w).Encode([]map[string]string{{
+					"contentType":       "DLP.All",
+					"contentId":         "blob-dlp",
+					"contentUri":        "http://" + r.Host + feed + "/audit/blob-dlp",
+					"contentCreated":    now.Add(-time.Hour).Format(time.RFC3339),
+					"contentExpiration": now.Add(time.Hour).Format(time.RFC3339),
+				}})
+			case r.URL.Path == feed+"/audit/blob-dlp" && r.Method == http.MethodGet:
+				_, _ = w.Write(classicPayload)
+			default:
+				t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		t.Cleanup(srv.Close)
+
+		actCol := newM365ActivityForParity(t, srv.URL, o365activityclient.ContentDLPAll)
+		actRec := telemetrytest.New()
+		actEmitter := actRec.Emitter()
+		if budget > 0 {
+			actEmitter = telemetry.WithAttributeBudget(actEmitter, budget, "m365.activity", tenantID, telemetry.TransportO365Activity)
+		}
+		if _, err := actCol.CollectWindow(t.Context(), now.Add(-2*time.Hour), now.Add(-30*time.Minute), actEmitter, nil); err != nil {
+			t.Fatalf("activity CollectWindow: %v", err)
+		}
+
+		uniCol := newM365UnifiedAuditForParity(t, &parityFakeJobClient{records: unifiedRecords})
+		uniRec := telemetrytest.New()
+		uniEmitter := uniRec.Emitter()
+		if budget > 0 {
+			uniEmitter = telemetry.WithAttributeBudget(uniEmitter, budget, "m365.unified_audit", tenantID, telemetry.TransportAuditQuery)
+		}
+		uniFrom := time.Date(2026, 7, 16, 9, 0, 0, 0, time.UTC)
+		uniTo := time.Date(2026, 7, 16, 10, 0, 0, 0, time.UTC)
+		if _, err := uniCol.CollectWindow(t.Context(), uniFrom, uniTo, uniEmitter, nil); err != nil {
+			t.Fatalf("unifiedaudit CollectWindow: %v", err)
+		}
+
+		actByID := map[string]telemetrytest.LogRecord{}
+		for _, l := range actRec.LogRecords() {
+			actByID[l.Attrs["id"]] = l
+		}
+		uniByID := map[string]telemetrytest.LogRecord{}
+		for _, l := range uniRec.LogRecords() {
+			uniByID[l.Attrs["id"]] = l
+		}
+		return actByID, uniByID
+	}
+
+	t.Run("embedded commas quotes and empty slots round-trip unambiguously", func(t *testing.T) {
+		records := []map[string]any{
+			{
+				"Id":           "dlp-commas-1",
+				"CreationTime": "2026-07-16T09:15:00",
+				"RecordType":   11,
+				"UserType":     0,
+				"Operation":    "DLPRuleMatch",
+				"Workload":     "OneDrive",
+				"UserKey":      "user-key-1",
+				"UserId":       "alice@example.com",
+				"ObjectId":     "obj-1",
+				"PolicyDetails": []any{
+					map[string]any{
+						"PolicyName": `Finance, Legal & "PII"`,
+						"PolicyId":   "pol-1",
+						"Rules": []any{
+							map[string]any{
+								"RuleName": "Rule 1",
+								"ConditionsMatched": map[string]any{
+									"SensitiveInformation": []any{
+										map[string]any{
+											"SensitiveInformationTypeName": `U.K. National Insurance, Tax & "NINO"`,
+											"SensitiveType":                "sit-1",
+											"Confidence":                   85,
+											"Count":                        3,
+										},
+										map[string]any{
+											"SensitiveType": "sit-2",
+											"Confidence":    75,
+											"Count":         1,
+										},
+										map[string]any{
+											"SensitiveInformationTypeName": `Custom\Secret,Key`,
+											"SensitiveType":                "sit-3",
+											"Count":                        2,
+										},
+									},
+								},
+							},
+						},
+					},
+					map[string]any{
+						"PolicyName": "UK, HR Policy",
+					},
+				},
+			},
+		}
+
+		actByID, uniByID := collectBoth(t, records, 0)
+
+		wantPolicyNames := []string{`Finance, Legal & "PII"`, "UK, HR Policy"}
+		wantPolicyIDs := []string{"pol-1", ""}
+		wantSITNames := []string{`U.K. National Insurance, Tax & "NINO"`, "", `Custom\Secret,Key`}
+		wantSITIDs := []string{"sit-1", "sit-2", "sit-3"}
+		wantConfs := []string{"85", "75", ""}
+		wantCounts := []string{"3", "1", "2"}
+
+		for transport, byID := range map[string]map[string]telemetrytest.LogRecord{
+			"activity":     actByID,
+			"unifiedaudit": uniByID,
+		} {
+			gotPolicies := decodeGroup(t, transport+"/policies", byID["dlp-commas-1"].Attrs, policyKeys)
+			if !slices.Equal(gotPolicies[0], wantPolicyNames) {
+				t.Errorf("%s: dlp_policy_names = %q, want %q", transport, gotPolicies[0], wantPolicyNames)
+			}
+			if !slices.Equal(gotPolicies[1], wantPolicyIDs) {
+				t.Errorf("%s: dlp_policy_ids = %q, want %q", transport, gotPolicies[1], wantPolicyIDs)
+			}
+
+			gotSITs := decodeGroup(t, transport+"/sits", byID["dlp-commas-1"].Attrs, sitKeys)
+			if !slices.Equal(gotSITs[0], wantSITNames) {
+				t.Errorf("%s: dlp_sensitive_type_names = %q, want %q", transport, gotSITs[0], wantSITNames)
+			}
+			if !slices.Equal(gotSITs[1], wantSITIDs) {
+				t.Errorf("%s: dlp_sensitive_type_ids = %q, want %q", transport, gotSITs[1], wantSITIDs)
+			}
+			if !slices.Equal(gotSITs[2], wantConfs) {
+				t.Errorf("%s: dlp_match_confidences = %q, want %q", transport, gotSITs[2], wantConfs)
+			}
+			if !slices.Equal(gotSITs[3], wantCounts) {
+				t.Errorf("%s: dlp_match_counts = %q, want %q", transport, gotSITs[3], wantCounts)
+			}
+		}
+	})
+
+	t.Run("oversized DLP record attribute budget clips both parallel groups in lockstep", func(t *testing.T) {
+		const (
+			policyCount = 20
+			sitCount    = 25
+			budget      = 3500
+		)
+		wantPolicyNames := make([]string, policyCount)
+		wantPolicyIDs := make([]string, policyCount)
+		wantSITNames := make([]string, sitCount)
+		wantSITIDs := make([]string, sitCount)
+		wantConfs := make([]string, sitCount)
+		wantCounts := make([]string, sitCount)
+
+		sis := make([]any, sitCount)
+		for i := range sitCount {
+			name := fmt.Sprintf("SIT %02d, Region, %s", i, strings.Repeat("s", 160))
+			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+			conf := 70 + (i % 30)
+			count := i + 1
+			sis[i] = map[string]any{
+				"SensitiveInformationTypeName": name,
+				"SensitiveType":                id,
+				"Confidence":                   conf,
+				"Count":                        count,
+			}
+			wantSITNames[i] = name
+			wantSITIDs[i] = id
+			wantConfs[i] = fmt.Sprintf("%d", conf)
+			wantCounts[i] = fmt.Sprintf("%d", count)
+		}
+
+		policies := make([]any, policyCount)
+		for i := range policyCount {
+			name := fmt.Sprintf("Policy %02d, Global, %s", i, strings.Repeat("p", 160))
+			id := fmt.Sprintf("pol-%02d", i)
+			pd := map[string]any{
+				"PolicyName": name,
+				"PolicyId":   id,
+			}
+			if i == 0 {
+				pd["Rules"] = []any{
+					map[string]any{
+						"RuleName": "Rule 1",
+						"ConditionsMatched": map[string]any{
+							"SensitiveInformation": sis,
+						},
+					},
+				}
+			}
+			policies[i] = pd
+			wantPolicyNames[i] = name
+			wantPolicyIDs[i] = id
+		}
+
+		records := []map[string]any{
+			{
+				"Id":            "dlp-oversized-1",
+				"CreationTime":  "2026-07-16T09:15:00",
+				"RecordType":    11,
+				"UserType":      0,
+				"Operation":     "DLPRuleMatch",
+				"Workload":      "OneDrive",
+				"UserKey":       "user-key-oversized",
+				"UserId":        "alice@example.com",
+				"ObjectId":      "obj-oversized",
+				"PolicyDetails": policies,
+			},
+		}
+
+		actByID, uniByID := collectBoth(t, records, budget)
+
+		for transport, byID := range map[string]map[string]telemetrytest.LogRecord{
+			"activity":     actByID,
+			"unifiedaudit": uniByID,
+		} {
+			rec, ok := byID["dlp-oversized-1"]
+			if !ok {
+				t.Fatalf("%s: oversized DLP record was dropped", transport)
+			}
+			totalBytes := 0
+			for k, v := range rec.Attrs {
+				totalBytes += len(k) + len(v)
+			}
+			if totalBytes > budget {
+				t.Errorf("%s: clipped record is %d bytes, want <= %d", transport, totalBytes, budget)
+			}
+			if rec.Attrs[semconv.AttrAttrsTruncated] != "true" {
+				t.Errorf("%s: %s = %q, want \"true\"", transport, semconv.AttrAttrsTruncated, rec.Attrs[semconv.AttrAttrsTruncated])
+			}
+
+			gotPolicies := decodeGroup(t, transport+"/oversized-policies", rec.Attrs, policyKeys)
+			pn := len(gotPolicies[0])
+			if pn == 0 || pn >= policyCount {
+				t.Fatalf("%s: expected partial policy prefix kept (0 < len < %d), got %d", transport, policyCount, pn)
+			}
+			if !slices.Equal(gotPolicies[0], wantPolicyNames[:pn]) || !slices.Equal(gotPolicies[1], wantPolicyIDs[:pn]) {
+				t.Errorf("%s: kept policy prefix of length %d does not match original", transport, pn)
+			}
+
+			gotSITs := decodeGroup(t, transport+"/oversized-sits", rec.Attrs, sitKeys)
+			sn := len(gotSITs[0])
+			if sn == 0 || sn >= sitCount {
+				t.Fatalf("%s: expected partial SIT prefix kept (0 < len < %d), got %d", transport, sitCount, sn)
+			}
+			if !slices.Equal(gotSITs[0], wantSITNames[:sn]) ||
+				!slices.Equal(gotSITs[1], wantSITIDs[:sn]) ||
+				!slices.Equal(gotSITs[2], wantConfs[:sn]) ||
+				!slices.Equal(gotSITs[3], wantCounts[:sn]) {
+				t.Errorf("%s: kept SIT prefix of length %d does not match original", transport, sn)
+			}
+
+			truncKeys := strings.Split(rec.Attrs[semconv.AttrAttrsTruncatedKeys], ",")
+			for _, key := range append(slices.Clone(policyKeys), sitKeys...) {
+				if !slices.Contains(truncKeys, key) {
+					t.Errorf("%s: %s = %q missing %q", transport, semconv.AttrAttrsTruncatedKeys, rec.Attrs[semconv.AttrAttrsTruncatedKeys], key)
+				}
+			}
+		}
+	})
+}
