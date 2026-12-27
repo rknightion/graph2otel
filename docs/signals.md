@@ -761,6 +761,12 @@ per-device build on the `intune.managed_device` twin's `os_version` attribute; a
 disabled-guests count directly. All new metric names appear normalized in
 [collectors.md](collectors.md) with their labels.
 
+The `intune.managed_device` log can also carry `device_name`, `serial_number`,
+`user_principal_name`, `model`, `manufacturer`, `wifi_mac_address`,
+`partner_reported_threat_state` and `compliance_grace_period_expiration`.
+The grace-period deadline omits the
+no-deadline sentinel dates.
+
 Remember that log attributes are Loki **structured metadata**, not stream labels — the
 label-filter form above (`\| event_name=…`) is required; a `{event_name="…"}` selector
 matches zero rows silently. See the LogQL section above.
@@ -780,8 +786,19 @@ data on a **log** attribute is the design, not a violation.
 
 `m365.unified_audit` (query API) and `m365.activity` (Management API) are twins over the
 same underlying audit data, and both emit the event name `m365.audit`. The classic O365
-schema carries **two distinct user identifiers**, and both transports now name them
-identically:
+schema carries **two distinct user identifiers**, and both transports name them
+identically.
+
+Both transports map classic audit fields when present. These include
+`modified_property_names`, `extended_property_names`,
+`extended_property_values`, `actor_ids`, Teams fields, DLP classification
+metadata and the quarantine attributes `network_message_id`, `release_to`
+and `request_type`. `modified_property_names` excludes the old and new
+values. The Management API also emits numeric `record_type_id` and
+`user_type_id` when present; the query API emits the named types from its
+envelope. `ingest_transport` is `o365_activity` or `audit_query` respectively.
+See [Teams audit fields](o365-management-api.md#teams-fields-on-m365audit)
+for the Teams attributes.
 
 | attribute | meaning | `m365.unified_audit` wire field | `m365.activity` wire field |
 | --- | --- | --- | --- |
@@ -911,14 +928,14 @@ alerts and carries a `display_name` and `priority_score` the individual alert do
 
 Quarantine is not one signal. "How many messages are held" and "who released that message"
 are different questions with different natural transports, and graph2otel answers each over
-the one that fits (#233). **All four signals key on `network_message_id`**, which is what makes them
-one dataset rather than four islands.
+the one that fits (#233). Message records can be joined on `network_message_id`;
+quarantine policy records need not have a message ID.
 
 | question | signal | `ingest_transport` | shape |
 | --- | --- | --- | --- |
 | **state** — held right now | `defender.quarantine` | `exchange_online` | bounded gauge + log twin per held message |
 | **movement** - entering / leaving | `defender.email_post_delivery` | `blob` or `eventhub` | log per post-delivery action |
-| **history** — held/released/deleted/previewed, policy changes | `m365.unified_audit` | `audit_query` | log per audit record |
+| **history** - held/released/deleted/previewed, policy changes | `m365.unified_audit` or `m365.activity` | `audit_query` or `o365_activity` | log per audit record, subject to the selected record or content types |
 | **context** - the message itself | `defender.email` | `blob` or `eventhub` | log per message, carries `delivery_location` |
 
 ### `defender.quarantine.held_messages.total` is queue DEPTH, not flow

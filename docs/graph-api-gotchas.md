@@ -238,6 +238,8 @@ Independent ceilings, none of which reliably send `Retry-After` — client-side 
   non-interactive types; the same query on `/beta` returns 200. Hence the three filtered
   streams target beta via `BaseURLOverride` and are `Experimental`; only
   `entra.signins.interactive` (the v1.0 default slice, no filter) is default-on.
+  The v1.0 response omits `signInEventTypes` `[live-measured]`. When it is absent, graph2otel
+  sets `sign_in_event_types` to `interactiveUser` from the collector's slice.
   The blob path retires this beta dependency — see [blob-ingest.md](blob-ingest.md).
 - **Streams sharing a Graph path need distinct `CheckpointKey`s** `[live, M3]`. The four
   sign-in collectors all poll `/auditLogs/signIns`; without per-stream
