@@ -386,9 +386,8 @@ issue rather than tuning the alert.
 
 At least one log record exceeded the backend's structured-metadata size limit in
 the last 15 minutes and had its largest attribute values shortened to fit
-(#419). This is **content
-loss, not record loss** — the record landed, and every attribute is still on it,
-but one or more values are truncated.
+(#419). This is **content loss, not record loss**. Values are truncated, and
+attributes can be removed when their keys alone exceed the budget.
 
 **No data:** `OK`.
 
