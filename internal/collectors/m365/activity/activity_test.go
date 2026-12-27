@@ -589,6 +589,38 @@ func TestMapRecordEmitsExtendedPropertyValues(t *testing.T) {
 	}
 }
 
+func TestMapRecordExtendedPropertiesAlignment(t *testing.T) {
+	rec := liveRecord()
+	rec["ExtendedProperties"] = []any{
+		map[string]any{"Name": "first", "Value": ""},
+		map[string]any{"Name": "second", "Value": "value"},
+	}
+
+	_, ev, ok := mapRecord(rec)
+	if !ok {
+		t.Fatal("mapRecord returned ok=false")
+	}
+
+	names, ok := ev.Attrs["extended_property_names"].([]string)
+	if !ok {
+		t.Fatalf("extended_property_names = %v (%T), want []string", ev.Attrs["extended_property_names"], ev.Attrs["extended_property_names"])
+	}
+	values, ok := ev.Attrs["extended_property_values"].([]string)
+	if !ok {
+		t.Fatalf("extended_property_values = %v (%T), want []string", ev.Attrs["extended_property_values"], ev.Attrs["extended_property_values"])
+	}
+	if len(names) != len(values) {
+		t.Fatalf("extended_property_names (%d: %q) and extended_property_values (%d: %q) must be index-aligned",
+			len(names), names, len(values), values)
+	}
+	if !slices.Equal(names, []string{"first", "second"}) {
+		t.Errorf("extended_property_names = %q, want [first second]", names)
+	}
+	if !slices.Equal(values, []string{"", "value"}) {
+		t.Errorf("extended_property_values = %q, want [\"\" value]", values)
+	}
+}
+
 // flattenAttr renders any attribute value to the set of strings it contributes
 // to the wire, so a leak check cannot be fooled by a []string or a non-string
 // scalar.
@@ -835,7 +867,7 @@ func TestMapOmitsAbsentAttrs(t *testing.T) {
 		"operation", "workload", "service", "result_status", "user_key",
 		"client_ip", "object_id", "organization_id", "record_type", "record_type_id",
 		"user_type", "user_type_id", "actor_ids", "modified_property_names",
-		"extended_property_names", "azure_ad_event_type", "version",
+		"extended_property_names", "extended_property_values", "azure_ad_event_type", "version",
 	} {
 		if v, present := ev.Attrs[k]; present {
 			t.Errorf("absent field produced attr %q = %v, want the attribute omitted entirely", k, v)
