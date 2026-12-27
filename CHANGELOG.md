@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.2.1](https://github.com/rknightion/graph2otel/compare/v3.2.0...v3.2.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* align telemetry transport defaults and endpoint validation ([#1171](https://github.com/rknightion/graph2otel/issues/1171)) ([08ef940](https://github.com/rknightion/graph2otel/commit/08ef940579ea40d47c3dd19344c40044808b5990))
+* **intune:** align ManagedDevicesUnionSelect with all 14 fields read by intune.devices ([#1184](https://github.com/rknightion/graph2otel/issues/1184)) ([d8bee33](https://github.com/rknightion/graph2otel/commit/d8bee33c01818921b29ea6c6c54ab3cd43d51671))
+* **livecontract:** align managedDevices and signIns manifest UsedBy names and field coverage ([#1178](https://github.com/rknightion/graph2otel/issues/1178)) ([4baa574](https://github.com/rknightion/graph2otel/commit/4baa5740a87afeddc040b6262f05432f38387fc9))
+
+
+### Refactoring
+
+* **m365:** share classic audit record mapper across activity and unified_audit transports ([#1182](https://github.com/rknightion/graph2otel/issues/1182)) ([f7f5897](https://github.com/rknightion/graph2otel/commit/f7f5897ea21dc6033cc3bdb8c9fc6bc7100cd73a))
+
 ## [3.2.0](https://github.com/rknightion/graph2otel/compare/v3.1.0...v3.2.0) (2026-12-25)
 
 
