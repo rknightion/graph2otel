@@ -31,6 +31,7 @@ permissions:
 
 jobs:
   image:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     permissions:
       contents: write        # SBOMs attached to the release (when release_tag set)
       packages: write
@@ -54,7 +55,7 @@ jobs:
   # reusable later). Releases only. Runs `just notices` (scripts/notices.sh) — the
   # same generator the image build bakes into /licenses/ and that runs locally.
   notices:
-    if: inputs.release_tag != ''
+    if: (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') && inputs.release_tag != ''
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
