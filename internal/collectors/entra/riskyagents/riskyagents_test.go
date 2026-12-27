@@ -3,9 +3,12 @@ package riskyagents
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/rknightion/graph2otel/internal/betaenumtest"
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -82,11 +85,12 @@ func TestCollectEmitsBoundedGauge(t *testing.T) {
 	}
 }
 
-// TestCollectNoPerEntitySeries is the #112 metric-boundary check: no per-entity
-// id / display name may reach a metric attribute.
-// TestCollectReportsUnmappedRiskEnum proves riskLevel/riskState (raw metric
-// labels, the same Identity Protection enums entra.risk watches) fire the
-// graph2otel.api.unexpected watchdog on an out-of-set value (#234).
+func TestGraphBetaRiskLevelTable(t *testing.T) {
+	betaenumtest.Check(t, "../../../..", "microsoft.graph.riskLevel", slices.Collect(maps.Keys(knownRiskLevels)), nil)
+}
+
+// TestCollectReportsUnmappedRiskEnum proves the watchdog reports unknown raw
+// riskLevel and riskState metric labels (#234).
 func TestCollectReportsUnmappedRiskEnum(t *testing.T) {
 	g := &fakeGraph{bodies: map[string]string{
 		agentsURL: `{"value":[{"id":"a1","riskLevel":"apocalyptic","riskState":"quantumFlux"}]}`,
@@ -158,6 +162,8 @@ func TestCollectReportsOptionalBlueprintTypeMismatchWithoutDroppingOrLeakingValu
 	}
 }
 
+// TestCollectNoPerEntitySeries is the #112 metric-boundary check: no per-entity
+// id or display name may reach a metric attribute.
 func TestCollectNoPerEntitySeries(t *testing.T) {
 	rec := telemetrytest.New()
 	if err := New(liveFixture(), nil).Collect(context.Background(), rec.Emitter(), nil); err != nil {

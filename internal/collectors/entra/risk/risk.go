@@ -87,8 +87,8 @@ const defaultBaseURL = "https://graph.microsoft.com/v1.0"
 // atRisk/dismissed observed directly). `unknownFutureValue` is deliberately
 // EXCLUDED: it is Microsoft's evolvable-enum sentinel, so its appearance is
 // exactly the signal that a new member exists and must fire the watchdog, not be
-// silently accepted. Exported so entra.risky_agents reuses the identical
-// Identity Protection enums rather than restating them.
+// silently accepted. Exported so entra.risky_agents can reuse the v1.0
+// Identity Protection sets as the basis for its beta enums.
 var (
 	KnownRiskLevels = wirecheck.NewEnum("low", "medium", "high", "hidden", "none")
 	KnownRiskStates = wirecheck.NewEnum("none", "confirmedSafe", "remediated", "dismissed", "atRisk", "confirmedCompromised")

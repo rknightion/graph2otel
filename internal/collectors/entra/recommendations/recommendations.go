@@ -68,21 +68,19 @@ const (
 // first two on the total gauge, the type on the impacted gauge), so a value
 // Microsoft adds silently moves series membership with nothing saying why (#234).
 // There is no in-repo bucket map to derive these from, so they are declared
-// explicitly from the Graph BETA CSDL EnumType definitions
-// (`GET /beta/$metadata`, recommendationBase's status/priority/recommendationType
-// properties, fetched 2026-07-25). `unknownFutureValue` is EXCLUDED from every
-// set: it is Microsoft's evolvable-enum sentinel, so its appearance is exactly
-// the signal a new member exists and must fire the watchdog, not be accepted.
+// explicitly from the committed Graph beta CSDL snapshot (recommendationBase's
+// status, priority and recommendationType properties). Microsoft's
+// evolvable-enum sentinel `unknownFutureValue` triggers the watchdog.
 var (
-	knownStatuses   = wirecheck.NewEnum("active", "completedBySystem", "completedByUser", "dismissed", "postponed", "riskAccepted", "thirdParty", "planned", "alternateMitigation")
-	knownPriorities = wirecheck.NewEnum("low", "medium", "high")
+	knownStatuses   = wirecheck.NewEnum("active", "completedBySystem", "completedByUser", "dismissed", "postponed", "riskAccepted", "thirdParty", "planned", "alternateMitigation", "needsMoreAction")
+	knownPriorities = wirecheck.NewEnum("low", "medium", "high", "critical")
 	knownTypes      = wirecheck.NewEnum(
 		"adfsAppsMigration", "enableDesktopSSO", "enablePHS", "enableProvisioning", "switchFromPerUserMFA",
 		"tenantMFA", "thirdPartyApps", "turnOffPerUserMFA", "useAuthenticatorApp", "useMyApps", "staleApps",
 		"staleAppCreds", "applicationCredentialExpiry", "servicePrincipalKeyExpiry", "adminMFAV2",
 		"blockLegacyAuthentication", "integratedApps", "mfaRegistrationV2", "pwagePolicyNew", "passwordHashSync",
 		"oneAdmin", "roleOverlap", "selfServicePasswordReset", "signinRiskPolicy", "userRiskPolicy",
-		"insiderRiskPolicy",
+		"insiderRiskPolicy", // Observed on the wire and absent from CSDL (docs/graph-api-gotchas.md, #398).
 		"verifyAppPublisher", "privateLinkForAAD", "appRoleAssignmentsGroups", "appRoleAssignmentsUsers",
 		"managedIdentity", "overprivilegedApps", "longLivedCredentials", "aadConnectDeprecated",
 		"adalToMsalMigration", "ownerlessApps", "inactiveGuests", "aadGraphDeprecationApplication",

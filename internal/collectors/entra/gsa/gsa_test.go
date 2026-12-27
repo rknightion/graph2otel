@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"testing"
 
+	"github.com/rknightion/graph2otel/internal/betaenumtest"
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
@@ -186,13 +189,17 @@ func TestOnboardingStatusGauge(t *testing.T) {
 // TestOnboardingStatusEnumMapping pins the full enum ladder, including the -1
 // unmapped collapse for a status Microsoft has never returned.
 func TestOnboardingStatusEnumMapping(t *testing.T) {
+	betaenumtest.Check(t, "../../../..", "microsoft.graph.networkaccess.onboardingStatus",
+		slices.Collect(maps.Keys(statusEnum)), nil)
 	cases := map[string]float64{
-		"onboarded":             0,
-		"onboardingInProgress":  1,
-		"offboardingInProgress": 1,
-		"onboardingError":       2,
-		"offboarded":            2,
-		"someBrandNewStatus":    -1,
+		"onboarded":                0,
+		"onboardingInProgress":     1,
+		"offboardingInProgress":    1,
+		"onboardingErrorOccurred":  2,
+		"offboardingErrorOccurred": 2,
+		"onboardingError":          -1,
+		"offboarded":               2,
+		"someBrandNewStatus":       -1,
 	}
 	for status, want := range cases {
 		if got := statusValue(status); got != want {

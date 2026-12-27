@@ -60,12 +60,11 @@ style choice. See [the namespace rules](https://github.com/rknightion/graph2otel
   `isResolved` is absent is `unknown`, never `false`, so an alert on
   `is_resolved="false"` cannot count an issue whose state was not reported. The issue
   id and title are never labels; they stay in the `m365.service_health_issue` log twin.
-- **`entra.gsa.onboarding_status` enum** (#239) — the Global Secure Access tenant
-  onboarding state as a numeric ladder, the same shape as `service_health.status`:
-  `0` = `onboarded`; `1` = in-progress (`onboardingInProgress`,
-  `offboardingInProgress`); `2` = `onboardingError` / `offboarded`; `-1` = an
-  unmapped/new Microsoft status. This table is the mapping — there is no companion
-  metric. The per-profile and per-policy detail rides the `entra.gsa_forwarding_profile`
+- **`entra.gsa.onboarding_status` enum** (#239) records the Global Secure Access tenant
+  onboarding state as a number. `onboarded` reports `0`. `onboardingInProgress`
+  and `offboardingInProgress` report `1`. `onboardingErrorOccurred`,
+  `offboardingErrorOccurred` and `offboarded` report `2`. Unknown statuses report `-1`.
+  The per-profile and per-policy detail rides the `entra.gsa_forwarding_profile`
   and `entra.gsa_filtering_policy` log twins, never a metric label. `entra.gsa` is
   Experimental (beta `networkAccess`, opt-in). The traffic endpoint is reachable
   with the poller's existing `NetworkAccess.Read.All` grant and returns 200/empty on
@@ -1533,9 +1532,9 @@ measure, then update the known set (and the ledger entry in
 `intune.device_encryption`, `intune.remediation_run_states`, `intune.mobile_apps` and
 `intune.hardware_inventory`.
 
-`entra.risky_agents` reuses `entra.risk`'s exported `KnownRiskLevels`/`KnownRiskStates`
-directly — it is the agent analog on the identical Identity Protection enums, so the two
-cannot drift.
+`entra.risky_agents` shares the Identity Protection risk states with `entra.risk`.
+Its risk-level watchdog also accepts `notEvaluated` from the beta schema.
+The `entra.risk` watchdog uses the v1.0 risk levels.
 
 Most derive their `Enum` from a bucket map the collector already keys on, so the watched
 set cannot drift from the mapped set. The rest are declared explicitly from the Graph CSDL
