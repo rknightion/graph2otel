@@ -118,6 +118,7 @@ func TestM365AuditCrossTransportParity(t *testing.T) {
 				],
 				"ExtendedProperties": [
 					{"Name": "UserAgent", "Value": "Go-http-client/2.0"},
+					{"Name": "EmptyDetail", "Value": ""},
 					{"Name": "RequestType", "Value": "OAuth2:Token"}
 				],
 				"Actor": [
@@ -380,6 +381,18 @@ func TestM365AuditCrossTransportParity(t *testing.T) {
 	// Pin key fields across all three cases so a double omission cannot pass.
 	if got := actByID["parity-classic-1"].Attrs["modified_property_names"]; got == "" {
 		t.Errorf("parity-classic-1: modified_property_names missing")
+	}
+	if got := actByID["parity-classic-1"].Attrs["extended_property_names"]; got != "UserAgent,EmptyDetail,RequestType" {
+		t.Errorf("parity-classic-1 (activity): extended_property_names = %q, want UserAgent,EmptyDetail,RequestType", got)
+	}
+	if got := actByID["parity-classic-1"].Attrs["extended_property_values"]; got != "Go-http-client/2.0,,OAuth2:Token" {
+		t.Errorf("parity-classic-1 (activity): extended_property_values = %q, want Go-http-client/2.0,,OAuth2:Token", got)
+	}
+	if got := uniByID["parity-classic-1"].Attrs["extended_property_names"]; got != "UserAgent,EmptyDetail,RequestType" {
+		t.Errorf("parity-classic-1 (unifiedaudit): extended_property_names = %q, want UserAgent,EmptyDetail,RequestType", got)
+	}
+	if got := uniByID["parity-classic-1"].Attrs["extended_property_values"]; got != "Go-http-client/2.0,,OAuth2:Token" {
+		t.Errorf("parity-classic-1 (unifiedaudit): extended_property_values = %q, want Go-http-client/2.0,,OAuth2:Token", got)
 	}
 	if got := actByID["parity-teams-1"].Attrs["team_guid"]; got != "team-guid-1" {
 		t.Errorf("parity-teams-1: team_guid = %q, want team-guid-1", got)

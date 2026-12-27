@@ -101,8 +101,9 @@ func MapClassicAttrs(attrs telemetry.Attrs, rec map[string]any) {
 	// SECURITY: names only, never OldValue/NewValue — those can carry
 	// credentials and certificates.
 	telemetry.SetStrs(attrs, semconv.AttrModifiedPropertyNames, namesOf(rec, "ModifiedProperties", "Name"))
-	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyNames, namesOf(rec, "ExtendedProperties", "Name"))
-	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyValues, namesOf(rec, "ExtendedProperties", "Value"))
+	extNames, extValues := extendedProperties(rec)
+	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyNames, extNames)
+	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyValues, extValues)
 	telemetry.SetStrs(attrs, semconv.AttrActorIds, namesOf(rec, "Actor", "ID"))
 
 	// Quarantine audit payload (#233).
@@ -320,8 +321,8 @@ func WholeNum(m map[string]any, key string) (int64, bool) {
 	return Num(m, key)
 }
 
-// namesOf extracts string field `field` from every object in the array at m[key].
-// This is the only way ModifiedProperties and ExtendedProperties are read,
+// namesOf extracts non-empty string field `field` from every object in the
+// array at m[key]. This is the only way ModifiedProperties is read,
 // structurally preventing OldValue/NewValue from reaching an attribute.
 func namesOf(m map[string]any, key, field string) []string {
 	arr, ok := m[key].([]any)
@@ -339,6 +340,32 @@ func namesOf(m map[string]any, key, field string) []string {
 		}
 	}
 	return out
+}
+
+// extendedProperties extracts parallel Name and Value slices from
+// m["ExtendedProperties"] in lockstep so names[i] always describes values[i].
+// Entries where both Name and Value are empty (or missing/non-string) and
+// non-map entries are skipped; entries with at least one non-empty side keep
+// both slices at the same length, preserving "" in the empty position.
+func extendedProperties(m map[string]any) (names, values []string) {
+	arr, ok := m["ExtendedProperties"].([]any)
+	if !ok {
+		return nil, nil
+	}
+	for _, e := range arr {
+		obj, ok := e.(map[string]any)
+		if !ok {
+			continue
+		}
+		name := collectors.Str(obj, "Name")
+		val := collectors.Str(obj, "Value")
+		if name == "" && val == "" {
+			continue
+		}
+		names = append(names, name)
+		values = append(values, val)
+	}
+	return names, values
 }
 
 // Itoa renders an enum/scalar int as a base-10 string for Loki structured
