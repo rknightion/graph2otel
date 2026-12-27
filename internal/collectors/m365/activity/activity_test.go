@@ -566,21 +566,32 @@ func TestMapRecordEmitsExtendedPropertyValues(t *testing.T) {
 		t.Fatal("mapRecord returned ok=false")
 	}
 
-	names, isSlice := ev.Attrs["extended_property_names"].([]string)
-	if !isSlice || !slices.Contains(names, "additionalDetails") {
-		t.Errorf("extended_property_names = %v, want it to contain additionalDetails", ev.Attrs["extended_property_names"])
+	rawNames, isStr := ev.Attrs["extended_property_names"].(string)
+	if !isStr {
+		t.Fatalf("extended_property_names = %v (%T), want JSON string array", ev.Attrs["extended_property_names"], ev.Attrs["extended_property_names"])
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(rawNames), &names); err != nil {
+		t.Fatalf("extended_property_names = %q is not valid JSON array: %v", rawNames, err)
+	}
+	if !slices.Contains(names, "additionalDetails") {
+		t.Errorf("extended_property_names = %v, want it to contain additionalDetails", names)
 	}
 
-	values, isSlice := ev.Attrs["extended_property_values"].([]string)
-	if !isSlice {
-		t.Fatalf("extended_property_values = %v (%T), want []string — these are event metadata and must reach a pipeline (#112)", ev.Attrs["extended_property_values"], ev.Attrs["extended_property_values"])
+	rawValues, isStr := ev.Attrs["extended_property_values"].(string)
+	if !isStr {
+		t.Fatalf("extended_property_values = %v (%T), want JSON string array — these are event metadata and must reach a pipeline (#112)", ev.Attrs["extended_property_values"], ev.Attrs["extended_property_values"])
+	}
+	var values []string
+	if err := json.Unmarshal([]byte(rawValues), &values); err != nil {
+		t.Fatalf("extended_property_values = %q is not valid JSON array: %v", rawValues, err)
 	}
 	if !slices.Contains(values, payload) {
 		t.Errorf("extended_property_values = %v, want it to carry the additionalDetails payload verbatim", values)
 	}
 
-	// Index alignment is the whole contract of two parallel slices: names[i]
-	// must describe values[i], or the pair is worse than useless.
+	// Index alignment is the whole contract of two parallel JSON arrays:
+	// names[i] must describe values[i], or the pair is worse than useless.
 	if len(names) != len(values) {
 		t.Fatalf("extended_property_names (%d) and extended_property_values (%d) must be index-aligned", len(names), len(values))
 	}
@@ -601,13 +612,20 @@ func TestMapRecordExtendedPropertiesAlignment(t *testing.T) {
 		t.Fatal("mapRecord returned ok=false")
 	}
 
-	names, ok := ev.Attrs["extended_property_names"].([]string)
+	rawNames, ok := ev.Attrs["extended_property_names"].(string)
 	if !ok {
-		t.Fatalf("extended_property_names = %v (%T), want []string", ev.Attrs["extended_property_names"], ev.Attrs["extended_property_names"])
+		t.Fatalf("extended_property_names = %v (%T), want JSON string array", ev.Attrs["extended_property_names"], ev.Attrs["extended_property_names"])
 	}
-	values, ok := ev.Attrs["extended_property_values"].([]string)
+	rawValues, ok := ev.Attrs["extended_property_values"].(string)
 	if !ok {
-		t.Fatalf("extended_property_values = %v (%T), want []string", ev.Attrs["extended_property_values"], ev.Attrs["extended_property_values"])
+		t.Fatalf("extended_property_values = %v (%T), want JSON string array", ev.Attrs["extended_property_values"], ev.Attrs["extended_property_values"])
+	}
+	var names, values []string
+	if err := json.Unmarshal([]byte(rawNames), &names); err != nil {
+		t.Fatalf("unmarshal extended_property_names %q: %v", rawNames, err)
+	}
+	if err := json.Unmarshal([]byte(rawValues), &values); err != nil {
+		t.Fatalf("unmarshal extended_property_values %q: %v", rawValues, err)
 	}
 	if len(names) != len(values) {
 		t.Fatalf("extended_property_names (%d: %q) and extended_property_values (%d: %q) must be index-aligned",

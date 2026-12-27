@@ -1,6 +1,9 @@
 package telemetry_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -334,4 +337,223 @@ func TestTheBudgetLeavesRoomBelowTheMeasuredStructuredMetadataLimit(t *testing.T
 		t.Fatalf("margin %d is too thin to absorb a longer host name, a new resource attribute, "+
 			"or an attribute stamped downstream of this guard", margin)
 	}
+}
+
+func mustMarshalJSONStrings(t *testing.T, items []string) string {
+	t.Helper()
+	b, err := json.Marshal(items)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	return string(b)
+}
+
+func TestAttributeBudgetClipsExtendedPropertyPairsInLockstep(t *testing.T) {
+	t.Run("long values and short names clip to the same pair count", func(t *testing.T) {
+		const budget = 3000
+		names := make([]string, 30)
+		values := make([]string, 30)
+		for i := range 30 {
+			names[i] = fmt.Sprintf("k%02d", i)
+			values[i] = fmt.Sprintf(`{"i":%d,"v":"%s,tail"}`, i, strings.Repeat("x", 200))
+		}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrExtendedPropertyNames:  mustMarshalJSONStrings(t, names),
+				semconv.AttrExtendedPropertyValues: mustMarshalJSONStrings(t, values),
+				"operation":                        "UserLoggedIn",
+			},
+		})
+
+		records := rec.LogRecords()
+		if len(records) != 1 {
+			t.Fatalf("got %d records, want 1", len(records))
+		}
+		r := records[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		var gotNames, gotValues []string
+		if err := json.Unmarshal([]byte(r.Attrs[semconv.AttrExtendedPropertyNames]), &gotNames); err != nil {
+			t.Fatalf("extended_property_names is not valid JSON: %q (%v)", r.Attrs[semconv.AttrExtendedPropertyNames], err)
+		}
+		if err := json.Unmarshal([]byte(r.Attrs[semconv.AttrExtendedPropertyValues]), &gotValues); err != nil {
+			t.Fatalf("extended_property_values is not valid JSON: %q (%v)", r.Attrs[semconv.AttrExtendedPropertyValues], err)
+		}
+		if len(gotNames) != len(gotValues) {
+			t.Fatalf("length mismatch: names=%d values=%d", len(gotNames), len(gotValues))
+		}
+		if len(gotNames) == 0 || len(gotNames) >= len(names) {
+			t.Fatalf("expected partial prefix kept, got %d of %d", len(gotNames), len(names))
+		}
+		if !slices.Equal(gotNames, names[:len(gotNames)]) {
+			t.Errorf("names = %q, want prefix %q", gotNames, names[:len(gotNames)])
+		}
+		if !slices.Equal(gotValues, values[:len(gotValues)]) {
+			t.Errorf("values do not match original prefix of length %d", len(gotValues))
+		}
+		truncKeys := strings.Split(r.Attrs[semconv.AttrAttrsTruncatedKeys], ",")
+		for _, k := range []string{semconv.AttrExtendedPropertyNames, semconv.AttrExtendedPropertyValues} {
+			if !slices.Contains(truncKeys, k) {
+				t.Errorf("%s = %q missing %q", semconv.AttrAttrsTruncatedKeys, r.Attrs[semconv.AttrAttrsTruncatedKeys], k)
+			}
+		}
+	})
+
+	t.Run("long names and short values clip to the same pair count", func(t *testing.T) {
+		const budget = 3000
+		names := make([]string, 30)
+		values := make([]string, 30)
+		for i := range 30 {
+			names[i] = fmt.Sprintf("long_name_%02d_%s", i, strings.Repeat("n", 200))
+			values[i] = fmt.Sprintf("v%02d", i)
+		}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrExtendedPropertyNames:  mustMarshalJSONStrings(t, names),
+				semconv.AttrExtendedPropertyValues: mustMarshalJSONStrings(t, values),
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		var gotNames, gotValues []string
+		if err := json.Unmarshal([]byte(r.Attrs[semconv.AttrExtendedPropertyNames]), &gotNames); err != nil {
+			t.Fatalf("extended_property_names invalid JSON: %q (%v)", r.Attrs[semconv.AttrExtendedPropertyNames], err)
+		}
+		if err := json.Unmarshal([]byte(r.Attrs[semconv.AttrExtendedPropertyValues]), &gotValues); err != nil {
+			t.Fatalf("extended_property_values invalid JSON: %q (%v)", r.Attrs[semconv.AttrExtendedPropertyValues], err)
+		}
+		if len(gotNames) != len(gotValues) || len(gotNames) == 0 || len(gotNames) >= len(names) {
+			t.Fatalf("got names=%d values=%d, want equal partial prefix", len(gotNames), len(gotValues))
+		}
+		if !slices.Equal(gotNames, names[:len(gotNames)]) || !slices.Equal(gotValues, values[:len(gotValues)]) {
+			t.Errorf("kept pairs do not match original prefix of length %d", len(gotNames))
+		}
+	})
+
+	t.Run("first pair exceeding ceiling yields empty JSON arrays on both sides", func(t *testing.T) {
+		const budget = 2500
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrExtendedPropertyNames:  mustMarshalJSONStrings(t, []string{"huge", "small"}),
+				semconv.AttrExtendedPropertyValues: mustMarshalJSONStrings(t, []string{strings.Repeat("x", 5000), "ok"}),
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		if r.Attrs[semconv.AttrExtendedPropertyNames] != "[]" || r.Attrs[semconv.AttrExtendedPropertyValues] != "[]" {
+			t.Errorf("got names=%q values=%q, want both \"[]\"",
+				r.Attrs[semconv.AttrExtendedPropertyNames], r.Attrs[semconv.AttrExtendedPropertyValues])
+		}
+	})
+
+	t.Run("both sides exceeding ceiling clip to the tighter side", func(t *testing.T) {
+		// Total bytes ~2077 > budget 2000 -> reserve 1000 -> clip budget 1000 ->
+		// value budget ~953 -> ceiling ~476. Both names (~815) and values (~1215)
+		// exceed ceiling: names fits 1 element (6 B), values fits 2 elements (409 B),
+		// so lockstep clipping must keep 1 pair.
+		const budget = 2000
+		names := []string{"n0", strings.Repeat("a", 800), "n2"}
+		values := []string{strings.Repeat("b", 400), "v1", strings.Repeat("c", 800)}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrExtendedPropertyNames:  mustMarshalJSONStrings(t, names),
+				semconv.AttrExtendedPropertyValues: mustMarshalJSONStrings(t, values),
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		var gotNames, gotValues []string
+		if err := json.Unmarshal([]byte(r.Attrs[semconv.AttrExtendedPropertyNames]), &gotNames); err != nil {
+			t.Fatalf("extended_property_names invalid JSON: %q (%v)", r.Attrs[semconv.AttrExtendedPropertyNames], err)
+		}
+		if err := json.Unmarshal([]byte(r.Attrs[semconv.AttrExtendedPropertyValues]), &gotValues); err != nil {
+			t.Fatalf("extended_property_values invalid JSON: %q (%v)", r.Attrs[semconv.AttrExtendedPropertyValues], err)
+		}
+		if len(gotNames) != len(gotValues) || len(gotNames) != 1 {
+			t.Fatalf("got names=%q values=%q, want 1 aligned pair", gotNames, gotValues)
+		}
+		if gotNames[0] != names[0] || gotValues[0] != values[0] {
+			t.Errorf("got (%q, %q), want (%q, %q)", gotNames[0], gotValues[0], names[0], values[0])
+		}
+	})
+
+	t.Run("ceiling below two bytes empties both sides cleanly within budget", func(t *testing.T) {
+		// Budget 100 -> reserve 50 -> clip budget 50.
+		// Keys extended_property_names (23) + extended_property_values (24) = 47 bytes,
+		// total input > 100 so clipping triggers; 50 - 47 = 3 bytes left for values ->
+		// ceiling is 1 (< len("[]")).
+		const budget = 100
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{
+			Name: "m365.audit",
+			Attrs: telemetry.Attrs{
+				semconv.AttrExtendedPropertyNames:  mustMarshalJSONStrings(t, []string{"k1", strings.Repeat("k", 40)}),
+				semconv.AttrExtendedPropertyValues: mustMarshalJSONStrings(t, []string{"v1", strings.Repeat("v", 40)}),
+			},
+		})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		if r.Attrs[semconv.AttrExtendedPropertyNames] != "" || r.Attrs[semconv.AttrExtendedPropertyValues] != "" {
+			t.Errorf("got names=%q values=%q, want both empty strings when ceiling < 2",
+				r.Attrs[semconv.AttrExtendedPropertyNames], r.Attrs[semconv.AttrExtendedPropertyValues])
+		}
+	})
+
+	t.Run("pathological key budget never emits only one half of the pair", func(t *testing.T) {
+		// Budget 300 -> reserve 150 -> clip budget 150.
+		// Fill with short keys so remaining key budget fits extended_property_names (23)
+		// but not extended_property_values (24).
+		const budget = 300
+		attrs := telemetry.Attrs{
+			semconv.AttrExtendedPropertyNames:  mustMarshalJSONStrings(t, []string{"k1"}),
+			semconv.AttrExtendedPropertyValues: mustMarshalJSONStrings(t, []string{"v1"}),
+		}
+		// 14 keys of length 9 = 126 bytes; 126 + 23 = 149 <= 150, 149 + 24 = 173 > 150.
+		for i := range 14 {
+			attrs[fmt.Sprintf("short_%03d", i)] = "x"
+		}
+		// Add extra keys so keyBytes > 150 triggers the pathological branch.
+		for i := range 10 {
+			attrs[fmt.Sprintf("very_long_attribute_key_%03d", i)] = "x"
+		}
+
+		rec, e := budgeted(t, budget)
+		e.LogEvent(telemetry.Event{Name: "m365.audit", Attrs: attrs})
+
+		r := rec.LogRecords()[0]
+		if got := recordedBytes(r); got > budget {
+			t.Errorf("clipped record is %d bytes, want <= %d", got, budget)
+		}
+		_, hasNames := r.Attrs[semconv.AttrExtendedPropertyNames]
+		_, hasValues := r.Attrs[semconv.AttrExtendedPropertyValues]
+		if hasNames != hasValues {
+			t.Fatalf("pathological clip emitted asymmetric pair: hasNames=%v (%q) hasValues=%v (%q)",
+				hasNames, r.Attrs[semconv.AttrExtendedPropertyNames],
+				hasValues, r.Attrs[semconv.AttrExtendedPropertyValues])
+		}
+	})
 }

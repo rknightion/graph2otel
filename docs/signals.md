@@ -801,14 +801,18 @@ See [Teams audit fields](o365-management-api.md#teams-fields-on-m365audit)
 for the Teams attributes.
 
 For `ExtendedProperties`, graph2otel pairs each name with its value in source
-order. A missing, empty or non-string name or value leaves an empty position;
-entries with neither a non-empty string name nor value are omitted. Both
-attributes are omitted when no entries remain.
+order and encodes both `extended_property_names` and `extended_property_values`
+as JSON string arrays (`["..."]`), so embedded commas, quotes, backslashes and
+empty positions round-trip without ambiguity. A missing, empty or non-string
+name or value leaves an empty string at that index; entries with neither a
+non-empty string name nor value are omitted. Both attributes are omitted when no
+entries remain.
 
-The emitted attributes are comma-joined strings. Commas within a name or value
-are not escaped, so splitting the strings on commas cannot always recover the
-original pairs. [Oversized records](#oversized-records-attributes-are-clipped-never-dropped)
-can also have the attributes shortened independently.
+When an [oversized record](#oversized-records-attributes-are-clipped-never-dropped)
+hits the log attribute budget, `extended_property_names` and
+`extended_property_values` are shortened in lockstep by dropping whole trailing
+pairs (or emptied or dropped together under an extreme key budget), so both
+emitted attributes stay aligned.
 
 | attribute | meaning | `m365.unified_audit` wire field | `m365.activity` wire field |
 | --- | --- | --- | --- |
