@@ -695,7 +695,9 @@ The dedupe clock and identity depend on the source:
   never the record's `CreationTime`: a newly-arrived blob can contain an older event, so
   event-time eviction would re-emit records while their blobs remain listable.
 
-## Deduplicating blob-sourced records — Azure delivers at-least-once
+<a id="deduplicating-blob-sourced-records--azure-delivers-at-least-once"></a>
+
+## Deduplicating blob-sourced records (Azure delivers at-least-once)
 
 Records ingested over the blob transport (`ingest_transport="blob"`) can arrive **more than
 once**: Azure Monitor's diagnostic-settings pipeline is at-least-once, so ~2.7% of
