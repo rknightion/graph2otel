@@ -21,7 +21,7 @@ jobs:
     permissions:
       contents: read
       packages: write # delete package versions
-    uses: rknightion/.github/.github/workflows/ghcr-cleanup.yml@4c357ce7cfb8d9b7f6282fd66125ec065daa7458 # v1.69.1
+    uses: rknightion/.github/.github/workflows/ghcr-cleanup.yml@cff40208a9ed509eeb4c02535f7557d5cfbc03c2 # v1.69.5
     with:
       packages: "graph2otel,charts/graph2otel"
       # Scheduled runs prune for real; a manual dispatch defaults to dry-run.
