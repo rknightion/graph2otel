@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.2](https://github.com/rknightion/graph2otel/compare/v3.2.1...v3.2.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **m365:** keep audit extended_property_names and extended_property_values index-aligned ([#1195](https://github.com/rknightion/graph2otel/issues/1195)) ([ea2802f](https://github.com/rknightion/graph2otel/commit/ea2802f46e5aec18faf8c368a9b10eb8f3d5f4cc))
+
 ## [3.2.1](https://github.com/rknightion/graph2otel/compare/v3.2.0...v3.2.1) (2026-12-27)
 
 
