@@ -102,8 +102,8 @@ func MapClassicAttrs(attrs telemetry.Attrs, rec map[string]any) {
 	// credentials and certificates.
 	telemetry.SetStrs(attrs, semconv.AttrModifiedPropertyNames, namesOf(rec, "ModifiedProperties", "Name"))
 	extNames, extValues := extendedProperties(rec)
-	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyNames, extNames)
-	telemetry.SetStrs(attrs, semconv.AttrExtendedPropertyValues, extValues)
+	setJSONStrs(attrs, semconv.AttrExtendedPropertyNames, extNames)
+	setJSONStrs(attrs, semconv.AttrExtendedPropertyValues, extValues)
 	telemetry.SetStrs(attrs, semconv.AttrActorIds, namesOf(rec, "Actor", "ID"))
 
 	// Quarantine audit payload (#233).
@@ -366,6 +366,20 @@ func extendedProperties(m map[string]any) (names, values []string) {
 		values = append(values, val)
 	}
 	return names, values
+}
+
+// setJSONStrs encodes a non-empty []string as a JSON string array attribute so
+// embedded commas, quotes, backslashes, and empty positions survive OTLP/Loki
+// string export without ambiguity (#1197). Empty slices omit the attribute.
+func setJSONStrs(attrs telemetry.Attrs, key string, vals []string) {
+	if len(vals) == 0 {
+		return
+	}
+	encoded, err := json.Marshal(vals)
+	if err != nil {
+		return
+	}
+	attrs[key] = string(encoded)
 }
 
 // Itoa renders an enum/scalar int as a base-10 string for Loki structured

@@ -1,6 +1,7 @@
 package activity
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -82,6 +83,16 @@ func TestMapClassicAttrsExtendedPropertiesAlignment(t *testing.T) {
 			wantValues:  []string{"  ", "value"},
 		},
 		{
+			name: "embedded commas quotes and backslashes survive JSON array encoding",
+			extProps: []any{
+				map[string]any{"Name": "additionalDetails", "Value": `{"User-Agent":"Mozilla/5.0","AppId":"app-guid"}`},
+				map[string]any{"Name": "Name,With,Commas", "Value": `C:\path\with,comma`},
+			},
+			wantPresent: true,
+			wantNames:   []string{"additionalDetails", "Name,With,Commas"},
+			wantValues:  []string{`{"User-Agent":"Mozilla/5.0","AppId":"app-guid"}`, `C:\path\with,comma`},
+		},
+		{
 			name: "all empty or malformed entries omit both attributes",
 			extProps: []any{
 				map[string]any{"Name": "", "Value": ""},
@@ -116,13 +127,20 @@ func TestMapClassicAttrsExtendedPropertiesAlignment(t *testing.T) {
 					hasNames, rawNames, hasValues, rawValues)
 			}
 
-			names, ok := rawNames.([]string)
+			rawNamesStr, ok := rawNames.(string)
 			if !ok {
-				t.Fatalf("extended_property_names type = %T, want []string", rawNames)
+				t.Fatalf("extended_property_names type = %T, want string (JSON array)", rawNames)
 			}
-			values, ok := rawValues.([]string)
+			rawValuesStr, ok := rawValues.(string)
 			if !ok {
-				t.Fatalf("extended_property_values type = %T, want []string", rawValues)
+				t.Fatalf("extended_property_values type = %T, want string (JSON array)", rawValues)
+			}
+			var names, values []string
+			if err := json.Unmarshal([]byte(rawNamesStr), &names); err != nil {
+				t.Fatalf("extended_property_names = %q is not a valid JSON string array: %v", rawNamesStr, err)
+			}
+			if err := json.Unmarshal([]byte(rawValuesStr), &values); err != nil {
+				t.Fatalf("extended_property_values = %q is not a valid JSON string array: %v", rawValuesStr, err)
 			}
 			if len(names) != len(values) {
 				t.Fatalf("extended_property_names (%d: %q) and extended_property_values (%d: %q) must have equal length",
