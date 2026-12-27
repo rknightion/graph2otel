@@ -15,8 +15,8 @@ workspace.
 
 Start with the [Docker quickstart](#quickstart) or the
 [Helm installation](#helm). Use the [collector reference](docs/collectors.md) to
-choose the data you need and check its Microsoft licence and permission
-requirements.
+choose from 183 logical collectors and check their Microsoft licence and
+permission requirements.
 
 Every release publishes multi-arch container images, platform binaries,
 checksums, per-binary and container SBOMs, Sigstore signatures, SLSA provenance,
@@ -85,8 +85,8 @@ Metrics and logs are pushed directly over OTLP using gRPC or HTTP. `stdout` is
 available for local inspection. There is no Prometheus scrape endpoint and the
 core Graph collectors need no Log Analytics workspace or Event Hub.
 
-The repository ships generated dashboards, alert rules and paused security
-detection examples. The dashboards use Grafana's v2 dynamic format and need
+The repository ships 2 dashboards, 27 alert rules, and 11 paused detection examples.
+The dashboards use Grafana's v2 dynamic format and need
 Grafana 13.0.0 or newer. See the
 [Grafana deployment guide](docs/deploying-observability.md).
 
