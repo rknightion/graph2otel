@@ -3,7 +3,7 @@
 [![Docs](https://img.shields.io/badge/docs-m7kni.io-003f40)](https://m7kni.io/graph2otel/)
 [![Release](https://img.shields.io/github/v/release/rknightion/graph2otel)](https://github.com/rknightion/graph2otel/releases)
 [![CI](https://github.com/rknightion/graph2otel/actions/workflows/ci.yml/badge.svg)](https://github.com/rknightion/graph2otel/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rknightion/graph2otel/badge)](https://scorecard.dev/viewer/?uri=github.com/rknightion/graph2otel)
+[![OpenSSF Scorecard](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.scorecard.dev%2Fprojects%2Fgithub.com%2Frknightion%2Fgraph2otel%2F&query=%24.score&label=OpenSSF%20Scorecard&suffix=%2F10)](https://api.scorecard.dev/projects/github.com/rknightion/graph2otel/)
 [![Licence](https://img.shields.io/github/license/rknightion/graph2otel)](LICENSE)
 
 `graph2otel` sends Microsoft 365 audit logs and operational metrics to your
