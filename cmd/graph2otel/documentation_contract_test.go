@@ -195,6 +195,7 @@ func TestEvidenceBackedReferencesDoNotRegressToSupersededClaims(t *testing.T) {
 		"../../docs/o365-management-api.md": {
 			"## Open items",
 			"current residual list",
+			"A dedicated `DLP.All` mapper is deliberately absent",
 		},
 		"../../internal/semconv/attrs.go": {
 			"all 58 collectors",
@@ -237,8 +238,20 @@ func TestEvidenceBackedReferencesDoNotRegressToSupersededClaims(t *testing.T) {
 			"2.7–4%",
 			"multiplicity reaches ×4",
 		},
+		// Verify the underlying O365 / #100 evidence claims in their canonical homes
+		// (docs-style omits backlog-completion summaries and "one home per fact" places
+		// user_id and DLP.All attribute rules in docs/signals.md).
 		"../../docs/o365-management-api.md": {
-			"All four #100 residuals are discharged",
+			"internal/o365pipeline",
+			"POST /subscriptions/start",
+			"signals.md#attributes-that-mean-the-same-thing-on-both-m365-transports",
+		},
+		"../../docs/signals.md": {
+			"not always UPN-shaped",
+			"never reads or emits `DetectedValues`",
+		},
+		"../../SECURITY.md": {
+			"POST /subscriptions/start",
 		},
 	}
 	for path, phrases := range current {
