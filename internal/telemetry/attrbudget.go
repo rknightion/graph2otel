@@ -12,13 +12,21 @@ import (
 	telesemconv "github.com/rknightion/graph2otel/internal/telemetry/semconv"
 )
 
-// pairedJSONStringArrays lists log-attribute pairs whose values are parallel
+// groupedJSONStringArrays lists log-attribute groups whose values are parallel
 // JSON string arrays (["a","b"]). Clipping them independently would either
 // sever JSON syntax or emit different numbers of elements, losing positional
-// pairing (#1197). Both keys are clipped in lockstep to the same prefix length
-// and dropped or emptied together in the pathological key-budget branch.
-var pairedJSONStringArrays = [][2]string{
+// alignment (#1197, #1203). All keys in a group are clipped in lockstep to the
+// same prefix length and dropped or emptied together in the pathological
+// key-budget branch.
+var groupedJSONStringArrays = [][]string{
 	{semconv.AttrExtendedPropertyNames, semconv.AttrExtendedPropertyValues},
+	{semconv.AttrDlpPolicyNames, semconv.AttrDlpPolicyIds},
+	{
+		semconv.AttrDlpSensitiveTypeNames,
+		semconv.AttrDlpSensitiveTypeIds,
+		semconv.AttrDlpMatchConfidences,
+		semconv.AttrDlpMatchCounts,
+	},
 }
 
 const metricAttrsTruncated = telesemconv.EventAttrsTruncatedName
@@ -234,27 +242,38 @@ func clipAttrs(attrs Attrs, budget int) clipResult {
 			res.removedBytes += en.size
 			res.clippedKeys = append(res.clippedKeys, en.key)
 		}
-		// Never leave only one half of a paired attribute in out: if its twin
-		// was dropped for lack of key budget, drop the surviving half too.
-		for _, pair := range pairedJSONStringArrays {
-			_, origHasA := attrs[pair[0]]
-			_, origHasB := attrs[pair[1]]
-			if !origHasA || !origHasB {
+		// Never leave a partial subset of a parallel attribute group in out: if
+		// all keys in the group were present in attrs and any key was dropped
+		// for lack of key budget, drop the surviving keys in the group too.
+		for _, group := range groupedJSONStringArrays {
+			allOrig := true
+			for _, k := range group {
+				if _, ok := attrs[k]; !ok {
+					allOrig = false
+					break
+				}
+			}
+			if !allOrig {
 				continue
 			}
-			_, hasA := out[pair[0]]
-			_, hasB := out[pair[1]]
-			if hasA == hasB {
+			keptCount := 0
+			for _, k := range group {
+				if _, ok := out[k]; ok {
+					keptCount++
+				}
+			}
+			if keptCount == 0 || keptCount == len(group) {
 				continue
 			}
-			lone := pair[0]
-			if hasB {
-				lone = pair[1]
+			for _, k := range group {
+				if _, ok := out[k]; !ok {
+					continue
+				}
+				delete(out, k)
+				res.dropped++
+				res.removedBytes += len(k)
+				res.clippedKeys = slices.DeleteFunc(res.clippedKeys, func(ck string) bool { return ck == k })
 			}
-			delete(out, lone)
-			res.dropped++
-			res.removedBytes += len(lone)
-			res.clippedKeys = slices.DeleteFunc(res.clippedKeys, func(k string) bool { return k == lone })
 		}
 		sort.Strings(res.clippedKeys)
 		return res
@@ -266,46 +285,69 @@ func clipAttrs(attrs Attrs, budget int) clipResult {
 	for _, en := range entries {
 		byKey[en.key] = en
 	}
-	handled := make(map[string]bool, len(pairedJSONStringArrays)*2)
-	for _, pair := range pairedJSONStringArrays {
-		enA, okA := byKey[pair[0]]
-		enB, okB := byKey[pair[1]]
-		if !okA || !okB {
-			continue
-		}
-		rawA, isStrA := enA.value.(string)
-		rawB, isStrB := enB.value.(string)
-		if !isStrA || !isStrB {
-			continue
-		}
-		var listA, listB []string
-		if json.Unmarshal([]byte(rawA), &listA) != nil || json.Unmarshal([]byte(rawB), &listB) != nil ||
-			listA == nil || listB == nil || len(listA) != len(listB) {
-			continue
-		}
-		handled[pair[0]] = true
-		handled[pair[1]] = true
-
-		if enA.size <= ceiling && enB.size <= ceiling {
-			out[enA.key] = enA.value
-			out[enB.key] = enB.value
-			continue
-		}
-
-		encA, encB := clipJSONStringArrayPair(listA, listB, min(enA.size, ceiling), min(enB.size, ceiling))
-		out[enA.key] = encA
-		out[enB.key] = encB
-		if encA != rawA {
-			if removed := enA.size - len(encA); removed > 0 {
-				res.removedBytes += removed
+	handled := make(map[string]bool)
+	for _, group := range groupedJSONStringArrays {
+		groupEntries := make([]entry, len(group))
+		raws := make([]string, len(group))
+		lists := make([][]string, len(group))
+		valid := true
+		elemLen := -1
+		for i, key := range group {
+			en, ok := byKey[key]
+			if !ok {
+				valid = false
+				break
 			}
-			res.clippedKeys = append(res.clippedKeys, enA.key)
-		}
-		if encB != rawB {
-			if removed := enB.size - len(encB); removed > 0 {
-				res.removedBytes += removed
+			raw, isStr := en.value.(string)
+			if !isStr {
+				valid = false
+				break
 			}
-			res.clippedKeys = append(res.clippedKeys, enB.key)
+			var list []string
+			if json.Unmarshal([]byte(raw), &list) != nil || list == nil {
+				valid = false
+				break
+			}
+			if elemLen == -1 {
+				elemLen = len(list)
+			} else if len(list) != elemLen {
+				valid = false
+				break
+			}
+			groupEntries[i] = en
+			raws[i] = raw
+			lists[i] = list
+		}
+		if !valid {
+			continue
+		}
+		allFit := true
+		for _, en := range groupEntries {
+			handled[en.key] = true
+			if en.size > ceiling {
+				allFit = false
+			}
+		}
+		if allFit {
+			for _, en := range groupEntries {
+				out[en.key] = en.value
+			}
+			continue
+		}
+
+		limits := make([]int, len(groupEntries))
+		for i, en := range groupEntries {
+			limits[i] = min(en.size, ceiling)
+		}
+		encoded := clipJSONStringArrayGroup(lists, limits)
+		for i, en := range groupEntries {
+			out[en.key] = encoded[i]
+			if encoded[i] != raws[i] {
+				if removed := en.size - len(encoded[i]); removed > 0 {
+					res.removedBytes += removed
+				}
+				res.clippedKeys = append(res.clippedKeys, en.key)
+			}
 		}
 	}
 
@@ -326,43 +368,57 @@ func clipAttrs(attrs Attrs, budget int) clipResult {
 	return res
 }
 
-// clipJSONStringArrayPair encodes the longest common prefix of listA and listB
-// as compact JSON string arrays whose lengths do not exceed limitA and limitB
-// respectively. When either limit is below 2 bytes (the size of "[]"), both
-// sides return "" so the pair stays aligned without exceeding the budget.
-func clipJSONStringArrayPair(listA, listB []string, limitA, limitB int) (string, string) {
-	if limitA < 2 || limitB < 2 {
-		return "", ""
+// clipJSONStringArrayGroup encodes the longest common prefix of all slices in
+// lists as compact JSON string arrays whose lengths do not exceed the
+// corresponding limits. When any limit is below 2 bytes (the size of "[]"),
+// every member returns "" so the group stays aligned without exceeding the
+// budget.
+func clipJSONStringArrayGroup(lists [][]string, limits []int) []string {
+	n := len(lists)
+	out := make([]string, n)
+	if n == 0 {
+		return out
 	}
-	var bufA, bufB strings.Builder
-	bufA.WriteByte('[')
-	bufB.WriteByte('[')
-	lenA, lenB := 2, 2 // account for '[' and ']'
-	for i := range listA {
-		ea, errA := json.Marshal(listA[i])
-		eb, errB := json.Marshal(listB[i])
-		if errA != nil || errB != nil {
-			break
+	for _, lim := range limits {
+		if lim < 2 {
+			return out
 		}
+	}
+	bufs := make([][]byte, n)
+	for g := range n {
+		bufs[g] = []byte{'['}
+	}
+	elems := make([][]byte, n)
+	for i := range lists[0] {
 		comma := 0
 		if i > 0 {
 			comma = 1
 		}
-		if lenA+comma+len(ea) > limitA || lenB+comma+len(eb) > limitB {
+		fits := true
+		for g := range n {
+			b, err := json.Marshal(lists[g][i])
+			// +1 reserves room for the closing ']'.
+			if err != nil || len(bufs[g])+1+comma+len(b) > limits[g] {
+				fits = false
+				break
+			}
+			elems[g] = b
+		}
+		if !fits {
 			break
 		}
-		if i > 0 {
-			bufA.WriteByte(',')
-			bufB.WriteByte(',')
+		for g := range n {
+			if i > 0 {
+				bufs[g] = append(bufs[g], ',')
+			}
+			bufs[g] = append(bufs[g], elems[g]...)
 		}
-		bufA.Write(ea)
-		bufB.Write(eb)
-		lenA += comma + len(ea)
-		lenB += comma + len(eb)
 	}
-	bufA.WriteByte(']')
-	bufB.WriteByte(']')
-	return bufA.String(), bufB.String()
+	for g := range n {
+		bufs[g] = append(bufs[g], ']')
+		out[g] = string(bufs[g])
+	}
+	return out
 }
 
 // valueCeiling returns the largest per-value length C for which

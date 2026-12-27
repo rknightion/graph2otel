@@ -147,8 +147,12 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 		if !ok {
 			continue
 		}
-		policyNames = appendNonEmpty(policyNames, collectors.Str(pd, "PolicyName"))
-		policyIDs = appendNonEmpty(policyIDs, collectors.Str(pd, "PolicyId"))
+		policyNames, policyIDs = appendPolicyPair(
+			policyNames,
+			policyIDs,
+			collectors.Str(pd, "PolicyName"),
+			collectors.Str(pd, "PolicyId"),
+		)
 
 		rules, ok := pd["Rules"].([]any)
 		if !ok {
@@ -185,10 +189,16 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 				if !ok {
 					continue
 				}
-				sitNames = append(sitNames, collectors.Str(si, "SensitiveInformationTypeName"))
-				sitIDs = append(sitIDs, collectors.Str(si, "SensitiveType"))
-				confidences = append(confidences, numString(si, "Confidence"))
-				counts = append(counts, numString(si, "Count"))
+				sitName := collectors.Str(si, "SensitiveInformationTypeName")
+				sitID := collectors.Str(si, "SensitiveType")
+				conf := numString(si, "Confidence")
+				count := numString(si, "Count")
+				if sitName != "" || sitID != "" || conf != "" || count != "" {
+					sitNames = append(sitNames, sitName)
+					sitIDs = append(sitIDs, sitID)
+					confidences = append(confidences, conf)
+					counts = append(counts, count)
+				}
 				if location == "" {
 					location = collectors.Str(si, "Location")
 				}
@@ -204,15 +214,15 @@ func addDLPAttrs(attrs telemetry.Attrs, rec map[string]any) {
 		}
 	}
 
-	telemetry.SetStrs(attrs, semconv.AttrDlpPolicyNames, policyNames)
-	telemetry.SetStrs(attrs, semconv.AttrDlpPolicyIds, policyIDs)
+	setJSONStrs(attrs, semconv.AttrDlpPolicyNames, policyNames)
+	setJSONStrs(attrs, semconv.AttrDlpPolicyIds, policyIDs)
 	telemetry.SetStrs(attrs, semconv.AttrDlpRuleNames, ruleNames)
 	telemetry.SetStrs(attrs, semconv.AttrDlpRuleModes, ruleModes)
 	telemetry.SetStrs(attrs, semconv.AttrDlpActions, actions)
-	telemetry.SetStrs(attrs, semconv.AttrDlpSensitiveTypeNames, sitNames)
-	telemetry.SetStrs(attrs, semconv.AttrDlpSensitiveTypeIds, sitIDs)
-	telemetry.SetStrs(attrs, semconv.AttrDlpMatchConfidences, confidences)
-	telemetry.SetStrs(attrs, semconv.AttrDlpMatchCounts, counts)
+	setJSONStrs(attrs, semconv.AttrDlpSensitiveTypeNames, sitNames)
+	setJSONStrs(attrs, semconv.AttrDlpSensitiveTypeIds, sitIDs)
+	setJSONStrs(attrs, semconv.AttrDlpMatchConfidences, confidences)
+	setJSONStrs(attrs, semconv.AttrDlpMatchCounts, counts)
 	telemetry.SetStr(attrs, semconv.AttrDlpMatchLocation, location)
 	if sawTruncatedFlag {
 		telemetry.SetBool(attrs, semconv.AttrDlpResultsTruncated, truncated)
@@ -256,6 +266,21 @@ func addDLPItemMetadata(attrs telemetry.Attrs, sp, ex map[string]any) {
 			attrs[semconv.AttrRecipientCount] = v
 		}
 	}
+}
+
+// appendPolicyPair appends (name, id) to parallel policy slices in lockstep,
+// skipping entries where both are empty and deduplicating identical pairs so
+// names[i] always describes ids[i] (#1203).
+func appendPolicyPair(names, ids []string, name, id string) ([]string, []string) {
+	if name == "" && id == "" {
+		return names, ids
+	}
+	for i := range names {
+		if names[i] == name && ids[i] == id {
+			return names, ids
+		}
+	}
+	return append(names, name), append(ids, id)
 }
 
 func appendNonEmpty(dst []string, v string) []string {
@@ -370,7 +395,7 @@ func extendedProperties(m map[string]any) (names, values []string) {
 
 // setJSONStrs encodes a non-empty []string as a JSON string array attribute so
 // embedded commas, quotes, backslashes, and empty positions survive OTLP/Loki
-// string export without ambiguity (#1197). Empty slices omit the attribute.
+// string export without ambiguity (#1197, #1203). Empty slices omit the attribute.
 func setJSONStrs(attrs telemetry.Attrs, key string, vals []string) {
 	if len(vals) == 0 {
 		return

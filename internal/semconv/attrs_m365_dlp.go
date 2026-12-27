@@ -38,10 +38,10 @@ const (
 	AttrDlpPolicyNames = "dlp_policy_names"
 
 	// AttrDlpPolicyIds are the matched policies' ids, index-aligned with
-	// AttrDlpPolicyNames. Parallel slices rather than one attribute per policy
-	// name: the names are tenant-defined and unbounded, so
-	// attribute-per-name would mint unbounded attribute KEYS — the same
-	// reasoning as ExtendedProperties' name/value pair.
+	// AttrDlpPolicyNames as parallel JSON string arrays (#1203). Parallel arrays
+	// rather than one attribute per policy name: the names are tenant-defined
+	// and unbounded, so attribute-per-name would mint unbounded attribute KEYS —
+	// the same reasoning as ExtendedProperties' name/value pair.
 	AttrDlpPolicyIds = "dlp_policy_ids"
 
 	// AttrDlpRuleNames are the names of the individual rules that matched.
@@ -73,18 +73,19 @@ const (
 	AttrDlpSensitiveTypeNames = "dlp_sensitive_type_names"
 
 	// AttrDlpSensitiveTypeIds are the matched SITs' GUIDs, index-aligned with
-	// AttrDlpSensitiveTypeNames. Carried because the compiled DLP policy
-	// identifies SITs by GUID ONLY, so the id is what joins a match back to
-	// the policy that asked for it.
+	// AttrDlpSensitiveTypeNames as parallel JSON string arrays (#1203). Carried
+	// because the compiled DLP policy identifies SITs by GUID ONLY, so the id is
+	// what joins a match back to the policy that asked for it.
 	AttrDlpSensitiveTypeIds = "dlp_sensitive_type_ids"
 
 	// AttrDlpMatchConfidences are the confidence percentages of each match,
-	// index-aligned with AttrDlpSensitiveTypeNames.
+	// index-aligned with AttrDlpSensitiveTypeNames as parallel JSON string arrays.
 	AttrDlpMatchConfidences = "dlp_match_confidences"
 
 	// AttrDlpMatchCounts are the instance counts of each match, index-aligned
-	// with AttrDlpSensitiveTypeNames. This is the "how many card numbers were
-	// in the file" number — the safe substitute for the values themselves.
+	// with AttrDlpSensitiveTypeNames as parallel JSON string arrays. This is the
+	// "how many card numbers were in the file" number — the safe substitute for
+	// the values themselves.
 	AttrDlpMatchCounts = "dlp_match_counts"
 
 	// AttrDlpMatchLocation is where in the item the match was found (e.g.
