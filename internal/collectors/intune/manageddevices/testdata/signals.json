@@ -84,6 +84,7 @@
     {
       "EventName": "intune.managed_device",
       "AttrKeys": [
+        "compliance_grace_period_expiration",
         "compliance_state",
         "device_name",
         "id",

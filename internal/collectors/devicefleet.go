@@ -13,10 +13,13 @@ import (
 // intune.devices and intune.malware collectors each need from the
 // /deviceManagement/managedDevices fleet list. One shared fetch with this
 // select serves both: each collector unmarshals only its own fields and ignores
-// the rest, so the union is transparent (intune.devices reads complianceState/
-// operatingSystem/isEncrypted/lastSyncDateTime; intune.malware reads id/
+// the rest, so the union is transparent (intune.devices reads id,
+// complianceState, operatingSystem, isEncrypted, lastSyncDateTime, deviceName,
+// serialNumber, userPrincipalName, osVersion, model, manufacturer,
+// wiFiMacAddress, partnerReportedThreatState, and
+// complianceGracePeriodExpirationDateTime; intune.malware reads id and
 // operatingSystem to target its per-device windowsProtectionState sweep).
-const ManagedDevicesUnionSelect = "?$select=id,complianceState,operatingSystem,isEncrypted,lastSyncDateTime"
+const ManagedDevicesUnionSelect = "?$select=id,complianceState,operatingSystem,isEncrypted,lastSyncDateTime,deviceName,serialNumber,userPrincipalName,osVersion,model,manufacturer,wiFiMacAddress,partnerReportedThreatState,complianceGracePeriodExpirationDateTime"
 
 // FleetPageFetcher visits managed-device rows in page order; empty pages
 // may be omitted. The visitor must treat rows as read-only and must not
