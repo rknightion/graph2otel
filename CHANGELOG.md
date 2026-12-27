@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.3](https://github.com/rknightion/graph2otel/compare/v3.2.2...v3.2.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **m365:** preserve audit extended property pair alignment on export ([#1202](https://github.com/rknightion/graph2otel/issues/1202)) ([48fec66](https://github.com/rknightion/graph2otel/commit/48fec66ef5924005889b22cfcb3c59bbd7fafa22))
+* **m365:** preserve DLP parallel audit slice alignment on export ([#1206](https://github.com/rknightion/graph2otel/issues/1206)) ([518c772](https://github.com/rknightion/graph2otel/commit/518c77247bf751996e74dea1a16c9766a422f182))
+
 ## [3.2.2](https://github.com/rknightion/graph2otel/compare/v3.2.1...v3.2.2) (2026-12-27)
 
 
