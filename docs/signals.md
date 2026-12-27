@@ -844,6 +844,15 @@ When you opt into `DLP.All`, the shared audit mapper emits classification metada
 metadata) and never reads or emits `DetectedValues`, because live `DLP.All` records
 carried matched secrets and surrounding document windows in cleartext.
 
+Both parallel DLP attribute groups — `dlp_policy_names` / `dlp_policy_ids` and
+`dlp_sensitive_type_names` / `dlp_sensitive_type_ids` / `dlp_match_confidences` /
+`dlp_match_counts` — use the same JSON string-array encoding (`["..."]`) and
+lockstep attribute-budget clipping as `ExtendedProperties`. Embedded commas,
+quotes, backslashes and empty slots round-trip without ambiguity, entries whose
+fields are all empty are omitted, and an oversized record trims whole trailing
+entries (or empties or drops the whole group under an extreme key budget) so all
+members of each group stay aligned.
+
 ## Risk signals: the two transports are NOT interchangeable
 
 Sign-ins are the same record whichever way they arrive — one shared mapper, byte-identical

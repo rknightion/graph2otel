@@ -1128,20 +1128,40 @@ func TestDLPClassificationMetadataIsEmitted(t *testing.T) {
 			t.Errorf("%s absent; dropping the values must not decay into dropping the metadata (#114)", key)
 		}
 	}
-	if got, _ := ev.Attrs[semconv.AttrDlpPolicyNames].([]string); len(got) != 1 || got[0] != "Homelab - Secrets and Credentials" {
+	rawPolicyNames, ok := ev.Attrs[semconv.AttrDlpPolicyNames].(string)
+	if !ok {
+		t.Fatalf("dlp_policy_names = %v (%T), want JSON string array", ev.Attrs[semconv.AttrDlpPolicyNames], ev.Attrs[semconv.AttrDlpPolicyNames])
+	}
+	var got []string
+	if err := json.Unmarshal([]byte(rawPolicyNames), &got); err != nil {
+		t.Fatalf("dlp_policy_names = %q is not valid JSON array: %v", rawPolicyNames, err)
+	}
+	if len(got) != 1 || got[0] != "Homelab - Secrets and Credentials" {
 		t.Errorf("dlp_policy_names = %v, want the live policy name", got)
 	}
 }
 
 // TestDLPSensitiveTypeSlicesStayIndexAligned: name, id, confidence and count are
-// parallel slices, and a consumer reading element i of each must get one match.
-// An empty slot is kept rather than skipped for exactly that reason.
+// parallel JSON string arrays, and a consumer reading element i of each must
+// get one match. An empty slot is kept rather than skipped for exactly that reason.
 func TestDLPSensitiveTypeSlicesStayIndexAligned(t *testing.T) {
 	_, ev, _ := mapRecord(dlpRecordFor(t, "OneDrive"))
-	names, _ := ev.Attrs[semconv.AttrDlpSensitiveTypeNames].([]string)
-	ids, _ := ev.Attrs[semconv.AttrDlpSensitiveTypeIds].([]string)
-	confs, _ := ev.Attrs[semconv.AttrDlpMatchConfidences].([]string)
-	counts, _ := ev.Attrs[semconv.AttrDlpMatchCounts].([]string)
+	decode := func(key string) []string {
+		t.Helper()
+		raw, ok := ev.Attrs[key].(string)
+		if !ok {
+			t.Fatalf("%s = %v (%T), want JSON string array", key, ev.Attrs[key], ev.Attrs[key])
+		}
+		var vals []string
+		if err := json.Unmarshal([]byte(raw), &vals); err != nil {
+			t.Fatalf("%s = %q is not valid JSON array: %v", key, raw, err)
+		}
+		return vals
+	}
+	names := decode(semconv.AttrDlpSensitiveTypeNames)
+	ids := decode(semconv.AttrDlpSensitiveTypeIds)
+	confs := decode(semconv.AttrDlpMatchConfidences)
+	counts := decode(semconv.AttrDlpMatchCounts)
 
 	if len(names) == 0 {
 		t.Fatal("no sensitive information types mapped")
@@ -1297,7 +1317,14 @@ func TestDLPPolicyNamesAreDedupedAcrossRules(t *testing.T) {
 			},
 		}},
 	})
-	names, _ := ev.Attrs[semconv.AttrDlpPolicyNames].([]string)
+	rawNames, ok := ev.Attrs[semconv.AttrDlpPolicyNames].(string)
+	if !ok {
+		t.Fatalf("dlp_policy_names = %v (%T), want JSON string array", ev.Attrs[semconv.AttrDlpPolicyNames], ev.Attrs[semconv.AttrDlpPolicyNames])
+	}
+	var names []string
+	if err := json.Unmarshal([]byte(rawNames), &names); err != nil {
+		t.Fatalf("dlp_policy_names = %q is not valid JSON array: %v", rawNames, err)
+	}
 	if len(names) != 1 {
 		t.Errorf("dlp_policy_names = %v, want the policy named once across both rules", names)
 	}
