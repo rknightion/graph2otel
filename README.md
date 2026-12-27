@@ -6,25 +6,23 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rknightion/graph2otel/badge)](https://scorecard.dev/viewer/?uri=github.com/rknightion/graph2otel)
 [![Licence](https://img.shields.io/github/license/rknightion/graph2otel)](LICENSE)
 
-`graph2otel` exports **OpenTelemetry-native metrics and SIEM-grade logs** over
-OTLP from Microsoft Entra ID, Intune, Microsoft Teams, Microsoft 365, Purview,
-Defender XDR, Defender for Cloud Apps, and Exchange Online. It runs as a single
-static Go binary, supports multi-tenant polling out of the box, and pushes
-directly to Grafana Cloud or any OTLP-compatible backend - with no Prometheus
-scrape endpoint and no Log Analytics workspace required for core Graph
-collectors.
+`graph2otel` sends Microsoft 365 audit logs and operational metrics to your
+observability or SIEM backend over OpenTelemetry (OTLP). A single Go binary can
+poll Microsoft Graph and other Microsoft APIs across multiple tenants. Sources
+include Entra ID, Intune, Teams, Purview, Defender XDR, Defender for Cloud Apps
+and Exchange Online. The core Graph collectors run without a Log Analytics
+workspace.
 
-> **Status:** Live in production. The generated
-> registry currently contains **183 logical collectors** across Entra ID, Intune,
-> Microsoft Teams, Microsoft 365, Purview, Defender XDR, Defender for Cloud Apps,
-> and Exchange Online.
+Start with the [Docker quickstart](#quickstart) or the
+[Helm installation](#helm). Use the [collector reference](docs/collectors.md) to
+choose the data you need and check its Microsoft licence and permission
+requirements.
 
 Every release publishes multi-arch container images, platform binaries,
 checksums, per-binary and container SBOMs, Sigstore signatures, SLSA provenance,
 and an OCI Helm chart. See the
 [GitHub releases](https://github.com/rknightion/graph2otel/releases),
-the [operator documentation](https://m7kni.io/graph2otel/), and the generated
-[collector reference](docs/collectors.md).
+and the [operator documentation](https://m7kni.io/graph2otel/).
 
 ## What it does
 
@@ -39,14 +37,14 @@ flowchart LR
     end
 
     subgraph exporter["graph2otel (single static Go binary)"]
-        sched["Multi-tenant scheduler and 183 logical collectors"]
+        sched["Multi-tenant scheduler and collectors"]
         ckpt["Durable checkpoint store"]
         emit["OTLP emitter (bounded metrics and per-entity logs)"]
     end
 
     subgraph backends["Observability and SIEM backends"]
         otlp["Grafana Cloud or any OTLP backend (gRPC or HTTP)"]
-        obs["2 Grafana v2 dashboards and 27 alert rules"]
+        obs["Grafana dashboards and alert rules"]
     end
 
     graph --> sched
@@ -87,10 +85,10 @@ Metrics and logs are pushed directly over OTLP using gRPC or HTTP. `stdout` is
 available for local inspection. There is no Prometheus scrape endpoint and the
 core Graph collectors need no Log Analytics workspace or Event Hub.
 
-The repository also ships 2 dashboards, 27 alert rules, and 11 paused detection examples,
-all generated. The dashboards use Grafana's v2 dynamic format and need
-Grafana 13.0.0 or newer. See
-[Deploying observability](docs/deploying-observability.md).
+The repository ships generated dashboards, alert rules and paused security
+detection examples. The dashboards use Grafana's v2 dynamic format and need
+Grafana 13.0.0 or newer. See the
+[Grafana deployment guide](docs/deploying-observability.md).
 
 ## Teams dashboard
 
