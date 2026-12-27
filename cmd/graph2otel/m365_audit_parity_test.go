@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -18,6 +19,8 @@ import (
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/jobpipeline"
 	"github.com/rknightion/graph2otel/internal/o365activityclient"
+	"github.com/rknightion/graph2otel/internal/semconv"
+	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 )
 
@@ -403,4 +406,257 @@ func TestM365AuditCrossTransportParity(t *testing.T) {
 	if got := uniByID["parity-quarantine-1"].Attrs["network_message_id"]; got != "msg-parity-1" {
 		t.Errorf("parity-quarantine-1 (unifiedaudit): network_message_id = %q, want msg-parity-1", got)
 	}
+}
+
+// TestM365AuditExtendedPropertiesExportAlignment verifies that exported
+// extended_property_names and extended_property_values stay unambiguously
+// pairable across both transports when values/names contain commas or quotes,
+// when a single entry has an empty value, and when the log attribute budget
+// clips an oversized record (#1197).
+func TestM365AuditExtendedPropertiesExportAlignment(t *testing.T) {
+	const (
+		tenantID = "00000000-0000-4000-8000-000000000001"
+		orgID    = "00000000-0000-4000-8000-000000000010"
+	)
+
+	decodePairs := func(t *testing.T, label string, attrs map[string]string) ([]string, []string) {
+		t.Helper()
+		rawNames, hasNames := attrs[semconv.AttrExtendedPropertyNames]
+		rawValues, hasValues := attrs[semconv.AttrExtendedPropertyValues]
+		if !hasNames || !hasValues {
+			t.Fatalf("%s: expected both extended property attributes, got hasNames=%v hasValues=%v",
+				label, hasNames, hasValues)
+		}
+		var names, values []string
+		if err := json.Unmarshal([]byte(rawNames), &names); err != nil {
+			t.Fatalf("%s: extended_property_names = %q is not a valid JSON string array: %v",
+				label, rawNames, err)
+		}
+		if err := json.Unmarshal([]byte(rawValues), &values); err != nil {
+			t.Fatalf("%s: extended_property_values = %q is not a valid JSON string array: %v",
+				label, rawValues, err)
+		}
+		if len(names) != len(values) {
+			t.Fatalf("%s: extended_property_names (%d: %q) and extended_property_values (%d: %q) length mismatch",
+				label, len(names), names, len(values), values)
+		}
+		return names, values
+	}
+
+	collectBoth := func(t *testing.T, classicRecords []map[string]any, budget int) (map[string]telemetrytest.LogRecord, map[string]telemetrytest.LogRecord) {
+		t.Helper()
+		classicPayload, err := json.Marshal(classicRecords)
+		if err != nil {
+			t.Fatalf("marshal classic records: %v", err)
+		}
+
+		unifiedRecords := make([]map[string]any, 0, len(classicRecords))
+		for _, c := range classicRecords {
+			created, _ := c["CreationTime"].(string)
+			unifiedRecords = append(unifiedRecords, map[string]any{
+				"id":                 c["Id"],
+				"createdDateTime":    created + "Z",
+				"auditLogRecordType": "AzureActiveDirectory",
+				"operation":          c["Operation"],
+				"organizationId":     orgID,
+				"service":            c["Workload"],
+				"userType":           "Regular",
+				"userId":             c["UserKey"],
+				"userPrincipalName":  c["UserId"],
+				"objectId":           c["ObjectId"],
+				"clientIp":           nil,
+				"auditData":          c,
+			})
+		}
+
+		now := time.Now().UTC().Truncate(time.Second)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			const feed = "/api/v1.0/" + tenantID + "/activity/feed"
+			w.Header().Set("Content-Type", "application/json")
+			switch {
+			case r.URL.Path == feed+"/subscriptions/start" && r.Method == http.MethodPost:
+				_, _ = io.WriteString(w, `{"contentType":"Audit.General","status":"enabled"}`)
+			case r.URL.Path == feed+"/subscriptions/content" && r.Method == http.MethodGet:
+				_ = json.NewEncoder(w).Encode([]map[string]string{{
+					"contentType":       "Audit.General",
+					"contentId":         "blob-extprops",
+					"contentUri":        "http://" + r.Host + feed + "/audit/blob-extprops",
+					"contentCreated":    now.Add(-time.Hour).Format(time.RFC3339),
+					"contentExpiration": now.Add(time.Hour).Format(time.RFC3339),
+				}})
+			case r.URL.Path == feed+"/audit/blob-extprops" && r.Method == http.MethodGet:
+				_, _ = w.Write(classicPayload)
+			default:
+				t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		t.Cleanup(srv.Close)
+
+		actCol := newM365ActivityForParity(t, srv.URL, o365activityclient.ContentGeneral)
+		actRec := telemetrytest.New()
+		actEmitter := actRec.Emitter()
+		if budget > 0 {
+			actEmitter = telemetry.WithAttributeBudget(actEmitter, budget, "m365.activity", tenantID, telemetry.TransportO365Activity)
+		}
+		if _, err := actCol.CollectWindow(t.Context(), now.Add(-2*time.Hour), now.Add(-30*time.Minute), actEmitter, nil); err != nil {
+			t.Fatalf("activity CollectWindow: %v", err)
+		}
+
+		uniCol := newM365UnifiedAuditForParity(t, &parityFakeJobClient{records: unifiedRecords})
+		uniRec := telemetrytest.New()
+		uniEmitter := uniRec.Emitter()
+		if budget > 0 {
+			uniEmitter = telemetry.WithAttributeBudget(uniEmitter, budget, "m365.unified_audit", tenantID, telemetry.TransportAuditQuery)
+		}
+		uniFrom := time.Date(2026, 7, 16, 9, 0, 0, 0, time.UTC)
+		uniTo := time.Date(2026, 7, 16, 10, 0, 0, 0, time.UTC)
+		if _, err := uniCol.CollectWindow(t.Context(), uniFrom, uniTo, uniEmitter, nil); err != nil {
+			t.Fatalf("unifiedaudit CollectWindow: %v", err)
+		}
+
+		actByID := map[string]telemetrytest.LogRecord{}
+		for _, l := range actRec.LogRecords() {
+			actByID[l.Attrs["id"]] = l
+		}
+		uniByID := map[string]telemetrytest.LogRecord{}
+		for _, l := range uniRec.LogRecords() {
+			uniByID[l.Attrs["id"]] = l
+		}
+		return actByID, uniByID
+	}
+
+	t.Run("embedded commas quotes and single empty value round-trip unambiguously", func(t *testing.T) {
+		const jsonPayload = `{"User-Agent":"Mozilla/5.0 Chrome/151","AppId":"app-guid"}`
+		records := []map[string]any{
+			{
+				"Id":           "extprops-commas-1",
+				"CreationTime": "2026-07-16T09:15:00",
+				"RecordType":   8,
+				"UserType":     0,
+				"Operation":    "UserLoggedIn",
+				"Workload":     "AzureActiveDirectory",
+				"UserKey":      "user-key-1",
+				"UserId":       "alice@example.com",
+				"ObjectId":     "obj-1",
+				"ExtendedProperties": []any{
+					map[string]any{"Name": "additionalDetails", "Value": jsonPayload},
+					map[string]any{"Name": "EmptyDetail", "Value": ""},
+					map[string]any{"Name": "Name,With,Commas", "Value": "ServicePrincipal"},
+					map[string]any{"Name": "RequestType", "Value": "OAuth2:Token"},
+				},
+			},
+			{
+				"Id":           "extprops-single-empty-1",
+				"CreationTime": "2026-07-16T09:16:00",
+				"RecordType":   8,
+				"UserType":     0,
+				"Operation":    "UserLoggedIn",
+				"Workload":     "AzureActiveDirectory",
+				"UserKey":      "user-key-2",
+				"UserId":       "bob@example.com",
+				"ObjectId":     "obj-2",
+				"ExtendedProperties": []any{
+					map[string]any{"Name": "OnlyName", "Value": ""},
+				},
+			},
+		}
+
+		actByID, uniByID := collectBoth(t, records, 0)
+
+		wantNames := []string{"additionalDetails", "EmptyDetail", "Name,With,Commas", "RequestType"}
+		wantValues := []string{jsonPayload, "", "ServicePrincipal", "OAuth2:Token"}
+		for transport, byID := range map[string]map[string]telemetrytest.LogRecord{
+			"activity":     actByID,
+			"unifiedaudit": uniByID,
+		} {
+			gotNames, gotValues := decodePairs(t, transport+"/commas", byID["extprops-commas-1"].Attrs)
+			if !slices.Equal(gotNames, wantNames) {
+				t.Errorf("%s: names = %q, want %q", transport, gotNames, wantNames)
+			}
+			if !slices.Equal(gotValues, wantValues) {
+				t.Errorf("%s: values = %q, want %q", transport, gotValues, wantValues)
+			}
+
+			singleNames, singleValues := decodePairs(t, transport+"/single-empty", byID["extprops-single-empty-1"].Attrs)
+			if !slices.Equal(singleNames, []string{"OnlyName"}) {
+				t.Errorf("%s: single names = %q, want [OnlyName]", transport, singleNames)
+			}
+			if !slices.Equal(singleValues, []string{""}) {
+				t.Errorf("%s: single values = %q, want [\"\"]", transport, singleValues)
+			}
+		}
+	})
+
+	t.Run("oversized record attribute budget clips names and values in lockstep", func(t *testing.T) {
+		const (
+			pairCount = 25
+			budget    = 3000
+		)
+		extProps := make([]any, pairCount)
+		wantNames := make([]string, pairCount)
+		wantValues := make([]string, pairCount)
+		for i := range pairCount {
+			name := fmt.Sprintf("prop_%02d", i)
+			val := fmt.Sprintf(`{"index":%d,"detail":"%s","tag":"a,b"}`, i, strings.Repeat("v", 220))
+			extProps[i] = map[string]any{"Name": name, "Value": val}
+			wantNames[i] = name
+			wantValues[i] = val
+		}
+
+		records := []map[string]any{
+			{
+				"Id":                 "extprops-oversized-1",
+				"CreationTime":       "2026-07-16T09:15:00",
+				"RecordType":         8,
+				"UserType":           0,
+				"Operation":          "UserLoggedIn",
+				"Workload":           "AzureActiveDirectory",
+				"UserKey":            "user-key-oversized",
+				"UserId":             "alice@example.com",
+				"ObjectId":           "obj-oversized",
+				"ExtendedProperties": extProps,
+			},
+		}
+
+		actByID, uniByID := collectBoth(t, records, budget)
+
+		for transport, byID := range map[string]map[string]telemetrytest.LogRecord{
+			"activity":     actByID,
+			"unifiedaudit": uniByID,
+		} {
+			rec, ok := byID["extprops-oversized-1"]
+			if !ok {
+				t.Fatalf("%s: oversized record was dropped", transport)
+			}
+			totalBytes := 0
+			for k, v := range rec.Attrs {
+				totalBytes += len(k) + len(v)
+			}
+			if totalBytes > budget {
+				t.Errorf("%s: clipped record is %d bytes, want <= %d", transport, totalBytes, budget)
+			}
+			if rec.Attrs[semconv.AttrAttrsTruncated] != "true" {
+				t.Errorf("%s: %s = %q, want \"true\"", transport, semconv.AttrAttrsTruncated, rec.Attrs[semconv.AttrAttrsTruncated])
+			}
+
+			gotNames, gotValues := decodePairs(t, transport+"/oversized", rec.Attrs)
+			if len(gotNames) == 0 || len(gotNames) >= pairCount {
+				t.Fatalf("%s: expected partial prefix kept (0 < len < %d), got %d", transport, pairCount, len(gotNames))
+			}
+			if !slices.Equal(gotNames, wantNames[:len(gotNames)]) {
+				t.Errorf("%s: kept names = %q, want prefix %q", transport, gotNames, wantNames[:len(gotNames)])
+			}
+			if !slices.Equal(gotValues, wantValues[:len(gotValues)]) {
+				t.Errorf("%s: kept values do not match original prefix of length %d", transport, len(gotValues))
+			}
+
+			truncKeys := strings.Split(rec.Attrs[semconv.AttrAttrsTruncatedKeys], ",")
+			for _, key := range []string{semconv.AttrExtendedPropertyNames, semconv.AttrExtendedPropertyValues} {
+				if !slices.Contains(truncKeys, key) {
+					t.Errorf("%s: %s = %q missing %q", transport, semconv.AttrAttrsTruncatedKeys, rec.Attrs[semconv.AttrAttrsTruncatedKeys], key)
+				}
+			}
+		}
+	})
 }
