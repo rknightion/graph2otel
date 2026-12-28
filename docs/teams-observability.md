@@ -97,6 +97,14 @@ metrics and Loki for logs, then select a tenant and time range. Start from calls
 site network measurements or service health and drill into the call or site
 when you need the evidence behind a chart. An empty panel is not a health verdict.
 
+**Unique call IDs** counts each call once per tenant by call start time.
+**Call versions** counts each distinct call ID and version pair. Repeated
+observations do not increase either total. A call without a version contributes
+only to the first total. Both panels use the records visible in Loki, so late
+arrivals can change a past total. If Loki reports a query limit, select one
+tenant or shorten the range. Adding totals from separate windows can count
+the same call twice.
+
 On the Users tab, the top caller, callee and organiser charts count the most recent
 5,000 matching log records in the selected range, so their counts are samples rather
 than full-range totals. On the Usage tab, the latest Teams app observations table
