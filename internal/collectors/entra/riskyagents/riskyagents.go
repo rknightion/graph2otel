@@ -54,6 +54,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"time"
 
@@ -85,6 +86,13 @@ const betaBaseURL = "https://graph.microsoft.com/beta"
 
 // riskyAgentsPath is the beta path this collector polls.
 const riskyAgentsPath = "/identityProtection/riskyAgents"
+
+// The committed beta CSDL adds notEvaluated to the v1.0 riskLevel set.
+var knownRiskLevels = func() wirecheck.Enum {
+	levels := maps.Clone(risk.KnownRiskLevels)
+	levels["notEvaluated"] = struct{}{}
+	return levels
+}()
 
 // Collector polls the Identity Protection current-agent-risk endpoint.
 type Collector struct {
@@ -170,9 +178,8 @@ func (c *Collector) Collect(ctx context.Context, e telemetry.Emitter, outcomes *
 			entraoutcome.Errored(outcomes, uint64(len(raws))-uint64(i), recordoutcome.CauseDecodeError)
 			return fmt.Errorf("decode %s: %w", riskyAgentsPath, err)
 		}
-		// riskLevel/riskState are metric labels passed raw — the same Identity
-		// Protection enums entra.risk watches, reused rather than restated (#234).
-		c.watch.Value(e, semconv.AttrRiskLevel, item.RiskLevel, risk.KnownRiskLevels)
+		// These raw metric labels have a beta risk-level set and a shared risk-state set.
+		c.watch.Value(e, semconv.AttrRiskLevel, item.RiskLevel, knownRiskLevels)
 		c.watch.Value(e, semconv.AttrRiskState, item.RiskState, risk.KnownRiskStates)
 		counts[[2]string{item.RiskLevel, item.RiskState}]++
 		blueprintID := optionalString(item.BlueprintID, "blueprintId", outcomes)

@@ -152,8 +152,8 @@ var distributionMethods = []string{"store", "organization", "sideloaded"}
 // rscStates is the closed has_rsc_permissions grid (a bool rendered as a string).
 var rscStates = []string{"false", "true"}
 
-// membershipTypes is the closed channel membershipType enum.
-var membershipTypes = []string{"standard", "private", "shared"}
+// membershipTypes contains the concrete channelMembershipType members from the beta CSDL.
+var membershipTypes = []string{"standard", "private", "shared", "unTyped"}
 
 // archivedStates is the closed is_archived grid (a bool rendered as a string).
 var archivedStates = []string{"false", "true"}

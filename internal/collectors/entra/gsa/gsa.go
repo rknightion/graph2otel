@@ -96,14 +96,15 @@ const (
 // ladder for the entra.gsa.onboarding_status gauge: 0 = onboarded (healthy),
 // 1 = a transition in progress, 2 = an error or offboarded (bad), -1 = an
 // unmapped/unknown status (so a new Microsoft enum value shows as -1 rather than
-// silently bucketing as healthy). Documented in docs/signals.md (the main thread
-// adds the row); do NOT add a companion string-label metric.
+// silently bucketing as healthy). The wire names come from the committed
+// Graph beta CSDL snapshot. See docs/signals.md for the numeric mapping.
 var statusEnum = map[string]float64{
-	"onboarded":             0,
-	"onboardingInProgress":  1,
-	"offboardingInProgress": 1,
-	"onboardingError":       2,
-	"offboarded":            2,
+	"onboarded":                0,
+	"onboardingInProgress":     1,
+	"offboardingInProgress":    1,
+	"onboardingErrorOccurred":  2,
+	"offboardingErrorOccurred": 2,
+	"offboarded":               2,
 }
 
 // statusValue returns the numeric enum for an onboarding status, -1 when

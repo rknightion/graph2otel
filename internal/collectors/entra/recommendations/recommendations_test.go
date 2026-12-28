@@ -3,8 +3,11 @@ package recommendations
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 
+	"github.com/rknightion/graph2otel/internal/betaenumtest"
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/semconv"
@@ -479,6 +482,15 @@ func TestCollectSurfacesNon4xxError(t *testing.T) {
 	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), nil); err == nil {
 		t.Error("a 500 should surface as a collector error, not be swallowed")
 	}
+}
+
+func TestGraphBetaRecommendationEnumTables(t *testing.T) {
+	const root = "../../../.."
+	betaenumtest.Check(t, root, "microsoft.graph.recommendationStatus", slices.Collect(maps.Keys(knownStatuses)), nil)
+	betaenumtest.Check(t, root, "microsoft.graph.recommendationPriority", slices.Collect(maps.Keys(knownPriorities)), nil)
+	betaenumtest.Check(t, root, "microsoft.graph.recommendationType", slices.Collect(maps.Keys(knownTypes)), map[string]string{
+		"insiderRiskPolicy": "Observed on the wire (docs/graph-api-gotchas.md, #398).",
+	})
 }
 
 // TestCollectReportsUnmappedEnums proves #234: status, priority and

@@ -225,8 +225,9 @@ Independent ceilings, none of which reliably send `Retry-After` — client-side 
 ## Entra recommendations
 
 - **`recommendationType` includes `insiderRiskPolicy`**
-  `[live-measured 2026-07-27, #398]`. It is a bounded recommendation type, not an
-  unexpected tenant-defined value; preserve it as its own metric label.
+  `[live-measured 2026-07-27, #398]`. It is absent from the committed Graph beta CSDL
+  snapshot. The collector accepts it as a documented wire exception and preserves
+  it as its own metric label.
 
 ## Sign-in logs
 
