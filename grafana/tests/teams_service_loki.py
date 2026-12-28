@@ -308,6 +308,59 @@ class TeamsIssueQueries(unittest.TestCase):
         )
 
 
+class TeamsEventTimeTotals(unittest.TestCase):
+    def test_distinct_calls_and_versions_above_the_series_limit(self):
+        at = time.time_ns() // 1_000_000 * 1_000_000
+        entries = []
+
+        def add(call, version="1", tenant="a", age=60, event="teams.call"):
+            entries.append(
+                [
+                    str(at - age * 1_000_000_000),
+                    f"Observation {len(entries)}",
+                    {"event_name": event, "tenant_id": tenant, "call_id": call, "version": version},
+                ]
+            )
+
+        # Put more than 500 distinct keys in one instant-query split. Repeated
+        # observations of the same version also span the split boundary.
+        for i in range(601):
+            add(str(i))
+        add("0")
+        add("0", age=4800)
+        add("0", "2")
+        add("1", "2", age=4800)
+        add("unversioned", "", age=4800)
+        add("")
+        add("outside", age=5500)
+        add("stream", event="teams.call_stream")
+        add("0", tenant="ab")
+
+        with _loki("-reporting.enabled=false") as request:
+            request(
+                "/loki/api/v1/push",
+                {
+                    "streams": [
+                        {"stream": {"service_name": "graph2otel"}, "values": sorted(entries)}
+                    ]
+                },
+            )
+            for title, total in (
+                ("Unique call IDs (event time)", 602),
+                ("Call versions (event time)", 603),
+            ):
+                target = _query(title)
+                self.assertEqual(target["queryType"], "instant")
+                selected = [({"tenant_id": "a"}, total)]
+                for tenant, expected in (
+                    ("a", selected),
+                    (".+", [*selected, ({"tenant_id": "ab"}, 1)]),
+                ):
+                    with self.subTest(panel=title, tenant=tenant):
+                        expr = _interpolate(target, tenant).replace("$__auto", "90m")
+                        self.assertCountEqual(_instant(request, expr, at), expected)
+
+
 class TeamsExactSiteQueries(unittest.TestCase):
     def test_counts_one_population_without_using_the_recent_table_cap(self):
         target = _query("Visible call evidence at the selected site")

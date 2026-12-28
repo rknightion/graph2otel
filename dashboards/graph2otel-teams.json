@@ -467,7 +467,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "count by (tenant_id) (sum by (tenant_id, call_id) (count_over_time({service_name=\"graph2otel\"} | event_name=`teams.call` | tenant_id=~\"$tenant\" | call_id!=`` | keep tenant_id, call_id [$__auto])))",
+                        "expr": "count by (tenant_id) (first_over_time({service_name=\"graph2otel\"} | event_name=`teams.call` | tenant_id=~\"$tenant\" | call_id!=`` | keep tenant_id, call_id | label_format observation=\"1\" | unwrap observation [$__auto]) by (tenant_id, call_id))",
                         "editorMode": "code",
                         "queryType": "instant",
                         "legendFormat": "{{tenant_id}}"
@@ -550,7 +550,7 @@
                       },
                       "spec": {
                         "refId": "A",
-                        "expr": "count by (tenant_id) (sum by (tenant_id, call_id, version) (count_over_time({service_name=\"graph2otel\"} | event_name=`teams.call` | tenant_id=~\"$tenant\" | call_id!=`` | version!=`` | keep tenant_id, call_id, version [$__auto])))",
+                        "expr": "count by (tenant_id) (first_over_time({service_name=\"graph2otel\"} | event_name=`teams.call` | tenant_id=~\"$tenant\" | call_id!=`` | version!=`` | keep tenant_id, call_id, version | label_format observation=\"1\" | unwrap observation [$__auto]) by (tenant_id, call_id, version))",
                         "editorMode": "code",
                         "queryType": "instant",
                         "legendFormat": "{{tenant_id}}"
