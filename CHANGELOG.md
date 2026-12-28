@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.5](https://github.com/rknightion/graph2otel/compare/v3.2.4...v3.2.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* count distinct Teams calls and versions over the event-time range ([#1218](https://github.com/rknightion/graph2otel/issues/1218)) ([c8a8f0b](https://github.com/rknightion/graph2otel/commit/c8a8f0b87a588133ae214df3b74a426fdb95fa74))
+
 ## [3.2.4](https://github.com/rknightion/graph2otel/compare/v3.2.3...v3.2.4) (2026-12-28)
 
 
