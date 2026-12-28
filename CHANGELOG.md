@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.4](https://github.com/rknightion/graph2otel/compare/v3.2.3...v3.2.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **api:** reconcile Graph beta collector enums ([#1214](https://github.com/rknightion/graph2otel/issues/1214)) ([68adb2e](https://github.com/rknightion/graph2otel/commit/68adb2eff5600c2ac7857cfea8083e242882b5e8))
+
 ## [3.2.3](https://github.com/rknightion/graph2otel/compare/v3.2.2...v3.2.3) (2026-12-27)
 
 
