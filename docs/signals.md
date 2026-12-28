@@ -70,6 +70,10 @@ style choice. See [the namespace rules](https://github.com/rknightion/graph2otel
   with the poller's existing `NetworkAccess.Read.All` grant and returns 200/empty on
   m7kni because all forwarding profiles are disabled. Its wire record shape is
   therefore still unmeasured, so no traffic mapper is shipped.
+- **`m365.teams.channels.total{membership_type,is_archived}`** counts channels by
+  membership type and archived state. It seeds zero-valued series for each combination
+  of `standard`, `private`, `shared` and `unTyped` with `false` and `true`.
+  Observed membership types are emitted as returned by Graph.
 - **`mdca.*`** — Microsoft Defender for Cloud Apps Cloud Discovery parse health over
   the legacy MDCA portal API. This is neither Graph nor the Entra poller credential;
   see [MDCA Cloud Discovery parse health](#mdca-cloud-discovery-parse-health-ingest_transportmdca).
@@ -1535,6 +1539,8 @@ measure, then update the known set (and the ledger entry in
 `entra.risky_agents` shares the Identity Protection risk states with `entra.risk`.
 Its risk-level watchdog also accepts `notEvaluated` from the beta schema.
 The `entra.risk` watchdog uses the v1.0 risk levels.
+The `entra.recommendations` watchdog accepts `needsMoreAction` as a status and
+`critical` as a priority; these values remain metric labels when present.
 
 Most derive their `Enum` from a bucket map the collector already keys on, so the watched
 set cannot drift from the mapped set. The rest are declared explicitly from the Graph CSDL
