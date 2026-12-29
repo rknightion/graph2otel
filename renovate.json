@@ -23,6 +23,15 @@
       "managerFilePatterns": ["/^telemetry/registry/manifest\\.yaml$/"],
       "matchStrings": ["https://github\\.com/(?<depName>rknightion/\\.github)\\.git@(?<currentValue>v[^\\[]+)\\["],
       "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "Track syft and gcx pins in the release and Grafana workflows",
+      "managerFilePatterns": ["/^\\.github/workflows/(?:auto-rc|release-please|grafana-(?:canary|render-baseline|sync))\\.yml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+pre-cmd:[^\\r\\n]*?\\bgo install github\\.com/anchore/syft/cmd/syft@(?<currentValue>v[^\\s\"]+)",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+) extractVersion=(?<extractVersion>\\S+)\\s+GCX_VERSION:\\s*[\"'](?<currentValue>[^\"']+)[\"']"
+      ]
     }
   ],
   "packageRules": [
@@ -44,6 +53,11 @@
         "github.com/google/go-licenses"
       ],
       "allowedVersions": "<2"
+    },
+    {
+      "description": "A gcx bump needs the matching archive SHA-256 in every Grafana workflow before merge.",
+      "matchPackageNames": ["grafana/gcx"],
+      "automerge": false
     }
   ]
 }

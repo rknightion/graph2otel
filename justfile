@@ -5,8 +5,8 @@
 # daemon and lives in `just ci`; goreleaser-snapshot remains action-driven.
 #
 # Tool versions are pinned here and installed repo-locally into .tools/
-# (gitignored) by `just setup`. There is no second copy of a version anywhere
-# except scripts/cloud-environment-setup.sh, which provisions cloud agent
+# (gitignored) by `just setup`. Renovate also tracks the syft pins in the
+# release workflows. scripts/cloud-environment-setup.sh provisions cloud agent
 # sandboxes and is deliberately independent.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]

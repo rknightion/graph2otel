@@ -95,13 +95,12 @@ jobs:
     with:
       release_tag: ${{ needs.release-please.outputs.tag_name }}
 
-  # Edge build on every non-release push to main: publishes the :main multi-arch
-  # image via the shared reusable. release_created gates this vs publish, so they
-  # never both run on one push.
+  # Only non-release pushes build the edge image. To rebuild :main manually,
+  # dispatch publish.yml with no release tag.
   edge:
     name: edge (:main image)
     needs: release-please
-    if: needs.release-please.outputs.release_created != 'true'
+    if: github.event_name == 'push' && needs.release-please.outputs.release_created != 'true'
     uses: ./.github/workflows/publish.yml
     permissions:
       contents: write
@@ -147,4 +146,5 @@ jobs:
       # the full-matrix cross-compile — the shared reusable exposes no runs-on, so
       # this is how we add memory headroom without a paid larger runner (mirrors
       # the swap step in ci.yml). Then the usual syft + go-licenses installs.
-      pre-cmd: "sudo swapoff -a || true; sudo rm -f /mnt/swapfile; sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && go install github.com/anchore/syft/cmd/syft@v1.18.1 && go install github.com/google/go-licenses@v1.6.0"
+      # renovate: datasource=go depName=github.com/anchore/syft
+      pre-cmd: "sudo swapoff -a || true; sudo rm -f /mnt/swapfile; sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && go install github.com/anchore/syft/cmd/syft@v1.58.0 && go install github.com/google/go-licenses@v1.6.0"

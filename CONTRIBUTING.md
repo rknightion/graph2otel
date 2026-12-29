@@ -33,6 +33,11 @@ Helm and GoReleaser legs, so you may leave `just ci` (the container smoke leg) t
 - Recipes marked `[confirm]` write to a live Grafana stack. Do not run them, and never pass `--yes`.
 - Commit subjects are Conventional Commits; release-please builds the changelog and cuts releases
   from them, and maintainers merge its release pull request.
+- If the `binaries` job fails after uploading some assets, choose **Re-run failed jobs** on the
+  original Release run. Do not start a new Release run: it will not report that it created the tag.
+  This recovery works for tags that include `replace_existing_artifacts` in `.goreleaser.yaml`.
+  The retry replaces same-named binary assets, which may change their checksums. Once it succeeds,
+  check that the release has the signed checksums and their `.intoto.jsonl` provenance bundle.
 - By contributing you agree your work is licensed under the project license (`Apache-2.0`, see
   [LICENSE](./LICENSE)). There is no DCO or CLA. For a larger change, open an issue to discuss the
   approach first.
