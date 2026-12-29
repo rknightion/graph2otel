@@ -995,6 +995,25 @@ test('chart keyboard navigation steps samples, announces on keys only, hides on 
   assert.equal(ui.announcements.length, countBeforeRedraw);
 });
 
+test('the chart readout fits between both chart edges at the first and last samples', async () => {
+  const ui = openConsole();
+  const { svg, tip, wrap } = ui.chart('chEmit');
+  const chartWidth = 254, tipWidth = 181.5;
+  svg._rect = { width: chartWidth, height: 110, left: 0 };
+  tip._rect = { width: tipWidth, height: 20 };
+  await reply(ui.requests[0], 't0', {
+    throughput: { metric_points_series: [18, 25], log_records_series: [4, 8] },
+  });
+
+  for (const [key, readout] of [['Home', 'metrics/s 18.0 · logs/s 4.0'], ['End', 'metrics/s 25.0 · logs/s 8.0']]) {
+    ui.keydown(wrap, key);
+    assert.equal(tip.style.display, 'block');
+    assert.equal(tip.textContent, readout);
+    const left = Number.parseFloat(tip.style.left);
+    assert.ok(left >= 0 && left + tipWidth <= chartWidth, `${key} tooltip must fit inside the chart`);
+  }
+});
+
 test('chart pointer events support mouse hover and touch tap without calling announce()', async () => {
   const ui = openConsole();
   await reply(ui.requests[0], 't0', {
