@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.2.6](https://github.com/rknightion/graph2otel/compare/v3.2.5...v3.2.6) (2026-12-29)
+
+
+### Bug Fixes
+
+* **admin:** retain refresh focus and contain narrow-screen charts ([#1240](https://github.com/rknightion/graph2otel/issues/1240)) ([b7ef39a](https://github.com/rknightion/graph2otel/commit/b7ef39a6b9e6199f62eaec97d35c7ddefec2b47f))
+* align beta collector mappings with the committed snapshot ([#1241](https://github.com/rknightion/graph2otel/issues/1241)) ([8ab966b](https://github.com/rknightion/graph2otel/commit/8ab966b23f8dc4be541fdc8dff218ae24c9cff90))
+* classify missing timestamps and attribute window outcomes consistently ([#1244](https://github.com/rknightion/graph2otel/issues/1244)) ([5903ecf](https://github.com/rknightion/graph2otel/commit/5903ecfdd88636b54da09045b6c275c35880d222))
+* support release upload recovery and maintain workflow tool pins ([#1242](https://github.com/rknightion/graph2otel/issues/1242)) ([12d86ca](https://github.com/rknightion/graph2otel/commit/12d86cad13dd51f1361c95c742e264b0af2389b6))
+
 ## [3.2.5](https://github.com/rknightion/graph2otel/compare/v3.2.4...v3.2.5) (2026-12-28)
 
 
