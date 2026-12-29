@@ -10,8 +10,56 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/checkpoint"
+	"github.com/rknightion/graph2otel/internal/semconv"
+	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
+	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
+
+func TestLogCollectorNamesWatchdogFindings(t *testing.T) {
+	const name = "test.window"
+	from := time.Date(2026, 7, 25, 10, 0, 0, 0, time.UTC)
+	fetcher := pageFetcherFunc(func(context.Context, string) ([]map[string]any, string, error) {
+		return []map[string]any{
+			{"createdDateTime": from.Add(20 * time.Minute).Format(time.RFC3339)},
+			{"id": "undated"},
+		}, "", nil
+	})
+	for _, tc := range []struct {
+		name, configured, want string
+	}{
+		{"registered_name", "", name},
+		{"explicit_name", "test.override", "test.override"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := EndpointConfig{
+				Path:          "/auditLogs/signIns",
+				TimeField:     "createdDateTime",
+				CollectorName: tc.configured,
+				Map:           mapByID,
+			}
+			c := NewLogCollector(name, time.Minute, 0, "t1", cfg, fetcher, checkpoint.NewStore(t.TempDir()))
+			r := telemetrytest.New()
+			if _, err := c.CollectWindow(context.Background(), from, from.Add(time.Hour), r.Emitter(), nil); err != nil {
+				t.Fatalf("CollectWindow: %v", err)
+			}
+			fields := map[string]float64{}
+			for _, p := range r.MetricPoints(wirecheck.MetricUnexpected) {
+				field := p.Attrs[semconv.AttrField]
+				fields[field] += p.Value
+				if got := p.Attrs[telemetry.AttrCollector]; got != tc.want {
+					t.Errorf("watchdog collector for %s = %q, want %q", field, got, tc.want)
+				}
+				if got := p.Attrs[semconv.AttrKind]; got != wirecheck.KindMissingField {
+					t.Errorf("watchdog kind for %s = %q, want %q", field, got, wirecheck.KindMissingField)
+				}
+			}
+			if want := (map[string]float64{semconv.AttrId: 1, "event_time": 1}); !maps.Equal(fields, want) {
+				t.Errorf("watchdog findings = %v, want %v", fields, want)
+			}
+		})
+	}
+}
 
 // TestLogCollectorPersistsAndResumesAcrossRestart drives LogCollector
 // (the thin collector.WindowCollector wrapper) across two "poll cycles"
