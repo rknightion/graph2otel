@@ -421,6 +421,17 @@ func TestConsoleV3_SmallChartStandard(t *testing.T) {
 	}
 }
 
+func TestConsoleV3_TableScrollContainsHiddenTrendLabels(t *testing.T) {
+	// Both initial renders and live refreshes put an absolutely positioned
+	// fallback label in the trend column. It needs a containing block inside
+	// the table's overflow clip.
+	page := renderString(t, Status{})
+	rule := regexp.MustCompile(`(?m)^\s*\.table-scroll\s*\{([^}]+)\}`).FindStringSubmatch(page)
+	if len(rule) < 2 || !regexp.MustCompile(`(?:^|;)\s*position\s*:\s*relative\s*(?:;|$)`).MatchString(rule[1]) {
+		t.Error("table scroll wrapper does not contain absolutely positioned trend labels")
+	}
+}
+
 func TestSparkline_FamilyGeometry(t *testing.T) {
 	got := string(sparkline([]int64{3, 9, 1, 7}))
 	if !strings.Contains(got, `viewBox="0 0 100 22"`) {
