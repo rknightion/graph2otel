@@ -93,6 +93,8 @@ func TestDefaultDownloaderUsesPackageLocalTimeout(t *testing.T) {
 func TestDownloaderStalledServerTimesOut(t *testing.T) {
 	stalled := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
+		// Returning normally would send an implicit HTTP 200.
+		panic(http.ErrAbortHandler)
 	})
 	t.Run("cancelled server context cannot send success", func(t *testing.T) {
 		// Cancel only the handler's context, so its response cannot race the client deadline.
