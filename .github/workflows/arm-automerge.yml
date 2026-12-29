@@ -9,6 +9,7 @@ on:
   workflow_run: # zizmor: ignore[dangerous-triggers] no checkout and no input reaches a command line; only same-repo release branches pass the job gate
     workflows: [CI]
     types: [completed]
+    branches: ["release-please--**"]
 
 permissions:
   contents: read
