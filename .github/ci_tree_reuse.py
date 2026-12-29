@@ -32,6 +32,7 @@ PR_JOBS = {
     "docker image builds": "success",
     "helm lint + template": "success",
     "Grafana assets + generated docs": "success",
+    "semconv check": "success",
     "helm schema validate (kubeconform) / helm lint · template · kubeconform": "success",
     "privacy-sweep / Privacy sweep": "success",
     "zizmor / Run zizmor": "success",

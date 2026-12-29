@@ -143,6 +143,7 @@ class TreeReuse(unittest.TestCase):
             "docker image builds",
             "helm lint + template",
             "Grafana assets + generated docs",
+            "semconv check",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
             "privacy-sweep / Privacy sweep",
             "zizmor / Run zizmor",
@@ -263,6 +264,7 @@ class TreeReuse(unittest.TestCase):
             "docker image builds",
             "helm lint + template",
             "Grafana assets + generated docs",
+            "semconv check",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
         )
         for job in jobs:
