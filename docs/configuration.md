@@ -551,6 +551,15 @@ restart automatic updates. **Resume** refreshes immediately and restarts the
 timers. When requests overlap, an older result cannot replace a newer one.
 Pausing the page does not stop collectors.
 
+While a manual refresh is in progress, its button remains focusable and ignores
+repeat activation. When the disconnected banner closes, focus moves to
+**refresh now** if it was still inside the banner.
+
+In forced-colours mode, the active tab uses the system selection colour. The
+collector outcome strip uses tick height and a text count to show failures.
+To inspect a chart with a keyboard, focus it and use the arrow keys, Home or End
+to select a sample; Escape hides the readout.
+
 The status page also renders a per-tenant **throttle-headroom** panel — the
 live client-side rate-limiter state (limit/s, burst, tokens available,
 headroom %) for each Graph workload the tenant has actually hit since start-up
