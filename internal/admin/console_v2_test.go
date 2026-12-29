@@ -454,7 +454,7 @@ func TestConsoleV3_ForcedColorsMarksActiveTabAndOutcomeTicks(t *testing.T) {
 	}
 	active := regexp.MustCompile(`\.tab-btn\.active\s*\{[^}]*background\s*:\s*(?:Highlight|SelectedItem)\s*;`)
 	if !active.MatchString(media[1]) {
-		t.Error("active tab does not use a system selection colour in forced-colors mode")
+		t.Error("active tab does not use a system selection color in forced-colors mode")
 	}
 	ticks := regexp.MustCompile(`\.outcome i\s*,\s*\.outcome i\.f\s*\{[^}]*background\s*:\s*CanvasText\b`)
 	if !ticks.MatchString(media[1]) {
