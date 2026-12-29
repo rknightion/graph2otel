@@ -153,9 +153,9 @@ type EndpointConfig struct {
 	// It reads the SAME field the Map uses for the appId attribute, so a filtered
 	// record and an emitted one agree on identity.
 	SelfAppID func(record map[string]any) string
-	// CollectorName labels the metricSelfExcluded self-obs counter so a drop is
-	// attributable to its stream. Poll needs it because it receives only the
-	// EndpointConfig, not the owning collector's name.
+	// CollectorName labels watchdog findings and the self-exclusion counter.
+	// NewLogCollector defaults it to the registered name; callers of Poll
+	// directly supply it in EndpointConfig.
 	CollectorName string
 	// Map turns one raw JSON record (as decoded from the Graph response's
 	// "value" array) into its immutable id — used for SeenIDs dedupe across
