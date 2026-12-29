@@ -14,7 +14,9 @@ import (
 	"github.com/rknightion/graph2otel/internal/collectors/entra/recommendations"
 	"github.com/rknightion/graph2otel/internal/collectors/entra/risk"
 	"github.com/rknightion/graph2otel/internal/collectors/entra/riskyagents"
+	"github.com/rknightion/graph2otel/internal/collectors/intune/gpoanalytics"
 	"github.com/rknightion/graph2otel/internal/collectors/m365/teams"
+	"github.com/rknightion/graph2otel/internal/collectors/mdca/clouddiscovery"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
 	"github.com/rknightion/graph2otel/internal/wirecheck"
@@ -52,6 +54,43 @@ func checkEnumFindings(t *testing.T, rec *telemetrytest.Recorder, want map[strin
 	if !maps.Equal(got, want) {
 		t.Errorf("unmapped enum counts = %v, want %v", got, want)
 	}
+}
+
+func TestCloudDiscoveryAndGPOBetaEnums(t *testing.T) {
+	logger := slog.New(slog.DiscardHandler)
+
+	t.Run("cloud_discovery", func(t *testing.T) {
+		const streams = "/beta/security/dataDiscovery/cloudAppDiscovery/uploadedStreams"
+		graph := betaEnumGraph{
+			streams: `{"value":[{"id":"stream"}]}`,
+			streams + "/stream/aggregatedAppsDetails(period=duration'P30D')": `{"value":[
+				{"id":"app-crm","category":"crm"},
+				{"id":"app-mcp","category":"mcpServer"}
+			]}`,
+		}
+		rec := collectBetaEnumFixture(t, clouddiscovery.New(graph, logger))
+		checkEnumFindings(t, rec, nil)
+		got := map[string]float64{}
+		for _, p := range rec.MetricPoints("mdca.cloud_discovery.apps") {
+			got[p.Attrs[semconv.AttrCategory]] += p.Value
+		}
+		if want := map[string]float64{"crm": 1, "mcpServer": 1}; !maps.Equal(got, want) {
+			t.Errorf("Cloud Discovery category counts = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("gpo_ingestion_type", func(t *testing.T) {
+		graph := betaEnumGraph{
+			"/beta/deviceManagement/groupPolicyMigrationReports": `{"value":[]}`,
+			"/beta/deviceManagement/groupPolicyConfigurations":   `{"value":[{"policyConfigurationIngestionType":"unknownFutureValue"}]}`,
+		}
+		rec := collectBetaEnumFixture(t, gpoanalytics.New(graph, logger))
+		checkEnumFindings(t, rec, map[string]float64{semconv.AttrIngestionType: 1})
+		points := rec.MetricPoints("intune.gpo.config.count")
+		if len(points) != 1 || points[0].Attrs[semconv.AttrIngestionType] != "other" || points[0].Value != 1 {
+			t.Errorf("GPO ingestion bucket = %v, want other = 1", points)
+		}
+	})
 }
 
 func TestGraphBetaCollectorEnums(t *testing.T) {

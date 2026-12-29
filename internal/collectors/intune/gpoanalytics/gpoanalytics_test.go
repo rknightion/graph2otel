@@ -3,8 +3,11 @@ package gpoanalytics
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 
+	"github.com/rknightion/graph2otel/internal/betaenumtest"
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
@@ -185,7 +188,11 @@ func TestCollectAggregatesConfigCountFromLiveCapture(t *testing.T) {
 	}
 }
 
-// TestCollectMapsKnownIngestionTypeBuckets covers the documented ingestion-type
+func TestGPOIngestionTypeMatchesBetaSnapshot(t *testing.T) {
+	betaenumtest.Check(t, "../../../..", "microsoft.graph.groupPolicyConfigurationIngestionType", slices.Collect(maps.Keys(ingestionTypeBuckets)), nil)
+}
+
+// TestCollectMapsKnownIngestionTypeBuckets covers the concrete ingestion-type
 // enum values the live tenant has no example of (it imports only custom GPOs).
 // Synthetic by necessity — there is no live capture of a builtIn/mixed
 // configuration — it guards the pass-through mapping so a rename of a bucket
@@ -198,8 +205,7 @@ func TestCollectMapsKnownIngestionTypeBuckets(t *testing.T) {
 			{"policyConfigurationIngestionType":"builtIn"},
 			{"policyConfigurationIngestionType":"custom"},
 			{"policyConfigurationIngestionType":"mixed"},
-			{"policyConfigurationIngestionType":"unknown"},
-			{"policyConfigurationIngestionType":"unknownFutureValue"}
+			{"policyConfigurationIngestionType":"unknown"}
 		]}`,
 	}}
 	rec := telemetrytest.New()
@@ -213,11 +219,10 @@ func TestCollectMapsKnownIngestionTypeBuckets(t *testing.T) {
 		got[p.Attrs["ingestion_type"]] = p.Value
 	}
 	want := map[string]float64{
-		"builtIn":            2,
-		"custom":             1,
-		"mixed":              1,
-		"unknown":            1,
-		"unknownFutureValue": 1,
+		"builtIn": 2,
+		"custom":  1,
+		"mixed":   1,
+		"unknown": 1,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d ingestion_type series, want %d: %v", len(got), len(want), got)
