@@ -342,9 +342,9 @@
   .badge.info,.badge.muted,.badge.pending,.badge[data-state="healthy_empty"]{color:var(--t2o-fg-soft);background:var(--t2o-hover)}
   .chip:not(.badge){display:inline-block;border:1px solid var(--t2o-line-strong);border-radius:var(--t2o-radius-control);padding:1px 7px;font-family:var(--t2o-mono);font-size:var(--t2o-fs-xs);color:var(--t2o-fg-soft)}
   .overdue{color:var(--t2o-warn);font-weight:var(--t2o-fw-semibold)}
-  /* Keep long collector rows scrollable without moving the whole page. */
+  /* Keep wide tables and their absolutely positioned labels inside the scroller. */
   .table-scroll{
-    overflow:auto;max-height:75vh;margin-top:8px;overscroll-behavior-inline:contain;
+    position:relative;overflow:auto;max-height:75vh;margin-top:8px;overscroll-behavior-inline:contain;
   }
   .table-scroll .sub-h{position:sticky;left:0}
   .table-scroll .sub-h code{overflow-wrap:anywhere}
