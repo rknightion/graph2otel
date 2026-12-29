@@ -61,6 +61,7 @@ package auditevents
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/collector"
@@ -202,7 +203,7 @@ func mapAuditEvent(rec map[string]any) (string, telemetry.Event) {
 	}
 
 	sev := telemetry.SeverityInfo
-	if activityResult == "failure" {
+	if strings.EqualFold(activityResult, "failure") {
 		sev = telemetry.SeverityWarn
 	}
 
