@@ -559,7 +559,7 @@ func emitRecord(rec map[string]any, cfg ContainerConfig, e telemetry.Emitter, st
 		outcomes.Cause(recordoutcome.CauseMappingError)
 		return
 	}
-	if !ok && (ev.Name != undatedMarker || transport != telemetry.TransportEventHub) {
+	if !ok && ev.Name != undatedMarker {
 		outcomes.Add(recordoutcome.OutcomeDropped, 1)
 		outcomes.Cause(recordoutcome.CauseMappingError)
 		return

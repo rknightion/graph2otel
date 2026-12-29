@@ -43,6 +43,9 @@ type LogCollector struct {
 // NewLogCollector returns a LogCollector wired to persist through store. See
 // the field docs for what each argument controls.
 func NewLogCollector(name string, interval, lag time.Duration, tenantID string, cfg EndpointConfig, fetcher PageFetcher, store *checkpoint.Store) *LogCollector {
+	if cfg.CollectorName == "" {
+		cfg.CollectorName = name
+	}
 	return &LogCollector{
 		NameField: name,
 		Interval:  interval,

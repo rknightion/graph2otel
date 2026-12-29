@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -515,6 +516,20 @@ func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 		decodeLive(t, liveAuditEvent),
 		secretBearingAuditEvent(),
 	}}
+	// Exercise severity independently of the values seen on the live wire.
+	results := []struct {
+		id, result, severity string
+	}{
+		{"title-case-result", "Failure", "WARN"},
+		{"lower-case-result", "failure", "WARN"},
+		{"successful-result", "Success", "INFO"},
+		{"empty-result", "", "INFO"},
+	}
+	for _, tc := range results {
+		f.records = append(f.records, map[string]any{
+			"id": tc.id, "activityDateTime": "2026-07-01T09:10:00Z", "activityResult": tc.result,
+		})
+	}
 	rec := telemetrytest.New()
 	c := newCollector(collectors.WindowDeps{TenantID: "t1", Fetcher: f, Store: checkpoint.NewStore(t.TempDir())})
 
@@ -527,12 +542,26 @@ func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 	}
 
 	logs := rec.LogRecords()
-	if len(logs) != 2 {
-		t.Fatalf("emitted %d records, want 2", len(logs))
+	if want := 2 + len(results); len(logs) != want {
+		t.Fatalf("emitted %d records, want %d", len(logs), want)
 	}
 	for _, got := range logs {
 		if got.EventName != eventName {
 			t.Errorf("event name = %q, want %q", got.EventName, eventName)
+		}
+	}
+	for _, tc := range results {
+		i := slices.IndexFunc(logs, func(log telemetrytest.LogRecord) bool { return log.Attrs["id"] == tc.id })
+		if i < 0 {
+			t.Errorf("no log for %s", tc.id)
+			continue
+		}
+		got := logs[i]
+		if got.SeverityText != tc.severity {
+			t.Errorf("activityResult %q severity = %s, want %s", tc.result, got.SeverityText, tc.severity)
+		}
+		if result, present := got.Attrs["activity_result"]; result != tc.result || present != (tc.result != "") {
+			t.Errorf("activityResult %q emitted activity_result = %q (present: %t)", tc.result, result, present)
 		}
 	}
 
