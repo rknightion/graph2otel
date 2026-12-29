@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/rknightion/graph2otel/internal/betaenumtest"
 	"github.com/rknightion/graph2otel/internal/collectors"
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
@@ -472,6 +475,10 @@ func TestAppsCapAtMaxPerStream(t *testing.T) {
 	if calledPages != wantPagesCalled {
 		t.Errorf("fetched %d pages for the capped stream, want %d (paging must stop once the cap is reached)", calledPages, wantPagesCalled)
 	}
+}
+
+func TestCloudDiscoveryCategoryMatchesBetaSnapshot(t *testing.T) {
+	betaenumtest.Check(t, "../../../..", "microsoft.graph.security.appCategory", slices.Collect(maps.Keys(categoryEnum)), nil)
 }
 
 // TestUnknownCategoryStillEmitsAndReports pins the report-only half of the

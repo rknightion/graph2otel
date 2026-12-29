@@ -47,11 +47,10 @@
 // # Cardinality (#112/#114): metrics carry aggregates, logs carry entities
 //
 //   - mdca.cloud_discovery.apps{category} — discovered-app count per category.
-//     category is a Graph-supplied enum (28 distinct values observed live on a
-//     100-app sample, 2026-07-28, #361) — genuinely bounded by Microsoft's own
-//     fixed taxonomy, unlike an admin-defined set. This is the metric this
-//     collector exists for: "how many generativeAi apps is my traffic
-//     reaching" is a question a log twin answers only via a slow `count by`.
+//     category is a Graph-supplied enum from Microsoft's taxonomy, not an
+//     admin-defined set. This is the metric this collector exists for: "how
+//     many generativeAi apps is my traffic reaching" is a question a log twin
+//     answers only via a slow `count by`.
 //   - mdca.cloud_discovery.apps.by_risk{risk_band} — discovered-app count by
 //     OUR banding of riskScore (low/medium/high/critical — see riskBand).
 //     Banding, not the raw 1-10 score, is the deliberate choice: a raw score
@@ -85,11 +84,8 @@
 // observed live (#361, 2026-07-28) carries 355 domains — truncation is the
 // NORMAL case here, not an edge case, which is why the true count must always
 // ride alongside the capped list rather than only appearing when truncation
-// happens. tags are NOT capped: this collector's live sample never observed a
-// non-empty tags array, so there is no evidence yet that it needs the same
-// treatment (the same "don't generalize an awkward-to-model field into an
-// unsafe one" caution in reference/telemetry-model.md applies in reverse
-// here: don't invent a cap against a shape nobody has seen).
+// happens. Tags are not capped: the same capture has at most one tag per app,
+// so it gives no reason to apply the domain cap to tags.
 //
 // # Absent is not false
 //
@@ -103,16 +99,12 @@
 //
 // # wirecheck: category is watched, nothing else is
 //
-// category is the one field here with real evidence behind it (28 distinct
-// live values on 100 rows) AND it keys a metric label, which is exactly what
-// internal/wirecheck exists to guard: an unmapped category must never drop an
-// app (report-only), but it must be visible if Microsoft adds a 29th. The
-// watched set (categoryEnum) is built from knownCategories, the same map that
-// documents what was actually observed — never restated as a second list —
-// so the watched set cannot drift from the documented one. Every other field
-// here (riskScore's exact bounds, tags' shape, domains' cardinality) has no
-// comparable evidence of a closed value set and is deliberately left
-// unwatched.
+// The 100-app sample (live-measured 2026-07-28, #361) covered only 28 values
+// for category, which keys a metric label. Watch the full concrete
+// enum from the committed Graph beta CSDL snapshot so legitimate values absent
+// from that sample do not trigger warnings. An unknown category is still
+// reported without dropping the app. Other fields have no comparable evidence
+// of a closed value set and are left unwatched.
 package clouddiscovery
 
 import (
@@ -185,13 +177,15 @@ const (
 	eventStream = "mdca.discovery_stream"
 )
 
-// knownCategories is every distinct discoveredCloudApp.category value observed
-// live 2026-07-28 on a 100-app sample (#361). This is the SOLE declaration of
-// that set — categoryEnum (below) derives from it, so the wirecheck watch list
-// cannot drift from what this comment documents as observed.
+// knownCategories mirrors microsoft.graph.security.appCategory in the beta
+// snapshot, excluding unknownFutureValue so the watchdog reports the sentinel.
 var knownCategories = map[string]struct{}{
+	"accountingAndFinance":     {},
 	"advertising":              {},
 	"aiModelProvider":          {},
+	"businessIntelligence":     {},
+	"businessManagement":       {},
+	"clientAiApp":              {},
 	"cloudComputingPlatform":   {},
 	"cloudStorage":             {},
 	"codeHosting":              {},
@@ -199,24 +193,38 @@ var knownCategories = map[string]struct{}{
 	"communications":           {},
 	"contentManagement":        {},
 	"contentSharing":           {},
+	"crm":                      {},
 	"customerSupport":          {},
 	"dataAnalytics":            {},
 	"developmentTools":         {},
 	"eCommerce":                {},
+	"education":                {},
+	"forums":                   {},
 	"generativeAi":             {},
 	"health":                   {},
 	"hostingServices":          {},
+	"humanResourceManagement":  {},
 	"internetOfThings":         {},
 	"itServices":               {},
 	"marketing":                {},
+	"mcpServer":                {},
 	"newsAndEntertainment":     {},
 	"onlineMeetings":           {},
+	"operationsManagement":     {},
 	"personalInstantMessaging": {},
+	"productDesign":            {},
 	"productivity":             {},
+	"projectManagement":        {},
+	"propertyManagement":       {},
+	"sales":                    {},
 	"security":                 {},
 	"socialNetwork":            {},
+	"supplyChainAndLogistics":  {},
 	"transportationAndTravel":  {},
+	"unknown":                  {},
+	"vendorManagementSystems":  {},
 	"webAnalytics":             {},
+	"webemail":                 {},
 	"websiteMonitoring":        {},
 }
 
