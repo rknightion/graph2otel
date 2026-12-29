@@ -102,7 +102,7 @@
 // The 100-app sample (live-measured 2026-07-28, #361) covered only 28 values
 // for category, which keys a metric label. Watch the full concrete
 // enum from the committed Graph beta CSDL snapshot so legitimate values absent
-// from that sample do not trigger warnings. An unrecognised category is still
+// from that sample do not trigger warnings. An unknown category is still
 // reported without dropping the app. Other fields have no comparable evidence
 // of a closed value set and are left unwatched.
 package clouddiscovery
