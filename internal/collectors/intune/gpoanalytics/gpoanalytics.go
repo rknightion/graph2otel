@@ -73,15 +73,15 @@ func readinessBucketFor(raw string) string {
 	return "other"
 }
 
-// ingestionTypeBuckets maps every documented groupPolicyConfigurationIngestionType
-// enum value to its bounded attribute value. Anything not in this map falls
-// into "other".
+// ingestionTypeBuckets maps the concrete groupPolicyConfigurationIngestionType
+// members in the beta snapshot to bounded attribute values. The evolvable-enum
+// sentinel unknownFutureValue is left out so it falls into "other" and is
+// reported by the watchdog.
 var ingestionTypeBuckets = map[string]string{
-	"unknown":            "unknown",
-	"custom":             "custom",
-	"builtIn":            "builtIn",
-	"mixed":              "mixed",
-	"unknownFutureValue": "unknownFutureValue",
+	"unknown": "unknown",
+	"custom":  "custom",
+	"builtIn": "builtIn",
+	"mixed":   "mixed",
 }
 
 func ingestionTypeBucketFor(raw string) string {

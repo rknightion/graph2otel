@@ -1526,15 +1526,8 @@ measure, then update the known set (and the ledger entry in
 
 ### Which collectors are watched, and which deliberately are not
 
-**25 collectors declare watched value sets** (#233, #254, #234): `defender.quarantine`,
-`m365.message_trace`, `intune.autopilot`, `intune.devices`, `intune.certificates`,
-`intune.cert_inventory`, `intune.app_install_status`, `intune.malware`,
-`entra.secure_score`, `purview.retention_labels`, `purview.sensitivity_labels`,
-`entra.access_reviews`, `entra.conditional_access`, `intune.gpo_analytics`,
-`intune.config_profiles`, `intune.enrollment`, `intune.noncompliant_settings`,
-`entra.risk`, `entra.risky_agents`, `m365.sharepoint_settings`, `entra.recommendations`,
-`intune.device_encryption`, `intune.remediation_run_states`, `intune.mobile_apps` and
-`intune.hardware_inventory`.
+Collectors declare watched sets for individual fields. See the `field` attribute on
+`graph2otel.api.unexpected` to identify which assumption a finding is about.
 
 `entra.risky_agents` shares the Identity Protection risk states with `entra.risk`.
 Its risk-level watchdog also accepts `notEvaluated` from the beta schema.
@@ -1560,8 +1553,15 @@ them:
   `intune.hardware_inventory`'s two Device Guard states (`vbs_state`,
   `credential_guard_state`).
 
-In every set `unknownFutureValue` is deliberately excluded, so Microsoft's evolvable-enum
-sentinel fires the watchdog rather than being silently accepted.
+`mdca.cloud_discovery` watches `category` against the concrete values in the committed
+[Graph beta schema snapshot](api-drift.md#the-three-artifacts), not just those seen in a
+sample. An unrecognised category triggers the watchdog but keeps its original value in
+metrics and logs.
+
+Sets checked against the committed beta snapshot exclude Microsoft's evolvable-enum
+sentinel `unknownFutureValue` so it triggers the watchdog. For `intune.gpo_analytics`,
+that ingestion type counts under `other`; the concrete `unknown` type keeps its own
+bucket. Some watched sets elsewhere still accept the sentinel.
 
 `defender.quarantine` carries more single-measurement assumptions than most, because it
 shipped without ever observing a non-empty quarantine: the `quarantine_type` /
