@@ -88,7 +88,7 @@ jobs:
 
       # A token of the read-only service account, for this job only.
       - name: Lease a Grafana token
-        uses: rknightion/.github/.github/actions/bao-grafana@5219cef42be4ef05913f17b3a601b6abf7e1f003 # v1.69.13
+        uses: rknightion/.github/.github/actions/bao-grafana@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
         with:
           role: grafana-graph2otel-canary
           grafana-role: ci-graph2otel-canary
@@ -132,7 +132,7 @@ jobs:
 
       - name: Revoke the Grafana token
         if: always()
-        uses: rknightion/.github/.github/actions/bao-revoke@5219cef42be4ef05913f17b3a601b6abf7e1f003 # v1.69.13
+        uses: rknightion/.github/.github/actions/bao-revoke@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
         with:
           token-file: ${{ runner.temp }}/bao-grafana-token
 
