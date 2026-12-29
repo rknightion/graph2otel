@@ -91,9 +91,26 @@ func TestDefaultDownloaderUsesPackageLocalTimeout(t *testing.T) {
 }
 
 func TestDownloaderStalledServerTimesOut(t *testing.T) {
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	stalled := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
-	}))
+	})
+	t.Run("cancelled server context cannot send success", func(t *testing.T) {
+		// Cancel only the handler's context, so its response cannot race the client deadline.
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithCancel(r.Context())
+			cancel()
+			stalled.ServeHTTP(w, r.WithContext(ctx))
+		}))
+		defer srv.Close()
+
+		dl := localDownloader(t, srv)
+		dl.client.Timeout = time.Second
+		if _, err := dl.Download(context.Background(), testBlobURL); err == nil || errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Download error = %v, want an aborted response before the client deadline", err)
+		}
+	})
+
+	srv := httptest.NewTLSServer(stalled)
 	defer srv.Close()
 
 	dl := localDownloader(t, srv)
