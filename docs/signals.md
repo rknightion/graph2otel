@@ -1563,6 +1563,11 @@ sentinel `unknownFutureValue` so it triggers the watchdog. For `intune.gpo_analy
 that ingestion type counts under `other`; the concrete `unknown` type keeps its own
 bucket. Some watched sets elsewhere still accept the sentinel.
 
+When upgrading, update any dashboard or alert that selects
+`intune.gpo.config.count{ingestion_type="unknownFutureValue"}` to include
+`ingestion_type="other"`. Otherwise, it will no longer match configurations with
+that ingestion type. The `other` series also includes other unmapped types.
+
 `defender.quarantine` carries more single-measurement assumptions than most, because it
 shipped without ever observing a non-empty quarantine: the `quarantine_type` /
 `entity_type` / `direction` enums (all three are metric labels), the `held_only_filter`
