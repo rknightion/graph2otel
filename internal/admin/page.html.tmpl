@@ -308,13 +308,13 @@
     transition:background var(--t2o-dur-base) var(--t2o-ease);
   }
   button.ctl:hover{background:var(--t2o-selected)}
-  button.ctl:disabled,button.ctl[aria-busy="true"]{opacity:.65;cursor:wait}
-  button.ctl:disabled:hover{background:var(--t2o-hover)}
+  button.ctl[aria-busy="true"]{opacity:.65;cursor:wait}
+  button.ctl[aria-disabled="true"]:hover{background:var(--t2o-hover)}
   #themeToggle{width:36px;padding:0}
   #themeToggle svg{width:20px;height:20px}
   #refreshNow{background:var(--t2o-action);color:var(--t2o-on-action);box-shadow:inset 0 -2px 0 rgb(51 33 0 / 18%)}
   #refreshNow:hover{background:color-mix(in srgb,var(--t2o-action),white 16%)}
-  #refreshNow:disabled:hover{background:var(--t2o-action)}
+  #refreshNow[aria-disabled="true"]:hover{background:var(--t2o-action)}
   main,footer{width:100%;max-width:1680px;margin:auto;padding:24px var(--gutter)}
   footer{border-top:1px solid var(--t2o-line);font-size:var(--t2o-fs-sm);color:var(--t2o-fg-muted)}
   section{margin:0 0 26px}
@@ -342,9 +342,9 @@
   .badge.info,.badge.muted,.badge.pending,.badge[data-state="healthy_empty"]{color:var(--t2o-fg-soft);background:var(--t2o-hover)}
   .chip:not(.badge){display:inline-block;border:1px solid var(--t2o-line-strong);border-radius:var(--t2o-radius-control);padding:1px 7px;font-family:var(--t2o-mono);font-size:var(--t2o-fs-xs);color:var(--t2o-fg-soft)}
   .overdue{color:var(--t2o-warn);font-weight:var(--t2o-fw-semibold)}
-  /* Keep long collector rows scrollable without moving the whole page. */
+  /* Keep wide tables and their absolutely positioned labels inside the scroller. */
   .table-scroll{
-    overflow:auto;max-height:75vh;margin-top:8px;overscroll-behavior-inline:contain;
+    position:relative;overflow:auto;max-height:75vh;margin-top:8px;overscroll-behavior-inline:contain;
   }
   .table-scroll .sub-h{position:sticky;left:0}
   .table-scroll .sub-h code{overflow-wrap:anywhere}
@@ -394,7 +394,7 @@
   .s1{stroke:var(--t2o-series-1);stroke-width:1.5}
   .s2{stroke:var(--t2o-series-2);stroke-width:1.5;stroke-dasharray:4 3}
   .s3{stroke:var(--t2o-series-3);stroke-width:1.6;stroke-dasharray:1 3}
-  .chart-tip{position:absolute;pointer-events:none;display:none;background:var(--t2o-raised);border:1px solid var(--t2o-line-strong);border-radius:var(--t2o-radius-overlay);padding:4px 8px;font-family:var(--t2o-mono);font-size:var(--t2o-fs-xs);color:var(--t2o-fg);white-space:nowrap;transform:translate(-50%,-115%);z-index:2}
+  .chart-tip{position:absolute;pointer-events:none;display:none;background:var(--t2o-raised);border:1px solid var(--t2o-line-strong);border-radius:var(--t2o-radius-overlay);padding:4px 8px;font-family:var(--t2o-mono);font-size:var(--t2o-fs-xs);color:var(--t2o-fg);width:max-content;max-width:100%;overflow-wrap:anywhere;z-index:2}
   /* The health strip is separate from the time series below it. */
   .rollup{
     display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px 0;
@@ -471,6 +471,10 @@
     .controls{margin:0}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @media(forced-colors:active){
+    .tab-btn.active{background:Highlight;color:HighlightText;border:1px solid Highlight}
+    .outcome i,.outcome i.f{forced-color-adjust:none;background:CanvasText}
+  }
 </style>
 <script>(function(){try{var t=localStorage.getItem('graph2otel-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <script>window.__refreshMs = {{if .RefreshMs}}{{.RefreshMs}}{{else}}5000{{end}};</script>
@@ -1149,7 +1153,8 @@ function drawChart(svgId,series,fmt,offMsg,title){
         var parts=series.map(function(s){ var v=s.points[Math.min(i,s.points.length-1)]; return s.name+' '+fmt(v); });
         var msg=parts.join(' · ');
         tip.textContent=msg; tip.style.display='block';
-        tip.style.left=(xAt(i)/W*bw)+'px'; tip.style.top=(PAD_T/H*bh)+'px';
+        var tw=tip.getBoundingClientRect().width, x=xAt(i)/W*bw;
+        tip.style.left=Math.max(0,Math.min(x-tw/2,bw-tw))+'px'; tip.style.top=(PAD_T/H*bh)+'px';
         if(shouldAnnounce) announce(msg);
       },
       hide:function(){
@@ -1495,6 +1500,9 @@ function setStale(on,quiet,reason){
       var why=staleReasonText?' ('+staleReasonText+')':'';
       setText('staleMsg','Disconnected'+why+'. Last successful update '+relMs(lastOkMs)+'.');
     } else {
+      if(isStale && b.contains(document.activeElement)){
+        var rn=document.getElementById('refreshNow'); if(rn) rn.focus();
+      }
       b.className='';
     }
   }
@@ -1542,10 +1550,10 @@ async function refresh(){
 function manualRefresh(btn){
   if(!btn || btn.disabled || btn.getAttribute('aria-busy')==='true') return;
   btn.setAttribute('aria-busy','true');
-  btn.disabled=true;
+  btn.setAttribute('aria-disabled','true');
   Promise.resolve(refresh()).finally(function(){
     btn.removeAttribute('aria-busy');
-    btn.disabled=false;
+    btn.removeAttribute('aria-disabled');
   });
 }
 function tickFreshness(){ setText('updatedAgo', relMs(lastOkMs)); var b=document.getElementById('staleBanner'); if(b && b.className.indexOf('show')>=0) setStale(true); }

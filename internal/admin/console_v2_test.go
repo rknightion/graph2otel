@@ -421,6 +421,17 @@ func TestConsoleV3_SmallChartStandard(t *testing.T) {
 	}
 }
 
+func TestConsoleV3_TableScrollContainsHiddenTrendLabels(t *testing.T) {
+	// Both initial renders and live refreshes put an absolutely positioned
+	// fallback label in the trend column. It needs a containing block inside
+	// the table's overflow clip.
+	page := renderString(t, Status{})
+	rule := regexp.MustCompile(`(?m)^\s*\.table-scroll\s*\{([^}]+)\}`).FindStringSubmatch(page)
+	if len(rule) < 2 || !regexp.MustCompile(`(?:^|;)\s*position\s*:\s*relative\s*(?:;|$)`).MatchString(rule[1]) {
+		t.Error("table scroll wrapper does not contain absolutely positioned trend labels")
+	}
+}
+
 func TestSparkline_FamilyGeometry(t *testing.T) {
 	got := string(sparkline([]int64{3, 9, 1, 7}))
 	if !strings.Contains(got, `viewBox="0 0 100 22"`) {
@@ -432,6 +443,22 @@ func TestSparkline_FamilyGeometry(t *testing.T) {
 	}
 	if !strings.Contains(readRepoFile(t, "internal/admin/page.html.tmpl"), "svg.spark polyline{vector-effect:non-scaling-stroke}") {
 		t.Error("sparkline stroke is not non-scaling")
+	}
+}
+
+func TestConsoleV3_ForcedColorsMarksActiveTabAndOutcomeTicks(t *testing.T) {
+	page := renderString(t, Status{})
+	media := regexp.MustCompile(`@media\s*\(forced-colors\s*:\s*active\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}`).FindStringSubmatch(page)
+	if len(media) < 2 {
+		t.Fatal("console has no forced-colors styles for the active tab and outcome ticks")
+	}
+	active := regexp.MustCompile(`\.tab-btn\.active\s*\{[^}]*background\s*:\s*(?:Highlight|SelectedItem)\s*;`)
+	if !active.MatchString(media[1]) {
+		t.Error("active tab does not use a system selection color in forced-colors mode")
+	}
+	ticks := regexp.MustCompile(`\.outcome i\s*,\s*\.outcome i\.f\s*\{[^}]*background\s*:\s*CanvasText\b`)
+	if !ticks.MatchString(media[1]) {
+		t.Error("pass and fail ticks do not both use a contrasting system fill in forced-colors mode")
 	}
 }
 

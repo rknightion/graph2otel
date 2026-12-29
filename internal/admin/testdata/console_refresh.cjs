@@ -23,7 +23,6 @@ class FakeNode extends EventTarget {
     this.childNodes = [];
     this.style = { display: '' };
     this.value = '';
-    this.focused = false;
     this._innerHTML = '';
     if (nodeType === 3) {
       this.nodeValue = valueOrAttrs ?? '';
@@ -37,7 +36,6 @@ class FakeNode extends EventTarget {
       for (const ch of children) this.appendChild(ch);
     }
   }
-  focus() { this.focused = true; }
   get textContent() {
     if (this.nodeType === 3) return this.nodeValue;
     return this.childNodes.map(c => c.textContent).join('');
@@ -190,7 +188,7 @@ function findRows(root) {
 // edges needed by the controls: DOM nodes, status/cardinality fetches, and the clock.
 function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark = false } = {}) {
   const requests = [], fetches = [], timers = new Map(), nodes = new Map();
-  let now = 0, timerId = 0;
+  let now = 0, timerId = 0, activeElement = null;
   const decodeHtml = s => s
     .replace(/&middot;/g, '·')
     .replace(/&mdash;/g, '—')
@@ -201,6 +199,7 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
     if (!required && !markup) return;
     assert.ok(markup, `page is missing #${id}`);
     const node = new FakeNode(1, markup[1].toUpperCase());
+    node.focus = () => { if (!node.disabled) activeElement = node; };
     if (/\bhidden\b/.test(markup[2])) node.hidden = true;
     const titleMatch = markup[2].match(/\btitle="([^"]*)"/i);
     if (titleMatch) node.setAttribute('title', titleMatch[1]);
@@ -221,6 +220,7 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
     'cardOffendersWrap', 'cardOffendersBody', 'cardMetricsWrap',
     'cardMetricsEmpty', 'cardMetricsBody', 'tenants', 'throttle', 'skipLink', 'main',
   ]) mountId(id, true);
+  nodes.get('staleBanner').appendChild(nodes.get('retryNow'));
   for (const id of [
     'deliveryStatus', 'metricDeliveryState', 'metricDeliveryAttempts', 'metricDeliverySuccesses',
     'metricDeliveryFailures', 'metricDeliveryFlushLine', 'metricDeliveryFlushFailures',
@@ -316,6 +316,7 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
     window: win,
     document: {
       documentElement: docEl,
+      get activeElement() { return activeElement; },
       addEventListener: docTarget.addEventListener.bind(docTarget),
       removeEventListener: docTarget.removeEventListener.bind(docTarget),
       dispatchEvent: docTarget.dispatchEvent.bind(docTarget),
@@ -396,6 +397,7 @@ function openConsole({ pageHtml = page, rows = null, storedTheme = null, osDark 
     docEl,
     storage,
     mediaQuery,
+    get activeElement() { return browser.document.activeElement; },
     node: id => nodes.get(id),
     chart: id => charts[id],
     doc: docTarget,
@@ -866,7 +868,7 @@ test('skip link focuses main without changing the active tab hash', () => {
   ui.location.hash = '#collectors';
   const ev = ui.click('skipLink');
   assert.equal(ev.defaultPrevented, true, 'skip link click must prevent hash navigation');
-  assert.equal(ui.node('main').focused, true, 'skip link click must focus #main');
+  assert.ok(ui.activeElement === ui.node('main'), 'skip link click must focus #main');
   assert.equal(ui.location.hash, '#collectors', 'skip link click must keep the active tab hash');
 });
 
@@ -991,6 +993,25 @@ test('chart keyboard navigation steps samples, announces on keys only, hides on 
   ui.keydown(card.wrap, 'ArrowLeft');
   assert.notEqual(card.tip.style.display, 'block');
   assert.equal(ui.announcements.length, countBeforeRedraw);
+});
+
+test('the chart readout fits between both chart edges at the first and last samples', async () => {
+  const ui = openConsole();
+  const { svg, tip, wrap } = ui.chart('chEmit');
+  const chartWidth = 254, tipWidth = 181.5;
+  svg._rect = { width: chartWidth, height: 110, left: 0 };
+  tip._rect = { width: tipWidth, height: 20 };
+  await reply(ui.requests[0], 't0', {
+    throughput: { metric_points_series: [18, 25], log_records_series: [4, 8] },
+  });
+
+  for (const [key, readout] of [['Home', 'metrics/s 18.0 · logs/s 4.0'], ['End', 'metrics/s 25.0 · logs/s 8.0']]) {
+    ui.keydown(wrap, key);
+    assert.equal(tip.style.display, 'block');
+    assert.equal(tip.textContent, readout);
+    const left = Number.parseFloat(tip.style.left);
+    assert.ok(left >= 0 && left + tipWidth <= chartWidth, `${key} tooltip must fit inside the chart`);
+  }
 });
 
 test('chart pointer events support mouse hover and touch tap without calling announce()', async () => {
@@ -1169,14 +1190,16 @@ test('manual Refresh and Retry mark only the clicked control busy and ignore rep
   assert.equal(rt.disabled, false);
   await reply(ui.requests[1], 't1');
 
-  // Clicking Refresh sets aria-busy and disables only #refreshNow, ignores repeat clicks,
-  // and does NOT block scheduled polls.
+  // Refresh is unavailable while busy, but stays focusable and does not block scheduled polls.
+  rn.focus();
   ui.click('refreshNow');
   assert.equal(ui.requests.length, 3);
   assert.equal(rn.getAttribute('aria-busy'), 'true');
-  assert.equal(rn.disabled, true);
+  assert.equal(rn.disabled, false, 'busy Refresh must remain natively focusable');
+  assert.equal(rn.getAttribute('aria-disabled'), 'true');
+  assert.ok(ui.activeElement === rn, 'busy Refresh must retain focus');
   assert.equal(rt.getAttribute('aria-busy'), null);
-  assert.equal(rt.disabled, false);
+  assert.equal(rt.getAttribute('aria-disabled'), null);
 
   ui.click('refreshNow');
   assert.equal(ui.requests.length, 3, 'repeat click on busy #refreshNow must be ignored');
@@ -1187,21 +1210,24 @@ test('manual Refresh and Retry mark only the clicked control busy and ignore rep
 
   await reply(ui.requests[2], 't2-manual');
   assert.equal(rn.getAttribute('aria-busy'), null, 'aria-busy must clear after manual refresh succeeds');
-  assert.equal(rn.disabled, false, 'disabled must clear after manual refresh succeeds');
+  assert.equal(rn.getAttribute('aria-disabled'), null, 'aria-disabled must clear after manual refresh succeeds');
+  assert.ok(ui.activeElement === rn, 'Refresh must retain focus after success');
   await reply(ui.requests[3], 't3-poll');
 
-  // Failing manual Retry sets aria-busy and disables only #retryNow, and clears on failure too.
+  // Failing Retry leaves the banner open and focus on Retry.
   ui.advance(pollMs);
   ui.requests[4].fail(503);
   await flush();
   assert.ok(ui.disconnected());
 
+  rt.focus();
   ui.click('retryNow');
   assert.equal(ui.requests.length, 6);
   assert.equal(rt.getAttribute('aria-busy'), 'true');
-  assert.equal(rt.disabled, true);
+  assert.equal(rt.disabled, false, 'busy Retry must remain natively focusable');
+  assert.equal(rt.getAttribute('aria-disabled'), 'true');
   assert.equal(rn.getAttribute('aria-busy'), null);
-  assert.equal(rn.disabled, false);
+  assert.equal(rn.getAttribute('aria-disabled'), null);
 
   ui.click('retryNow');
   assert.equal(ui.requests.length, 6, 'repeat click on busy #retryNow must be ignored');
@@ -1209,16 +1235,35 @@ test('manual Refresh and Retry mark only the clicked control busy and ignore rep
   ui.requests[5].fail(503);
   await flush();
   assert.equal(rt.getAttribute('aria-busy'), null, 'aria-busy must clear after failed retry');
-  assert.equal(rt.disabled, false, 'disabled must clear after failed retry');
+  assert.equal(rt.getAttribute('aria-disabled'), null, 'aria-disabled must clear after failed retry');
+  assert.ok(ui.disconnected() && ui.activeElement === rt, 'failed Retry must leave focus in the open banner');
 
   // Pausing while a manual refresh is in flight still clears busy state when the request settles.
   ui.click('refreshNow');
   assert.equal(rn.getAttribute('aria-busy'), 'true');
-  assert.equal(rn.disabled, true);
+  assert.equal(rn.getAttribute('aria-disabled'), 'true');
   ui.click('pauseBtn');
   await reply(ui.requests[6], 'discarded-after-pause');
   assert.equal(rn.getAttribute('aria-busy'), null);
-  assert.equal(rn.disabled, false);
+  assert.equal(rn.getAttribute('aria-disabled'), null);
+});
+
+test('reconnect transfers focus only if Retry still holds it when the banner closes', async () => {
+  for (const moveFocus of [false, true]) {
+    const ui = openConsole();
+    ui.requests[0].fail(503);
+    await flush();
+    assert.ok(ui.disconnected());
+    ui.node('retryNow').focus();
+    ui.click('retryNow');
+    if (moveFocus) ui.node('pauseBtn').focus();
+    await reply(ui.requests[1], 'reconnected');
+    assert.ok(!ui.disconnected());
+    assert.ok(
+      ui.activeElement === ui.node(moveFocus ? 'pauseBtn' : 'refreshNow'),
+      moveFocus ? 'reconnect must not steal focus' : 'closing a focused Retry banner must move focus to Refresh'
+    );
+  }
 });
 
 test('stale banner shows sanitized HTTP status or network error and preserves it across 1s ticks', async () => {
