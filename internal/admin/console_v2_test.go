@@ -446,6 +446,22 @@ func TestSparkline_FamilyGeometry(t *testing.T) {
 	}
 }
 
+func TestConsoleV3_ForcedColorsMarksActiveTabAndOutcomeTicks(t *testing.T) {
+	page := renderString(t, Status{})
+	media := regexp.MustCompile(`@media\s*\(forced-colors\s*:\s*active\)\s*\{((?:[^{}]|\{[^{}]*\})*)\}`).FindStringSubmatch(page)
+	if len(media) < 2 {
+		t.Fatal("console has no forced-colors styles for the active tab and outcome ticks")
+	}
+	active := regexp.MustCompile(`\.tab-btn\.active\s*\{[^}]*background\s*:\s*(?:Highlight|SelectedItem)\s*;`)
+	if !active.MatchString(media[1]) {
+		t.Error("active tab does not use a system selection colour in forced-colors mode")
+	}
+	ticks := regexp.MustCompile(`\.outcome i\s*,\s*\.outcome i\.f\s*\{[^}]*background\s*:\s*CanvasText\b`)
+	if !ticks.MatchString(media[1]) {
+		t.Error("pass and fail ticks do not both use a contrasting system fill in forced-colors mode")
+	}
+}
+
 func TestOutcomeStrip_PlainTextCountAccompaniesTheStrip(t *testing.T) {
 	got := string(outcomeStrip([]bool{true, false, true, true, false}))
 	if !strings.Contains(got, "2 of 5 failed") {
