@@ -471,6 +471,10 @@
     .controls{margin:0}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @media(forced-colors:active){
+    .tab-btn.active{background:Highlight;color:HighlightText;border:1px solid Highlight}
+    .outcome i,.outcome i.f{forced-color-adjust:none;background:CanvasText}
+  }
 </style>
 <script>(function(){try{var t=localStorage.getItem('graph2otel-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <script>window.__refreshMs = {{if .RefreshMs}}{{.RefreshMs}}{{else}}5000{{end}};</script>
