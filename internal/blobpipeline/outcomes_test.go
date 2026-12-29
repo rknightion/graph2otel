@@ -7,9 +7,59 @@ import (
 	"time"
 
 	"github.com/rknightion/graph2otel/internal/recordoutcome"
+	"github.com/rknightion/graph2otel/internal/semconv"
 	"github.com/rknightion/graph2otel/internal/telemetry"
 	"github.com/rknightion/graph2otel/internal/telemetrytest"
+	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
+
+func TestPollClassifiesMapperRejections(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		mapFn func(map[string]any) (telemetry.Event, bool)
+		cause recordoutcome.Cause
+	}{
+		{"undated", func(map[string]any) (telemetry.Event, bool) { return UndatedRecord() }, recordoutcome.CauseMissingEventTime},
+		{"rejected", func(map[string]any) (telemetry.Event, bool) { return telemetry.Event{}, false }, recordoutcome.CauseMappingError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const name = "tenantId=t1/a.json"
+			const data = "{}\r\n"
+			src := &fakeSource{blobs: map[string]string{name: data}}
+			cfg := testConfig()
+			cfg.CollectorName = "test.mapper_rejections"
+			cfg.Map = tc.mapFn
+			cur := newCursor()
+			outcomes := recordoutcome.NewRecorder()
+			r := telemetrytest.New()
+			if err := Poll(context.Background(), cfg, cur, src, r.Emitter(), discardLogger(), nil, outcomes); err != nil {
+				t.Fatalf("Poll: %v", err)
+			}
+			got := outcomes.Snapshot()
+			if len(got.Causes) != 1 || got.Causes[0] != tc.cause {
+				t.Errorf("outcome causes = %v, want [%s]", got.Causes, tc.cause)
+			}
+			if want := (recordoutcome.Counts{Fetched: 1, Dropped: 1}); got.Counts != want {
+				t.Errorf("outcome counts = %+v, want %+v", got.Counts, want)
+			}
+			if cur.Offsets[name] != int64(len(data)) || len(r.LogRecords()) != 0 {
+				t.Error("mapper rejection must consume the record without emitting it")
+			}
+			points := r.MetricPoints(wirecheck.MetricUnexpected)
+			if tc.cause == recordoutcome.CauseMissingEventTime {
+				if len(points) != 1 || points[0].Value != 1 || points[0].Attrs[semconv.AttrField] != "event_time" ||
+					points[0].Attrs[semconv.AttrKind] != wirecheck.KindMissingField || points[0].Attrs[telemetry.AttrCollector] != cfg.CollectorName {
+					t.Errorf("undated watchdog = %+v, want one missing event_time finding for %s", points, cfg.CollectorName)
+				}
+				if got := metricSum(r, metricRecordsDropped); got != 1 {
+					t.Errorf("%s = %v, want 1", metricRecordsDropped, got)
+				}
+			} else if len(points) != 0 || metricSum(r, metricRecordsDropped) != 0 {
+				t.Error("ordinary mapper rejection must not report a missing event time")
+			}
+		})
+	}
+}
 
 func TestPollAccountsEachBlobRecordExactlyOnce(t *testing.T) {
 	name := "tenantId=t1/y=2026/m=07/d=16/h=00/m=00/PT1H.json"
