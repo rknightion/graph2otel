@@ -147,4 +147,5 @@ jobs:
       # the full-matrix cross-compile — the shared reusable exposes no runs-on, so
       # this is how we add memory headroom without a paid larger runner (mirrors
       # the swap step in ci.yml). Then the usual syft + go-licenses installs.
-      pre-cmd: "sudo swapoff -a || true; sudo rm -f /mnt/swapfile; sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && go install github.com/anchore/syft/cmd/syft@v1.18.1 && go install github.com/google/go-licenses@v1.6.0"
+      # renovate: datasource=go depName=github.com/anchore/syft
+      pre-cmd: "sudo swapoff -a || true; sudo rm -f /mnt/swapfile; sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && go install github.com/anchore/syft/cmd/syft@v1.58.0 && go install github.com/google/go-licenses@v1.6.0"

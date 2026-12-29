@@ -81,14 +81,10 @@ env:
   # service account, per the #309 maintainer decision to reuse rather than
   # mint a second credential.
   GCX_CONTEXT: graph2otel-render-baseline
-  GCX_VERSION: "0.6.0"
-  # sha256 of gcx_0.6.0_linux_amd64.tar.gz — the SAME pinned version and
-  # digest as .github/workflows/grafana-canary.yml, so there is exactly one
-  # thing to bump when gcx is upgraded. Cross-checked against the upstream
-  # gcx_0.6.0_checksums.txt release asset and a local download (2026-07-27)
-  # before pinning here; verified fail-closed against a same-request-fetched
-  # checksums file, which would prove nothing about a compromised release.
-  GCX_SHA256: "5e76c064f14d9ec360cc48c46251b06a47762ab0dc755e4275e14ce2f67e8dbe"
+  # renovate: datasource=github-releases depName=grafana/gcx extractVersion=^v(?<version>.+)$
+  GCX_VERSION: "1.0.0"
+  # Update this checksum for the linux_amd64 archive whenever GCX_VERSION changes.
+  GCX_SHA256: "c88c65958d19d83dc3a192a2a5037e08307a9c776019f24249b89f369c9c4d41"
 
 jobs:
   render-baseline:
