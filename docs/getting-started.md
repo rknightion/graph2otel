@@ -9,11 +9,15 @@ reader: operator
 Choose one installation path, then use the same permission preflight and local-output
 smoke test below.
 
+A tag can exist while its GitHub release is still a draft. Wait for the
+[published release](https://github.com/rknightion/graph2otel/releases) before
+installing that version.
+
 ## Install
 
 ### Container image
 
-Tagged releases publish Linux amd64/arm64 images to
+Published releases provide Linux amd64/arm64 images at
 `ghcr.io/rknightion/graph2otel`. The image is keylessly signed and published with
 provenance plus SPDX and CycloneDX SBOMs.
 

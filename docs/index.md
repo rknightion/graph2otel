@@ -75,7 +75,7 @@ claim, to decide whether a specific signal is covered.
 
 ## Packaging
 
-Every tagged release publishes:
+Published releases provide:
 
 - a signed multi-architecture container at
   `ghcr.io/rknightion/graph2otel`;
