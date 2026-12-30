@@ -19,14 +19,18 @@ concurrency:
 jobs:
   # Classifies the pull request (rknightion/.github docs/changes/README.md). The application suites
   # below skip on a Renovate pull request that only moves hub reusable workflow pins, a release-please
-  # pull request and a vend-sync pull request; lint, govulncheck, zizmor, privacy-sweep and ci-success
-  # always run on PRs. Pushes select app: 'true' but can reuse verified PR results. AGENTS.md is left out
-  # of vended-paths because build-test's Go tests read it (documentation_contract_test.go,
+  # pull request, a vend-sync pull request and a documentation-only Markdown pull request; lint,
+  # govulncheck, zizmor, privacy-sweep and ci-success always run on PRs. On a push to main,
+  # tested_tree is 'true' when the merged pull request passed every tested-check job on the exact
+  # same tree (either its head or its recorded test merge), letting those suites skip. AGENTS.md is
+  # left out of vended-paths because build-test's Go tests read it (documentation_contract_test.go,
   # agentsmd_test.go), so a vend-sync that touches it still runs them.
   changes:
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/changes.yml@1e8d0545db8143b484dcd2bf2b153211f92e4796 # v1.71.0
+      pull-requests: read # the pull request merged by this push and its events
+      checks: read # that pull request's check runs and classify annotations
+    uses: rknightion/.github/.github/workflows/changes.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
     with:
       version-files: |
         charts/graph2otel/Chart.yaml:$.version
@@ -43,11 +47,20 @@ jobs:
         .github/privacy/identifier-patterns.txt
         .grafana/Dockerfile
         .vended.json
+      tested-check: |
+        ci-success
+        build / vet / test
+        golangci-lint
+        docker image builds
+        helm lint + template
+        Grafana assets + generated docs
+        semconv check
+        helm schema validate (kubeconform) / helm lint · template · kubeconform
 
   build-test:
     name: build / vet / test
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The protected-tree verifier requires successful lint and Docker jobs on
@@ -145,11 +158,15 @@ jobs:
 
   lint:
     name: golangci-lint
-    needs: build-test
-    # A skipped or failed build is not proof. In particular, lint still runs
-    # on fast-path pull requests where the build is skipped.
+    needs: [changes, build-test]
+    # A skipped or failed build is not proof on its own (lint still runs on
+    # fast-path pull requests where build-test is skipped). Only a push whose
+    # merged pull request passed tested-check on this exact tree, or a verified
+    # ci_tree_reuse verdict from build-test, skips lint.
     if: >-
-      !cancelled() && (needs.build-test.result != 'success' || needs.build-test.outputs.reuse != 'true')
+      !cancelled()
+      && (needs.changes.result != 'success' || needs.changes.outputs.tested_tree != 'true')
+      && (needs.build-test.result != 'success' || needs.build-test.outputs.reuse != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -286,6 +303,7 @@ jobs:
     needs: [changes, build-test]
     if: >-
       !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.app == 'true'
+      && needs.changes.outputs.tested_tree != 'true'
       && (needs.build-test.result != 'success' || needs.build-test.outputs.reuse != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -325,7 +343,7 @@ jobs:
   helm:
     name: helm lint + template
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -363,7 +381,7 @@ jobs:
   grafana:
     name: Grafana assets + generated docs
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -389,7 +407,7 @@ jobs:
   semconv:
     name: semconv check
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -423,7 +441,7 @@ jobs:
     name: helm schema validate (kubeconform)
     needs: changes
     if: >-
-      needs.changes.outputs.app == 'true'
+      (needs.changes.outputs.app == 'true' && needs.changes.outputs.tested_tree != 'true')
       || contains(needs.changes.outputs.hub_workflows, '"helm-validate.yml"')
     permissions:
       contents: read
@@ -445,8 +463,9 @@ jobs:
 
   # Single required status check for this workflow. Branch protection on `main`
   # requires this, so CI legs can be added or renamed without re-touching
-  # protection. Fails if any leg failed or was cancelled. The build job must
-  # succeed even when its Go steps are reused on a protected push.
+  # protection. Fails if any leg failed or was cancelled. build-test may skip
+  # only on a tested_tree push (or a fast-path pull request), and otherwise must
+  # succeed even when its Go steps are reused via ci_tree_reuse.py.
   # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
   zizmor:
     permissions:
@@ -474,13 +493,15 @@ jobs:
         run: |
           echo "A required job did not pass: ${RESULTS}"
           exit 1
-      # Only lint and Docker may use a verified push verdict. goreleaser-snapshot
-      # skips on push, runs the full matrix on release PRs and workflow_dispatch,
-      # and otherwise depends on the classifier.
+      # Only lint, Docker, and (when tested_tree is true on a push) the application
+      # suites may skip on a verified push verdict. goreleaser-snapshot skips on
+      # push, runs the full matrix on release PRs and workflow_dispatch, and
+      # otherwise depends on the classifier.
       - name: Fail if an application suite was skipped without a verdict
         env:
           CHANGES: ${{ needs.changes.result }}
           APP: ${{ needs.changes.outputs.app }}
+          TESTED: ${{ needs.changes.outputs.tested_tree }}
           REUSE: ${{ needs.build-test.outputs.reuse }}
           LINT: ${{ needs.lint.result }}
           DOCKER: ${{ needs.docker-build.result }}
@@ -492,11 +513,19 @@ jobs:
             echo "::error::changes gave no verdict (result $CHANGES, app '$APP')"
             exit 1
           fi
+          if [[ "$TESTED" != true && "$TESTED" != false ]]; then
+            echo "::error::changes gave no tested_tree verdict ('$TESTED')"
+            exit 1
+          fi
           if [[ "$GITHUB_EVENT_NAME" == push && "$APP" != true ]]; then
             echo "::error::a main push must select the application suites"
             exit 1
           fi
-          if [[ "$GITHUB_EVENT_NAME" == push && "$REUSE" == true ]]; then
+          must_run="$APP"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$TESTED" == true ]]; then
+            must_run=false
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push && ( "$TESTED" == true || "$REUSE" == true ) ]]; then
             for result in "$LINT" "$DOCKER"; do
               if [[ "$result" != success && "$result" != skipped ]]; then
                 echo "::error::cannot reuse a job that ended $result"
@@ -522,8 +551,12 @@ jobs:
             exit 1
           fi
           for result in $SUITES; do
-            if [[ "$APP" == true && "$result" != success ]]; then
+            if [[ "$must_run" == true && "$result" != success ]]; then
               echo "::error::the application suites had to run, and one ended $result"
+              exit 1
+            fi
+            if [[ "$must_run" == false && "$result" != success && "$result" != skipped ]]; then
+              echo "::error::an application suite ended $result"
               exit 1
             fi
           done

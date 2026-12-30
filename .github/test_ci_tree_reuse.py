@@ -43,6 +43,7 @@ class WorkflowVerdict(unittest.TestCase):
                         "GITHUB_EVENT_NAME": event,
                         "CHANGES": "success",
                         "APP": app,
+                        "TESTED": "false",
                         "SUITES": "success success" if app == "true" else "skipped skipped",
                         "REUSE": reuse,
                         "LINT": lint,
@@ -81,12 +82,56 @@ class WorkflowVerdict(unittest.TestCase):
                         "GITHUB_EVENT_NAME": event,
                         "CHANGES": "success",
                         "APP": app,
+                        "TESTED": "false",
                         "SUITES": "success success" if app == "true" else "skipped skipped",
                         "REUSE": "",
                         "LINT": "success",
                         "DOCKER": "success" if app == "true" else "skipped",
                         "GORELEASER": goreleaser,
                         "HEAD_REF": head_ref,
+                    },
+                    check=False,
+                    capture_output=True,
+                    timeout=5,
+                )
+                self.assertEqual(result.returncode, 0 if passed else 1, result.stdout)
+
+    def test_tested_tree_push_verdict(self):
+        script = self.verdict_script()
+        for event, tested, reuse, lint, docker, suites, passed in (
+            ("push", "true", "", "skipped", "skipped", "skipped skipped", True),
+            ("push", "true", "", "success", "success", "success success", True),
+            ("push", "true", "", "failure", "skipped", "skipped skipped", False),
+            ("push", "true", "", "skipped", "failure", "skipped skipped", False),
+            ("push", "true", "", "skipped", "skipped", "skipped failure", False),
+            ("push", "", "", "success", "success", "success success", False),
+            ("push", "false", "", "skipped", "skipped", "skipped skipped", False),
+            ("push", "false", "", "success", "success", "success skipped", False),
+            ("push", "false", "true", "skipped", "skipped", "success skipped", False),
+            ("pull_request", "true", "", "skipped", "skipped", "skipped skipped", False),
+            ("workflow_dispatch", "true", "", "skipped", "skipped", "skipped skipped", False),
+        ):
+            with self.subTest(
+                event=event,
+                tested=tested,
+                reuse=reuse,
+                lint=lint,
+                docker=docker,
+                suites=suites,
+            ):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script],
+                    env={
+                        "GITHUB_EVENT_NAME": event,
+                        "CHANGES": "success",
+                        "APP": "true",
+                        "TESTED": tested,
+                        "SUITES": suites,
+                        "REUSE": reuse,
+                        "LINT": lint,
+                        "DOCKER": docker,
+                        "GORELEASER": "skipped" if event == "push" else "success",
+                        "HEAD_REF": "topic" if event == "pull_request" else "",
                     },
                     check=False,
                     capture_output=True,
