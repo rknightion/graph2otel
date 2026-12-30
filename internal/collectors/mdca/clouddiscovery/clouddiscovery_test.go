@@ -20,10 +20,7 @@ import (
 	"github.com/rknightion/graph2otel/internal/wirecheck"
 )
 
-// fakeGraph maps request URLs to canned bodies or errors, mirroring the
-// tenantpolicy test's style. Any aggregatedAppsDetails URL with no explicit
-// stub answers an empty page — most of the 6 live streams carry no apps in
-// these fixtures, and stubbing all of them by hand would bury the signal.
+// The fake Graph client returns an empty page for streams without apps.
 type fakeGraph struct {
 	bodies map[string]string
 	errs   map[string]error
@@ -56,18 +53,17 @@ func appsURL(streamID string) string {
 	return betaBaseURL + streamsPath + "/" + streamID + "/aggregatedAppsDetails(period=duration'P30D')"
 }
 
-// The 6 live stream ids captured 2026-07-28 (#361).
-var liveStreamIDs = []string{
-	"6a5960087f54c9655cc99e40",
-	"6a58043433e90bcbda5b88b4",
-	"6a57f209f118769b99e398ee",
-	"68c3fe754607bb32e87d44cc",
-	"68c2d5c64607bb32e8a6d494",
-	"68c2ae143b26fdeeff83dad4",
+// Expected stream IDs in testdata/streams.json.
+var exampleStreamIDs = []string{
+	"111111111111111111111111",
+	"222222222222222222222222",
+	"333333333333333333333333",
+	"444444444444444444444444",
+	"555555555555555555555555",
+	"666666666666666666666666",
 }
 
-// mustReadFile is a small helper so every test reads the SAME verbatim
-// captures rather than each hand-copying a path.
+// Load the synthetic Graph response for the fake client.
 func mustReadFile(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -77,21 +73,14 @@ func mustReadFile(t *testing.T, path string) string {
 	return string(b)
 }
 
-// TestCollectEmitsSixStreamTwinsAndHundredAppTwins drives BOTH live captures
-// (#361) end-to-end through the real collector: the verbatim 6-stream list and
-// the verbatim 100-app first page (stubbed against stream
-// 6a5960087f54c9655cc99e40, the stream whose @odata.nextLink the live capture
-// actually returned; the other 5 streams have no apps in this fixture, which
-// is itself a real live shape — most streams have no discovered apps in a
-// given tenant). A thin golden is a defect (internal/signalcapture): this
-// pins the full 6+100 twin count and that category buckets sum to 100, not
-// just that Collect returns without error.
+// The synthetic fixtures follow the live-measured wire shape. Only the first
+// stream has apps, and its first page covers 28 categories.
 func TestCollectEmitsSixStreamTwinsAndHundredAppTwins(t *testing.T) {
 	g := &fakeGraph{
 		bodies: map[string]string{
-			streamsURL:                          mustReadFile(t, "testdata/streams.json"),
-			appsURL("6a5960087f54c9655cc99e40"): mustReadFile(t, "testdata/apps_page1.json"),
-			appsURL("6a5960087f54c9655cc99e40") + "?$skip=100": `{"value":[]}`,
+			streamsURL:                   mustReadFile(t, "testdata/streams.json"),
+			appsURL(exampleStreamIDs[0]): mustReadFile(t, "testdata/apps_page1.json"),
+			appsURL(exampleStreamIDs[0]) + "?$skip=100": `{"value":[]}`,
 		},
 	}
 	rec := telemetrytest.New()
@@ -112,7 +101,7 @@ func TestCollectEmitsSixStreamTwinsAndHundredAppTwins(t *testing.T) {
 	if len(streamTwins) != 6 {
 		t.Fatalf("got %d stream twins, want 6: %v", len(streamTwins), streamTwins)
 	}
-	for _, want := range liveStreamIDs {
+	for _, want := range exampleStreamIDs {
 		found := false
 		for _, got := range streamTwins {
 			if got == want {
@@ -143,16 +132,12 @@ func TestCollectEmitsSixStreamTwinsAndHundredAppTwins(t *testing.T) {
 	}
 }
 
-// TestDomainsCappedWithTrueCount pins the 355-domain app (Amazon CloudFront,
-// id=26075, live #361): the twin's domains array is capped at maxDomains,
-// domain_count reports the TRUE uncapped count, and domains_truncated is set
-// — all three, since the count is the load-bearing half (a reader must be able
-// to tell 355 from 50 without recounting the capped array).
+// The app with 355 domains must retain its true count when the list is capped.
 func TestDomainsCappedWithTrueCount(t *testing.T) {
 	g := &fakeGraph{
 		bodies: map[string]string{
-			streamsURL:                          mustReadFile(t, "testdata/streams.json"),
-			appsURL("6a5960087f54c9655cc99e40"): mustReadFile(t, "testdata/apps_page1.json"),
+			streamsURL:                   mustReadFile(t, "testdata/streams.json"),
+			appsURL(exampleStreamIDs[0]): mustReadFile(t, "testdata/apps_page1.json"),
 		},
 	}
 	rec := telemetrytest.New()
@@ -161,38 +146,36 @@ func TestDomainsCappedWithTrueCount(t *testing.T) {
 		t.Fatalf("Collect: %v", err)
 	}
 
-	var cloudfront *telemetrytest.LogRecord
+	var largeApp *telemetrytest.LogRecord
 	for _, r := range rec.LogRecords() {
-		if r.EventName == eventApp && r.Attrs["id"] == "26075" {
+		if r.EventName == eventApp && r.Attrs["id"] == "90020" {
 			r := r
-			cloudfront = &r
+			largeApp = &r
 			break
 		}
 	}
-	if cloudfront == nil {
-		t.Fatal("no twin found for app id=26075 (Amazon CloudFront)")
+	if largeApp == nil {
+		t.Fatal("missing app with 355 domains")
 	}
-	domains := strings.Split(cloudfront.Attrs["domains"], ",")
+	domains := strings.Split(largeApp.Attrs["domains"], ",")
 	if len(domains) != maxDomains {
 		t.Errorf("capped domains list has %d entries, want %d", len(domains), maxDomains)
 	}
-	if got := cloudfront.Attrs["domain_count"]; got != "355" {
+	if got := largeApp.Attrs["domain_count"]; got != "355" {
 		t.Errorf("domain_count = %q, want \"355\"", got)
 	}
-	if got := cloudfront.Attrs["domains_truncated"]; got != "true" {
+	if got := largeApp.Attrs["domains_truncated"]; got != "true" {
 		t.Errorf("domains_truncated = %q, want \"true\"", got)
 	}
 }
 
-// TestNoPerEntityDataLeaksIntoAnyMetricLabel is the #112 cardinality assertion
-// over EVERY emitted metric point, not a sample of one: no app id, display
-// name, or domain from the live fixture may appear as a metric attribute
-// value anywhere.
+// Check every metric label for representative app and stream identifiers,
+// names and domains from the fixtures.
 func TestNoPerEntityDataLeaksIntoAnyMetricLabel(t *testing.T) {
 	g := &fakeGraph{
 		bodies: map[string]string{
-			streamsURL:                          mustReadFile(t, "testdata/streams.json"),
-			appsURL("6a5960087f54c9655cc99e40"): mustReadFile(t, "testdata/apps_page1.json"),
+			streamsURL:                   mustReadFile(t, "testdata/streams.json"),
+			appsURL(exampleStreamIDs[0]): mustReadFile(t, "testdata/apps_page1.json"),
 		},
 	}
 	rec := telemetrytest.New()
@@ -202,11 +185,11 @@ func TestNoPerEntityDataLeaksIntoAnyMetricLabel(t *testing.T) {
 	}
 
 	forbidden := map[string]bool{
-		"26075":                    true, // Amazon CloudFront app id
-		"Amazon CloudFront":        true,
-		"cloudflare.com":           true, // a domain from the CloudFlare app
-		"6a5960087f54c9655cc99e40": true, // a stream id
-		"zenupload":                true, // a stream display name
+		"90020":             true,
+		"Example app 20":    true,
+		"d1.app1.example":   true,
+		exampleStreamIDs[0]: true,
+		"Example stream 1":  true,
 	}
 
 	for _, name := range rec.MetricNames() {
@@ -309,11 +292,11 @@ func TestAbsentIsNotFalse(t *testing.T) {
 // aggregatedAppsDetails failing must still emit every stream twin and every
 // OTHER stream's apps, with the failure surfaced as a non-nil returned error.
 func TestOneStreamAppFetchFailureDoesNotBlockTheOthers(t *testing.T) {
-	failingID := "6a58043433e90bcbda5b88b4"
+	failingID := exampleStreamIDs[1]
 	g := &fakeGraph{
 		bodies: map[string]string{
-			streamsURL:                          mustReadFile(t, "testdata/streams.json"),
-			appsURL("6a5960087f54c9655cc99e40"): mustReadFile(t, "testdata/apps_page1.json"),
+			streamsURL:                   mustReadFile(t, "testdata/streams.json"),
+			appsURL(exampleStreamIDs[0]): mustReadFile(t, "testdata/apps_page1.json"),
 		},
 		errs: map[string]error{
 			appsURL(failingID): errors.New("throttled"),
@@ -363,10 +346,9 @@ func buildAppsPage(start, n int, nextLink string) string {
 	return b.String()
 }
 
-// TestAppPagingFollowsNextLink is a SYNTHETIC (hand-built) two-page fixture:
-// the point is the paging CODE PATH, not a claim about a real page size.
+// Two synthetic pages exercise the next link for one of the six streams.
 func TestAppPagingFollowsNextLink(t *testing.T) {
-	streamID := "6a57f209f118769b99e398ee" // "main", a real live id
+	streamID := exampleStreamIDs[2]
 	page2URL := appsURL(streamID) + "?$skip=2"
 	g := &fakeGraph{
 		bodies: map[string]string{
@@ -398,7 +380,7 @@ func TestAppPagingFollowsNextLink(t *testing.T) {
 // the collector stops paging once the cap is reached (never fetches a page
 // past it).
 func TestAppsCapAtMaxPerStream(t *testing.T) {
-	streamID := "68c3fe754607bb32e87d44cc" // "Defender-managed endpoints", a real live id
+	streamID := exampleStreamIDs[3]
 	const pageSize = 100
 	const totalApps = maxAppsPerStream + 1 // 501
 
@@ -487,7 +469,7 @@ func TestCloudDiscoveryCategoryMatchesBetaSnapshot(t *testing.T) {
 // wirecheck counts the anomaly.
 func TestUnknownCategoryStillEmitsAndReports(t *testing.T) {
 	body := `{"value":[{"id":"app-x","displayName":"Xapp","category":"quantumComputing","riskScore":2}]}`
-	streamID := "68c2d5c64607bb32e8a6d494" // "Global view", a real live id
+	streamID := exampleStreamIDs[4]
 	g := &fakeGraph{
 		bodies: map[string]string{
 			streamsURL:        mustReadFile(t, "testdata/streams.json"),
