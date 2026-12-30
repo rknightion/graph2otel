@@ -19,7 +19,7 @@ jobs:
   # Classifies the pull request (rknightion/.github docs/changes/README.md). The application suites
   # below skip on a Renovate pull request that only moves hub reusable workflow pins, a release-please
   # pull request and a vend-sync pull request; lint, govulncheck, zizmor, privacy-sweep and ci-success
-  # always run. On a push it answers app: 'true', so main always runs everything. AGENTS.md is left out
+  # always run on PRs. Pushes select app: 'true' but can reuse verified PR results. AGENTS.md is left out
   # of vended-paths because build-test's Go tests read it (documentation_contract_test.go,
   # agentsmd_test.go), so a vend-sync that touches it still runs them.
   changes:
@@ -49,6 +49,10 @@ jobs:
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The protected-tree verifier requires successful lint and Docker jobs on
+    # the same PR attempt. Never publish a positive verdict on step failure.
+    outputs:
+      reuse: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.proof.outcome == 'success' && steps.proof.outputs.reuse == 'true' }}
     env:
       UV_NO_DEFAULT_GROUPS: '1'
       # setup-go appends -count=1 to this. Without it the justfile default of
@@ -140,6 +144,11 @@ jobs:
 
   lint:
     name: golangci-lint
+    needs: build-test
+    # A skipped or failed build is not proof. In particular, lint still runs
+    # on fast-path pull requests where the build is skipped.
+    if: >-
+      !cancelled() && (needs.build-test.result != 'success' || needs.build-test.outputs.reuse != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -268,8 +277,10 @@ jobs:
 
   docker-build:
     name: docker image builds
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
+    needs: [changes, build-test]
+    if: >-
+      !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.app == 'true'
+      && (needs.build-test.result != 'success' || needs.build-test.outputs.reuse != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -457,16 +468,34 @@ jobs:
         run: |
           echo "A required job did not pass: ${RESULTS}"
           exit 1
-      # A skipped job reports success. It counts as a pass only when changes succeeded and said
-      # the application suites need not run.
+      # Only lint and Docker may use a verified push verdict. The other
+      # application suites still depend solely on the classifier.
       - name: Fail if an application suite was skipped without a verdict
         env:
           CHANGES: ${{ needs.changes.result }}
           APP: ${{ needs.changes.outputs.app }}
-          SUITES: ${{ needs.build-test.result }} ${{ needs.goreleaser-snapshot.result }} ${{ needs.docker-build.result }} ${{ needs.helm.result }} ${{ needs.grafana.result }} ${{ needs.semconv.result }} ${{ needs.helm-schema-validate.result }}
+          REUSE: ${{ needs.build-test.outputs.reuse }}
+          LINT: ${{ needs.lint.result }}
+          DOCKER: ${{ needs.docker-build.result }}
+          SUITES: ${{ needs.build-test.result }} ${{ needs.goreleaser-snapshot.result }} ${{ needs.helm.result }} ${{ needs.grafana.result }} ${{ needs.semconv.result }} ${{ needs.helm-schema-validate.result }}
         run: |
           if [[ "$CHANGES" != success || ( "$APP" != true && "$APP" != false ) ]]; then
             echo "::error::changes gave no verdict (result $CHANGES, app '$APP')"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push && "$APP" != true ]]; then
+            echo "::error::a main push must select the application suites"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push && "$REUSE" == true ]]; then
+            for result in "$LINT" "$DOCKER"; do
+              if [[ "$result" != success && "$result" != skipped ]]; then
+                echo "::error::cannot reuse a job that ended $result"
+                exit 1
+              fi
+            done
+          elif [[ "$LINT" != success || ( "$APP" == true && "$DOCKER" != success ) ]]; then
+            echo "::error::unverified results: lint=$LINT docker=$DOCKER"
             exit 1
           fi
           for result in $SUITES; do
