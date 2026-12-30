@@ -5,12 +5,51 @@ import hashlib
 import os
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 from ci_tree_reuse import Fallback, main_proof, pr_witness
+
+
+class WorkflowVerdict(unittest.TestCase):
+    def test_only_proven_push_can_skip_lint_and_docker(self):
+        # Exercise the actual ci-success shell with synthetic job results. The
+        # build job runs these tests without the development dependencies.
+        workflow = Path(__file__).with_name("workflows").joinpath("ci.yml").read_text()
+        step = workflow.split("- name: Fail if an application suite was skipped without a verdict")[
+            1
+        ]
+        script = textwrap.dedent(step.split("run: |\n", 1)[1].split("\n      #", 1)[0])
+        for event, app, reuse, lint, docker, passed in (
+            ("push", "true", "true", "skipped", "skipped", True),
+            ("push", "true", "", "success", "success", True),
+            ("push", "true", "", "skipped", "success", False),
+            ("push", "true", "false", "success", "skipped", False),
+            ("push", "true", "true", "failure", "skipped", False),
+            ("pull_request", "true", "true", "skipped", "skipped", False),
+            ("pull_request", "false", "", "success", "skipped", True),
+            ("pull_request", "false", "", "skipped", "skipped", False),
+        ):
+            with self.subTest(event=event, app=app, reuse=reuse, lint=lint, docker=docker):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script],
+                    env={
+                        "GITHUB_EVENT_NAME": event,
+                        "CHANGES": "success",
+                        "APP": app,
+                        "SUITES": "success success" if app == "true" else "skipped skipped",
+                        "REUSE": reuse,
+                        "LINT": lint,
+                        "DOCKER": docker,
+                    },
+                    check=False,
+                    capture_output=True,
+                    timeout=5,
+                )
+                self.assertEqual(result.returncode, 0 if passed else 1, result.stdout)
 
 
 class TreeReuse(unittest.TestCase):
@@ -281,6 +320,18 @@ class TreeReuse(unittest.TestCase):
                 suite["conclusion"] = "skipped"
                 with self.assertRaisesRegex(Fallback, unproven):
                     self.proof()
+
+    def test_reused_jobs_must_have_succeeded_on_the_pr(self):
+        self.evidence()
+        jobs = self.routes[self.jobs_route]["jobs"]
+        for name in ("golangci-lint", "docker image builds"):
+            job = next(job for job in jobs if job["name"] == name)
+            for outcome in ("skipped", "failure"):
+                with self.subTest(job=name, outcome=outcome):
+                    job["conclusion"] = outcome
+                    with self.assertRaisesRegex(Fallback, "all intended completed job results"):
+                        self.proof()
+            job["conclusion"] = "success"
 
     def test_the_changes_job_is_part_of_the_inventory(self):
         for mutation in ("missing", "skipped", "failure"):
