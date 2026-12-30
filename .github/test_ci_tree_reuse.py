@@ -15,14 +15,17 @@ from ci_tree_reuse import Fallback, main_proof, pr_witness
 
 
 class WorkflowVerdict(unittest.TestCase):
-    def test_only_proven_push_can_skip_lint_and_docker(self):
+    def verdict_script(self):
         # Exercise the actual ci-success shell with synthetic job results. The
         # build job runs these tests without the development dependencies.
         workflow = Path(__file__).with_name("workflows").joinpath("ci.yml").read_text()
         step = workflow.split("- name: Fail if an application suite was skipped without a verdict")[
             1
         ]
-        script = textwrap.dedent(step.split("run: |\n", 1)[1].split("\n      #", 1)[0])
+        return textwrap.dedent(step.split("run: |\n", 1)[1].split("\n      #", 1)[0])
+
+    def test_only_proven_push_can_skip_lint_and_docker(self):
+        script = self.verdict_script()
         for event, app, reuse, lint, docker, passed in (
             ("push", "true", "true", "skipped", "skipped", True),
             ("push", "true", "", "success", "success", True),
@@ -44,6 +47,46 @@ class WorkflowVerdict(unittest.TestCase):
                         "REUSE": reuse,
                         "LINT": lint,
                         "DOCKER": docker,
+                        "GORELEASER": (
+                            "skipped" if event == "push" or app == "false" else "success"
+                        ),
+                        "HEAD_REF": "topic" if event == "pull_request" else "",
+                    },
+                    check=False,
+                    capture_output=True,
+                    timeout=5,
+                )
+                self.assertEqual(result.returncode, 0 if passed else 1, result.stdout)
+
+    def test_goreleaser_snapshot_verdict(self):
+        script = self.verdict_script()
+        release_ref = "release-please--branches--main--components--example"
+        for event, app, head_ref, goreleaser, passed in (
+            ("push", "true", "", "skipped", True),
+            ("push", "true", "", "success", False),
+            ("pull_request", "true", "topic", "skipped", False),
+            ("pull_request", "false", "renovate/example", "skipped", True),
+            ("pull_request", "false", "renovate/example", "success", False),
+            ("pull_request", "false", release_ref, "skipped", False),
+            ("pull_request", "false", release_ref, "failure", False),
+            ("pull_request", "false", release_ref, "success", True),
+            ("pull_request", "true", release_ref, "success", True),
+            ("workflow_dispatch", "true", "", "skipped", False),
+            ("workflow_dispatch", "true", "", "success", True),
+        ):
+            with self.subTest(event=event, app=app, head_ref=head_ref, goreleaser=goreleaser):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script],
+                    env={
+                        "GITHUB_EVENT_NAME": event,
+                        "CHANGES": "success",
+                        "APP": app,
+                        "SUITES": "success success" if app == "true" else "skipped skipped",
+                        "REUSE": "",
+                        "LINT": "success",
+                        "DOCKER": "success" if app == "true" else "skipped",
+                        "GORELEASER": goreleaser,
+                        "HEAD_REF": head_ref,
                     },
                     check=False,
                     capture_output=True,
