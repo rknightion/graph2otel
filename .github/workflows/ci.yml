@@ -25,7 +25,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/changes.yml@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
+    uses: rknightion/.github/.github/workflows/changes.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       version-files: |
         charts/graph2otel/Chart.yaml:$.version
@@ -96,7 +96,7 @@ jobs:
       # most once a day on main. A push that reuses the pull request's proof skips
       # this step and saves nothing: it compiles nothing, so what it saved would
       # hold no new build output and would block the day's real save.
-      - uses: rknightion/.github/.github/actions/setup-go@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
+      - uses: rknightion/.github/.github/actions/setup-go@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
         if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
         with:
           scope: test
@@ -150,7 +150,7 @@ jobs:
       # Page kinds, links and headings in docs/. In this job because it also runs on a
       # documentation-only pull request.
       - name: Check the docs
-        uses: rknightion/.github/.github/actions/docs-check@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
+        uses: rknightion/.github/.github/actions/docs-check@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -358,7 +358,7 @@ jobs:
         with:
           just-version: '1.60.0'
 
-      - uses: rknightion/.github/.github/actions/setup-uv@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
+      - uses: rknightion/.github/.github/actions/setup-uv@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
 
       - name: Sync locked Python environment
         run: uv sync --locked
@@ -410,7 +410,7 @@ jobs:
       || contains(needs.changes.outputs.hub_workflows, '"helm-validate.yml"')
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/helm-validate.yml@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
+    uses: rknightion/.github/.github/workflows/helm-validate.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       chart-path: charts/graph2otel
       kubernetes-versions: "1.29.0"
@@ -424,7 +424,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
+    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
 
   # Single required status check for this workflow. Branch protection on `main`
   # requires this, so CI legs can be added or renamed without re-touching
@@ -436,7 +436,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@1b48bd732168330d665a6344efaa370ef6e7aceb # v1.70.0
+    uses: rknightion/.github/.github/workflows/zizmor.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       enforce: true
 
