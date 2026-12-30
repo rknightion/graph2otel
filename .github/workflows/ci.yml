@@ -20,7 +20,9 @@ jobs:
   # Classifies the pull request (rknightion/.github docs/changes/README.md). The application suites
   # below skip on a Renovate pull request that only moves hub reusable workflow pins, a release-please
   # pull request, a vend-sync pull request and a documentation-only Markdown pull request; lint,
-  # govulncheck, zizmor, privacy-sweep and ci-success always run on PRs. On a push to main,
+  # govulncheck and ci-success always run on PRs (pull request privacy sweep, actionlint,
+  # enforcing Zizmor and dependency review run in pr-metadata.yml; Zizmor SARIF upload runs on
+  # pushes to main). On a push to main,
   # tested_tree is 'true' when the merged pull request passed every tested-check job on the exact
   # same tree (either its head or its recorded test merge), letting those suites skip. AGENTS.md is
   # left out of vended-paths because build-test's Go tests read it (documentation_contract_test.go,
@@ -453,21 +455,10 @@ jobs:
 
         --set persistence.enabled=true --set existingSecret=my-secret --set config.admin.enabled=false
 
-  # The lines a pull request adds carry no identifier, email address, public address or credential
-  # shape. Pull requests only. Check run: `privacy-sweep / Privacy sweep`.
-  privacy-sweep:
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-    uses: rknightion/.github/.github/workflows/privacy-sweep.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
-
-  # Single required status check for this workflow. Branch protection on `main`
-  # requires this, so CI legs can be added or renamed without re-touching
-  # protection. Fails if any leg failed or was cancelled. build-test may skip
-  # only on a tested_tree push (or a fast-path pull request), and otherwise must
-  # succeed even when its Go steps are reused via ci_tree_reuse.py.
-  # zizmor fails a pull request on any finding (enforce); push runs upload SARIF instead.
+  # Pull requests run enforcing Zizmor with annotations inside pr-metadata.yml; keep this
+  # push caller on main so Code Scanning continues receiving Zizmor SARIF uploads.
   zizmor:
+    if: github.event_name == 'push'
     permissions:
       contents: read
       security-events: write
@@ -476,6 +467,11 @@ jobs:
     with:
       enforce: true
 
+  # Single required status check for this workflow. Branch protection on `main`
+  # requires this, so CI legs can be added or renamed without re-touching
+  # protection. Fails if any leg failed or was cancelled. build-test may skip
+  # only on a tested_tree push (or a fast-path pull request), and otherwise must
+  # succeed even when its Go steps are reused via ci_tree_reuse.py.
   ci-success:
     name: ci-success
     runs-on: ubuntu-latest
@@ -484,7 +480,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # backlog freeze step reads the pull request file list
-    needs: [changes, build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, semconv, helm-schema-validate, privacy-sweep, zizmor]
+    needs: [changes, build-test, lint, govulncheck, goreleaser-snapshot, docker-build, helm, grafana, semconv, helm-schema-validate, zizmor]
     steps:
       - name: Fail if any required job did not pass
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
@@ -560,17 +556,6 @@ jobs:
               exit 1
             fi
           done
-      # A skipped job reports success, so on a pull request the pull request checks must have
-      # actually run and passed. Off a pull request they are skipped by design.
-      - name: Fail if a pull request check did not run
-        if: ${{ github.event_name == 'pull_request' }}
-        env:
-          PRIVACY_SWEEP: ${{ needs.privacy-sweep.result }}
-        run: |
-          if [[ "$PRIVACY_SWEEP" != "success" ]]; then
-            echo "privacy-sweep: ${PRIVACY_SWEEP}; it must pass on a pull request"
-            exit 1
-          fi
       # The Backlog.md board is retired: issues are the queue. A pull request may delete files under
       # backlog/ or move them out, never add or change one there. Reads the file list from the API, so
       # no pull request code is checked out. A step here, not a job of its own: it takes a few seconds,
