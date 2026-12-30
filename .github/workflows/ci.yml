@@ -7,6 +7,7 @@ on:
     # The acceptance-evidence check reads the pull request body, so it runs in pr-metadata.yml;
     # a body edit does not re-run this workflow.
     types: [opened, reopened, synchronize]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -206,7 +207,11 @@ jobs:
   goreleaser-snapshot:
     name: goreleaser build (snapshot)
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    # Pushes to main skip this job; the full matrix runs on release PRs (even when changes
+    # classifies them as release_only) and on demand via workflow_dispatch.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'pull_request' && (needs.changes.outputs.app == 'true' || startsWith(github.head_ref, 'release-please--')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -220,7 +225,7 @@ jobs:
           go-version-file: go.mod
           # Cache the module + build cache (keyed on go.sum). The msgraph-heavy
           # dependency tree is compiled once and restored on every subsequent
-          # push, so a snapshot build only recompiles the packages that changed
+          # run, so a snapshot build only recompiles the packages that changed
           # instead of the whole tree cold. Build-cache objects are keyed per
           # GOOS/GOARCH, so every cross-compile target caches independently.
           # zizmor flags this as cache poisoning because goreleaser runs here, but
@@ -234,7 +239,7 @@ jobs:
       # slower only while actually swapping, but it makes the full matrix safe
       # without a paid larger runner. Mirrored in release-please.yml's pre-cmd.
       - name: Increase swap space
-        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) }}
         run: |
           sudo swapoff -a || true
           sudo rm -f /mnt/swapfile
@@ -244,8 +249,9 @@ jobs:
           sudo swapon /mnt/swapfile
 
       # Pull requests build one target (linux/amd64) to prove the tree compiles and the config is
-      # valid; the full matrix, archives and checksums run on push to main and on the release PR
-      # (head ref release-please--*), where the release workflow builds the same set.
+      # valid; the full matrix, archives and checksums run on the release PR (head ref
+      # release-please--*), where the release workflow builds the same set, and on demand via
+      # workflow_dispatch. Pushes to main skip this job.
       - name: goreleaser build (single target)
         if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
@@ -263,7 +269,7 @@ jobs:
       # the image is smoke-tested by docker-build below and fully built, pushed,
       # and signed by the `publish` job in release-please.yml.
       - name: goreleaser release (full matrix, snapshot)
-        if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) }}
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
@@ -468,8 +474,9 @@ jobs:
         run: |
           echo "A required job did not pass: ${RESULTS}"
           exit 1
-      # Only lint and Docker may use a verified push verdict. The other
-      # application suites still depend solely on the classifier.
+      # Only lint and Docker may use a verified push verdict. goreleaser-snapshot
+      # skips on push, runs the full matrix on release PRs and workflow_dispatch,
+      # and otherwise depends on the classifier.
       - name: Fail if an application suite was skipped without a verdict
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -477,7 +484,9 @@ jobs:
           REUSE: ${{ needs.build-test.outputs.reuse }}
           LINT: ${{ needs.lint.result }}
           DOCKER: ${{ needs.docker-build.result }}
-          SUITES: ${{ needs.build-test.result }} ${{ needs.goreleaser-snapshot.result }} ${{ needs.helm.result }} ${{ needs.grafana.result }} ${{ needs.semconv.result }} ${{ needs.helm-schema-validate.result }}
+          GORELEASER: ${{ needs.goreleaser-snapshot.result }}
+          HEAD_REF: ${{ github.head_ref }}
+          SUITES: ${{ needs.build-test.result }} ${{ needs.helm.result }} ${{ needs.grafana.result }} ${{ needs.semconv.result }} ${{ needs.helm-schema-validate.result }}
         run: |
           if [[ "$CHANGES" != success || ( "$APP" != true && "$APP" != false ) ]]; then
             echo "::error::changes gave no verdict (result $CHANGES, app '$APP')"
@@ -496,6 +505,20 @@ jobs:
             done
           elif [[ "$LINT" != success || ( "$APP" == true && "$DOCKER" != success ) ]]; then
             echo "::error::unverified results: lint=$LINT docker=$DOCKER"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if [[ "$GORELEASER" != skipped ]]; then
+              echo "::error::goreleaser-snapshot must be skipped on push, got $GORELEASER"
+              exit 1
+            fi
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$APP" == true || ( "$GITHUB_EVENT_NAME" == pull_request && "$HEAD_REF" == release-please--* ) ]]; then
+            if [[ "$GORELEASER" != success ]]; then
+              echo "::error::goreleaser-snapshot had to run, and ended $GORELEASER"
+              exit 1
+            fi
+          elif [[ "$GORELEASER" != skipped ]]; then
+            echo "::error::unexpected goreleaser-snapshot result: $GORELEASER"
             exit 1
           fi
           for result in $SUITES; do
