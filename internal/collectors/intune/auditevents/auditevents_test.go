@@ -431,7 +431,7 @@ func TestMapAuditEventNeverEmitsModifiedPropertyValues(t *testing.T) {
 }
 
 // Exercise the full fixture and the property-value sentinels through the
-// collector, including slice serialisation and severity mapping.
+// collector, including slice serialization and severity mapping.
 func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 	f := &recordingFetcher{records: []map[string]any{
 		decodeFixture(t, exampleAuditEvent),
@@ -515,7 +515,7 @@ func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 		t.Errorf("audit-3 modified_property_names = %q, want %q", got, "certificate")
 	}
 
-	// Check the full record after emission, including the serialised slices.
+	// Check the full record after emission, including the serialized slices.
 	full := byID["11111111-1111-1111-1111-111111111111"]
 	wantFull := map[string]string{
 		"id":                             "11111111-1111-1111-1111-111111111111",
