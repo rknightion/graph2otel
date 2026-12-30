@@ -44,44 +44,37 @@ const (
 	configurationsURL   = "https://graph.microsoft.com/beta/deviceManagement/groupPolicyConfigurations"
 )
 
-// liveConfigurations is a VERBATIM GET
-// /beta/deviceManagement/groupPolicyConfigurations body (BETA endpoint), read
-// as graph2otel-poller against the m7kni tenant
-// `[live-measured 2026-07-17, #165]`. All three real configurations are
-// custom-ingested (this tenant imports no built-in GPO baselines), so the live
-// data exercises only the "custom" bucket — the other documented ingestion
-// types are covered synthetically by TestCollectMapsKnownIngestionTypeBuckets
-// below, since the tenant has no live example of them. The pagination envelope
-// is re-wrapped as a single {"value":[...]} page; the elements are byte-verbatim.
-const liveConfigurations = `{"value":[
+// Synthetic configurations follow the live-measured wire shape. Each uses the
+// custom ingestion type, so all three contribute to the same bucket.
+const exampleConfigurations = `{"value":[
 {
-  "createdDateTime": "2025-10-09T09:37:58.749014Z",
+  "createdDateTime": "2025-01-01T10:00:00.111111Z",
   "description": "",
-  "displayName": "Windows Tailscale",
-  "id": "6310fdf4-7c43-4371-b1ba-5410061ab33a",
-  "lastModifiedDateTime": "2026-03-23T11:50:05.9936454Z",
+  "displayName": "Example policy 1",
+  "id": "11111111-1111-1111-1111-111111111111",
+  "lastModifiedDateTime": "2025-01-01T11:00:00.2222222Z",
   "policyConfigurationIngestionType": "custom",
   "roleScopeTagIds": [
     "0"
   ]
 },
 {
-  "createdDateTime": "2025-11-22T20:36:39.1153603Z",
+  "createdDateTime": "2025-01-02T10:00:00.1111111Z",
   "description": "",
-  "displayName": "Winget-AutoUpdate-aaS",
-  "id": "f87cd908-5612-4d66-abe7-7b29e0475441",
-  "lastModifiedDateTime": "2025-11-23T11:59:51.1687505Z",
+  "displayName": "Example policy 2",
+  "id": "22222222-2222-2222-2222-222222222222",
+  "lastModifiedDateTime": "2025-01-02T11:00:00.2222222Z",
   "policyConfigurationIngestionType": "custom",
   "roleScopeTagIds": [
     "0"
   ]
 },
 {
-  "createdDateTime": "2025-10-09T13:03:33.3575712Z",
+  "createdDateTime": "2025-01-03T10:00:00.1111111Z",
   "description": "",
-  "displayName": "Windows Google",
-  "id": "814e0ee7-cfb9-4efa-966b-de8a25a3f3f2",
-  "lastModifiedDateTime": "2025-10-09T13:03:34.6085458Z",
+  "displayName": "Example policy 3",
+  "id": "33333333-3333-3333-3333-333333333333",
+  "lastModifiedDateTime": "2025-01-03T11:00:00.2222222Z",
   "policyConfigurationIngestionType": "custom",
   "roleScopeTagIds": [
     "0"
@@ -102,7 +95,7 @@ func fullFixtureBodies() map[string]string {
 			{"displayName":"Legacy GPO","migrationReadiness":"partial","totalSettingsCount":8,"supportedSettingsCount":2},
 			{"displayName":"Empty GPO","migrationReadiness":"notApplicable","totalSettingsCount":0,"supportedSettingsCount":0}
 		]}`,
-		configurationsURL: liveConfigurations,
+		configurationsURL: exampleConfigurations,
 	}
 }
 
@@ -161,11 +154,8 @@ func TestCollectComputesPercentFromCounts(t *testing.T) {
 	}
 }
 
-// TestCollectAggregatesConfigCountFromLiveCapture drives the verbatim live
-// groupPolicyConfigurations capture through Collect. Every real configuration
-// on this tenant is custom-ingested, so the whole collection aggregates into a
-// single ingestion_type="custom" series of count 3.
-func TestCollectAggregatesConfigCountFromLiveCapture(t *testing.T) {
+// Three custom configurations must produce a single count of three.
+func TestCollectAggregatesConfigCountByIngestionType(t *testing.T) {
 	g := &fakeGraph{bodies: fullFixtureBodies()}
 	rec := telemetrytest.New()
 
@@ -192,11 +182,7 @@ func TestGPOIngestionTypeMatchesBetaSnapshot(t *testing.T) {
 	betaenumtest.Check(t, "../../../..", "microsoft.graph.groupPolicyConfigurationIngestionType", slices.Collect(maps.Keys(ingestionTypeBuckets)), nil)
 }
 
-// TestCollectMapsKnownIngestionTypeBuckets covers the concrete ingestion-type
-// enum values the live tenant has no example of (it imports only custom GPOs).
-// Synthetic by necessity — there is no live capture of a builtIn/mixed
-// configuration — it guards the pass-through mapping so a rename of a bucket
-// key can't silently pass.
+// Exercise known ingestion types beyond the custom configurations above.
 func TestCollectMapsKnownIngestionTypeBuckets(t *testing.T) {
 	g := &fakeGraph{bodies: map[string]string{
 		migrationReportsURL: `{"value":[]}`,
@@ -382,10 +368,8 @@ func findings(rec *telemetrytest.Recorder) map[string]float64 {
 	return out
 }
 
-// The live/synthetic fixture combination fullFixtureBodies uses is the steady
-// state: every readiness and ingestion type value on it is in the known set.
-// A watchdog that fires on it is worse than no watchdog at all.
-func TestLiveCaptureReportsNothingUnexpected(t *testing.T) {
+// Known readiness and ingestion values should not trigger drift findings.
+func TestKnownValuesReportNothingUnexpected(t *testing.T) {
 	g := &fakeGraph{bodies: fullFixtureBodies()}
 	rec := telemetrytest.New()
 	if err := New(g, nil).Collect(context.Background(), rec.Emitter(), nil); err != nil {

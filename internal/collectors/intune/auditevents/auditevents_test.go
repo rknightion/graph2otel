@@ -39,66 +39,39 @@ func depsWith(t *testing.T, f *recordingFetcher) collectors.WindowDeps {
 	}
 }
 
-// liveAuditEvent is a VERBATIM GET /deviceManagement/auditEvents record from the
-// m7kni tenant, read as graph2otel-poller on 2026-07-17
-// `[live-measured 2026-07-17, #165]`. It is the richest of the five rows
-// captured that day: two resources (one with an EMPTY modifiedProperties array,
-// one with seven) and an actor carrying BOTH a user and an application identity
-// at once — so a single real record exercises the mapper's resources[] loop and
-// every actor_* branch, which the docs fixtures below could only cover by
-// splitting across two hand-written records.
-//
-// It is the emitter/golden authority for this package because a hand-written
-// fixture cannot fail: it encodes the author's belief about the wire and then
-// confirms it. That is the exact failure class of #142 ("platform":"windows",
-// never on the wire) and #153 (an invented riskType key that kept a dead mapper
-// line green for the life of the project). The docs-derived fixtures this record
-// replaces used Microsoft's own documentation placeholders — alice@contoso.com
-// and 203.0.113.9 (TEST-NET-3) — and are kept below ONLY as mapper-level
-// branch coverage, never driven into the golden.
-//
-// Wire facts this record establishes that no docs fixture would have guessed
-// (see TestMapAuditEventAgainstLiveRecord, which pins the exact emitted set):
-//   - actor.ipAddress is null and the top-level activity field is null on all
-//     five captured rows, so actor_ip_address and activity are NOT in this
-//     record's emitted attribute set.
-//   - a resource's displayName can be the LITERAL string "<null>" (not JSON
-//     null); the mapper treats it as a present name and emits it verbatim in
-//     resource_display_names.
-//   - modifiedProperties can be an empty array on one resource of a
-//     multi-resource record.
-//   - the modifiedProperties newValues here are benign config strings, but the
-//     mapper still emits only the property NAMES — the one content exclusion in
-//     graph2otel holds on real data, not just on the synthetic secret fixture.
-const liveAuditEvent = `{
+// Synthetic event in the live-measured wire shape. Both user and application
+// fields are populated. The first resource has no modified properties; the
+// second has a literal null marker for its name and a composite resource ID.
+// Only property names should be emitted, never the old or new values.
+const exampleAuditEvent = `{
   "activity": null,
-  "activityDateTime": "2025-09-12T16:02:46.1164804Z",
+  "activityDateTime": "2025-10-10T12:30:00.1234567Z",
   "activityOperationType": "Create",
   "activityResult": "Success",
   "activityType": "Create DeviceManagementConfigurationPolicyAssignment",
   "actor": {
-    "applicationDisplayName": "Microsoft Intune portal extension",
-    "applicationId": "5926fc8e-304e-4f59-8bed-58ca97cc39a4",
+    "applicationDisplayName": "Example management application",
+    "applicationId": "33333333-3333-3333-3333-333333333333",
     "auditActorType": "ItPro",
     "ipAddress": null,
     "servicePrincipalName": null,
-    "userId": "bbcfc3c5-0b93-4135-9ef9-18477a9fb504",
+    "userId": "44444444-4444-4444-4444-444444444444",
     "userPermissions": [
       "*"
     ],
-    "userPrincipalName": "rob@m7kni.com"
+    "userPrincipalName": "operator@example.com"
   },
   "category": "DeviceConfiguration",
   "componentName": "DeviceConfiguration",
-  "correlationId": "e785a76a-b122-44d2-9438-32d87da0e217",
-  "displayName": "Create device configuration assignment 2.0 (beta)",
-  "id": "a7c4ee76-621e-4795-aaf4-3dae19f03c35",
+  "correlationId": "22222222-2222-2222-2222-222222222222",
+  "displayName": "Update Example application 2.0 (Test)",
+  "id": "11111111-1111-1111-1111-111111111111",
   "resources": [
     {
       "auditResourceType": "DeviceManagementConfigurationPolicy",
-      "displayName": "MacOS Updates",
+      "displayName": "Example application",
       "modifiedProperties": [],
-      "resourceId": "867a3c3f-b8c1-493b-8934-8c613c585cb9"
+      "resourceId": "55555555-5555-5555-5555-555555555555"
     },
     {
       "auditResourceType": "DeviceManagementConfigurationPolicyAssignment",
@@ -106,7 +79,7 @@ const liveAuditEvent = `{
       "modifiedProperties": [
         {
           "displayName": "Target.Type",
-          "newValue": "AllDevicesAssignmentTarget",
+          "newValue": "ExampleAssignmentTarget",
           "oldValue": null
         },
         {
@@ -121,53 +94,41 @@ const liveAuditEvent = `{
         },
         {
           "displayName": "Id",
-          "newValue": "867a3c3f-b8c1-493b-8934-8c613c585cb9_adadadad-808e-44e2-905a-0b7873a8a531",
+          "newValue": "55555555-5555-5555-5555-555555555555_66666666-6666-6666-6666-666666666666",
           "oldValue": null
         },
         {
           "displayName": "Source",
-          "newValue": "Direct",
+          "newValue": "ExampleStatus",
           "oldValue": null
         },
         {
           "displayName": "SourceId",
-          "newValue": "867a3c3f-b8c1-493b-8934-8c613c585cb9",
+          "newValue": "55555555-5555-5555-5555-555555555555",
           "oldValue": null
         },
         {
           "displayName": "DeviceManagementAPIVersion",
-          "newValue": "5025-06-03",
+          "newValue": "2025-10-09",
           "oldValue": null
         }
       ],
-      "resourceId": "867a3c3f-b8c1-493b-8934-8c613c585cb9_adadadad-808e-44e2-905a-0b7873a8a531"
+      "resourceId": "55555555-5555-5555-5555-555555555555_66666666-6666-6666-6666-666666666666"
     }
   ]
 }`
 
-// decodeLive unmarshals a pinned live record into the untyped shape the
-// logpipeline engine hands to the mapper.
-func decodeLive(t *testing.T, raw string) map[string]any {
+// Decode the fixture into the same shape the fetcher supplies.
+func decodeFixture(t *testing.T, raw string) map[string]any {
 	t.Helper()
 	var rec map[string]any
 	if err := json.Unmarshal([]byte(raw), &rec); err != nil {
-		t.Fatalf("decode live record: %v", err)
+		t.Fatalf("decode full record: %v", err)
 	}
 	return rec
 }
 
-// --- docs-derived synthetic fixtures, kept for MAPPER branch coverage only ---
-//
-// These are NOT wire records — they carry Microsoft's documentation placeholder
-// values (alice@contoso.com, 203.0.113.9) and are the shape #164/#165 warn about:
-// no field NAME here is evidence of wire shape. They are retained, per #165's
-// "mark, don't invent" guidance, ONLY because each exercises a branch the five
-// captured live rows cannot, and each is driven through mapAuditEvent DIRECTLY
-// (never into a Recorder), so none of their keys reach testdata/signals.json —
-// the golden is the live record's witnessed surface alone.
-//
-// Each is a func returning a fresh map so the engine can never mutate a literal
-// shared across tests.
+// The smaller fixtures below exercise individual branches of the mapper.
 
 // secretOld and secretNew are the stand-in credential values that must never
 // reach an OTLP attribute. See TestMapAuditEventNeverEmitsModifiedPropertyValues.
@@ -176,10 +137,7 @@ const (
 	secretNew = "MIIC-fake-new-certificate-blob-DO-NOT-LEAK"
 )
 
-// userInitiatedAuditEvent is a successful ItPro-actor policy change. Docs-derived,
-// kept for branch coverage of actor_ip_address and a populated top-level
-// activity field — both null on all five live rows, so the live record's emitted
-// set carries neither. Mapper-only; never reaches the golden.
+// Exercise a user actor with an IP address and a service principal name.
 func userInitiatedAuditEvent() map[string]any {
 	return map[string]any{
 		"id":                    "audit-1",
@@ -210,9 +168,7 @@ func userInitiatedAuditEvent() map[string]any {
 	}
 }
 
-// appInitiatedFailureAuditEvent is an application-actor failure. Docs-derived,
-// kept for branch coverage of the failure→Warn severity path: all five captured
-// live rows are activityResult "Success". Mapper-only; never reaches the golden.
+// Exercise the warning severity for a failed operation.
 func appInitiatedFailureAuditEvent() map[string]any {
 	return map[string]any{
 		"id":               "audit-2",
@@ -227,12 +183,8 @@ func appInitiatedFailureAuditEvent() map[string]any {
 	}
 }
 
-// secretBearingAuditEvent is a certificate change whose modifiedProperties carry
-// a credential in oldValue/newValue. Docs-derived, kept for branch coverage of
-// the ONE content exclusion in graph2otel: no captured live row carries a secret
-// in modifiedProperties, so proving the redaction requires a fixture that does.
-// This is the only synthetic driven end-to-end, so the redaction can be asserted
-// at the EMITTER, not just at the mapper.
+// Use distinct sentinels to check that old and new property values stay out
+// of both the mapped event and the emitted record.
 func secretBearingAuditEvent() map[string]any {
 	return map[string]any{
 		"id":               "audit-3",
@@ -256,16 +208,11 @@ func secretBearingAuditEvent() map[string]any {
 	}
 }
 
-// TestMapAuditEventAgainstLiveRecord pins the EXACT attribute set the mapper
-// produces from the richest real record this project has captured. Exact-set
-// equality is the point (mirroring entra/riskdetections'
-// TestMapRiskDetectionAgainstLiveRecord): it fails on a dropped field AND on a
-// fabricated one — the pair of mistakes #142/#153 are made of — and it is the
-// authority that testdata/signals.json's log key set is checked against.
-func TestMapAuditEventAgainstLiveRecord(t *testing.T) {
-	id, ev := mapAuditEvent(decodeLive(t, liveAuditEvent))
+// Check the full event, including the exact set of emitted keys.
+func TestMapAuditEventAgainstFullRecord(t *testing.T) {
+	id, ev := mapAuditEvent(decodeFixture(t, exampleAuditEvent))
 
-	if id != "a7c4ee76-621e-4795-aaf4-3dae19f03c35" {
+	if id != "11111111-1111-1111-1111-111111111111" {
 		t.Errorf("dedupe id = %q, want the record's immutable audit id", id)
 	}
 	if ev.Name != eventName {
@@ -275,17 +222,13 @@ func TestMapAuditEventAgainstLiveRecord(t *testing.T) {
 		t.Errorf("Success activityResult severity = %v, want Info", ev.Severity)
 	}
 
-	// #172 regression guard: Body must render from displayName, not the
-	// top-level activity field — activity is null on every live-captured row,
-	// which used to render every Body with an empty middle
-	// ("DeviceConfiguration:  (Success)").
-	wantBody := "DeviceConfiguration: Create device configuration assignment 2.0 (beta) (Success)"
+	// The body uses displayName when activity is null.
+	wantBody := "DeviceConfiguration: Update Example application 2.0 (Test) (Success)"
 	if ev.Body != wantBody {
 		t.Errorf("body = %q, want %q", ev.Body, wantBody)
 	}
 
-	// The exact emitted key set. activity and actor_ip_address are DELIBERATELY
-	// absent: the wire carries both as null on all five captured rows.
+	// Both null actor fields must be absent.
 	wantKeys := []string{
 		"activity_operation_type",
 		"activity_result",
@@ -314,19 +257,19 @@ func TestMapAuditEventAgainstLiveRecord(t *testing.T) {
 	}
 
 	wantScalars := map[string]any{
-		"id":                             "a7c4ee76-621e-4795-aaf4-3dae19f03c35",
+		"id":                             "11111111-1111-1111-1111-111111111111",
 		"activity_type":                  "Create DeviceManagementConfigurationPolicyAssignment",
 		"activity_operation_type":        "Create",
 		"activity_result":                "Success",
 		"category":                       "DeviceConfiguration",
 		"component_name":                 "DeviceConfiguration",
-		"display_name":                   "Create device configuration assignment 2.0 (beta)",
-		"correlation_id":                 "e785a76a-b122-44d2-9438-32d87da0e217",
+		"display_name":                   "Update Example application 2.0 (Test)",
+		"correlation_id":                 "22222222-2222-2222-2222-222222222222",
 		"actor_type":                     "ItPro",
-		"actor_user_principal_name":      "rob@m7kni.com",
-		"actor_user_id":                  "bbcfc3c5-0b93-4135-9ef9-18477a9fb504",
-		"actor_application_display_name": "Microsoft Intune portal extension",
-		"actor_application_id":           "5926fc8e-304e-4f59-8bed-58ca97cc39a4",
+		"actor_user_principal_name":      "operator@example.com",
+		"actor_user_id":                  "44444444-4444-4444-4444-444444444444",
+		"actor_application_display_name": "Example management application",
+		"actor_application_id":           "33333333-3333-3333-3333-333333333333",
 	}
 	for k, want := range wantScalars {
 		if got := ev.Attrs[k]; got != want {
@@ -342,7 +285,7 @@ func TestMapAuditEventAgainstLiveRecord(t *testing.T) {
 			"DeviceManagementConfigurationPolicy",
 			"DeviceManagementConfigurationPolicyAssignment",
 		},
-		"resource_display_names": {"MacOS Updates", "<null>"},
+		"resource_display_names": {"Example application", "<null>"},
 		"modified_property_names": {
 			"Target.Type",
 			"Target.DeviceAndAppManagementAssignmentFilterId",
@@ -364,16 +307,13 @@ func TestMapAuditEventAgainstLiveRecord(t *testing.T) {
 		}
 	}
 
-	// The secrets rule, checked on REAL data: the property NAMES are emitted,
-	// but no modifiedProperties VALUE (newValue/oldValue) may appear in any
-	// attribute. These four are newValues that are not also legitimate attribute
-	// values elsewhere on the record ("<null>" is excluded from this check
-	// precisely because it is ALSO a real resource displayName above).
+	// Check distinct property values. The literal null marker is also a resource
+	// name, so its presence alone would not indicate a property value.
 	forbiddenValues := []string{
-		"AllDevicesAssignmentTarget",
-		"Direct",
-		"5025-06-03",
-		"867a3c3f-b8c1-493b-8934-8c613c585cb9_adadadad-808e-44e2-905a-0b7873a8a531",
+		"ExampleAssignmentTarget",
+		"ExampleStatus",
+		"2025-10-09",
+		"55555555-5555-5555-5555-555555555555_66666666-6666-6666-6666-666666666666",
 	}
 	for k, v := range ev.Attrs {
 		rendered := fmt.Sprintf("%v", v)
@@ -385,10 +325,7 @@ func TestMapAuditEventAgainstLiveRecord(t *testing.T) {
 	}
 }
 
-// TestMapAuditEventUserInitiatedSuccess is docs-derived (see the fixture): it
-// keeps mapper-level coverage of actor_ip_address and a populated top-level
-// activity, both of which the live record leaves null. It drives the mapper
-// directly, so its placeholder values never reach the golden.
+// Exercise the optional actor fields absent from the full fixture.
 func TestMapAuditEventUserInitiatedSuccess(t *testing.T) {
 	rec := userInitiatedAuditEvent()
 
@@ -493,30 +430,14 @@ func TestMapAuditEventNeverEmitsModifiedPropertyValues(t *testing.T) {
 	}
 }
 
-// TestCollectorEmitsFullRecordsEndToEnd drives the live record and the
-// secret-bearing synthetic through the real engine into an emitter, rather than
-// calling mapAuditEvent directly like the tests above.
-//
-// Two things depend on it. First, it proves every attribute mapAuditEvent sets
-// survives the whole path — including the secret redaction, which is asserted
-// here at the EMITTER, not just at the mapper: an exclusion that holds in
-// mapAuditEvent but leaked downstream would still ship the credential.
-//
-// Second, it is what makes testdata/signals.json honest. The signal gate
-// goldens the union of what a package's tests EMIT, so with only the minimal
-// synthetic records of the watermark/dedupe tests reaching the emitter, the
-// golden recorded a 4-attribute surface for a collector that really ships its
-// full audit surface — understating the exact thing the golden exists to make
-// reviewable (#164). The live record supplies that full surface with REAL values
-// (#165); the docs synthetics stay mapper-only so nothing fictional reaches the
-// golden. secretBearing is driven here (and nowhere else in the emitter path)
-// solely to prove the redaction end-to-end — no live row carries a secret.
+// Exercise the full fixture and the property-value sentinels through the
+// collector, including slice serialization and severity mapping.
 func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 	f := &recordingFetcher{records: []map[string]any{
-		decodeLive(t, liveAuditEvent),
+		decodeFixture(t, exampleAuditEvent),
 		secretBearingAuditEvent(),
 	}}
-	// Exercise severity independently of the values seen on the live wire.
+	// Cover the remaining result variants.
 	results := []struct {
 		id, result, severity string
 	}{
@@ -533,9 +454,7 @@ func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 	rec := telemetrytest.New()
 	c := newCollector(collectors.WindowDeps{TenantID: "t1", Fetcher: f, Store: checkpoint.NewStore(t.TempDir())})
 
-	// Wide enough to span the live record (2025-09) and the secret synthetic
-	// (2026-07); this endpoint is server-filtered, so the fetcher's records are
-	// emitted regardless of the window bounds.
+	// Use a fixed window containing all the fixture timestamps.
 	from := time.Date(2025, 9, 1, 0, 0, 0, 0, time.UTC)
 	if _, err := c.CollectWindow(context.Background(), from, time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC), rec.Emitter(), nil); err != nil {
 		t.Fatalf("CollectWindow: %v", err)
@@ -565,15 +484,11 @@ func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 		}
 	}
 
-	// THE content exclusion, checked at the emitter: a modifiedProperties
-	// old/new value must never appear in ANY attribute or body of ANY emitted
-	// record. For a credential change the value IS the credential (see the
-	// secret exclusion in reference/telemetry-model.md). Both the
-	// synthetic secret AND the live record's real newValues are checked.
+	// No distinct modified property value may reach an attribute or the body.
 	forbidden := []string{
 		secretOld, secretNew,
-		"AllDevicesAssignmentTarget", "Direct", "5025-06-03",
-		"867a3c3f-b8c1-493b-8934-8c613c585cb9_adadadad-808e-44e2-905a-0b7873a8a531",
+		"ExampleAssignmentTarget", "ExampleStatus", "2025-10-09",
+		"55555555-5555-5555-5555-555555555555_66666666-6666-6666-6666-666666666666",
 	}
 	for _, got := range logs {
 		for k, v := range got.Attrs {
@@ -600,46 +515,41 @@ func TestCollectorEmitsFullRecordsEndToEnd(t *testing.T) {
 		t.Errorf("audit-3 modified_property_names = %q, want %q", got, "certificate")
 	}
 
-	// The live record's full surface at the emitter. []string attrs arrive
-	// comma-joined (telemetry.toLogKV), which is the shape on the wire. This one
-	// real record carries BOTH the user actor and the application actor, and the
-	// full resources[] surface — what the old docs fixtures needed two separate
-	// records to cover.
-	live := byID["a7c4ee76-621e-4795-aaf4-3dae19f03c35"]
-	wantLive := map[string]string{
-		"id":                             "a7c4ee76-621e-4795-aaf4-3dae19f03c35",
+	// Check the full record after emission, including the serialized slices.
+	full := byID["11111111-1111-1111-1111-111111111111"]
+	wantFull := map[string]string{
+		"id":                             "11111111-1111-1111-1111-111111111111",
 		"activity_type":                  "Create DeviceManagementConfigurationPolicyAssignment",
 		"activity_operation_type":        "Create",
 		"activity_result":                "Success",
 		"category":                       "DeviceConfiguration",
 		"component_name":                 "DeviceConfiguration",
-		"display_name":                   "Create device configuration assignment 2.0 (beta)",
-		"correlation_id":                 "e785a76a-b122-44d2-9438-32d87da0e217",
+		"display_name":                   "Update Example application 2.0 (Test)",
+		"correlation_id":                 "22222222-2222-2222-2222-222222222222",
 		"actor_type":                     "ItPro",
-		"actor_user_principal_name":      "rob@m7kni.com",
-		"actor_user_id":                  "bbcfc3c5-0b93-4135-9ef9-18477a9fb504",
-		"actor_application_display_name": "Microsoft Intune portal extension",
-		"actor_application_id":           "5926fc8e-304e-4f59-8bed-58ca97cc39a4",
+		"actor_user_principal_name":      "operator@example.com",
+		"actor_user_id":                  "44444444-4444-4444-4444-444444444444",
+		"actor_application_display_name": "Example management application",
+		"actor_application_id":           "33333333-3333-3333-3333-333333333333",
 		"resource_types":                 "DeviceManagementConfigurationPolicy,DeviceManagementConfigurationPolicyAssignment",
-		"resource_display_names":         "MacOS Updates,<null>",
+		"resource_display_names":         "Example application,<null>",
 		"modified_property_names":        "Target.Type,Target.DeviceAndAppManagementAssignmentFilterId,Target.DeviceAndAppManagementAssignmentFilterType,Id,Source,SourceId,DeviceManagementAPIVersion",
 	}
-	for k, want := range wantLive {
-		if got := live[k]; got != want {
-			t.Errorf("live record emitted attr %q = %q, want %q", k, got, want)
+	for k, want := range wantFull {
+		if got := full[k]; got != want {
+			t.Errorf("full record emitted attr %q = %q, want %q", k, got, want)
 		}
 	}
 
-	// actor_ip_address and activity are null on the wire, so they must NOT be on
-	// the emitted live record — the exact thing that keeps the golden honest.
+	// Null actor fields must be absent or empty.
 	for _, k := range []string{"actor_ip_address", "activity"} {
-		if v, present := live[k]; present && v != "" {
-			t.Errorf("live record emitted %q = %q, want it absent (null on the wire)", k, v)
+		if v, present := full[k]; present && v != "" {
+			t.Errorf("full record emitted %q = %q, want it absent (null on the wire)", k, v)
 		}
 	}
 
 	// The transport stamp the engine applies at the emitter boundary (#141).
-	if got := live["ingest_transport"]; got != "graph" {
+	if got := full["ingest_transport"]; got != "graph" {
 		t.Errorf("ingest_transport = %q, want graph", got)
 	}
 }
