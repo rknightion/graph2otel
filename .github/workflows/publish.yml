@@ -3,7 +3,7 @@
 # syft SPDX+CycloneDX SBOM, Trivy, OCI Helm chart publish). Called by
 # release-please.yml when a release is created (release_tag set). Also
 # workflow_dispatch-able: leave release_tag empty for an edge (:main) test
-# build, or set it to re-publish a tag.
+# build, or set it to retry publication for an existing draft.
 #
 # helm-chart-path points at charts/graph2otel (#26); no charts-repo/sign/sbom
 # overrides are set, matching tailscale2otel's proven usage of this same
@@ -41,6 +41,7 @@ jobs:
     uses: rknightion/.github/.github/workflows/container-publish.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       release-tag: ${{ inputs.release_tag }}
+      require-draft: true
       trivy-ignore-unfixed: true
       dockerfile: Dockerfile
       # The licence label comes from the Dockerfile LABEL at the built tag, not the repo API.
@@ -80,4 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-        run: gh release upload "${RELEASE_TAG}" THIRD_PARTY_NOTICES.md --clobber
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$RELEASE_TAG" THIRD_PARTY_NOTICES.md --clobber --repo "$GITHUB_REPOSITORY"

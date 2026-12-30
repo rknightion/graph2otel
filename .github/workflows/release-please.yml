@@ -3,21 +3,17 @@ name: Release
 # Releases are driven by release-please from Conventional Commits (the repo's
 # commit convention). On every push to main, the `release-please` job maintains
 # a "release PR" that accumulates the changelog + the next version. Merging that
-# PR makes release-please create the GitHub Release + a `vX.Y.Z` tag and sets
+# PR makes release-please create a `vX.Y.Z` tag and a draft release and sets
 # `release_created=true`, which unlocks the GoReleaser + publish jobs below.
 #
-# The release-please step authenticates with a PAT (RELEASE_PLEASE_TOKEN), not
-# GITHUB_TOKEN: a bot-authored release PR opened under the default token never
-# auto-runs CI that pulls in another repo's reusable workflow (parked at
-# action_required). A PAT identity is treated as a trusted author, so CI runs
-# unattended — see rknightion release-please-pat convention.
+# A scoped App token lets the release PR trigger CI unattended.
 #
 # Images are published by the `publish`/`edge` jobs via the shared rknightion
 # container-publish reusable (native matrix, cosign, provenance, SBOM, Trivy).
 # GoReleaser (`--skip=docker`) ONLY builds the cross-compiled binaries +
-# checksums + archive SBOMs and uploads them to the release release-please
-# created; it does NOT overwrite the release body, so release-please stays the
-# single owner of the changelog/notes. Snapshot ("edge") :main images come from
+# checksums + archive SBOMs and uploads them to the draft. Finalisation adds
+# the artefact list to the notes and publishes the release after both jobs
+# succeed. Snapshot ("edge") :main images come from
 # the `edge` job on every non-release push to main.
 on:
   push:
@@ -84,7 +80,7 @@ jobs:
   publish:
     name: publish (image)
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: needs.release-please.outputs.release_created == 'true' && needs.release-please.outputs.tag_name != ''
     uses: ./.github/workflows/publish.yml
     permissions:
       contents: write        # attach SBOMs + third-party notices to the GitHub Release
@@ -120,7 +116,7 @@ jobs:
   # binary SBOMs locally.
   binaries:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: needs.release-please.outputs.release_created == 'true' && needs.release-please.outputs.tag_name != ''
     permissions:
       contents: write # upload release assets
       id-token: write # keyless cosign signing
@@ -132,6 +128,7 @@ jobs:
     uses: rknightion/.github/.github/workflows/binaries.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       release-tag: ${{ needs.release-please.outputs.tag_name }}
+      require-draft: true
       install-cosign: true
       # -p 2: build two targets at a time. The full 5-target matrix (see
       # .goreleaser.yaml) at unbounded parallelism OOM-kills the 7 GB runner (the
@@ -148,3 +145,18 @@ jobs:
       # the swap step in ci.yml). Then the usual syft + go-licenses installs.
       # renovate: datasource=go depName=github.com/anchore/syft
       pre-cmd: "sudo swapoff -a || true; sudo rm -f /mnt/swapfile; sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && go install github.com/anchore/syft/cmd/syft@v1.58.0 && go install github.com/google/go-licenses@v1.6.0"
+
+  finalise:
+    needs: [release-please, publish, binaries]
+    if: >-
+      success() && needs.release-please.outputs.release_created == 'true' &&
+      needs.release-please.outputs.tag_name != ''
+    permissions:
+      contents: write
+    uses: rknightion/.github/.github/workflows/finalise-release.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
+    with:
+      release-tag: ${{ needs.release-please.outputs.tag_name }}
+      publisher-results: ${{ needs.publish.result }},${{ needs.binaries.result }}
+      registry-paths: |
+        ghcr.io/${{ github.repository }}
+        ghcr.io/${{ github.repository_owner }}/charts/graph2otel

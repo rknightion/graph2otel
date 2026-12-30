@@ -1,10 +1,10 @@
 # Automatic release candidates. On every push to main that passes CI, cut
 # vX.Y.Z-rc.N against the version release-please is already staging in its open
-# release PR, then publish the image, chart and binaries for it.
+# release PR. Publish the prerelease only after the image, chart, notices and
+# binaries have been attached or pushed.
 #
-# The stable release path (release-please.yml) is untouched: it still opens and
-# maintains the release PR, and a stable release still requires an explicit
-# merge. The RC path never writes to the changelog or the release PR.
+# Stable releases still require an explicit release PR merge. The RC path
+# never writes to the changelog or the release PR.
 name: auto-rc
 
 # Fires off CI's completion rather than the push itself. The old `push:` trigger
@@ -52,6 +52,7 @@ jobs:
       # commit the triggering run actually tested.
       sha: ${{ github.event.workflow_run.head_sha }}
       image-ref: ghcr.io/rknightion/graph2otel
+      draft: true
 
   # Same image + chart path a stable release takes, just with an RC tag.
   # container-publish suppresses `latest` for any tag containing '-', so an RC
@@ -84,7 +85,21 @@ jobs:
     uses: rknightion/.github/.github/workflows/binaries.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
     with:
       release-tag: ${{ needs.rc.outputs.tag }}
+      require-draft: true
       install-cosign: true
       goreleaser-args: "release --clean --skip=docker -p 2"
       # renovate: datasource=go depName=github.com/anchore/syft
       pre-cmd: "sudo swapoff -a || true; sudo rm -f /mnt/swapfile; sudo fallocate -l 12G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile && go install github.com/anchore/syft/cmd/syft@v1.58.0 && go install github.com/google/go-licenses@v1.6.0"
+
+  finalise:
+    needs: [rc, publish, binaries]
+    if: success() && needs.rc.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: rknightion/.github/.github/workflows/finalise-release.yml@1540ec6a98b6b366780abea2ff407b6bd034b3bd # v1.70.1
+    with:
+      release-tag: ${{ needs.rc.outputs.tag }}
+      publisher-results: ${{ needs.publish.result }},${{ needs.binaries.result }}
+      registry-paths: |
+        ghcr.io/${{ github.repository }}
+        ghcr.io/${{ github.repository_owner }}/charts/graph2otel
