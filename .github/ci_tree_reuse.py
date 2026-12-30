@@ -34,8 +34,6 @@ PR_JOBS = {
     "Grafana assets + generated docs": "success",
     "semconv check": "success",
     "helm schema validate (kubeconform) / helm lint · template · kubeconform": "success",
-    "privacy-sweep / Privacy sweep": "success",
-    "zizmor / Run zizmor": "success",
     REQUIRED: "success",
 }
 BUILD_STEPS = (

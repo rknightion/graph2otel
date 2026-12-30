@@ -272,8 +272,6 @@ class TreeReuse(unittest.TestCase):
             "Grafana assets + generated docs",
             "semconv check",
             "helm schema validate (kubeconform) / helm lint · template · kubeconform",
-            "privacy-sweep / Privacy sweep",
-            "zizmor / Run zizmor",
             "ci-success",
         )
         jobs: list[dict[str, Any]] = [
