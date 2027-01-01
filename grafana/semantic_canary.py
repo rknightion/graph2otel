@@ -236,11 +236,11 @@ def classify_rule(probe: dict, response, datasource_uid: str) -> dict:
 
 
 def _query_command(probe: dict, context: str, datasource_uid: str) -> list:
-    domain = "metrics" if probe["kind"] == "promql" else "logs"
+    # gcx's `logs query` returns log lines and rejects a metric LogQL expression.
+    command = ["metrics", "query"] if probe["kind"] == "promql" else ["logs", "metrics"]
     args = [
         "gcx",
-        domain,
-        "query",
+        *command,
         "--context",
         context,
         "-d",

@@ -242,7 +242,7 @@ class TestSuiteCommands(unittest.TestCase):
                     "status": "success",
                     "data": {"result": [{"metric": {"tenant_id": "tenant-a"}}]},
                 }
-            if args[1:3] == ["logs", "query"]:
+            if args[1:3] == ["logs", "metrics"]:
                 return {"status": "success", "data": {"result": []}}
             if args[1:4] == ["alert", "rules", "list"]:
                 return [
@@ -287,7 +287,7 @@ class TestSuiteCommands(unittest.TestCase):
             [
                 "gcx",
                 "logs",
-                "query",
+                "metrics",
                 "--context",
                 CONTEXT,
                 "-d",
