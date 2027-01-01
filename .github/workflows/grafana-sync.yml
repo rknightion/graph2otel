@@ -75,7 +75,7 @@ jobs:
       # note this lane pushes commits rather than firing a repository_dispatch.
       - name: Mint a scoped GitSync token
         id: bao
-        uses: rknightion/.github/.github/actions/broker-token@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+        uses: rknightion/.github/.github/actions/broker-token@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
         with:
           permission-set: gitsync
           # One shared permission set — all three publisher repos target the same hub
@@ -174,7 +174,7 @@ jobs:
 
       # A token of this repository's own service account, for this job only.
       - name: Lease a Grafana token
-        uses: rknightion/.github/.github/actions/bao-grafana@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+        uses: rknightion/.github/.github/actions/bao-grafana@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
         with:
           role: grafana-graph2otel
           grafana-role: ci-graph2otel
@@ -271,6 +271,6 @@ jobs:
 
       - name: Revoke the Grafana token
         if: always()
-        uses: rknightion/.github/.github/actions/bao-revoke@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+        uses: rknightion/.github/.github/actions/bao-revoke@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
         with:
           token-file: ${{ runner.temp }}/bao-grafana-token

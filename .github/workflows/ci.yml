@@ -32,7 +32,7 @@ jobs:
       contents: read
       pull-requests: read # the pull request merged by this push and its events
       checks: read # that pull request's check runs and classify annotations
-    uses: rknightion/.github/.github/workflows/changes.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+    uses: rknightion/.github/.github/workflows/changes.yml@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
     with:
       version-files: |
         charts/graph2otel/Chart.yaml:$.version
@@ -116,7 +116,7 @@ jobs:
       # most once a day on main. A push that reuses the pull request's proof skips
       # this step and saves nothing: it compiles nothing, so what it saved would
       # hold no new build output and would block the day's real save.
-      - uses: rknightion/.github/.github/actions/setup-go@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+      - uses: rknightion/.github/.github/actions/setup-go@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
         if: steps.proof.outcome != 'success' || steps.proof.outputs.reuse != 'true'
         with:
           scope: test
@@ -179,7 +179,7 @@ jobs:
       # Page kinds, links and headings in docs/. In this job because it also runs on a
       # documentation-only pull request.
       - name: Check the docs
-        uses: rknightion/.github/.github/actions/docs-check@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+        uses: rknightion/.github/.github/actions/docs-check@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -395,7 +395,7 @@ jobs:
         with:
           just-version: '1.60.0'
 
-      - uses: rknightion/.github/.github/actions/setup-uv@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+      - uses: rknightion/.github/.github/actions/setup-uv@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
 
       - name: Sync locked Python environment
         run: uv sync --locked
@@ -447,7 +447,7 @@ jobs:
       || contains(needs.changes.outputs.hub_workflows, '"helm-validate.yml"')
     permissions:
       contents: read
-    uses: rknightion/.github/.github/workflows/helm-validate.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+    uses: rknightion/.github/.github/workflows/helm-validate.yml@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
     with:
       chart-path: charts/graph2otel
       kubernetes-versions: "1.29.0"
@@ -463,7 +463,7 @@ jobs:
       contents: read
       security-events: write
       actions: read
-    uses: rknightion/.github/.github/workflows/zizmor.yml@1a6fe37f1b24cacad3349a65e7731cae6e196542 # v1.72.0
+    uses: rknightion/.github/.github/workflows/zizmor.yml@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
     with:
       enforce: true
 
