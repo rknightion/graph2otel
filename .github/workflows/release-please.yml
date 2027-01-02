@@ -64,7 +64,7 @@ jobs:
       # failure here is infrastructure, not the commit.
       - name: Mint a scoped release token
         id: bao
-        uses: rknightion/.github/.github/actions/broker-token@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
+        uses: rknightion/.github/.github/actions/broker-token@939a8c57bb5737d6399ae072c0830048356a0486 # v1.72.2
         with:
           permission-set: release-please-graph2otel
           tailscale-client-id: ${{ secrets.TS_WIF_CLIENT_ID }}
@@ -125,7 +125,7 @@ jobs:
     # Pinned past v1.4.3 for the checksums-locate fix (the attest step was nondeterministically
     # handed the cosign .sigstore.json bundle instead of SHA256SUMS). Renovate will repin this to
     # the tag once the shared repo cuts its next release.
-    uses: rknightion/.github/.github/workflows/binaries.yml@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
+    uses: rknightion/.github/.github/workflows/binaries.yml@939a8c57bb5737d6399ae072c0830048356a0486 # v1.72.2
     with:
       release-tag: ${{ needs.release-please.outputs.tag_name }}
       require-draft: true
@@ -153,7 +153,7 @@ jobs:
       needs.release-please.outputs.tag_name != ''
     permissions:
       contents: write
-    uses: rknightion/.github/.github/workflows/finalise-release.yml@2efa67952feb364ad519f84e2d1401387716f273 # v1.72.1
+    uses: rknightion/.github/.github/workflows/finalise-release.yml@939a8c57bb5737d6399ae072c0830048356a0486 # v1.72.2
     with:
       release-tag: ${{ needs.release-please.outputs.tag_name }}
       publisher-results: ${{ needs.publish.result }},${{ needs.binaries.result }}
