@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.7](https://github.com/rknightion/graph2otel/compare/v3.2.6...v3.2.7) (2027-01-02)
+
+
+### Performance
+
+* **ci:** move full GoReleaser snapshot build off pushes to main ([#1262](https://github.com/rknightion/graph2otel/issues/1262)) ([8ea4c04](https://github.com/rknightion/graph2otel/commit/8ea4c0402f29924c80cd51b04f191ca9300d5cd3))
+
 ## [3.2.6](https://github.com/rknightion/graph2otel/compare/v3.2.5...v3.2.6) (2026-12-29)
 
 
